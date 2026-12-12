@@ -14,7 +14,7 @@
 
   { "group": "Features through the pipeline", "id": "lg", "title": "A feature, end to end (lg)", "short": "cert-tags: brainstorm → spec → audit → plan → build → walk → quick check → ship",
     "blurb": "`cert-tags` across `api`, `web` and `mobile`: the whole pipeline from the brainstorm's hand-off to SHIPPED, with the human walk in the middle.",
-    "steps": ["handoff-lg-split", "spec-product-choices", "spec-summary-footer", "resume-routes-to-audit", "audit-findings", "decisions-gate", "plan-go-ahead", "build-start-ledger", "build-task-review", "build-phase-close-freeze", "build-manual-commit", "build-complete", "walk-handoff", "signoff-pass", "after-signoff", "ship-open-pr", "ship-shipped"] },
+    "steps": ["handoff-lg-split", "spec-product-choices", "spec-summary-footer", "resume-routes-to-audit", "audit-findings", "decisions-gate", "plan-go-ahead", "build-start-ledger", "build-task-review", "build-phase-close-freeze", "build-manual-commit", "build-complete", "walk-handoff", "signoff-pass", "signoff-already-merged", "after-signoff", "ship-open-pr", "ship-shipped"] },
   { "group": "Features through the pipeline", "id": "md", "title": "A one-app feature (md)", "short": "cert-history: the same steps, shorter",
     "blurb": "`cert-history`, web only: the hand-off, then spec, audit and plan in their shorter md form.",
     "steps": ["handoff-md", "md-compact-run"] },

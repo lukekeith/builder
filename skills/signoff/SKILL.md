@@ -76,6 +76,39 @@ record nothing.
 
 4. **Write** per §What gets written, then hand off. One commit — that commit IS the durable proof.
 
+5. **On PASS, is the code already in the target?** A feature can be built, merged and only signed
+   off afterwards. Take the target as the manifest's `target:`, else the config's `base_branch`, and
+   check the build: `git merge-base --is-ancestor <the manifest's head before this sign-off> <target>`.
+   It succeeds → nothing is left to build, check or open — **the sign-off is the last step**, so ship
+   it in the same sitting (§Already merged) and print no footer. It fails → the handoff below.
+   Not under a hold: a held PASS keeps its hold and its footer.
+
+## Already merged
+
+The PASS was recorded and the code it covers is already in `<target>`. Name the commit that brought
+it in — the merged PR's merge commit (`gh pr list --state merged --head <the feature branch> --json
+mergeCommit`, when there is one), else the manifest's build head — and:
+
+- 🔴 **Never commit straight onto `<target>`** — many repos take changes there only by PR. On a task
+  branch that contains `<sha>` (the usual case), ship there; on `<target>` itself, branch first
+  (`git switch -c chore/<feature>-shipped`). Then `node <builder>/scripts/condense.mjs <folder> --ship
+  --merged <sha>` ([`builder:ship`](../ship/SKILL.md) §At ship, *Already merged, never shipped*): the
+  header becomes `✅ SHIPPED <date> — merged <sha> …`, the manifest goes and the folder moves to the
+  archive. Its ship-time lesson question is skipped: nothing went wrong that the human is waiting to
+  hear about. The branch reaches `<target>` through its own PR, like any other change.
+
+Footer, no options and no "go":
+
+```
+Full spec: <archived folder>/SPEC.md
+📍 <feature>: signed off + shipped — already merged into <target> at <sha>. Nothing left to do.
+```
+
+When the ship commit is on a fresh `chore/` branch, the `📍` line adds `— commit on <branch>; it reaches
+<target> with that branch's PR.` 🔴 Caveats from step 2 still print above the footer
+— an uncommitted tree is named as its own one-line chore (`commit it on its own`), never as a reason
+to build, verify or open a PR for this feature.
+
 ## A fleet worktree
 
 The feature is parked `waiting for your walk` (test plan `human=yes`), and the fleet's worktree
@@ -202,6 +235,7 @@ description, and the SPEC header carries it from then on.
 | Outcome | Footer |
 |---|---|
 | PASS | the `Full spec:` and `Pick up where you left off` lines, `📍 <feature>: signed off + condensed — what next?`, then REFERENCE §The two-way footer's signed-off row: `1. Agent — sent to agents who quick-check it and merge it on their own; you get the review of what landed` · `2. Step by step — carry on here (next: you choose — a quick check, ship it as is, or a full verify — then the PR), pausing for you before the PR opens` (Step by step runs `/builder:resume --path <folder>`, which opens with that choice) · `Reply 1 or 2 — "go" is 1.` Without an `agent_walk:` block there is no footer to pick from: the `Full spec:` and `Pick up` lines, then resume §After sign-off right away — its three choices explained, then its one picker (**Quick check (Recommended)** · **Ship it** · **Full verify**); none is required |
+| PASS, already merged | §Already merged — the sign-off is the last step: no footer to pick from, no Agent, no Step by step |
 | PASS + HOLD | the same as PASS, with `— 🛑 held; local steps only —` in the `📍` line: whichever is picked runs locally, and the PR waits for the hold to lift |
 | PROBLEMS / PARTIAL | the `Full spec:` and `Pick up where you left off` lines, `📍 <feature>: <n> fixes owed — what next?`, then REFERENCE §The two-way footer's fixes-owed row: `1. Agent — sent to agents who fix what was found, re-check it and merge it on their own; you get the review of what landed` · `2. Step by step — fix them here one at a time, then re-walk what they touched` (Step by step runs `/builder:resume --path <folder>`) · `Reply 1 or 2 — "go" is 1.` |
 

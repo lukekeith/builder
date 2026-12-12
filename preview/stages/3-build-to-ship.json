@@ -526,9 +526,53 @@
         }
       ],
       "stamp": {
-        "hash": "bdeeecdee542",
-        "version": "6.0.0",
-        "date": "2026-11-03"
+        "hash": "7fadba708de8",
+        "version": "6.4.1",
+        "date": "2026-12-12"
+      }
+    },
+    {
+      "id": "signoff-already-merged",
+      "skill": "signoff",
+      "title": "/builder:signoff — PASS on a feature already merged",
+      "when": "It was built and merged before you signed it off. The sign-off is the last step: it records the PASS, ships it on the target and stops. No footer, nothing to pick.",
+      "source": "skills/signoff/SKILL.md §Already merged",
+      "sources": [
+        "skills/signoff/SKILL.md §Procedure",
+        "skills/ship/SKILL.md §At ship"
+      ],
+      "feature": "cert-tags",
+      "turns": [
+        {
+          "role": "user",
+          "text": "/builder:signoff --path docs/features/cert-tags works on web and mobile"
+        },
+        {
+          "role": "tool",
+          "text": "⏺ Read(docs/features/cert-tags/MANIFEST.md) — state: built · walk: none · target: main · head: 9c41e7a"
+        },
+        {
+          "role": "tool",
+          "text": "⏺ Bash(git merge-base --is-ancestor 9c41e7a main) — yes · on main · PR #88 merged as 4d2b6f0"
+        },
+        {
+          "role": "claude",
+          "text": "**Recorded — PASS**\n- SPEC header: `> ✅ SIGNED OFF 2026-10-23 — 9c41e7a · by Luke Keith: \"works on web and mobile\"`\n- Condensed: §Plan index stripped · PLAN.md removed — `docs(ACME-412): cert-tags signed off`\n\n**Already in main** (PR #88, merged as `4d2b6f0`), so it ships here too:\n- `> ✅ SHIPPED 2026-10-23 — merged 4d2b6f0 · ACME-412 · signed off by Luke Keith: \"works on web and mobile\" · not verified`\n- MANIFEST.md removed · folder moved to `docs/features/_archive/cert-tags` — `docs(ACME-412): cert-tags shipped — merged 4d2b6f0`",
+          "inferred": true
+        },
+        {
+          "role": "claude",
+          "text": "Full spec: docs/features/_archive/cert-tags/SPEC.md\n\n```\n📍 cert-tags: signed off + shipped — already merged into main at 4d2b6f0. Nothing left to do.\n```"
+        },
+        {
+          "role": "note",
+          "text": "It never commits straight onto the target: on the task branch that already has the code it ships there; on the target itself it makes a chore/<feature>-shipped branch first, and that branch goes in by PR. If the tree has uncommitted changes, that's named as a one-line chore to commit, never as a reason to build, verify or open a PR. A held PASS keeps its usual footer."
+        }
+      ],
+      "stamp": {
+        "hash": "6fbe364b2c35",
+        "version": "6.4.1",
+        "date": "2026-12-12"
       }
     },
     {
@@ -600,9 +644,9 @@
         }
       ],
       "stamp": {
-        "hash": "a3f81102ccb0",
-        "version": "6.0.0",
-        "date": "2026-11-03"
+        "hash": "d5f5f2dff531",
+        "version": "6.4.1",
+        "date": "2026-12-12"
       }
     },
     {

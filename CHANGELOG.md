@@ -4,6 +4,23 @@
 `claude plugin tag --push`, which refuses to tag unless `plugin.json` and the marketplace entry
 agree — see [RELEASING.md](RELEASING.md).
 
+## 6.4.1
+
+Signing off a feature whose code is already merged no longer offers a build, a check or an agent
+hand-off. Found signing off features that had been built and merged weeks earlier: every PASS still
+ended on "what next? 1. Agent · 2. Step by step". Nothing to change in `.claude/builder.md`.
+
+**Fixed:**
+- `/builder:signoff` checks, after a PASS, whether the build's head is already in the target (the
+  manifest's `target:`, else `base_branch`). When it is, the sign-off is the last step: it ships the
+  feature in the same sitting (`condense.mjs --ship --merged <sha>`) and prints one line —
+  `signed off + shipped — already merged into <target> at <sha>. Nothing left to do.` No footer.
+- That ship never commits straight onto the target, since many repos take changes there only by PR:
+  on a task branch that has the code it ships there; on the target itself it branches first
+  (`chore/<feature>-shipped`).
+- An uncommitted tree at sign-off is named as a one-line chore, never as a reason to build, verify
+  or open a PR.
+
 ## 6.4.0
 
 **The fleet status is about the run in progress.** Its notes no longer pile up from every earlier
