@@ -73,10 +73,10 @@ close).
 - **`unruled: park`** → a decision §Decisions leaves open parks the build (§Stops) instead of taking
   the recommendation. `recommend` → a ruling, as written.
 
-A red verdict is a stop wherever it is read: a regression left in carries into every later task. A regression the verifier reports is a fix
-dispatch against the task that introduced it — the verdict names the commit (`introduced by`), and
-the ledger maps a commit to its task — never a controller fix. Flakes, known failures and newly
-found debt in a verdict are reported, never fixed here.
+A red verdict is a stop wherever it is read: a regression left in carries into every later task.
+One the verifier reports is a fix dispatch against the task that introduced it — the verdict names
+the commit (`introduced by`), and the ledger maps a commit to its task — never a controller fix.
+Flakes, known failures and newly found debt in a verdict are reported, never fixed here.
 
 ## Precondition — read `<folder>/MANIFEST.md` first
 

@@ -97,7 +97,8 @@ Below, `<builder>/scripts/x` means that resolved path.
 | `handoff.mjs write\|read <folder>` | the build lane's end state for the walk lane (`<WS>/handoff.md`); `read` exits 3 with `stale:` when the manifest or the code moved since |
 
 Every one of these is idempotent — after a crash, a `/clear` or a session that died, re-run the
-same command: work already done prints `already applied`, `already condensed` or `already shipped`.
+same command: work already done is skipped, or prints `already applied`, `already condensed` or
+`already shipped`.
 Never hand-edit what one of them half-wrote; run it
 again. Unattended runs (`--agent-walk`, the fleet) rely on exactly this.
 
@@ -1029,8 +1030,8 @@ readiness again (twice at most). The
 walker's URLs, wherever step 3 loads a page or hits an endpoint, come from `agent_walk.driver` and
 `agent_walk.env`, never from §Walk readiness's own start/smoke commands.
 
-Under the fleet, the walk's migrations go to the walk env's database, and `scripts/fleet.mjs` applies
-them to your dev DB when the feature lands: it runs `apply:` then `regenerate:` in
+Under the fleet, the walk's migrations go to the walk env's database, not your dev DB;
+`scripts/fleet.mjs` applies them there when the feature lands: it runs `apply:` then `regenerate:` in
 the checkout it merged into (apply_mode `agent`, additive migrations only) or notes the command.
 
 1. **Migrations.** List the migrations this branch adds
@@ -1109,7 +1110,7 @@ expensive part and it stays exactly where it is.
    `built`; some → `building`; none but a plan exists → `planned`; else `audited` or `spec`),
    `ticket:`, `contract:` (`frozen <date>` when the producer's phase is verified, else `open`), and
    `next: /builder:resume --path <folder>`.
-   🔴 A prior pipeline's "verified" is not this pipeline's sign-off. The walk here comes BEFORE
+   🔴 A prior pipeline's "verified" is not this pipeline's sign-off. The walk here comes before
    the merge tier's verdict is read, so a pre-walk verdict is not one of ours: write `walk: none` and `verify: none`
    unless a human actually exercised the feature, and say so in the SPEC. A `/builder:signoff`
    record's authority comes from the human typing it; writing one any other way forges the gate.

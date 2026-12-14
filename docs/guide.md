@@ -90,8 +90,9 @@ the pipeline does next — `test-driven-development`, `systematic-debugging`, `r
 and `verification-before-completion`. They are invocable on their own (`/builder:<name>`), handed to
 every implementer **by path**, and cited at the points where they bite: the plan's steps are written
 in the TDD cycle, a fix round that stops converging gets the debugging skill, a review finding is
-read through the review skill, and every claim that something passes answers to the verification skill's iron law —
-*no completion claim without fresh verification evidence.*
+read through the review skill, and every claim that something passes answers to the verification skill's rule —
+*a claim that something passes, is fixed or is done rests on a command run in this pass, with its
+result quoted; without one, it says what is unverified.*
 
 ## What lives where
 

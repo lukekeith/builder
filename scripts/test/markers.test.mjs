@@ -61,9 +61,10 @@ const KEEP_RULE = `A 🔴/⛔ stays only on a line that protects a human gate, a
 const KEEP_MARKERS = 53
 
 // Capitals that are not emphasis: a severity label, and the deferred SPEC-template line that is copied into every SPEC.
+// [file, word, text on that line] — each entry exempts one line, not the whole file.
 const CAPITALS_ALLOWED = [
-  ['skills/resume/SURFACE-CHECK.md', 'CRITICAL'],
-  ['skills/resume/REFERENCE.md', 'NEVER'],
+  ['skills/resume/SURFACE-CHECK.md', 'CRITICAL', 'picker *membership*'],
+  ['skills/resume/REFERENCE.md', 'NEVER', "quote the user's prompt"],
 ]
 
 test('the emphasis markers stay within the keep count', () => {
@@ -73,7 +74,7 @@ test('the emphasis markers stay within the keep count', () => {
 
 test('no emphasis capitals outside the allowlist', () => {
   const left = listCapitals(ROOT)
-    .filter((c) => !CAPITALS_ALLOWED.some(([f, w]) => c.file === f && c.word === w))
+    .filter((c) => !CAPITALS_ALLOWED.some(([f, w, t]) => c.file === f && c.word === w && c.text.includes(t)))
   assert.deepEqual(left.map((c) => `${c.file}:${c.line} ${c.word}`), [], `emphasis capitals (MUST, NEVER, CRITICAL, IMPORTANT, STOP) go with the markers. ${KEEP_RULE}`)
 })
 

@@ -300,7 +300,7 @@ Autopilot for work whose shape is already agreed. Recorded on the manifest as
 | The audit finds a code defect | it becomes a build task carried as a `build-time risk` row naming the task that settles it — never silently fixed before the go-ahead |
 | **The go-ahead** | the slice table is presented in the hand-off with the recommended test plan, recorded `tests:` with `go-ahead: auto (recommended)`, and the run proceeds |
 | **The walk** | ⛔ the terminal state. The review of what was built (§🔒 The walk step 1c), the walk script, land everything, stop |
-| A commit in an app the config marks `commit: manual` | ⛔ none — staged and left for the human under every flag |
+| A commit in an app the config marks `commit: manual` | ⛔ not committed — staged and left for the human under every flag |
 
 `--auto` never writes a sign-off, opens or pushes a PR, lifts a `hold:`, drops a capability users
 already have, edits the design, or widens scope. Nothing about it touches the PR lock.

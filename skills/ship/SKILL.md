@@ -134,8 +134,9 @@ header flip would leave a half-shipped tree.
 2. **`git rm MANIFEST.md`** — its `state:` has arrived, and the SPEC header now carries the state.
 
 3. **Remove the workspace** — git-ignored scratch whose job is done:
-   `<builder>/scripts/workspace --remove <feature>`, **in its own Bash call**: the harness refuses `rm -rf "$(…)"` on a substituted path, and inside a
-   chained ship command that refusal stops the whole chain.
+   `<builder>/scripts/workspace --remove <feature>`, **in its own Bash call**, not
+   `rm -rf "$(…)"`: the harness refuses that on a substituted path, and inside a chained ship command
+   that refusal stops the whole chain.
 
 4. **A program child** — find the parent by its own `child:` line
    (`grep -l 'child: <name>' <registry>/*/MANIFEST.md`), set that program's

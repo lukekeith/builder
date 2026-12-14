@@ -20,9 +20,10 @@ cause is usually faster than trying fixes until one sticks.
   integration issue — and most of all when a quick fix looks obvious, when time is short, when a fix
   has already failed, or when you don't fully understand the problem. A simple-looking bug still has
   a cause.
-- **Does not apply:** a failure whose cause you can already state — the error names it and you can say
-  why it happened. That is ordinary test-first work
-  ([`test-driven-development`](../test-driven-development/SKILL.md)).
+- **Does not apply:** a first failure whose cause the error itself names and you have confirmed — a
+  typo, a missing import. That is ordinary test-first work
+  ([`test-driven-development`](../test-driven-development/SKILL.md)). Once a fix has failed, this
+  skill applies.
 
 ## What done looks like
 
@@ -46,8 +47,9 @@ cause is usually faster than trying fixes until one sticks.
 3. **Test one hypothesis.** Write it down: "I think X is the cause because Y". Make the smallest
    change that tests it, one variable at a time. If it was wrong, form a new hypothesis — don't add
    another change on top. If you don't know, say what you don't understand and ask or research.
-4. **Fix the cause.** Write the failing test first, then one fix at the cause — no "while I'm here"
-   changes or bundled refactoring — then verify.
+4. **Fix the cause.** Write the failing test first (a one-off script where there is no test
+   framework), then one fix at the cause — no "while I'm here" changes or bundled refactoring — then
+   verify.
 
 ## The rules that remain
 

@@ -149,7 +149,7 @@ Subagent (builder:implementer — dispatch.mjs prints the type; general-purpose 
       before proposing a fix; a fix aimed at a symptom you haven't explained
       is how a second bug gets built on the first.
     - **[REVIEW_PATH]** — read this when review findings come back to you,
-      BEFORE you start fixing them.
+      before you start fixing them.
     - **[VERIFICATION_PATH]** — a claim that something passes, is fixed or is
       done rests on a command run in this pass, with its result quoted. If you
       did not run the command in this message, you cannot report that it passes.
