@@ -173,7 +173,7 @@ test('dispatch implementer: frozen contract, and commit: manual each change the 
   const out = run('dispatch.mjs', ['implementer', r.rel, '--task', '3'], { cwd: r.root })
   assert.equal(out.status, 0, out.stderr)
   const p = readText(pathFrom(out))
-  assert.match(p, /4\. 🔴 `git add` your work and STOP — stage it and propose the commit message in your report\. Do NOT run `git commit`:\n?\s*a commit in this app is the human's to approve\. Propose: `feat\(note-tags\): show tags and the tags command`\./)
+  assert.match(p, /4\. 🔴 `git add` your work and stop — stage it and propose the commit message in your report\. Do not run `git commit`:\n?\s*a commit in this app is the human's to approve\. Propose: `feat\(note-tags\): show tags and the tags command`\./)
   assert.match(readText(join(WS(r), 'task-3-brief.md')), /## §Contract — FROZEN 2026-10-23\n[\s\S]*the shape is fixed: a mismatch is reported, never worked around/)
 })
 

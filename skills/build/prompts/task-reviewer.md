@@ -68,7 +68,7 @@ Subagent (builder:reviewer — dispatch.mjs prints the type; general-purpose whe
     legitimate named risks: if the diff changes lock ordering, an API contract,
     or shared mutable state, checking the call sites is the right method.
 
-    🔴 **A change outside [APP] is a finding.** This task was scoped to one
+    A change outside [APP] is a finding. This task was scoped to one
     app; a hunk touching another one is a Critical finding regardless of its
     quality, because the phase is [APP]'s alone.
 

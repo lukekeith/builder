@@ -500,7 +500,7 @@ function finalFix(f, a, ws) {
     : modes.map(([n, m]) => `In ${n}: ${m === 'manual' ? `${texts.manual} Propose: \`${subject}\`.` : `${texts.auto.replace(/exactly one commit for this task/, 'one commit for this app')} Subject: \`${subject}\`.`}`).join(' ')
   const ctx = [
     `The final whole-branch review of ${f.feature} returned findings; you are the ONE fix wave — every finding in the brief, in one pass. There is no second wave.`,
-    `Read ${skillPath(CRAFT.REVIEW_PATH)} BEFORE fixing anything: findings are evaluated, not obeyed — a wrong one gets a reasoned push-back in your report.`,
+    `Read ${skillPath(CRAFT.REVIEW_PATH)} before you fix anything: findings are evaluated, not obeyed — a wrong one gets a reasoned push-back in your report.`,
   ]
   if (a.context) ctx.push('', a.context.trim())
   const tpl = promptOf(readFileSync(join(PROMPTS, 'implementer.md'), 'utf8'))
@@ -555,7 +555,7 @@ function implementer(f, a, ws) {
   if (round) {
     ctx.push('')
     ctx.push(round >= 4 ? `A prior implementer attempted this task ${round - 1} times; you own it now. Read the report file for what was tried.` : `Fix round ${round}/5 of this task — the report file holds what was done so far.`)
-    ctx.push(`Read ${skillPath(CRAFT.REVIEW_PATH)} BEFORE fixing anything: findings are evaluated, not obeyed — a wrong one gets a reasoned push-back.`)
+    ctx.push(`Read ${skillPath(CRAFT.REVIEW_PATH)} before you fix anything: findings are evaluated, not obeyed — a wrong one gets a reasoned push-back.`)
     if (round >= 3) ctx.push(`Read ${skillPath(CRAFT.DEBUGGING_PATH)} now: a finding that survives fix rounds is a symptom — find its cause first.`)
     ctx.push('', 'Open findings (verbatim):', '', findingsOf(a), '', `Fix them, re-run the tests covering the amended code, append a fix report to ${reportPath}, and reply with the short contract.`)
   }

@@ -40,7 +40,7 @@ from it.
 **The orchestrator does not type what a script writes** (REFERENCE §The scripts): every subagent
 prompt comes from `dispatch.mjs`, every manifest / ledger / commit change from `advance.mjs`, the walk
 script from `walk-script.mjs`, the walk lane's hand-off from `handoff.mjs`. Each is idempotent —
-🔴 **after a crash or a `/clear`, re-run the same command**; it finishes what is missing or says
+after a crash or a `/clear`, re-run the same command; it finishes what is missing or says
 `already applied`.
 
 Input: `<folder>/PLAN.md` — the plan, and the only thing executed — with `SPEC.md` read for the
@@ -73,7 +73,7 @@ close).
 - **`unruled: park`** → a decision §Decisions leaves open parks the build (§Stops) instead of taking
   the recommendation. `recommend` → a ruling, as written.
 
-🔴 **A red verdict is a stop wherever it is read.** A regression the verifier reports is a fix
+A red verdict is a stop wherever it is read: a regression left in carries into every later task. A regression the verifier reports is a fix
 dispatch against the task that introduced it — the verdict names the commit (`introduced by`), and
 the ledger maps a commit to its task — never a controller fix. Flakes, known failures and newly
 found debt in a verdict are reported, never fixed here.
@@ -89,7 +89,7 @@ whose state is `planned` or `building`.
 | `state: planned` with a go-ahead, or `state: building`, **and** the manifest carries `profile:` or `target:` (a 4.9 go-ahead) **and** the config has an `agent_walk:` block, **not** under `--agent-walk` | agents build it: hand off to `/builder:agent --path <folder>`. Never build it here. Neither key (a 4.8 go-ahead) → the rows below, as before |
 | `state: planned` **and** `go-ahead:` carries a name + date | run |
 | `state: planned` **and** `go-ahead: none` **and** the config has an `agent_walk:` block, **not** under `--agent-walk` | agents build it: hand off to `/builder:plan --path <folder>` — its go-ahead picks the test plan and launches the fleet. Never take the go-ahead or build it here |
-| `state: planned` **and** `go-ahead: none` | take the go-ahead here, exactly as plan §The go-ahead does — the slices from `plan-slices.mjs`, the A/B/C, B's questions, `tests:` recorded. A → write `go-ahead:` and `tests:` and commit — the same `advance.mjs` call plan §The go-ahead makes — then run. C → hand back. ⛔ Never hand back to the plan step for this. Under `--auto` the slices are presented, the recommendation recorded, and the run proceeds |
+| `state: planned` **and** `go-ahead: none` | take the go-ahead here, exactly as plan §The go-ahead does — the slices from `plan-slices.mjs`, the A/B/C, B's questions, `tests:` recorded. A → write `go-ahead:` and `tests:` and commit — the same `advance.mjs` call plan §The go-ahead makes — then run. C → hand back. The go-ahead is taken here, never by handing back to the plan step. Under `--auto` the slices are presented, the recommendation recorded, and the run proceeds |
 | `state: building` | resume — the ledger is ground truth, not the conversation |
 | §Findings has a `blocked:` row | name the row and its clearer, hand back, stop. A `build-time risk` row is **not** a blocker — it rides into its task's brief |
 | `state: built` · `signed-off` · `verified` · `shipped` | already built. Say so naming the state, hand back, stop |
@@ -106,7 +106,7 @@ ledger and its identity line, the resume point, and the pre-flight conflict scan
 Two things it leaves to this skill:
 
 - **The workspace command** is `<builder>/scripts/workspace <feature>`, `<feature>` being the
-  folder's basename. 🔴 Re-resolve it inline in every command; a shell variable does not survive
+  folder's basename. Re-resolve it inline in every command; a shell variable does not survive
   between Bash calls, and a brief written to an unresolved path lands at `/task-1-brief.md`.
 - **The pre-flight scan's third row type is this pipeline's:** one row per task for whether its
   `Files` stay inside its `App:`. A task reaching into another app breaks the one-app phase the
@@ -139,7 +139,7 @@ you know what not to repeat in `--context`:
      §Decisions rows binding the task and any §Findings row marked `build-time risk` naming it. The
      rows are the ones its `Decisions:` line cites (`Decisions: none` → none); a block with no such
      line (a plan from before 6.3.0) gets every row.
-   - 🔴 **§Contract, always, on every task in every app.** The producer implements exactly it; each
+   - **§Contract, on every task in every app** (`dispatch.mjs` writes it in). The producer implements exactly it; each
      consumer codes against exactly it. An implementer who never saw the contract is how consumers
      diverge. **Say whether it is frozen** — once the producer's phase has closed, the brief states
      that the shape is fixed and that a mismatch is reported, never worked around.
@@ -160,7 +160,7 @@ you know what not to repeat in `--context`:
 
 EXECUTION.md §1–5 unchanged, with these bindings:
 
-- 🔴 **Every dispatch is rendered, never typed:** `node <builder>/scripts/dispatch.mjs <kind> <folder> …`
+- **Every dispatch is rendered by the script, not typed:** `node <builder>/scripts/dispatch.mjs <kind> <folder> …`
   writes the subagent's whole prompt into the workspace and prints the Agent call on one line — its
   **`subagent_type`** (send it as printed: builder's lean `builder:implementer`,
   `builder:implementer-skills` or `builder:reviewer` unless the config's `agent_types:` says
@@ -212,14 +212,14 @@ EXECUTION.md §1–5 unchanged, with these bindings:
   fix held.
 - **Under `review=app` or `end`, there is no task review:** a DONE report goes straight to
   EXECUTION.md §5, the ledger line saying so.
-- **Batch small same-shape tasks** per EXECUTION.md — 🔴 **only ever within one app**: render each
+- **Batch small same-shape tasks** per EXECUTION.md, within one app only since a phase is one app's: render each
   task's dispatch, then send the first one's with `--context` naming the others' brief files.
 - **The brief already carries the config's §Environment landmines** and the ledger's `## env notes`
   (`dispatch.mjs` writes them in) — never repeat them in `--context` (EXECUTION.md §1). A fresh
   implementer has never met them, and the commonest class — a service that does not reload, a tool
   that must run from a particular directory, a cache that must be rebuilt first — makes a test pass or
   fail against a lie: when one bites mid-build, add it to `## env notes` with its remedy **as a step**.
-- 🔴 **Under `--agent-walk`, after each task (and its review, when there is one):** if `$BUILDER_FLEET_DIR/requests/<feature>.pause`
+- 🔴 Under `--agent-walk`, after each task (and its review, when there is one): if `$BUILDER_FLEET_DIR/requests/<feature>.pause`
   exists — the fleet sets `BUILDER_FLEET_DIR` to the main checkout's fleet dir, since this run's cwd
   is its worktree; unset → `.builder/fleet/requests/<feature>.pause` — tick the ledger, write `blocked: "revising — next: /builder:revise --path <folder>"` to the
   manifest and commit it, in one call:
@@ -238,15 +238,15 @@ echo** — when they disagree, the table decides and the mismatch is said out lo
    (`<BASE>` = the BASE recorded before the phase's first task — on the target branch itself there
    is no branch point to measure from) prints a request id; `node <builder>/scripts/verify/verify.mjs wait <id>` (Bash timeout 600000) until it exits
    with a verdict — exit 75 means still running: call it again. It runs every test the phase's
-   commits can reach, reusing what already passed at this commit. 🔴 *Fresh* is
+   commits can reach, reusing what already passed at this commit. *Fresh* is
    [`verification-before-completion`](../verification-before-completion/SKILL.md)'s iron law, and
    the verdict is how it is kept: it names the sha it ran at. A result remembered from an earlier
-   message is not one. Never run a suite by hand beside it. ⛔ **No cross-app walk here** — the
+   message is not one. Never run a suite by hand beside it. There is no cross-app walk at a phase close: the
    merge tier and the walk cover that.
-2. 🔴 **A phase whose verdict is red does not close.** Each regression becomes a fix dispatch against
+2. A phase whose verdict is red does not close, because a regression is still in it. Each regression becomes a fix dispatch against
    the task that introduced it, reviewed like any other finding — never a controller fix — then the
-   phase tier again. A consumer app's phase never starts on a red producer. 🔴 **An env-broken
-   verdict (exit 3) does not close either** — the verifier never ran the tests, so there is nothing to
+   phase tier again. A consumer app's phase never starts on a red producer. An env-broken
+   verdict (exit 3) does not close either — the verifier never ran the tests, so there is nothing to
    close on. Fix the environment its `⚠` lines name the way the config's `verify:` block expects it
    (its `setup`, the database `db.url` names, a check's `cwd`; under the fleet, read it first:
    `node <builder>/scripts/docs.mjs config-key verify`) — never a suite run by hand instead —
@@ -259,7 +259,7 @@ echo** — when they disagree, the table decides and the mismatch is said out lo
    [`prompts/task-reviewer.md`](prompts/task-reviewer.md), every brief and report of the phase, the
    constraints block and §Contract. Its findings (`<WS>/review-phase-N.md`) run EXECUTION.md §4's
    fix loop, each against the task it names; the phase closes when the loop does.
-3. 🔴 **If this was the PRODUCER's phase, freeze the contract.** Write `contract: frozen <YYYY-MM-DD>`
+3. **If this was the producer's phase, freeze the contract.** Write `contract: frozen <YYYY-MM-DD>`
    to the manifest and commit it with the phase's ledger line — one call:
    `node <builder>/scripts/advance.mjs <folder> --set "contract=frozen <YYYY-MM-DD>" --ledger "Phase N (<app>): closed — …" --head --commit "chore({key}): {feature} — contract frozen at phase N"`
    (the subject `chore(<ticket-or-feature>): <feature> — contract frozen at phase N`). **This is a
@@ -347,7 +347,7 @@ step 3 when it runs, and `docs.mjs section skills/build/EXECUTION.md "Finish"` a
    and step 1's re-request is skipped (nothing was committed). Any Critical or Important → ONE fix
    dispatch (`dispatch.mjs implementer <folder> --final`, which takes that file), one scoped re-review (`dispatch.mjs re-review <folder> --final --round 1
    --findings-file <WS>/final-review.md`), then adjudicate. No second fix wave.
-3. 🔴 **Walk readiness** — [REFERENCE](../resume/REFERENCE.md) §Walk readiness: pending
+3. **Walk readiness** — [REFERENCE](../resume/REFERENCE.md) §Walk readiness: pending
    migrations applied to the **dev** database (asked for, not assumed), stale processes restarted,
    the running app smoked on every surface this feature changed. A defect it finds is a fix dispatch
    like a regression, then it runs again. **Still `pending` → stop here**: no walk script, no
@@ -369,8 +369,8 @@ step 3 when it runs, and `docs.mjs section skills/build/EXECUTION.md "Finish"` a
    reach it (a URL, the command prefix, scratch files), the surfaces that cannot work locally, a
    readiness step that could not run here — and reword an item a person couldn't do as written, or
    fix a `[risk]` tag the script got wrong. A re-run keeps your blocks and rewrites the rest
-   identically. **Print it in the hand-off.** 🔴 **It is per
-   app**: a multi-app feature is walked in more than one place, and a script naming one of them gets
+   identically. **Print it in the hand-off.** It is per
+   app: a multi-app feature is walked in more than one place, and a script naming one of them gets
    half a sign-off. Per app: where to go, what to do, what to look for **newest-first**, and the local
    facts the human needs — taken from the config's §Environment landmines, plus which surfaces cannot
    work locally. The walk is the human's; no agent signs it.
@@ -395,7 +395,7 @@ step 3 when it runs, and `docs.mjs section skills/build/EXECUTION.md "Finish"` a
    file instead of re-deriving it. Re-running it rewrites nothing that hasn't changed.
 6. **"Rulings I made"** goes in the hand-off — every ledger line containing `Ruling:`, in order, each
    with what it costs if wrong. It is the only place those decisions reach the human.
-7. ⛔ **Do not delete the workspace** — the walk, verify and the sign-off still read it.
+7. ⛔ Do not delete the workspace — the walk, verify and the sign-off still read it.
    `/builder:ship` removes it.
 
 ## Build here
@@ -410,7 +410,7 @@ rules, §Environment landmines, §Companion skills) and `PLAN.md`, then:
    see it fail, implement, see it pass. On the branch checked out here — never a new branch or
    worktree.
 2. **Commit per task** the house way (§Global constraints' commit rule): name every file you stage.
-   🔴 **In an app the config marks `commit: manual`, stage and carry on** — those commits are the
+   🔴 In an app the config marks `commit: manual`, stage and carry on — those commits are the
    human's; list them at the end.
 3. **Tests by the verifier** — after each task's commit, `node <builder>/scripts/verify/verify.mjs
    request <worktree> HEAD --tier commit` (`<worktree>` = `git rev-parse --show-toplevel`), and read

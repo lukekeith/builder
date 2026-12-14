@@ -55,7 +55,7 @@ Subagent (builder:reviewer — dispatch.mjs prints the type; general-purpose whe
     deviations justified improvements or problematic departures? is all
     specified functionality present?
 
-    **🔴 Cross-app consistency** — the check no per-task review could make,
+    **Cross-app consistency** — the check no per-task review could make,
     because each saw one app:
     - does every consumer code against the SAME contract the producer
       implements? Trace at least the load-bearing endpoints.

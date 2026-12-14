@@ -19,8 +19,8 @@ carry the record.
 
 **Type only judgment.** Every subagent prompt is rendered by `<plugin>/scripts/dispatch.mjs` and every
 ledger line, manifest key and controller commit is written by `<plugin>/scripts/advance.mjs` (build
-§Dispatch, review, fix). Both are idempotent: 🔴 **after a crash or a compaction, re-run the same
-command** — a ledger line already there is skipped, a BASE already recorded is reused, a commit
+§Dispatch, review, fix). Both are idempotent: after a crash or a compaction, re-run the same
+command — a ledger line already there is skipped, a BASE already recorded is reused, a commit
 already made says `already applied`.
 
 **Continuous execution.** Do not pause to check in between tasks. Execute every task the phase
@@ -49,14 +49,14 @@ ledger file, not only in todos.**
 
 1. **Workspace.** `<plugin>/scripts/workspace <feature>` prints and ensures it. Every brief, report,
    review diff, the ledger and `walk.md` live there; it is git-ignored and never committed.
-   🔴 **A shell variable does not survive between Bash calls** — the working directory persists,
+   A shell variable does not survive between Bash calls — the working directory persists,
    shell state does not. Never resolve a path in one call and use the variable in the next: it
    expands to nothing and the brief lands at `/task-1-brief.md`. **Re-resolve inline in every
    command**, and below `<WS>/` is shorthand for that command substitution written out in the same
    command, never for a variable.
 2. **No worktree, no branch.** Build on the branch already checked out. If it differs from the
    manifest's `branch:`, print ONE warning line and continue; never check anything out.
-   🔴 **On the config's `base_branch`, dispatch nothing and commit nothing** — stop and say the human
+   🔴 On the config's `base_branch`, dispatch nothing and commit nothing — stop and say the human
    cuts the branch. (Upstream got this guard from its worktree step, which this family does not use.)
 3. **Ledger** `<WS>/progress.md`, whose first line is its identity:
    `# builder ledger — plan: <folder>/PLAN.md`. Every write goes through
@@ -84,7 +84,7 @@ ledger file, not only in todos.**
    - one row for every file several tasks list, and one per pair of tasks one of which consumes an
      interface the other produces (spelled the same? produced first?);
    - one row per task whose steps name a path its **Files** doesn't list;
-   - 🔴 one row per task whose **Files** leave its `App:`'s path — a task reaching into another app
+   - one row per task whose **Files** leave its `App:`'s path — a task reaching into another app
      breaks the one-app phase the verifier waits on.
 
    The script checks what can be checked by reading; you rule on each row with the SPEC as binding
@@ -114,8 +114,8 @@ Use the least powerful model that can handle each role.
 - **`models: strong`** → integration tasks and every review run on the most capable model.
   `default` is this section as written.
 
-🔴 **Always name the model on every dispatch.** An omitted model inherits your session's — often the
-most capable and most expensive — which silently defeats this section.
+Send every dispatch with the model `dispatch.mjs` prints for it: an omitted model inherits your
+session's — often the most capable and most expensive — which silently defeats this section.
 
 **Turn count beats token price.** Wall-clock and context cost scale with how many turns a subagent
 takes, and the cheapest models routinely take 2–3× the turns on multi-step work. Use a mid-tier model
@@ -127,7 +127,7 @@ as the floor for reviewers, and for implementers whose block leaves an algorithm
 
 **Batch small same-shape work.** Several tasks that are each a small, independent edit of the same
 kind — the same field added across files — go in ONE dispatch listing every file and its change,
-reviewed as one unit. 🔴 **Only ever within one app.** Reserve one-dispatch-per-task for work with
+reviewed as one unit. A batch stays within one app, because a phase is one app's. Reserve one-dispatch-per-task for work with
 its own judgment, tests or review surface. When the batch is done, ledger every member but the first
 complete (§5's line, with `advance.mjs`) **before** closing the first — under the fleet with
 `dispatch.mjs next --close <first>` — so the next render skips them instead of dispatching one again.
@@ -200,8 +200,8 @@ review; observations are noted and you proceed.
 
 **BLOCKED** → assess: a context problem gets more context and the same model; work needing more
 reasoning gets a more capable model; a task too large gets broken up; a wrong plan gets a ruling,
-ledgered, carried into the re-dispatch. 🔴 **Never ignore an escalation or force the same model to
-retry without changes.**
+ledgered, carried into the re-dispatch. Never ignore an escalation or send the same model back
+unchanged: the same dispatch fails the same way.
 
 If the implementer asks questions — before or mid-task — answer clearly and completely.
 
@@ -226,7 +226,7 @@ replaces it. Under `review=app` the same review runs once over the phase's whole
   as well as replying with it. That file is what the fix round carries — never paste a review into
   a dispatch.
 - Do not add open-ended directives ("check all uses") without a concrete reason. Do not ask a
-  reviewer to re-run tests the implementer already ran. 🔴 **Do not pre-judge findings** — if your
+  reviewer to re-run tests the implementer already ran. Do not pre-judge findings — if your
   prompt contains "do not flag", "don't treat X as a defect", "at most Minor" or "the plan chose",
   stop: you are pre-judging to spare yourself a review loop.
 - The reviewer may report **⚠️ Cannot verify from diff** items — requirements living in unchanged code
@@ -286,8 +286,8 @@ per task.**
   out-of-scope observations go to the ledger as deferred minors and never extend the loop.
 - **After each round:** `advance.mjs <folder> --ledger "Task <N>: fix round <R>/5 (<X> addressed, <Y> open — <one-liners>; commits <a7>..<b7>)"`
 
-🔴 **Never fix findings yourself in the controller.** Your context stays clean for coordination, and
-controller fixes skip review entirely.
+Never fix findings yourself in the controller: a controller fix skips review entirely, and your
+context stays clean for coordination.
 
 Template: [prompts/re-review.md](prompts/re-review.md)
 
@@ -368,7 +368,7 @@ with what it costs if wrong. The list is exhaustive. **That list is the only pla
 took on the human's behalf reach them.** A ruling that dies with the workspace was a decision made in
 secret.
 
-⛔ **Do not delete the workspace.** Upstream deletes it at its finish; here the walk,
+⛔ Do not delete the workspace. Upstream deletes it at its finish; here the walk,
 `/builder:verify` and the sign-off still read the ledger, the reports and `walk.md`.
 `/builder:ship` removes it, at ship.
 

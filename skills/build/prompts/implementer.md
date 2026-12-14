@@ -70,7 +70,7 @@ Subagent (builder:implementer — dispatch.mjs prints the type; general-purpose 
     It is always OK to pause and clarify. Don't guess.
 
     **Tests you run:** the test files for the code you are changing, plus the
-    type-check, once each at the end. 🔴 Do NOT run the app's whole suite: the
+    type-check, once each at the end. Do not run the app's whole suite: the
     verifier runs every test your commit can reach as soon as you commit, in
     the background, and reports any regression back as a fix for this task.
 
@@ -213,15 +213,15 @@ Subagent (builder:implementer — dispatch.mjs prints the type; general-purpose 
 - `[APP]` — the task block's `App:` line
 - `[COMMIT_INSTRUCTION]` — for an app the config marks `commit: auto`:
   *"Commit your work — exactly one commit for this task, code and tests together."*
-  For an app marked `commit: manual`: 🔴 *"`git add` your work and STOP — stage
-  it and propose the commit message in your report. Do NOT run `git commit`:
+  For an app marked `commit: manual`: 🔴 *"`git add` your work and stop — stage
+  it and propose the commit message in your report. Do not run `git commit`:
   a commit in this app is the human's to approve."*
 - §Global constraints are not a placeholder here: they close the brief, verbatim, where the
   implementer, the task reviewer and the re-reviewer all read them once
 - `[TDD_PATH]` · `[DEBUGGING_PATH]` · `[REVIEW_PATH]` · `[VERIFICATION_PATH]` —
   the four craft skills, as absolute paths to
   `<builder>/skills/{test-driven-development,systematic-debugging,receiving-code-review,verification-before-completion}/SKILL.md`.
-  🔴 Paths, not pasted text: a subagent reads them, and pasting four documents
+  `dispatch.mjs` fills these in as paths, not pasted text: a subagent reads them, and pasting four documents
   into every brief would dwarf the task itself
 - `[CAP]` — `node <builder>/scripts/cap.mjs`, the portable time limit
 - `[REPORT_FILE]` — REQUIRED: where the implementer writes its detailed report
