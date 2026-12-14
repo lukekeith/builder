@@ -10,20 +10,20 @@
 |---|---|
 | `keep: gate` | 19 |
 | `keep: irreversible` | 12 |
-| `keep: record` | 10 |
+| `keep: record` | 11 |
 | `plain` | 147 |
-| `script` | 15 |
+| `script` | 14 |
 | `delete` | 2 |
 | `printed` | 10 |
 | `deferred` | 1 |
 | **total** | **216** |
 
-Markers left after the sweep (`keep` + `printed` + `deferred`): **52** (41 kept, 10 printed, 1 deferred) — the cap test's `KEEP_MARKERS` (Task 6).
+Markers left after the sweep (`keep` + `printed` + `deferred`): **53** (42 kept, 10 printed, 1 deferred) — the cap test's `KEEP_MARKERS` (Task 6).
 Capitals (Table 2): 9 rows — 7 `reword`, 1 `label`, 1 left with the deferred SPEC-template line.
 
 ## For the owner
 
-### Keep (41)
+### Keep (42)
 
 **keep: gate** (19)
 
@@ -62,7 +62,7 @@ Capitals (Table 2): 9 rows — 7 `reword`, 1 `label`, 1 left with the deferred S
 - `skills/ship/SKILL.md:210` — do not delete a legacy folder's docs. *condensing destroys the only copy*
 - `skills/tidy/SKILL.md:75` — never pushes, deletes a remote branch, drops a stash, or deletes unmerged work unasked. *push and branch deletion*
 
-**keep: record** (10)
+**keep: record** (11)
 
 - `skills/agent-walk/SKILL.md:22` — the agent's sign-off is never the human's — no `✅ SIGNED OFF`, no `/builder:signoff`. *a sign-off only the human's command may write*
 - `skills/prototype/SKILL.md:81` — after the go-ahead the design layer is frozen — change via revise. *the frozen contract (the design is the contract) reopened only through revise*
@@ -72,27 +72,29 @@ Capitals (Table 2): 9 rows — 7 `reword`, 1 `label`, 1 left with the deferred S
 - `skills/revise/SKILL.md:77` — heading `## 🔴 The contract row — the only way a freeze re-opens`. *a frozen contract reopened only through revise; preview `source` cites it*
 - `skills/ship/SKILL.md:36` — no PASS → no condense. *the condense writes the sign-off header; an unwalked feature loses its plan*
 - `skills/ship/SKILL.md:95` — never `SHIPPED` with no PR or no sign-off. *`SHIPPED` only on shipped work (`condense.mjs --ship` also refuses both)*
+- `skills/ship/SKILL.md:116` — archive collision check first (feature and program). *only half is script-enforced: `condense.mjs:228` throws on a feature collision before writing, but on a program collision `condense.mjs:304–305` flips PROGRAM.md to `✅ SHIPPED` and `:307` then skips the archive move silently — the half-shipped tree the line warns about. The sweep keeps the program clause; the feature half may shrink to "`condense.mjs --ship` refuses it"*
 - `skills/signoff/SKILL.md:49` — walk readiness gates a PASS. *a PASS on an app that wasn't running is a false sign-off — see Borderline*
 - `skills/signoff/SKILL.md:71` — capture which apps were exercised — one app is PARTIAL. *a PASS that covered one of two apps is a false sign-off — see Borderline*
 
 ### Delete (2)
 
-- `skills/resume/AGENT-MODE.md:89` — go-ahead row: "a go-ahead is never a reason to park". **Why it is safe:** restates :16 of the same file (adding only "however many decisions were auto-ruled", which :16's "never" already covers); the cell's other text stays.
-- `skills/resume/SKILL.md:48` — building outranks recording (pointer). **Why it is safe:** a one-line pointer restating REFERENCE §The first principle (REFERENCE:20), which resume reads.
+- `skills/resume/AGENT-MODE.md:89` — go-ahead row: "a go-ahead is never a reason to park". **Why it is safe:** duplicate of AGENT-MODE.md:16. The sweep removes the whole sentence `🔴 **A go-ahead is never a reason to park**, however many decisions were auto-ruled on the way to it: handing the feature to agents was the go-ahead.` from the table cell; the cell keeps "as `--auto`: the recommendation, recorded `auto (recommended)`." and "A run that wrote `blocked: "no human go-ahead …"` misread this table".
+- `skills/resume/SKILL.md:48` — building outranks recording (pointer). **Why it is safe:** duplicate of REFERENCE.md:20 (§The first principle), which resume reads. The sweep removes the whole line `🔴 **Building the feature outranks recording it** (REFERENCE §The first principle).` and the blank line after it.
 
-No line was found that is a patch for a failure nobody can name: every other marker names its reason, so it is kept or made `plain`. The two deletes restate a line that the same reader already reads.
+No line was found that is a patch for a failure nobody can name: every other marker names its reason, so it is kept or made `plain`. Each delete is a duplicate of a line the same reader already reads; the bullet says exactly what the sweep removes.
 
 ### Borderline (proposed class, and why)
 
 - `skills/agent/SKILL.md:110` (the test plan is asked before the dry run) — **proposed `keep: gate`.** The test plan is the human's choice of how much they walk and where the work lands (*Walk it yourself before it lands?*), and plan takes it together with the go-ahead. The case for `plain`: it is an ordering rule inside `/builder:agent`, and the picks are still asked if the order slips.
-- `skills/resume/REFERENCE.md:329` (a bare "approve?" with nothing summarized is not an approval) — **proposed `keep: gate`.** It is what makes every approval point, the go-ahead included, mean something. Its neighbour `:325` (how the review is shown) is `plain`.
+- `skills/resume/REFERENCE.md:329` (a bare "approve?" with nothing summarized is not an approval) and `skills/spec/SKILL.md:61` (never "Right / Change something" for an open decision) — **proposed `keep: gate` for REFERENCE:329 and `plain` for spec:61.** REFERENCE:329 is what makes every approval point, the go-ahead included, mean something. spec:61 is about the picker's shape: the decision is recorded either way, and its OPEN row still blocks the go-ahead (the SPEC template's comment says so). The case for `keep` on spec:61: an approve-style picker on an OPEN decision lets a ruling be taken without the human actually choosing. REFERENCE:325 (how the review is shown) is `plain`.
 - `skills/resume/SKILL.md:109` (`blocked:` set → `⛔ parked`, offer to unpark) — **proposed `keep: gate`.** A park is a hold that only the human lifts, through the picker the line requires. The glyph also works as the state label the status tables print, so `plain` (dropping it as a label) is also defensible.
 - `skills/resume/REFERENCE.md:1040` (pending dev-DB migrations: ask, don't assume) — **proposed `keep: irreversible`.** Applying a migration to the human's dev database is an outward action that can't be taken back, and `apply_mode` is the config's (the human's) setting. The case for `plain`: it is the dev database, not production.
-- `skills/signoff/SKILL.md:49` (walk readiness gates a PASS) and `:71` (one app walked of two is PARTIAL) — **proposed `keep: record`.** Each stops a PASS from going into the sign-off record when it isn't true. The case for `plain`: the human is present and gives the verdict, so the gate holds either way. `resume/SKILL.md:207`, `verify/SKILL.md:110` and `revise/SKILL.md:139`, which say the same things elsewhere, are `plain`.
+- `skills/signoff/SKILL.md:49` (walk readiness gates a PASS), `:71` (one app walked of two is PARTIAL) and `skills/resume/SKILL.md:207` (never print the walk or name `/builder:signoff` over pending readiness), all the same readiness rule — **proposed `keep: record` for signoff:49 and :71, `plain` for resume:207.** The signoff lines stop a PASS from going into the sign-off record when it isn't true. resume:207 runs earlier and only decides what to print, and the record can't be written without passing signoff:49. The case for `plain` on the signoff pair: the human is present and gives the verdict, so the gate holds either way. The case for `keep` on resume:207: it is where the human is first sent to walk a build that isn't running. `verify/SKILL.md:110` and `revise/SKILL.md:139` are `plain`.
 - `skills/resume/SKILL.md:107`, `skills/revise/SKILL.md:16` and `skills/signoff/SKILL.md:30` (a `SHIPPED` header → run no step) — **proposed `plain`.** These are routing: the record they protect is written by ship alone, and `ship/SKILL.md:95` keeps its marker. The case for `keep: record`: running signoff or revise on shipped work would rewrite a shipped record.
 - `skills/brainstorm/SKILL.md:271` (never look outside the repo unasked) — **proposed `plain`.** An outside search needs consent, but it is neither irreversible nor one of the outward actions the spec names (push, PR, landing). If you count sending the project's terms to a search as outward, it becomes `keep: irreversible`.
-- `skills/ship/SKILL.md:116` (archive collision check) — **proposed `script`.** It guards the record ("has it shipped?"), but `condense.mjs --ship` makes the check itself and throws before it writes anything. `ship/SKILL.md:95` (`SHIPPED` only with a PR and a sign-off) is also refused by `condense.mjs`, yet it stays `keep: record`, because an agent could still write that header by hand. That is the difference between the two.
+- `skills/ship/SKILL.md:116` (archive collision check) — **proposed `keep: record`** (was `script` in the first draft). The line guards the record ("has it shipped?" answering for the wrong feature, a half-shipped tree). `condense.mjs --ship` refuses only the feature half (`:228`). On a program collision it flips PROGRAM.md to `✅ SHIPPED` (`:304–305`) and then quietly skips the archive move (`:307`), so the line is the only guard for the program half. The case for splitting it: `script` for the feature clause, and the program clause kept as its own sentence.
 - `skills/resume/REFERENCE.md:730`, **capitals table** (`NEVER` in the SPEC template's §Decisions comment) — **proposed: leave it with its `deferred` 🔴 line.** It is neither `reword` nor `label`. Rewording it would change what is written into every SPEC.md, which is a non-goal. The cap test's capitals allowlist (Task 6) must list it beside the `label` row.
+- `skills/verify/SKILL.md:118` (staged-but-unapproved manual commits are not landed; say so, it is the human's call) — **proposed `plain`**, alongside the `commit: manual` gate rows (implementer:216, build:277/:413, CONVERSATION:329, resume:243/:304/:439, revise:134), which are all `keep: gate`. verify:118 tells verify how to *report* the staged state; it stops no commit. The case for `keep: gate`: a verify that reads staged work as a failure might push the agent to commit it to make it "landed".
 
 ## Table 1 — every 🔴 / ⛔
 
@@ -141,7 +143,7 @@ No line was found that is a patch for a failure nobody can name: every other mar
 | `skills/build/EXECUTION.md:52` | 🔴 | prose | a shell variable does not survive between Bash calls | `plain` | the brief lands at `/task-1-brief.md` |
 | `skills/build/EXECUTION.md:59` | 🔴 | prose | on `base_branch`, dispatch and commit nothing | `keep: irreversible` | work reaches the base branch only through a PR (landing on the target); no script refuses it (grep: `dispatch.mjs`/`advance.mjs` have no base-branch guard) |
 | `skills/build/EXECUTION.md:87` | 🔴 | prose | scan row: a task whose Files leave its `App:` | `script` | `plan-slices.mjs --scan` prints this row (its header: "a task's Files outside its App") |
-| `skills/build/EXECUTION.md:117` | 🔴 | prose | always name the model on every dispatch | `script` | `dispatch.mjs` prints the Agent call with its `model` (`modelFor`); build §Dispatch says send it as printed |
+| `skills/build/EXECUTION.md:117` | 🔴 | prose | always name the model on every dispatch | `script` | `dispatch.mjs` prints the Agent call with its `model` (`modelFor`); build §Dispatch says send it as printed. Nothing refuses a call sent without a model, so the sweep keeps the one-clause why: an omitted model inherits the session's, often the most expensive |
 | `skills/build/EXECUTION.md:130` | 🔴 | prose | batch only within one app | `plain` | the one-app phase |
 | `skills/build/EXECUTION.md:203` | 🔴 | prose | never ignore an escalation or retry unchanged | `plain` | upstream rule; the reasons are the assess list above it |
 | `skills/build/EXECUTION.md:229` | 🔴 | prose | do not pre-judge findings | `plain` | the line names the tell |
@@ -209,7 +211,7 @@ No line was found that is a patch for a failure nobody can name: every other mar
 | `skills/resume/AGENT-MODE.md:22` | 🔴 | prose | nothing runs in the background, no turn ends waiting | `plain` | a headless run exits when its turn ends |
 | `skills/resume/AGENT-MODE.md:40` | 🔴 | prose | agent mode builds to done, does not park on work | `plain` | parks are for open product decisions |
 | `skills/resume/AGENT-MODE.md:54` | 🔴 | prose | never edit the config — park as a human step | `keep: gate` | the config is the human's to change |
-| `skills/resume/AGENT-MODE.md:89` | 🔴 | prose | go-ahead row: "a go-ahead is never a reason to park" | `delete` | restates :16 of the same file (adding only "however many decisions were auto-ruled", which :16's "never" already covers); the cell's other text stays |
+| `skills/resume/AGENT-MODE.md:89` | 🔴 | prose | go-ahead row: "a go-ahead is never a reason to park" | `delete` | duplicate of AGENT-MODE.md:16. The sweep removes the whole sentence `🔴 **A go-ahead is never a reason to park**, however many decisions were auto-ruled on the way to it: handing the feature to agents was the go-ahead.` from the table cell; the cell keeps "as `--auto`: the recommendation, recorded `auto (recommended)`." and "A run that wrote `blocked: "no human go-ahead …"` misread this table" |
 | `skills/resume/AGENT-MODE.md:104` | 🔴 | prose | a fresh context per stage under `--no-dev-env` | `plain` | the run ends at the audit and go-ahead commits |
 | `skills/resume/REFERENCE.md:8` | 🔴 | prose | the plugin knows nothing about your project | `plain` | read the config first |
 | `skills/resume/REFERENCE.md:20` | 🔴 | prose | building the feature outranks recording it | `plain` | git history is the record |
@@ -254,7 +256,7 @@ No line was found that is a patch for a failure nobody can name: every other mar
 | `skills/resume/SCOPE-SELECTION.md:72` | 🔴 | prose | read the contract in full | `plain` | an unread open question is a mid-build surprise |
 | `skills/resume/SCOPE-SELECTION.md:90` | 🔴 | prose | never report an unbuilt item as built | `plain` | honest reporting of the scope, not a pipeline record |
 | `skills/resume/SKILL.md:27` | 🔴 | prose | scripts are idempotent — re-run after a crash | `script` | `advance.mjs` prints `already applied` |
-| `skills/resume/SKILL.md:48` | 🔴 | prose | building outranks recording (pointer) | `delete` | a one-line pointer restating REFERENCE §The first principle (REFERENCE:20), which resume reads |
+| `skills/resume/SKILL.md:48` | 🔴 | prose | building outranks recording (pointer) | `delete` | duplicate of REFERENCE.md:20 (§The first principle), which resume reads. The sweep removes the whole line `🔴 **Building the feature outranks recording it** (REFERENCE §The first principle).` and the blank line after it |
 | `skills/resume/SKILL.md:107` | ⛔ | prose | `✅ SHIPPED` → `⛔ DONE — run no step` | `plain` | routing; `SHIPPED` is written only by ship (ship:95 keeps) — see Borderline |
 | `skills/resume/SKILL.md:109` | ⛔ | prose | `blocked:` set → `⛔ parked`, offer to unpark | `keep: gate` | a park is a hold only the human lifts — see Borderline |
 | `skills/resume/SKILL.md:117` | ⛔ | prose | §Findings `blocked:` row → name it; the plan refuses | `plain` | routing; the plan precondition reads it (the fleet's `planReady` in `fleet-core.mjs`, not the session plan step) |
@@ -262,7 +264,7 @@ No line was found that is a patch for a failure nobody can name: every other mar
 | `skills/resume/SKILL.md:176` | 🔴 | prose | never quote the user's words as the ruling | `plain` | operationalize it |
 | `skills/resume/SKILL.md:203` | ⛔ | prose | `⛔ not the merge tier` | `plain` | the merge tier runs beside the walk |
 | `skills/resume/SKILL.md:205` | 🔴 | prose | walk readiness before the walk | `plain` | as REFERENCE:1002 |
-| `skills/resume/SKILL.md:207` | ⛔ | prose | never print the walk or name `/builder:signoff` over pending readiness | `plain` | readiness procedure; the sign-off record rule is signoff:49 |
+| `skills/resume/SKILL.md:207` | ⛔ | prose | never print the walk or name `/builder:signoff` over pending readiness | `plain` | readiness procedure; the sign-off record rule is signoff:49 — see Borderline |
 | `skills/resume/SKILL.md:236` | 🔴 | prose | the craft skills bind in `## Fixes` work | `plain` | no brief carries them here |
 | `skills/resume/SKILL.md:243` | 🔴 | prose | a fix in a `commit: manual` app is staged for the human | `keep: gate` | a manual commit is the human's |
 | `skills/resume/SKILL.md:283` | 🔴 | prose | children ordered by the contract | `plain` | restates REFERENCE:838 |
@@ -288,7 +290,7 @@ No line was found that is a patch for a failure nobody can name: every other mar
 | `skills/ship/SKILL.md:41` | 🔴 | prose | the §Plan cut is keyed on the heading | `plain` | cutting by position takes later sections |
 | `skills/ship/SKILL.md:62` | 🔴 | prose | never delete a converted folder's existing docs | `keep: irreversible` | deleting docs this pipeline did not write |
 | `skills/ship/SKILL.md:95` | ⛔ | prose | never `SHIPPED` with no PR or no sign-off | `keep: record` | `SHIPPED` only on shipped work (`condense.mjs --ship` also refuses both) |
-| `skills/ship/SKILL.md:116` | ⛔ | prose | archive collision check first | `script` | `condense.mjs --ship` throws `… already exists — … Nothing was touched.` before any write |
+| `skills/ship/SKILL.md:116` | ⛔ | prose | archive collision check first (feature and program) | `keep: record` | only half is script-enforced: `condense.mjs:228` throws on a feature collision before writing, but on a program collision `condense.mjs:304–305` flips PROGRAM.md to `✅ SHIPPED` and `:307` then skips the archive move silently — the half-shipped tree the line warns about. The sweep keeps the program clause; the feature half may shrink to "`condense.mjs --ship` refuses it" |
 | `skills/ship/SKILL.md:137` | 🔴 | prose | remove the workspace with `workspace --remove`, never `rm -rf` | `script` | `scripts/workspace --remove`; the harness refuses the `rm -rf` form |
 | `skills/ship/SKILL.md:190` | 🔴 | prose | shipping does not update the ticket system | `keep: irreversible` | an outward action, the human's to make |
 | `skills/ship/SKILL.md:210` | 🔴 | prose | do not delete a legacy folder's docs | `keep: irreversible` | condensing destroys the only copy |
@@ -302,7 +304,7 @@ No line was found that is a patch for a failure nobody can name: every other mar
 | `skills/signoff/SKILL.md:163` | 🔴 | prose | never offer the after-sign-off choice when nothing is left | `plain` | ship in the same sitting |
 | `skills/signoff/SKILL.md:240` | 🔴 | prose | one app's change does not void another's sign-off | `plain` | as revise:139 |
 | `skills/spec/SKILL.md:43` | 🔴 | prose | no section-by-section approvals | `plain` | the review at §3 is the approval |
-| `skills/spec/SKILL.md:61` | 🔴 | prose | never "Right / Change something" for a decision | `plain` | a decision is not an approval |
+| `skills/spec/SKILL.md:61` | 🔴 | prose | never "Right / Change something" for a decision | `plain` | a decision is not an approval — see Borderline |
 | `skills/spec/SKILL.md:114` | 🔴 | prose | program children ordered by the contract | `plain` | as REFERENCE:838 |
 | `skills/tidy/SKILL.md:75` | 🔴 | prose | never pushes, deletes a remote branch, drops a stash, or deletes unmerged work unasked | `keep: irreversible` | push and branch deletion |
 | `skills/update/SKILL.md:58` | 🔴 | prose | don't remove a project-scope install unasked | `keep: gate` | it edits the repo's committed `.claude/settings.json` — the human's config |
@@ -312,7 +314,7 @@ No line was found that is a patch for a failure nobody can name: every other mar
 | `skills/verify/SKILL.md:73` | 🔴 | prose | `walk: none` → offer the walk, never READY | `keep: gate` | the walk is the human's; nothing is READY that nobody looked at |
 | `skills/verify/SKILL.md:90` | 🔴 | prose | the cross-app walk is not automatic on re-verify | `plain` | scope rule |
 | `skills/verify/SKILL.md:110` | 🔴 | prose | a multi-app feature needs a walk of each app | `plain` | verify reads the sign-off's PARTIAL; the record rule is signoff:71 |
-| `skills/verify/SKILL.md:118` | 🔴 | prose | staged-but-unapproved manual commits are not landed | `plain` | a reporting note; the gate is the stage-and-stop rows |
+| `skills/verify/SKILL.md:118` | 🔴 | prose | staged-but-unapproved manual commits are not landed | `plain` | a reporting note; the gate is the stage-and-stop rows — see Borderline |
 | `skills/verify/SKILL.md:135` | 🔴 | prose | the migration re-applies on a clean database | `plain` | local-state-only migrations fail in production |
 | `skills/verify/SKILL.md:137` | 🔴 | prose | consumer parity against the frozen contract | `plain` | the check the multi-app repo exists for |
 | `skills/verify/SKILL.md:197` | 🔴 | prose | run `check-obligations.mjs` in written-spec mode too | `plain` | as audit:168 |
