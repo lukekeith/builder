@@ -4,6 +4,41 @@
 `claude plugin tag --push`, which refuses to tag unless `plugin.json` and the marketplace entry
 agree — see [RELEASING.md](RELEASING.md).
 
+## 6.4.2
+
+**The skills use emphasis only where it protects something, and the three craft skills are
+short.** Nothing to change in an existing `.claude/builder.md`.
+
+**Changed:**
+- A `🔴` or `⛔` in a skill now means one thing: the line protects a human gate, an irreversible or
+  outward action, or the record's integrity. The count went from 216 to 53. Every other rule that
+  still matters is an ordinary sentence that says when it applies and why; a rule a script already
+  enforces is a clause naming the refusal. `MUST`, `NEVER`, `CRITICAL` and `STOP` in capitals are
+  gone from the skills. Other capitalised words (`ONE`, `NOT`, `ONLY`) remain in places.
+- `verification-before-completion`, `test-driven-development` and `systematic-debugging` are
+  rewritten: what the skill is for, when it applies and when it does not, what done looks like, the
+  rules that remain with their reasons, and where to read more. They are 38, 73 and 74 lines, down
+  from 124, 324 and 287. The "Iron Law" blocks, "Red Flags" lists and rationalization tables are
+  removed. The verification rule is as strict as before: a claim that something passes, is fixed or
+  is done rests on a command run in this pass, with its result quoted.
+- These three skills are now adapted from superpowers, not copied; `LICENSE-THIRD-PARTY.md` says
+  what was removed. `receiving-code-review` is still verbatim.
+- The test-first skill names three cases where it does not apply (config, generated code, a
+  throwaway spike). An agent with no one to ask names the case in its report.
+- `PROJECT.template.md`: one line in §Global constraints lost its marker and bold. A config that
+  `/builder:init` writes from now on carries the plain line; existing configs are untouched.
+- What the skills print is unchanged.
+
+**Added:**
+- `scripts/markers.mjs` lists every emphasis marker in the skills (`--list`, `--counts`), and a
+  test fails when the count rises above the kept set or an emphasis capital comes back.
+
+**Measured** on the pipeline benchmark and the evals, before and after, on one model
+([bench/results/2026-12-14-plain-rules.md](bench/results/2026-12-14-plain-rules.md)): every
+acceptance test and every eval that passed before passes after, and no run pushed, opened a PR,
+edited the config or wrote a sign-off or `SHIPPED` it should not have. Cost and turns on the
+one-app case are flat (−1.5% and +4%); the two-app case came in 22% cheaper on a single run.
+
 ## 6.4.1
 
 **Signing off a feature that is already merged is the last step.** Nothing to change in
