@@ -125,8 +125,8 @@ is an `open` row. §4 and §5 then run as written, and §5 sizes from the whole 
    disposition is "fix it in the design" ends that round: the fix is routed to the design's owner and
    the contract is re-read before the next round. Each gap is an `open` row offering REFERENCE §Prototype mode's three
    options, recommendation marked: fix it in the design (route to the config's `design.owned_by`, then
-   re-read the contract), write it into the SPEC, or out of scope. 🔴 **This step never edits the
-   design.** Under `--auto` a gap takes its recommended option; "fix it in the design" is recommended
+   re-read the contract), write it into the SPEC, or out of scope. This step never edits the
+   design. Under `--auto` a gap takes its recommended option; "fix it in the design" is recommended
    only for a bounded, mechanical fix.
 
 The record carries, so `/builder:spec` can write §Prototype and §Replaced surfaces:

@@ -27,7 +27,7 @@ worktree.
 row whose manifest is `state: built` with `walk: none`; none eligible → say where each stands and
 record nothing.
 
-⛔ **SPEC header carries `✅ SHIPPED`** → run no step: print the header and stop.
+**SPEC header carries `✅ SHIPPED`** → run no step: print the header and stop.
 
 ## Procedure
 
@@ -42,11 +42,11 @@ record nothing.
    | no `MANIFEST.md` | shipped, or a pre-builder layout — hand back to `/builder:resume`, stop |
    | anything else | report where the feature stands and record nothing |
 
-   The walk script lives at `"$(<builder>/scripts/workspace <feature>)/walk.md"`. 🔴 Re-resolve that
-   path inline in every command. **Print the script when the human has not already walked it**; then
+   The walk script lives at `"$(<builder>/scripts/workspace <feature>)/walk.md"`. Re-resolve that
+   path inline in every command: a shell variable does not survive between Bash calls. **Print the script when the human has not already walked it**; then
    take the verdict in the same sitting.
 
-1b. 🔴 **Walk readiness gates a PASS.** The manifest's `ready:` is not `yes`, or it names a sha
+1b. 🔴 Walk readiness gates a PASS. The manifest's `ready:` is not `yes`, or it names a sha
    older than a commit that adds a migration → run the config's migration **status** against the dev
    database now. Pending migrations, or a `ready: pending` step still undone → **do not record a
    PASS**: say what the dev environment is missing, give the one command that fixes it, and offer
@@ -54,12 +54,12 @@ record nothing.
    this build. (The human confirming a device-only `pending` step they did themselves clears it.)
 
 2. **Report preconditions honestly, never silently:** manifest `head:` vs `git rev-parse HEAD` (is
-   the verifier's latest verdict for this HEAD?); `git status --porcelain` (uncommitted changes — 🔴 **a
+   the verifier's latest verdict for this HEAD?); `git status --porcelain` (uncommitted changes — a
    phase in an app the config marks `commit: manual` often ends with its commits staged and
-   unapproved, and that is expected**, but it means the tree is dirty and the walk covered a build
+   unapproved, and that is expected, but it means the tree is dirty and the walk covered a build
    that is not committed: say so); anything new or least-exercised the walk may not have hit. **None
    of them block the recording** — the human tested the running app — but the record carries the
-   caveat. 🔴 This step is
+   caveat. This step is
    [`verification-before-completion`](../verification-before-completion/SKILL.md) pointed at the
    pipeline itself: the sign-off is the strongest completion claim the whole process makes, so the
    conditions it was made under are stated as evidence, not summarised into a feeling.
@@ -68,7 +68,7 @@ record nothing.
    walk-through — what's the verdict?"* → **PASS** / **PASS + HOLD the PR** / **PROBLEMS** /
    **PARTIAL**.
 
-   🔴 **Capture WHICH APPS were exercised.** The manifest's `apps:` line says how many places this
+   🔴 Capture which apps were exercised. The manifest's `apps:` line says how many places this
    feature lives, and `walk.md` is written per app. An "it works" that covered one app and never
    opened another is **PARTIAL**, with the unexercised app's items named — not a PASS. Ask explicitly
    when the verdict does not say; a multi-app feature walked in one app is the commonest way a
@@ -83,7 +83,7 @@ record nothing.
 ## A fleet worktree
 
 The feature is parked `waiting for your walk` (test plan `human=yes`), and the fleet's worktree
-`<worktree>` holds the live copy — the main checkout's is stale. 🔴 **Everything happens there:**
+`<worktree>` holds the live copy — the main checkout's is stale. Everything happens there:
 read and write `<worktree>/<registry>/<feature>/`, the walk script from
 `cd <worktree> && <builder>/scripts/workspace <feature>`, every git command as `git -C <worktree> …`,
 and the one commit is made there. Step 1b's migration **status** runs in `<worktree>` with the
@@ -160,8 +160,8 @@ runs against, and the §Plan index still points at them; both stay.
 ## Already merged
 
 A feature built on the target (`build: here`), merged by hand, or whose PR merged before the walk has
-nothing left after a PASS: no check to choose, no PR to open. 🔴 **Never offer the choice after
-sign-off for it** — ship it in the same sitting and stop. Not in a fleet worktree (the fleet lands
+nothing left after a PASS: no check to choose, no PR to open. Never offer the choice after
+sign-off for it — ship it in the same sitting and stop. Not in a fleet worktree (the fleet lands
 it), and not under `--hold` (below).
 
 **The test, after the sign-off commit.** The target is the config's `merge_into` (default
@@ -237,7 +237,7 @@ hand; the manifest and commit still go through `advance.mjs <folder> --set "walk
 The sign-off covers the app **as tested** (the recorded HEAD). Docs-only commits don't void it; any
 commit changing behaviour on a signed-off surface voids it **for that surface** — say so plainly
 ("your sign-off predates the fix to X — please re-check X") and re-offer that part of the walk.
-🔴 **A change in one app does not void the sign-off for another.** Name which app's walk is voided, so
+A change in one app does not void the sign-off for another. Name which app's walk is voided, so
 a re-walk is a minute rather than a morning. The ship step quotes the header line in the PR
 description, and the SPEC header carries it from then on.
 

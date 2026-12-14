@@ -12,7 +12,7 @@ Invocation: **`/builder:prototype [--<design.flag> <ref>] <what the flow is>`**.
 design pipeline to route into: say so in one line, and point at `/builder:intake`, which verifies
 from a conversation instead.
 
-🔴 **This skill writes nothing.** The design system belongs to the commands the config's
+This skill writes nothing. The design system belongs to the commands the config's
 `design.owned_by` names — they write the contracts, the registry, the tokens, the notes and the
 rendered previews. This command is the **router into them**, plus the one thing they do not have on
 their own: *what a BUILD needs from a design*, which is a different and slightly longer list than
@@ -39,7 +39,7 @@ they come in, and what each is for:
 | a contract exists but has never been rendered | the project's **build/preview** command — renders it, derives its fixture, captures it and diffs it against the frozen design snapshot |
 | the render disagrees with the design | the project's **resolve** command — the design is the reference; the render, its fixture, or (for an owner ruling) the contract is what changes |
 | the contract has fallen behind the build and the rulings since | the project's **refresh** command |
-| there are pending owner notes | the project's **notes** command. 🔴 Read them first with the tool the config names, never by eye, and never write one as test data |
+| there are pending owner notes | the project's **notes** command. Read them first with the tool the config names, never by eye, and never write one as test data |
 | two rows are the same component | the project's **merge** command |
 | a row should never have existed | the project's **delete** command |
 
@@ -51,7 +51,7 @@ writes nothing, and its punch list is the shortest path to knowing what is still
 The config's §Design source should carry this list for your project; where it does, read it there.
 These are the classes that recur everywhere, and every one of them has cost a real build:
 
-1. **Every designed state, from the SOURCE component.** 🔴 Never from an instance — an instance
+1. **Every designed state, from the source component.** Never from an instance — an instance
    exposes one value of each variant axis, so a whole axis is invisible from it and the contract reads
    as though the component has one state.
 2. **The states the design forgot, as proposed defaults plus an open question.** A real flow produces
@@ -78,7 +78,7 @@ coverage and render items. Say exactly that in the hand-off, naming the items to
 `/builder:resume --path <folder>` re-checks those scoped instead of redoing the flow. `<folder>` is
 the feature folder under the config's `registry:`, never a design directory.
 
-⛔ **After the go-ahead the design layer is frozen.** A change then goes through
+⛔ After the go-ahead the design layer is frozen. A change then goes through
 `/builder:revise --path <folder>`, because the spec was written from the contract as it stood — and
 revise's design row routes the edit back to the command that owns it.
 

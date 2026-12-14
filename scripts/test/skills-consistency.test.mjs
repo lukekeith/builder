@@ -270,7 +270,7 @@ test('the fleet skill starts a watcher (fleet.mjs --wait) as the session backgro
   const fleet = read('skills/fleet/SKILL.md')
   assert.match(fleet, /fleet\.mjs --wait/)
   assert.match(fleet, /watcher[\s\S]{0,400}`run_in_background`/)
-  assert.match(fleet, /🔴 \*\*Never\*\* launch it as a background task/, 'the fleet itself is still never backgrounded')
+  assert.match(fleet, /Never launch it as a background task/, 'the fleet itself is still never backgrounded')
   assert.match(fleet, /without marking it seen/)
   assert.match(fleet, /killed or ended non-zero is not a finish/)
   assert.match(read('skills/agent/SKILL.md'), /watcher/)
@@ -477,7 +477,7 @@ test('4.9.0 final review: your walk runs in the fleet\'s worktree, pause request
   assert.match(signoff, /migration \*\*status\*\* runs in `<worktree>` with the\s+config's `agent_walk\.env`/)
   assert.match(signoff, /whatever the verdict, hand it back[\s\S]{0,120}fleet\.mjs <feature> --detach --into <target>/)
   // C1.3: agent and resume's agent row never unpark a park waiting for your walk.
-  assert.match(agent, /The one exception:\*\* a\s+park whose reason starts `waiting for your walk`[\s\S]{0,200}never unparked here/)
+  assert.match(agent, /The one exception: a\s+park whose reason starts `waiting for your walk`[\s\S]{0,200}never unparked here/)
   const agentRow = resume.split('\n').find((l) => l.startsWith('| `state: planned` with a go-ahead, or `state: building`') && l.includes('`target:` or an old `profile:`'))
   assert.match(agentRow, /`waiting for your walk …` is the walk row above, never this one/)
   // C1.4: the park's next step stays resume.
@@ -590,7 +590,7 @@ test('brainstorm discovery: the record, the skill, spec and the listings agree o
   assert.match(conv, /skip discovery/)
   assert.match(skill, /^## Discovery$/m)
   assert.match(skill, /CONVERSATION §Discovery recon/)
-  assert.match(skill, /Discovery is answered by picking\*\* — the frame, the research offer and the concepts are each\s+one AskUserQuestion/)
+  assert.match(skill, /Discovery is answered by picking — the frame, the research offer and the concepts are each\s+one AskUserQuestion/)
   assert.match(skill, /^### Research$/m)
   assert.match(read('skills/spec/SKILL.md'), /§Discovery/)
   for (const f of ['skills/help/SKILL.md', 'README.md']) assert.match(read(f), /explore/i, f)
@@ -619,7 +619,7 @@ test('4.11.2: brainstorm quick path — decided after grounding, one question th
   const conv = read('skills/brainstorm/CONVERSATION.md')
   assert.match(skill, /^## Quick path$/m)
   assert.ok(skill.indexOf('## Quick path') < skill.indexOf('## Discovery'), 'the quick path comes before discovery')
-  assert.ok(skill.indexOf('3. **The quick check**') > skill.indexOf('2. **🔴 Ground it in the code'), 'the quick check follows grounding')
+  assert.ok(skill.indexOf('3. **The quick check**') > skill.indexOf('2. **Ground it in the code'), 'the quick check follows grounding')
   assert.match(skill, /A\. Build it \(recommended\)/)
   assert.match(skill, /B\. Brainstorm it first/)
   assert.match(skill, /Picking a Build entry is the small path's one approval/)
@@ -890,7 +890,7 @@ test('the build options: Agent → Step by step → In this session, no command 
 
 test('4.14.8: init always writes the agent_walk block — agent mode is part of every install', () => {
   const init = read('skills/init/SKILL.md'), tpl = read('PROJECT.template.md')
-  assert.match(init, /the \*\*`agent_walk` block\*\* — 🔴 \*\*always written\.\*\*/)
+  assert.match(init, /the \*\*`agent_walk` block\*\* — always written\./)
   assert.match(init, /A config with no `agent_walk:` block is a gap, and the biggest one/)
   assert.doesNotMatch(init, /recommend\s+\*not yet\*/)
   assert.doesNotMatch(init, /\(not yet \/ yes\)/)
@@ -1020,7 +1020,7 @@ test('an unattended plan or resume reads its bundle and its config in two calls,
   const verifyCut = read('skills/verify/SKILL.md').match(/docs\.mjs fleet-config verify`\*\*[\s\S]{0,300}?\./)[0]
   for (const s of ['§Quality gates', '§Walk readiness']) assert.ok(verifyCut.includes(s), `verify's fleet cut names ${s}`)
   // plan-agent drops §The review, where §Under `--auto` and `--agent-walk` lives: the fleet block inlines its rule.
-  const fleetBlock = plan.slice(plan.indexOf('**Started by the fleet**'), plan.indexOf('⛔ **A §Findings row'))
+  const fleetBlock = plan.slice(plan.indexOf('**Started by the fleet**'), plan.indexOf('A §Findings row marked `build-time risk`'))
   assert.doesNotMatch(fleetBlock, /REFERENCE §Under/)
   assert.match(fleetBlock, /at most six lines/)
   // resume-agent drops §The two-way footer: step-end item 4 carries "never numbered under --agent-walk" itself.

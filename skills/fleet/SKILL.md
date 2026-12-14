@@ -165,7 +165,7 @@ nothing unasked.
 
 ### Every other park or failure — its choices
 
-🔴 **A stop never reaches the user as a line to go and act on.** Every other `## Parked` entry —
+A stop never reaches the user as a line to go and act on. Every other `## Parked` entry —
 parked or `(failed)` — waits on the user too, and each has a `choices:` list. After the status reply,
 raise each one — one screen each, up to four features per AskUserQuestion (a question each):
 
@@ -243,7 +243,7 @@ It starts the fleet in its own session — output to `.builder/fleet/fleet.out` 
 `fleet started detached (pid N)` once the fleet holds its lock (a few seconds, at most 30) — on macOS
 ending `· kept awake by caffeinate until it ends` (`BUILDER_CAFFEINATE=0` turns that off). If it
 prints `fleet exited at once` instead, the fleet never started: relay that output and its `fleet.out`
-tail, and start no watcher. 🔴 **Never** launch it as a background task of
+tail, and start no watcher. Never launch it as a background task of
 this session (the Bash tool's `run_in_background`, or any agent's equivalent): a session's limit on
 background tasks, or the session ending, kills the fleet with it — mid-run, with no record of why.
 Detached, it outlives the session.
@@ -333,7 +333,7 @@ When the watcher ends 0 with the status as its output, or when asked after the f
 - **parked** — the fleet already retried it `agent_walk.auto_unpark` times. STATUS.md's `## Parked`
   list gives each one's why, its `next:` step, its `choices:`, and its record —
   `git show <branch>:<folder>/PARKED.md` (the worktree is gone), the investigation: what was tried,
-  the evidence, where to dig. 🔴 **Never just relay it: raise each one's picker** (§1 *Every other
+  the evidence, where to dig. Never just relay it: raise each one's picker (§1 *Every other
   park or failure — its choices*, or *A park that needs you*), so the user sees that it waits on them
   and chooses what happens. A park whose why is not a decision the spec left open or a step the
   config reserves — a conflict, a red verdict, a walk — is work the agents should have done; there

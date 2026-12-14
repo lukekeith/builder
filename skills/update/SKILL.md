@@ -55,7 +55,7 @@ which version it pins and give the command that removes it:
 claude plugin uninstall builder@<marketplace> --scope <scope>
 ```
 
-🔴 **Don't run it unasked.** Removing a project-scope install edits the repo's committed
+🔴 Don't run it unasked. Removing a project-scope install edits the repo's committed
 `.claude/settings.json`: ask once (**Remove it** / **Leave it**). A disabled row from another
 marketplace is a vendored copy. `/builder:vendor` updates it, and this skill leaves it alone.
 

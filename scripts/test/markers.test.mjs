@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { listMarkers, listCapitals } from '../markers.mjs'
 
 function fixture() {
@@ -37,4 +38,35 @@ test('listCapitals finds whole-word capitals and skips receiving-code-review', (
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
+})
+
+// ── The cap: emphasis markers don't creep back (docs/specs/2026-12-14-plain-rules-design.md §A) ──
+
+const ROOT = fileURLToPath(new URL('../..', import.meta.url))
+const SPEC = 'docs/specs/2026-12-14-plain-rules-design.md'
+const KEEP_RULE = `A 🔴/⛔ stays only on a line that protects a human gate, an irreversible or outward action, or the record's integrity — anything else is a plain sentence saying when the rule applies and why (${SPEC} §A).`
+
+// The inventory's keep (42) + printed (10) + deferred (1) rows: docs/plans/2026-12-14-plain-rules-inventory.md.
+const KEEP_MARKERS = 53
+
+// Capitals that are not emphasis: a severity label, and the deferred SPEC-template line that is copied into every SPEC.
+const CAPITALS_ALLOWED = [
+  ['skills/resume/SURFACE-CHECK.md', 'CRITICAL'],
+  ['skills/resume/REFERENCE.md', 'NEVER'],
+]
+
+// The three craft skills still carry "Iron Law" capitals until the craft-skill rewrite; Task 7 of the
+// plain-rules plan removes this skip.
+const CRAFT_SKILLS_PENDING_REWRITE = ['skills/verification-before-completion/', 'skills/test-driven-development/', 'skills/systematic-debugging/']
+
+test('the emphasis markers stay within the keep count', () => {
+  const m = listMarkers(ROOT)
+  assert.ok(m.length <= KEEP_MARKERS + 5, `${m.length} 🔴/⛔ markers, over the cap of ${KEEP_MARKERS} + 5. ${KEEP_RULE}`)
+})
+
+test('no emphasis capitals outside the allowlist', () => {
+  const left = listCapitals(ROOT)
+    .filter((c) => !CRAFT_SKILLS_PENDING_REWRITE.some((d) => c.file.startsWith(d)))
+    .filter((c) => !CAPITALS_ALLOWED.some(([f, w]) => c.file === f && c.word === w))
+  assert.deepEqual(left.map((c) => `${c.file}:${c.line} ${c.word}`), [], `emphasis capitals (MUST, NEVER, CRITICAL, IMPORTANT) go with the markers. ${KEEP_RULE}`)
 })

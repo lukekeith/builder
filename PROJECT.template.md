@@ -154,7 +154,7 @@ smoke:      <command>   # a health check / smoke subset against the running app 
 
 ## Global constraints
 
-🔴 **This block is pasted VERBATIM into every implementer and reviewer brief.**
+This block is pasted verbatim into every implementer and reviewer brief.
 Write each bullet as ONE long line — it survives the paste whole that way. Keep
 it to what an implementer who has never seen this repo would get wrong.
 

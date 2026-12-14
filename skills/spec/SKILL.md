@@ -40,7 +40,7 @@ how it closes; the config holds every fact about the project. Read the whole rec
 
 ## 1. Settle what the record left open — no section approvals
 
-🔴 **The owner already approved the concept** — at the brainstorm's §Confirm (or intake's) — and
+The owner already approved the concept — at the brainstorm's §Confirm (or intake's) — and
 approves the design once, at the end, through the review (§3). Never
 present the spec section by section for approval, and never ask "Right?" about a section: an
 approval of a format the owner can't evaluate protects nothing and costs a stop. The review is not
@@ -58,8 +58,8 @@ what is stored, kept or lost — and sort each one:
   `/builder:brainstorm`'s §Rounds format: the briefing in chat (`**Q<n> — <the decision>**`, the
   question in one plain sentence, **Why it matters**, **What it affects**, **Your options** — each one
   explained — and **Why** the recommended one, with its evidence; REFERENCE §Before a picker), then one AskUserQuestion whose options are the real alternatives — the recommendation
-  first, each option's description saying what picking it does. 🔴 **Never "Right / Change
-  something"** — that is an approval, and this is a decision. Record the answer in the record's tree
+  first, each option's description saying what picking it does. Never "Right / Change
+  something" — that is an approval, and this is a decision. Record the answer in the record's tree
   (Who/date the owner) and carry on. The owner's own words in the record already answering it → it was
   settled: no question.
 - **An implementation detail** — how it is stored, a limit, an error code, a field's type, which
@@ -111,7 +111,7 @@ producer change), `hold: none`, `go-ahead`/`walk`/`verify: none`, the design key
 (A revision keeps the manifest it has and changes only what the amendment moves.)
 
 **When the record says `sized xl`** write `PROGRAM.md` per REFERENCE §PROGRAM.md instead — the children, their order
-(🔴 ordered by the contract), the decisions they share — plus a program manifest; then take **the one
+(ordered by the contract), the decisions they share — plus a program manifest; then take **the one
 program go-ahead as the program's review** (REFERENCE §The review, the program row) — never the file
 shown raw, never a bare Yes / No. Its last part ends in the lettered ways on, typed in chat:
 `A. Approve the program (recommended) — commit it and start <the first child>` · `B. Change something —

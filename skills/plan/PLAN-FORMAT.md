@@ -65,14 +65,14 @@ Fold setup, configuration, scaffolding and documentation into the task whose del
 split only where a reviewer could meaningfully reject one task while approving its neighbour. Each
 task ends with an independently testable deliverable.
 
-🔴 **And a task touches exactly one app.** A task whose Files cross two of the config's apps is two
+And a task touches exactly one app. A task whose Files cross two of the config's apps is two
 tasks, in two phases — the verifier waits on one app per phase, and a phase touching two apps makes
 its wait cover neither cleanly: one app's tests say nothing about the other's.
 
 ## Bite-sized steps
 
-🔴 **The cycle these steps follow is
-[`test-driven-development`](../test-driven-development/SKILL.md)** — read it before writing a task's
+The cycle these steps follow is
+[`test-driven-development`](../test-driven-development/SKILL.md) — read it before writing a task's
 steps. The order below is not a house style; it is that skill's red-green loop, and the "run it and
 watch it fail" step is the one that makes the test worth having. A task whose steps write code
 before a failing test is a plan defect, and the implementer is told to report it rather than follow
@@ -194,7 +194,7 @@ Behaviour is one rule per line; each cites its spec decision, and a Test covers 
 **Task numbering runs across the whole plan** — Task 1 … Task N continue through every phase, because
 `task-brief` keys on the literal `Task N` heading.
 
-🔴 **Nothing sits between task blocks, and nothing after the last one** — no `## Phase N` heading, no
+Nothing sits between task blocks, and nothing after the last one — no `## Phase N` heading, no
 prose, no separator, no closing notes. `task-brief` extracts a task by taking everything from its
 `### Task N` heading to the next `Task <n>` heading at any level, or — for the last task — **to the
 end of the file** (headings inside fences are skipped). Anything parked between two blocks is handed
@@ -231,7 +231,7 @@ checklist you run yourself — not a subagent dispatch.
    more: a line that decides nothing is a gap (the red flags above); a body the signature and tests
    already determine is a transcript. Fix both.
 3. **Behaviour coverage.** Check every Behaviour line has a Test that would fail without it — **by
-   reading** the test against the line. 🔴 Never by running code: no prototype implementation, no
+   reading** the test against the line. Never by running code: no prototype implementation, no
    injected bugs, no test run. Planning writes no code to check itself; the implementer's failing
    test first (TDD) proves it, at no extra cost.
 4. **Type consistency.** Do the types, signatures and property names in later tasks match what

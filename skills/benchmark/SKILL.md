@@ -59,7 +59,7 @@ It refuses while a case of that suite is still alive; offer `--stop`.
 6. One AskUserQuestion — **Run it** / **Not now** — saying it runs on its own, outlives this session
    and writes only under `bench/local/results/` and `bench/results/`. On yes, **in the foreground**:
    `node <builder>/scripts/bench-suite.mjs run <the same selection> --detach` (`run` without
-   `--detach` is refused; 🔴 **Never** launch it as a background task of this session).
+   `--detach` is refused; never launch it as a background task of this session, whose end would kill it).
 
 `--builder <checkout>` points the suite at another builder; the default is this checkout. The suite pins it: it runs
 on a detached worktree at its HEAD, so a commit made overnight changes nothing that runs, and both reports name
@@ -125,7 +125,7 @@ builder repo). On yes, **in the foreground, with `--detach`**:
 node <builder>/scripts/bench.mjs run <feature> <the same flags> --detach
 ```
 
-It prints `bench started detached (pid N)` and returns. 🔴 **Never** launch it as a background task
+It prints `bench started detached (pid N)` and returns. Never launch it as a background task
 of this session: the session ending would kill it mid-run. Detached, it outlives the session.
 
 Then say, in two lines: it is running on its own and outlives this session; `/builder:benchmark

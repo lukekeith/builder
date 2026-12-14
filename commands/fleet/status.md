@@ -16,7 +16,7 @@ list if there is one — each parked or failed feature with its why and its `nex
 `record:` and `choices:` lines are for the picker, not the reply) — then any notes as bullets.
 Change no cell. Then stop — unless something is parked or failed, or the fleet has ended (below).
 
-🔴 **Every `## Parked` entry waits on the user, so every one gets a picker** — never stop at the
+Every `## Parked` entry waits on the user, so every one gets a picker — never stop at the
 list. After the reply, raise each one as the fleet skill's §1 says ([SKILL](../../skills/fleet/SKILL.md)):
 
 - **A park that needs you** — its why starts `needs you:` (your uncommitted changes in a landing's

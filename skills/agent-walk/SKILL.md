@@ -16,10 +16,10 @@ sign-off, REFERENCE §Condense · §How a park reads · §The park record · §A
 `.claude/builder.md`. **Under the fleet (`BUILDER_FLEET_DIR` set, or `--agent-walk`), two calls, each
 one Bash output: `docs.mjs agent-walk --no-config`, then `docs.mjs fleet-config agent-walk`** — the
 config's front matter less `verify:`, §Walk readiness, §Environment landmines, §Standing traps, plus the opening prose and any section the project added. The walker's prompt comes from `dispatch.mjs`, the sign-off from `condense.mjs`,
-every other manifest write from `advance.mjs` (REFERENCE §The scripts) — 🔴 each is idempotent:
-**after a crash, re-run the same command**; it finishes what is missing or says `already applied`.
+every other manifest write from `advance.mjs` (REFERENCE §The scripts) — each is idempotent:
+after a crash, re-run the same command; it finishes what is missing or says `already applied`.
 
-🔴 **This is the agent's sign-off, never the human's.** It never writes `✅ SIGNED OFF`, never writes a
+🔴 This is the agent's sign-off, not the human's. It never writes `✅ SIGNED OFF`, never writes a
 name into `walk:`, and never runs `/builder:signoff` (which stays human-only). On a pass it writes
 its own, differently-labelled record — `walk: agent-pass`, `> 🤖 AGENT SIGNED OFF …` — and condenses,
 so agent mode can take the feature to merged with every record saying it is not human-tested.
@@ -51,8 +51,8 @@ levers say. `walk` sets how much is walked:
 | `ready:` is not `yes <sha>` with no code commit since that sha (manifest/doc-only commits don't count) | not walkable yet — hand back to `/builder:resume` (walk readiness comes first) |
 | `state: built`, `walk: none`, `ready: yes <sha>` and no code commit since that sha (manifest/doc-only commits don't count) | run |
 
-🔴 **The walk subagent runs in the foreground** and its report is read in this run — never
-`run_in_background` (resume's AGENT-MODE.md: a headless run exits when its turn ends).
+The walk subagent runs in the foreground and its report is read in this run — never
+`run_in_background`, because a headless run exits when its turn ends (resume's AGENT-MODE.md).
 
 ## 1. Which round
 
@@ -77,7 +77,7 @@ still failing with its *expected* and *saw* from every round it failed, quoted f
 fix each round tried and its commit; the evidence paths; and *Where to dig* — the code the failing
 behaviour runs through, and what the five rounds have ruled out. A human or a later run starts the
 dig from there.
-🔴 **Between rounds** — before dispatching any round after the first — check for
+🔴 Between rounds — before dispatching any round after the first — check for
 `$BUILDER_FLEET_DIR/requests/<feature>.pause` (unset → `.builder/fleet/requests/<feature>.pause`). On one, write `blocked: "revising — next: /builder:revise --path <folder>"`
 to the manifest and commit it (`chore(<ticket-or-feature>): <feature> — parked: revising`) — one call,
 `node <builder>/scripts/advance.mjs <folder> --set 'blocked="revising — next: /builder:revise --path <folder>"' --head --commit "chore({key}): {feature} — parked: revising"` — and stop.
@@ -116,7 +116,7 @@ never the build's context: the agent that built it does not grade it.
 - the `## Cross-app (verify E2E)` section of `walk.md`, when present, is walked like every other
   item: one report row per step, `#` = `E<k>`, App = `cross-app`, with its evidence. Verify quotes
   these rows instead of driving the app again, so an `E` row without evidence is a `FAIL`.
-- 🔴 **the walker runs no tests** — no test suite, no build. It judges the running app; tests are
+- the walker runs no tests — no test suite, no build. It judges the running app; tests are
   the verifier's, which runs the merge tier beside this walk. A build run here rewrites what the
   walk env's dev server serves from this worktree and takes the env down mid-walk. A `[verifier]`
   item — any item whose step runs an automated test, tagged or not (a hand-edited walk.md can drop

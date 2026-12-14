@@ -30,7 +30,7 @@ It reads four things, and **trusts nothing remembered from the build** — every
 - **the ledger** — the sign-off removed `PLAN.md`, so the ledger plus `git log` are the record of
   what was built: `"$(<builder>/scripts/workspace <feature>)/progress.md"`.
 
-🔴 **Re-resolve that path inline in every command that uses it** — a shell variable does not survive
+Re-resolve that path inline in every command that uses it — a shell variable does not survive
 between Bash calls. **The merge tier is this step's evidence** — the fleet requested it when the
 walk started (under the fleet; otherwise verify requests it); read it, never re-run it.
 
@@ -38,7 +38,7 @@ walk started (under the fleet; otherwise verify requests it); read it, never re-
 app: anything that needs the app driven on code changed since the walk — item 10's live steps — is a
 re-walk (AGENT-MODE.md §Batched walks), never a run here.
 
-🔴 **Under `--agent-walk` the verdict is written in this run.** No reviewer or walk agent runs in the
+Under `--agent-walk` the verdict is written in this run, because a headless run exits when its turn ends. No reviewer or walk agent runs in the
 background: independent subagents go out together in one foreground message, and the merge tier is
 read with `verify.mjs wait <id>` in the foreground (Bash timeout 600000; exit 75 → call again)
 (resume's AGENT-MODE.md). A verify that ends its turn "waiting on the verifier" is lost when the
@@ -53,8 +53,8 @@ included. `walk` sets what the walk was: **`walk=none`** → no agent walk; item
 the verdict's first line says the feature was not walked. **`walk=risk`** → item 1 holds on the
 report's `[risk]` and `E` rows. **`walk=full`** → the whole walk.
 
-🔴 **This entire skill is [`verification-before-completion`](../verification-before-completion/SKILL.md)
-applied to a feature.** Its iron law governs every line of the verdict: *no completion claim without
+This entire skill is [`verification-before-completion`](../verification-before-completion/SKILL.md)
+applied to a feature. Its iron law governs every line of the verdict: *no completion claim without
 fresh verification evidence.* Every item below is a claim that needs a command behind it, run in this
 pass; anything quoted from an earlier run is marked as quoted, with which run and on which tree. A
 READY verdict assembled from a remembered or older verdict is the failure this step exists to catch.
@@ -70,7 +70,7 @@ whose state is `signed-off` — an INCOMPLETE verdict leaves the state there, so
 | `walk:` carries a name + date **and** the SPEC header carries `✅ SIGNED OFF` | run |
 | `walk: agent-pass …` **and** the SPEC header carries `🤖 AGENT SIGNED OFF` | run, as an **agent-signed-off** feature: checklist item 1 holds on the agent walk report, the verdict says "agent-walked, not human-tested", and READY's `next:` is `/builder:resume --path <folder>` — which, in agent mode, opens the PR and takes it to merged |
 | `walk: agent-pass …` at `state: built` (walked before agents signed off) | not signed off yet: hand to `/builder:agent-walk --path <folder>`, which writes the agent sign-off |
-| `state: built` with `walk: none` | 🔴 **stop and offer the walk instead** — print `walk.md` and name `/builder:signoff --path <folder>` as what records the verdict. **Under `--agent-walk`:** hand to `/builder:agent-walk --path <folder>` instead. Never call a build READY that nobody has looked at |
+| `state: built` with `walk: none` | 🔴 stop and offer the walk instead — print `walk.md` and name `/builder:signoff --path <folder>` as what records the verdict. **Under `--agent-walk`:** hand to `/builder:agent-walk --path <folder>` instead. Never call a build READY that nobody has looked at |
 | `verify:` already carries READY or INCOMPLETE | a **re-verify** — scoped, per §A re-verify is SCOPED. `QUICK …` or `SKIPPED …` → run in full: the human chose the deep check after all |
 | `hold:` set | run anyway: verify is local and changes nothing outward. The hold binds the PR, and the verdict carries it instead of a PR command |
 | `state:` anything before `built` | not built yet. One line naming the state and the step that owns it, hand back, stop |
@@ -87,7 +87,7 @@ to discover; the merge tier runs beside the walk, so neither waits on the other.
 Request the merge tier on the new HEAD; it runs everything on the merged result, so there is nothing
 to scope by hand.
 
-🔴 **The cross-app E2E walk is NOT automatically part of a re-verify.** A feature's first verify
+The cross-app E2E walk is not automatically part of a re-verify. A feature's first verify
 reads it from the walk (checklist 10). A re-verify walks it again only when the diff can change
 what a consumer does — classify the diff, say which class you chose, and quote the earlier run when you skip it:
 
@@ -107,7 +107,7 @@ a visual diff, and a renamed element changes what the walk does.
 1. **The walk happened** — the SPEC header carries `> ✅ SIGNED OFF <date> — <sha> · by <name>` and
    `walk:` names who and when. `/builder:signoff` is `disable-model-invocation`, so that pair is proof
    a human typed it; a `✅ SIGNED OFF` header written by an agent is **void** — re-offer the walk.
-   🔴 **A multi-app feature needs a walk that covered each in-scope app**: a sign-off recorded PARTIAL
+   A multi-app feature needs a walk that covered each in-scope app: a sign-off recorded PARTIAL
    with an app's items unexercised is not a full walk, and those items are named in the verdict.
    **Agent-verified** (`walk: agent-pass …`): the proof is instead `<WS>/agent-walk/round-<n>/report.md`
    with every item `PASS` at a sha this verify covers. It proves an agent walked it — never that a
@@ -115,8 +115,8 @@ a visual diff, and a renamed element changes what the walk does.
 2. **Every task landed** — the task list comes from the ledger's **pre-flight table**. Ledger gone →
    recover the plan from the sign-off commit's parent: `git log -- <folder>/SPEC.md` finds that sha,
    then `git show <sign-off sha>^:<folder>/PLAN.md`. Every task has a `Task N: complete` line, every
-   phase its `Phase N: closed` line. **No `- [ ]` remains under `## Fixes`.** 🔴 **A phase in a
-   `commit: manual` app whose commits were staged but never approved is not landed** — say so plainly;
+   phase its `Phase N: closed` line. **No `- [ ]` remains under `## Fixes`.** A phase in a
+   `commit: manual` app whose commits were staged but never approved is not landed — say so plainly;
    it is the human's call, not a failure.
 3. **The merge tier is green on HEAD** — `node <builder>/scripts/verify/verify.mjs verdict <branch>
    --tier merge`. Its verdict holds for HEAD when its sha is HEAD or the commits since touch only the
@@ -132,9 +132,9 @@ a visual diff, and a renamed element changes what the walk does.
    **`untested`** (the config names no tests) is not READY unless the human has said this project
    has no tests — then the verdict says so in those words.
 4. **Schema rows landed** — every §Schema row's Status carries its real migration id or is explicitly
-   deferred with a named decider; Data plans executed. 🔴 **And the migration re-applies on a clean
-   database** — one that only works against your local state is a production incident waiting.
-5. **🔴 Consumer parity against the FROZEN contract** (`opus`) — the check a multi-app repo exists to
+   deferred with a named decider; Data plans executed. And the migration re-applies on a clean
+   database — one that only works against your local state is a production incident waiting.
+5. **Consumer parity against the frozen contract** (`opus`) — the check a multi-app repo exists to
    have. For every §Contract row: the producer implements exactly that shape, and **each named
    consumer codes against exactly that shape**, traced in the shipped code with `file:line`. Then the
    compatibility question for every app the config marks `released_artifact: true`: **what does a
@@ -194,7 +194,7 @@ a visual diff, and a renamed element changes what the walk does.
     node <builder>/scripts/check-obligations.mjs <folder>
     ```
 
-    Exit 0 or the item fails. 🔴 **Run it in written-spec mode too** — its §Apps and §Contract
+    Exit 0 or the item fails. Run it in written-spec mode too — its §Apps and §Contract
     obligations are not prototype-specific.
 
 ## The verdict

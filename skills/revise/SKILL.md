@@ -13,7 +13,7 @@ The docs a revision reads come in one call: `node <builder>/scripts/docs.mjs rev
 
 **Where the feature stands is the manifest** — `state:`, `go-ahead:` and `contract:`, plus, once
 signed off, the `✅ SIGNED OFF` line in the SPEC header. Read those before routing; the route is keyed
-on them, never on memory of the session. ⛔ A SPEC header carrying `SHIPPED` is DONE — run no step;
+on them, never on memory of the session. A SPEC header carrying `SHIPPED` is DONE — run no step;
 follow-on work is a new feature folder. A folder with no `MANIFEST.md` is not revised here: say so in
 one line, name `/builder:resume --path <folder>` as the conversion, and stop.
 
@@ -31,12 +31,12 @@ question.
   it comes back here with the ruling.
 - The user is reporting a **problem, not a solution** → this is a debugging job, and
   [`systematic-debugging`](../systematic-debugging/SKILL.md) is how it is done: find the root cause
-  before proposing any fix. Report what you found, then ask. 🔴 A revision that changes code to make
+  before proposing any fix. Report what you found, then ask. A revision that changes code to make
   a symptom go away, without an explanation of why the symptom happened, is the thing that skill
   exists to prevent — and it lands in a spec'd feature, where it is expensive.
 - **Verify the premise in code before propagating it.** If the change asserts something about the
   codebase that turns out false, say so and stop — a revision built on a wrong premise costs more than
-  the original spec. 🔴 **Check the premise in every app it names**: "the endpoint already returns
+  the original spec. Check the premise in every app it names: "the endpoint already returns
   that" is a claim about the producer *and* about what each consumer reads.
 
 ## Step 1b — A feature agents are building
@@ -67,7 +67,7 @@ Read `.builder/fleet/fleet.json`. When `features[<feature>]` is there with a `st
 | **after the go-ahead — a human ruling** | one §Decisions row (an implementable statement) + the fix, or the `PLAN.md` task block that carries it |
 | **after the go-ahead — something a future phase must know** | one §Findings & risks row |
 | **after the go-ahead — a contract change un-built tasks depend on** | §The contract row — the one route that fans out, and the one that re-opens a freeze |
-| **after the go-ahead — a design change** (the manifest carries a design ref) | the design layer is frozen after the go-ahead, so this is a **contract change**: route the design edit to the command the config's `design.owned_by` names — 🔴 **never edit the design here** — then re-read the contract, give the steps that read it a **scoped** re-check (`/builder:align`'s field map for the touched fields, `/builder:audit`'s coverage for the touched items), and edit the SPEC sections those steps wrote. Scoped means those items and what keys on them, never a re-run of either step |
+| **after the go-ahead — a design change** (the manifest carries a design ref) | the design layer is frozen after the go-ahead, so this is a **contract change**: route the design edit to the command the config's `design.owned_by` names — never edit the design here — then re-read the contract, give the steps that read it a **scoped** re-check (`/builder:align`'s field map for the touched fields, `/builder:audit`'s coverage for the touched items), and edit the SPEC sections those steps wrote. Scoped means those items and what keys on them, never a re-run of either step |
 | **after sign-off** — `signed-off` · `verified`, header `✅ SIGNED OFF`, the §Plan index stripped | the fix + its test, and **at most one line**: a ruling → §Decisions; a verify or review finding → a `- [ ]` under `## Fixes` naming its app; a dropped item → §Out of scope |
 
 Say which route you took. The fan-out is the exception, not the default. **When two rows fit, pick by
@@ -80,7 +80,7 @@ A change to §Contract is the heaviest route this skill has, because **consumers
 and one of them may ship in a released artifact**. The complete write-back:
 
 1. **Name what breaks, before editing anything.** For each consumer §Contract lists: does this break
-   code already written? And separately — 🔴 **does it break a RELEASED build** of an app the config
+   code already written? And separately — does it break a released build of an app the config
    marks `released_artifact: true`? A rename, removal, type change, nullability change or enum
    narrowing on a field it reads is breaking, and needs a stated transition in §Apps *Backward
    compatibility*, not a sentence about users updating. Additive is safe; say which this is.
@@ -91,8 +91,8 @@ and one of them may ship in a released artifact**. The complete write-back:
    every app, not only the one that raised it — each in [PLAN-FORMAT.md](../plan/PLAN-FORMAT.md)'s task shape — Recipe, Files, Interfaces, Behaviour citing the new §Decisions row (and its id on the block's `Decisions:` line), Pattern if useful, Tests with fenced assertions (`plan-slices` counts tests from fences), Steps. The §Plan index moves only if a task is added or
    dropped.
 5. **If the manifest reads `contract: frozen`, re-open it deliberately:** set
-   `contract: open (reopened <YYYY-MM-DD>)`, say which producer work re-closes it, and 🔴 **name every
-   consumer task that must be re-checked against the new shape** — a frozen contract exists so
+   `contract: open (reopened <YYYY-MM-DD>)`, say which producer work re-closes it, and name every
+   consumer task that must be re-checked against the new shape — a frozen contract exists so
    consumers can stop looking, and re-opening it means they must look again.
 6. **Owed rework on ALREADY-BUILT consumer code** is a new task block at the end of `PLAN.md` (before
    sign-off), in [PLAN-FORMAT.md](../plan/PLAN-FORMAT.md)'s task shape — Recipe, Files, Interfaces, Behaviour citing the new §Decisions row (and its id on the block's `Decisions:` line), Pattern if useful, Tests with fenced assertions (`plan-slices` counts tests from fences), Steps, numbered on from the last task and carrying its `App:` and `Phase:` lines — or a `- [ ]`
@@ -110,7 +110,7 @@ against the code for that one contract and nothing else.
   in every command. Owed rework is a **new** block or a `## Fixes` row. **Appending a task block also
   extends that phase's `Tasks` cell in the `## Phases` table** — the table says which tasks a phase
   closes on, so a block left out of it is a task the phase never waits for.
-- 🔴 **A new task block names ONE app**, like every other. A change needing work in two apps is two
+- A new task block names one app, like every other. A change needing work in two apps is two
   blocks in two phases, the producer first.
 - A reversed ruling **supersedes in place** in §Decisions (old ruling struck through, dated) — the
   history of *decisions* is the one record worth keeping.
@@ -131,12 +131,12 @@ against the code for that one contract and nothing else.
   touches a §Contract row, an auth path, a load/save/delete path, a notification payload or a routing
   target — `builder:verify` §A re-verify is SCOPED decides it. Several tweaks in one sitting share
   ONE run at the end, if they earn one at all.
-- 🔴 **A fix in an app the config marks `commit: manual` is staged, not committed.**
+- 🔴 A fix in an app the config marks `commit: manual` is staged, not committed.
 
 ## A behaviour change on a signed-off surface
 
 It **voids that surface's sign-off** — say so in the hand-off and re-offer that part of the walk.
-🔴 **It voids it for that APP only**: a fix in one app leaves another's walk standing, so name which
+It voids it for that app only: a fix in one app leaves another's walk standing, so name which
 app is affected rather than asking for the whole thing again. The manifest's `walk:` line stays: it
 records the walk that happened. If the human walks it now, `/builder:signoff` records the new PASS; if
 they decline for now, write `- [ ] re-walk: <surface> (<app>) — voided by <sha>` under `## Fixes`,

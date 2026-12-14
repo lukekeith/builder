@@ -39,14 +39,14 @@ planned building built signed-off verified` (an open `pr` is fine — agents tak
 **Parked rows are offered too** — `manifest.blocked` set, or a `.builder/fleet/fleet.json` row
 `parked` or `failed`. Picking one unparks it: the fleet clears `blocked:` in a commit and hands the
 old reason to the first run, which looks again at whether it still holds (REFERENCE §MANIFEST.md —
-the builder, the code or the spec may have changed since it parked). 🔴 **The one exception:** a
+the builder, the code or the spec may have changed since it parked). 🔴 The one exception: a
 park whose reason starts `waiting for your walk` (the fleet.json row's `reason`, or `blocked:` in the
 fleet's worktree) is never unparked here — it waits for your walk, not for agents. It is not offered;
 name it with `/builder:resume --path <folder>`, its walk row, instead — and with `--path`, route there
 and stop. A row with `landed` set already merged into that branch: not offered — say `merge <landed>
 into this branch`.
 
-🔴 **Never offered — and with `--path`, refused in one line:**
+Not offered, and with `--path` refused in one line:
 - **`inSession: true`** — a session is building it right now (planned with a go-ahead, or building,
   and its workspace was written in the last 30 minutes). Two builders on one feature is how work is
   lost: say `<feature> — being built in a session; finish it there`.
@@ -107,7 +107,7 @@ node <builder>/scripts/fleet.mjs <picked features> --dry-run
 Print it verbatim. A `✗` pick → say what fixes it (a feature whose branch is checked out in this
 folder: switch branches, or just `/builder:resume` it here). If no pick survives, stop.
 
-🔴 **The test plan comes first.** Before the dry run, every pick whose manifest has no `tests:` gets
+🔴 The test plan comes first. Before the dry run, every pick whose manifest has no `tests:` gets
 the test plan asked ahead — `/builder:plan` §Picking the test plan ahead (the slice table per pick
 when `PLAN.md` exists, the questions in plain words when it doesn't, **Land on?** once, the
 *Walk it yourself before it lands?* follow-up). Write and commit `tests:` and `target:`, then dry-run

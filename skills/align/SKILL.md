@@ -27,7 +27,7 @@ real shape and §Standing traps holds what this project has already paid to lear
 **Scope is the manifest's design key** — the resolved set, settled at design. Never re-ask it, never
 re-resolve it.
 
-🔴 **This step writes to the feature folder and NOTHING ELSE.** Not app code, not a migration, and
+This step writes to the feature folder and nothing else. Not app code, not a migration, and
 **not the design source**: a contract, registry row or note belongs to the commands the config's
 `design.owned_by` names, and a rename that ought to happen in the design leaves here as an OPEN
 §Decisions row naming the command that would make it. What the app lacks, misnames or mis-shapes
@@ -53,7 +53,7 @@ For each, ask: *where does it live when the app is closed?* No answer → a `T#`
 usually a `D#` first). That question is the defence against the N1 miss — a field-by-field harvest
 walks straight past state that is not a field. New state spanning domains takes one structure.
 
-🔴 **Where the design system carries owner notes, read them with the tool the config names** before
+Where the design system carries owner notes, read them with the tool the config names before
 harvesting. A pending note can add or retract a field, and reading notes by eye is how one gets
 missed.
 
@@ -80,7 +80,7 @@ One verdict per field: **ALIGNED · RENAME · RESHAPE · MISSING · DESIGN-ONLY*
 - **Check the validation layer, not just the model.** A field that exists on the model and is silently
   stripped on the way in or out is MISSING from the consumer's point of view — the config's §House
   rules may already name this as a known class.
-- 🔴 **Trace to EVERY consumer §Apps marks in scope.** The same field held in two consumers is two
+- **Trace to every consumer §Apps marks in scope.** The same field held in two consumers is two
   mappings, and they diverge silently. A deliberate divergence is a §Decisions row; an accidental one
   is a `T#`.
 - **Check what a RELEASED build already stores.** For any app the config marks

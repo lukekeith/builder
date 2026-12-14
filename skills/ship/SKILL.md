@@ -33,12 +33,12 @@ open and which number it is (`gh pr view` — ask, never guess). After a crash, 
 
 **Precondition: a PASS.** The manifest says `state: signed-off` with a `walk:` name and date — that
 pair is the whole test, because **this step is what writes the header line**. (Agent mode's sign-off
-runs this same condense from `/builder:agent-walk` §4, with its own 🤖 header line.) ⛔ **No PASS → stop and
-say so.** Condensing an unwalked feature deletes the plan it still needs, and a PROBLEMS or PARTIAL
+runs this same condense from `/builder:agent-walk` §4, with its own 🤖 header line.) ⛔ No PASS → stop and
+say so. Condensing an unwalked feature deletes the plan it still needs, and a PROBLEMS or PARTIAL
 walk keeps **both** the §Plan index and `PLAN.md`.
 
 1. **`SPEC.md`** — delete from the `## Plan` heading to the next `## ` heading, or to EOF when none
-   follows. 🔴 **The cut is keyed on that heading, never on position** — §Prototype, §Replaced
+   follows. The cut is keyed on that heading, never on position — §Prototype, §Replaced
    surfaces and `## Fixes` can all sit after §Plan, and cutting to EOF from a §Plan that is not last
    takes them with it. Nothing else moves: §Apps, §Contract, §Decisions, §Findings, §Testing and
    `## Fixes` are what verify and every later reader work from. Then write the header line(s) as the
@@ -59,8 +59,8 @@ walk keeps **both** the §Plan index and `PLAN.md`.
 2. **`git rm <folder>/PLAN.md`** in the same commit. What later steps need is the ledger's pre-flight
    table and `git log`; `git show <sign-off sha>^:<folder>/PLAN.md` prints it back when wanted. A
    folder with a manifest but **no `PLAN.md`** — a converted folder whose plan is its existing phase
-   docs — skips the `git rm` and says so in one line. 🔴 **Never delete a converted folder's existing
-   docs**: they were not written by this pipeline and the human may still want them. A
+   docs — skips the `git rm` and says so in one line. 🔴 Never delete a converted folder's existing
+   docs: they were not written by this pipeline and the human may still want them. A
    **`PARKED.md`** goes in the same `git rm`: the feature got past its park, and `git log --
    <folder>/PARKED.md` keeps every version.
 
@@ -92,8 +92,8 @@ READY, a quick check (`QUICK`), a skip (`SKIPPED`) or none all ship; the header 
 `OPEN`; `<pr>` is that number — the manifest's `pr:` line, or the header note's PR when the feature
 rode another PR. When none names one, **ask** rather than searching for a plausible PR. **The ship is
 written ON the open PR, so the merge carries it** — after the merge there is no branch to commit on,
-and a header flip would need a second PR of its own. ⛔ **Never write `SHIPPED` on a branch with no
-PR, or on a feature never signed off** — that line is what every skill and `list-features.mjs`
+and a header flip would need a second PR of its own. ⛔ Never write `SHIPPED` on a branch with no
+PR, or on a feature never signed off — that line is what every skill and `list-features.mjs`
 treat as DONE, and a feature marked DONE runs no step again. If the PR is later closed unmerged,
 revert the ship commit.
 
@@ -113,7 +113,7 @@ precondition is the sign-off and that commit in the target; the header is
 `quick-checked` or `not verified`). A feature never signed off is not shipped this way —
 `/builder:archive` closes it as `CLOSED — not walked`.
 
-⛔ **Archive collision check, before step 1.** If `<registry>/_archive/<feature>` already exists — or,
+⛔ Archive collision check, before step 1. If `<registry>/_archive/<feature>` already exists — or,
 when this ship will flip the program header (this is the program's last child),
 `<registry>/_archive/<program>` — stop before touching anything and name the collision: a second
 folder of that name would make "has it shipped?" answer for the wrong feature, and a stop after the
@@ -134,10 +134,8 @@ header flip would leave a half-shipped tree.
 2. **`git rm MANIFEST.md`** — its `state:` has arrived, and the SPEC header now carries the state.
 
 3. **Remove the workspace** — git-ignored scratch whose job is done:
-   `<builder>/scripts/workspace --remove <feature>`, **in its own Bash call**. 🔴 Never
-   `rm -rf "$(…)"`: the harness refuses an `rm -rf` on a substituted path, and when that refusal is
-   inside a chained ship command nothing in the chain runs — five of five agent-mode ships lost a turn
-   to exactly this.
+   `<builder>/scripts/workspace --remove <feature>`, **in its own Bash call**: the harness refuses `rm -rf "$(…)"` on a substituted path, and inside a
+   chained ship command that refusal stops the whole chain.
 
 4. **A program child** — find the parent by its own `child:` line
    (`grep -l 'child: <name>' <registry>/*/MANIFEST.md`), set that program's
@@ -187,7 +185,7 @@ the PR form's gate is the reviewed PR). It removes the workspace itself
 (no `rm -rf`), and an interrupted ship — header flipped, manifest gone, folder already moved — is
 finished by running it again.
 
-🔴 **Shipping does not update the ticket system.** The config's §Companion skills names the command
+🔴 Shipping does not update the ticket system. The config's §Companion skills names the command
 that reports a fix back with its evidence, and it is the human's to make. Name it in the hand-off when
 the manifest carries a `ticket:`.
 
@@ -207,7 +205,7 @@ for a legacy layout. Steps whose file is absent (no `MANIFEST.md`, no workspace)
 **named as skipped**, not treated as an error. Step 5 (archive the folder with `git mv` into
 `<registry>/_archive/`) applies to it too, after its status header is written.
 
-🔴 **Do not delete the old folder's docs.** The temptation is to collapse thousands of lines, and this
+🔴 Do not delete the old folder's docs. The temptation is to collapse thousands of lines, and this
 pipeline's first principle would endorse it — but a legacy folder's analysis was written by a
 different pipeline and was never duplicated into a SPEC. Condensing it destroys the only copy. If the
 human explicitly asks for that, name the file count and line count being removed in the hand-off, and

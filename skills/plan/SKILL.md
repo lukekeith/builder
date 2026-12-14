@@ -62,8 +62,8 @@ not through `/builder:resume`) — this step does what resume did around it:
   then the one-line footer, unnumbered; never `/builder:build` in this run: the fleet starts
   it in a fresh context (AGENT-MODE §`--agent-walk`).
 
-⛔ **A §Findings row marked `build-time risk` is not a blocker and never a reason for another audit
-pass** — the cap is spent. Each names the phase or task that settles it; **copy the note onto that
+A §Findings row marked `build-time risk` is not a blocker and never a reason for another audit
+pass — the cap is spent. Each names the phase or task that settles it; **copy the note onto that
 task** so it arrives with the work.
 
 ## What the plan is
@@ -82,7 +82,7 @@ then flat `### Task N` blocks carrying `App:`, `Phase:`, `Recipe:`, `Decisions:`
   skills) **and ships the tests that belong to it**. Tests are never a later task or phase.
 - **A phase must fit one session.** Above that, split it.
 
-## 🔴 One app per phase, the producer before its consumers
+## One app per phase, the producer before its consumers
 
 **The binding rule of this pipeline's phase derivation.** A phase names exactly one app on every
 task's `App:` line and in the table's `App` column. Two reasons, both load-bearing:
@@ -98,10 +98,10 @@ The order that follows, from the config's `apps:` roles:
 | Order | Role | Why it is here |
 |---|---|---|
 | 1 | **contract + migrations** | the schema/interface changes, in the Data plan's ordering. Its own phase when there are several; folded into the producer's phase when there is one |
-| 2 | **producer** | produces the contract; nothing consumes it yet. 🔴 **Its close is the freeze** — record `contract: frozen <date>` on the manifest at that phase close |
+| 2 | **producer** | produces the contract; nothing consumes it yet. Its close is the freeze — record `contract: frozen <date>` on the manifest at that phase close |
 | 3 | **consumers** | code against the frozen contract, **parallelizable when they don't import each other**. Order them by risk: a `released_artifact` consumer first, since its findings are the expensive ones |
 | 4 | **tools** | read the consumers, so they come after them |
-| 5 | **the cross-app E2E walk (LAST)** | 🔴 authored here and walked by the agent walk; any e2e suite runs in the merge tier. Never an E2E task in an earlier phase |
+| 5 | **the cross-app E2E walk (last)** | authored here and walked by the agent walk; any e2e suite runs in the merge tier. Never an E2E task in an earlier phase |
 
 A single-app feature has one or two phases and none of this bites. It bites on every feature that
 doesn't.
@@ -131,8 +131,8 @@ the command that owns that registry, not building it inline.
 ## Size dials
 
 **`size: md` → 2–4 phases; `size: lg` → 4–7.** Merge adjacent phases **of the same app** until the
-plan lands inside the dial, and split a phase that outgrows one session. 🔴 **Merging never crosses an
-app boundary**, whatever the dial says. A four-app feature therefore has at least four phases, and
+plan lands inside the dial, and split a phase that outgrows one session. Merging never crosses an
+app boundary, whatever the dial says. A four-app feature therefore has at least four phases, and
 that is correct — a four-app `md` sitting at 5 phases is not oversized, it is a monorepo.
 
 **Phases are renumbered 1..n sequentially** once merging is done. `PLAN.md` carries **no `Phase N`
@@ -153,7 +153,7 @@ change and outside autopilot's remit; present it and stop. **Under `--agent-walk
 already chose: they handed this spec to agents to build, so it is **built whole** — no new folders,
 no park. Write the plan as one feature, and put the split it wanted in the ledger and the hand-off as
 `Ruling: built as one feature under --agent-walk — a split into <parts> was on the table` (resume
-§`--agent-walk`). 🔴 **This step never parks under `--agent-walk`.** The go-ahead there is
+§`--agent-walk`). This step never parks under `--agent-walk`. The go-ahead there is
 `auto (recommended)` and the run proceeds — a spec whose decisions were all
 auto-ruled is still a spec the human handed to agents, and "Luke should review the auto rulings" is
 what the hand-off's rulings list is for, not a `blocked:` line.
@@ -196,7 +196,7 @@ what the hand-off's rulings list is for, not a `blocked:` line.
    - every block carries a `Decisions:` line naming the §Decisions rows that bind it — at least every
      D its Behaviour and Tests lines cite — or `Decisions: none`. The implementer's brief copies only
      those rows, so a row left off is a ruling the implementer never sees;
-   - 🔴 **verify the one-app rule mechanically**: no task block's `Files` list crosses two of the
+   - verify the one-app rule mechanically: no task block's `Files` list crosses two of the
      config's app paths. A task that does is split in two, one per app, and the phases re-derived;
    - the tests a task owes are in **that** task — its steps, its commit — not a later one;
    - every §Findings row marked `build-time risk` is **copied onto the task that settles it**;
@@ -204,7 +204,7 @@ what the hand-off's rulings list is for, not a `blocked:` line.
      to the manifest, so no consumer task starts against an open contract;
    - then PLAN-FORMAT's own §No placeholders and the whole §Self-review, run over the finished file.
 
-🔴 **Nothing follows the last task block** — no footer, no closing section, no summary, no separator.
+Nothing follows the last task block — no footer, no closing section, no summary, no separator.
 `task-brief` reads the last task from its heading to **end of file**. The resume footer at the end of
 this step is printed **in chat only** — never into `PLAN.md`.
 
@@ -378,7 +378,7 @@ Write `tests:` and `target:` to each pick's manifest — never `go-ahead:`, whic
 The headless go-ahead keeps them (below). A pick that already carries `tests:` or `profile:` is not
 asked again.
 
-🔴 **`--auto` and `--agent-walk` never ask**, and print no recap (REFERENCE §The review — the walk
+`--auto` and `--agent-walk` never ask, since nobody is there to answer, and print no recap (REFERENCE §The review — the walk
 shows it). They present the slices, record
 `go-ahead: auto (recommended) YYYY-MM-DD` in the go-ahead commit and **keep a `tests:` (or an old
 `profile:`) and `target:` the manifest already carries** — chosen at §Picking the test plan ahead.

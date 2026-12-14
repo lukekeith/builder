@@ -72,7 +72,7 @@ the answer is a choice:
 - **which suites need a database, ports, a simulator or the running dev env** — each becomes that
   suite's `needs:` (`db` · `{ ports: [NAMES] }` · `simulator` · `walk-env`). Known failures and flaky
   tests are never asked: the verifier learns both;
-- the **`agent_walk` block** — 🔴 **always written.** Agent mode (`/builder:agent`, `/builder:fleet`,
+- the **`agent_walk` block** — always written. Agent mode (`/builder:agent`, `/builder:fleet`,
   the *Agent* option on every build footer) is part of every install, and a config without this block
   silently has none. **Before its questions, say in plain words what it means:** with this block,
   "go" at a build hands the feature to agents — they build it, an agent tries it in the running app,
@@ -141,7 +141,7 @@ mkdir -p .claude && cp "$CLAUDE_PLUGIN_ROOT/PROJECT.template.md" .claude/builder
   `- none recorded yet` line rather than a placeholder. **No `<…>` may survive** outside a code block.
 
 `--update`: edit the existing file in place — no `cp` — touching only gaps, placeholders and missing
-apps, and list each change. 🔴 **A config with no `agent_walk:` block is a gap, and the biggest one** —
+apps, and list each change. A config with no `agent_walk:` block is a gap, and the biggest one —
 without it the repo has no agent mode at all. Run §3's `agent_walk` questions and write the block,
 saying so in the change list ("added agent_walk — agent mode is now on"); leave it out only when the
 user says they don't want agent runs here. With an `agent_walk:` block,

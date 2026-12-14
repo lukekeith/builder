@@ -11,7 +11,7 @@ Invocation: **`/builder:check --<design.flag> <ref> [--all] [--diff]`**. Flags:
 **This command exists only when `.claude/builder.md` has a `design:` block.** Without one there is no
 design source to check: say so in one line and stop.
 
-🔴 **Stateless: it writes nothing but the punch list.** Not a design contract, registry row, token or
+Stateless: it writes nothing but the punch list. Not a design contract, registry row, token or
 note — those belong to the commands the config's `design.owned_by` names. Not app code. Not a file
 under `docs/`, including SPEC §Replaced surfaces: the design step writes that section, a stateless
 caller reports the rows. Nothing is cached between runs — the ref is re-resolved and the scripts
@@ -47,7 +47,7 @@ For every in-scope item, open the document the resolution names and read it **wh
 item: its designed states and variant axes, its props, the tokens it binds, and where its contract
 lives.
 
-🔴 **Where the design system carries owner notes, read them with the tool the config names**, never by
+Where the design system carries owner notes, read them with the tool the config names, never by
 eye. A **pending** note is a ruling the contract may not yet reflect — report it as a blocker and name
 the command that folds it in. This command never writes a note and never marks one assimilated.
 
@@ -59,7 +59,7 @@ the fix.
 
 Two failure classes are worth naming here because they recur across projects:
 
-- 🔴 **States enumerated from an INSTANCE rather than the source component.** In most design tools an
+- **States enumerated from an instance rather than the source component.** In most design tools an
   instance exposes one value of each variant axis, so a whole axis is invisible from it — and the
   contract then describes one state as if it were the component. The tell is a contract with exactly
   one state on a component that obviously has several. Treat that as a blocker.
@@ -88,7 +88,7 @@ permission-denied variant where roles differ · the terminal state. Report as **
 states owed"**, each owed row naming the item and the state — those become `B#` rows in §Testing once
 the design enters the pipeline.
 
-🔴 **Roles are the axis designs skip.** Where the project has more than one role, a contract that
+Roles are the axis designs skip. Where the project has more than one role, a contract that
 never mentions one is making a claim it probably hasn't checked. Ask it explicitly.
 
 ## 5. The render against the design
@@ -150,8 +150,8 @@ item and the fix pattern; a bare complaint is not an item.
 Then the verdict — **READY** or **NOT READY** — with lettered options: the recommendation first and
 marked, each option a literal copy/paste command, and the proceed-anyway override last with its
 consequence named ("the design step will surface these as gaps and ask about each one"). A blocker
-that is really a decision gets the *answers* as options, not tasks. 🔴 **Every option that changes the
-design is one of the commands the config's `design.owned_by` names** — this family proposes, it does
+that is really a decision gets the *answers* as options, not tasks. Every option that changes the
+design is one of the commands the config's `design.owned_by` names — this family proposes, it does
 not edit.
 
 Footer — the command matching the verdict, never the pipeline when NOT READY:

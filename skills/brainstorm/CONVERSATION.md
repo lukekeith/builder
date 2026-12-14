@@ -86,7 +86,7 @@ MANIFEST or PROGRAM → nothing to resume — say where the work went (built in 
 understanding, or a spec committed on another branch) and offer a new name for new work; with one →
 a new revision (brainstorm's §Where to start step 4).
 
-🔴 **Every settled row keeps its Why, and every rejected option its reason.** `/builder:spec` writes
+Every settled row keeps its Why, and every rejected option its reason. `/builder:spec` writes
 §Idea and the §Decisions rows from these columns; a row without them becomes a thin spec.
 
 ## Grounding
@@ -123,7 +123,7 @@ and its test files, and a suite run here (one took 36 s) proves nothing the spec
 - **A choice about what the product *should* do** — intent, priority, taste, a rule the code doesn't
   encode yet — is the user's, and is always a question.
 
-🔴 **The self-check before every question:** a question that uses one of the user's terms you have not
+**The self-check before every question:** a question that uses one of the user's terms you have not
 located in the code, or asks for a fact about how the system works today, is not ready — it goes back
 up the ladder. Asking the user to define a word that is in their own codebase is the failure this
 section exists to stop.
@@ -153,7 +153,7 @@ not. Recon never holds up a turn: the frame goes on while it runs; the concepts 
 
 ## Ways on
 
-🔴 **Every question that waits on the user is answered by picking.** A question about the product or
+Every question that waits on the user is answered by picking. A question about the product or
 the design — a round, the frame, the research offer, the concepts, a confirmation — is **one
 AskUserQuestion** with 2–4 concrete answers, the recommended one first when there is one; its
 built-in *Other* takes the user's own words. A next step in the flow (the lettered places under
@@ -180,7 +180,7 @@ Reply A, B or C — "go" is A.<  Or say what's wrong.>
   steer from §Steering — "just build it" still works and picks the build entry. Anything else is
   the user's own words: a correction, an answer, a question — handle it as such.
 - **Plain chat, not AskUserQuestion** — the list sits above the 📍 footer, which still follows it.
-- 🔴 **One menu per screen.** A lettered list only where the user types the reply in chat. A turn
+- **One menu per screen.** A lettered list only where the user types the reply in chat. A turn
   that opens a picker (AskUserQuestion) puts every choice in the picker and prints **no** lettered
   list beside it — the picker takes the input, so letters above it are a menu nobody can answer.
   A round's ways on live inside its picker (§Rounds).
@@ -192,7 +192,7 @@ Reply A, B or C — "go" is A.<  Or say what's wrong.>
 
 - **The frontier** is every `open` branch whose prerequisites are settled. A question whose answer
   depends on another still-open question waits until that one is answered.
-- **🔴 One question per turn, by default** — the frontier question that unblocks the most of the
+- **One question per turn, by default** — the frontier question that unblocks the most of the
   tree goes first. Every question has two parts, in this order:
 
   1. **The briefing, in chat** — a short heading naming the decision, then what a person needs to
@@ -214,7 +214,7 @@ Reply A, B or C — "go" is A.<  Or say what's wrong.>
      **Why <the recommended label>:** <the evidence behind it, and what you give up by picking it>
      ```
 
-     🔴 **The briefing explains; the picker is where you choose** (REFERENCE §Before a picker). One
+     The briefing explains; the picker is where you choose (REFERENCE §Before a picker). One
      line per picker option, its label in bold exactly as the picker shows it, in the picker's order —
      never letters, numbers or a "Reply …" line, never a menu the user could mistake for something
      to answer, and never an option for answering the question below.
@@ -326,7 +326,7 @@ the size: one spec → lg; two or more → xl, its children those slices.
      and starting in the same turn skips the gate.
   3. **Implement in the main context.** Read the named recipe skills FIRST (the config's §Companion
      skills); TDD where behaviour changes; that app's §House rules and §Environment landmines.
-     🔴 **In an app the config marks `commit: manual`, stage and stop** — that commit is the human's.
+     🔴 In an app the config marks `commit: manual`, stage and stop — that commit is the human's.
   4. **The phase tier** — `verify.mjs request <worktree> HEAD --tier phase`, then `verify.mjs wait
      <id>`; report its verdict line.
   5. **The human's look at the running app** for anything visual — after REFERENCE §Walk readiness.

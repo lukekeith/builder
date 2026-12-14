@@ -49,7 +49,7 @@ whose state is `spec` or `aligned`.
 items are the ones §Prototype lists**. Read that list; **never re-resolve the ref**, because the
 design moves and re-resolving can widen a scope that was settled at design.
 
-## 🔴 The pass cap
+## The pass cap
 
 **Reading prose about code has a hard ceiling.** Measured on the pipeline this replaced: twelve
 reading passes and 164 findings on one feature surfaced none of its four real defects — all four came
@@ -59,7 +59,7 @@ from running the software, and building one phase found five spec defects those 
 |---|---|---|
 | 1 | always | the sweep below — **a single agent at `size: md`; parallel agents, one per app, only at `size: lg`** |
 | 2 | only if pass 1 changed a **contract** (a §Contract row, a schema row, a component API, a permission) | the changed contracts and what keys on them — nothing else |
-| 3+ | ⛔ never | — |
+| 3+ | never | — |
 
 A pass never audits the previous pass's corrections — if a correction is wrong, the build finds it in
 minutes. Anything still uncertain when the cap is spent becomes a §Findings row marked
@@ -82,7 +82,7 @@ section missing either the explicit dated **"No schema change (established YYYY-
 when it owes rows, the `**Data plan:**` line and the ordering — even as "independent". Silence reads
 as nobody having checked.
 
-**3. 🔴 The cross-app contract audit** (`opus`) — the sweep a multi-app repo exists to have, and the
+**3. The cross-app contract audit** (`opus`) — the sweep a multi-app repo exists to have, and the
 one whose misses ship. Four checks:
 
 - **Producer/consumer parity.** For every §Contract row: the producer implements exactly that shape,
@@ -99,7 +99,7 @@ one whose misses ship. Four checks:
 - **Consumer divergence.** Where consumers deliberately differ, the spec says so; where they differ by
   accident, that is a finding. Consumers that never import each other have nothing else catching it.
 
-A finding here is tagged `contract:` in §Findings, and 🔴 **an unresolved one blocks the plan step** —
+A finding here is tagged `contract:` in §Findings, and an unresolved one blocks the plan step —
 written as a `blocked:` row, because building a consumer against a contract nobody verified is the
 failure this sweep prevents.
 
@@ -123,7 +123,7 @@ new fact against the tables keyed on it** and ask what they now produce.
 **6. Replaced surfaces & adjacency** — if the feature absorbs live surfaces, each consumer's section
 must name every capability that surface has today (covered / dropped-on-purpose) — a feature can be
 100% built and still delete capabilities users have; nothing replaced is a one-line statement, not a
-gap. 🔴 **A surface can exist once per consumer** and the inventory covers all of them. Then walk the
+gap. A surface can exist once per consumer, and the inventory covers all of them. Then walk the
 edges: how users arrive, where they go after, and which shared surfaces it silently assumes — a
 missing edge is a finding or an OPEN decision, never an assumption.
 
@@ -133,7 +133,7 @@ Same pass, not a second one. Each is named in the exit verdict with what clears 
 
 **7. The contracts are read, in full, and their open questions disposed** — for every item in
 §Prototype: its contract, its designed states and variant axes, its props, its tokens, and each open
-question. 🔴 **Every open question gets a disposition**: answered by a §Decisions ruling, carried as a
+question. Every open question gets a disposition: answered by a §Decisions ruling, carried as a
 §Findings row naming the task that settles it, or explicitly out of scope with a decider. One nobody
 disposed of is a mid-build surprise, and it is a finding. Where the design system carries owner notes,
 **read them with the tool the config names** — a pending note is a ruling this spec may not reflect,
@@ -141,8 +141,8 @@ and a note contradicting the spec is a finding routed to its owner, never edited
 
 **8. The render matches the design, for a BUILT item** — diff its rendered form against the frozen
 design snapshot, with whatever command the config names. An unbuilt item is not a failure: say so, and
-note that its states have never been seen, which is a `build-time risk` on its first task. 🔴 **Never
-start or stop a server, and never build a design item to make this pass** — that is the design
+note that its states have never been seen, which is a `build-time risk` on its first task. Never
+start or stop a server, and never build a design item to make this pass — that is the design
 pipeline's work, offered as an option. The tooling not answering → **BLOCKED on environment**, said in
 the verdict with what clears it; never silently skipped, never reported as PASS.
 
@@ -165,7 +165,7 @@ its `SC#`, every app has its §Apps row, and every §Contract row names a consum
 node <builder>/scripts/check-obligations.mjs <folder>
 ```
 
-🔴 **Run this in written-spec mode too** — items 1–6 end with it. Its §Apps and §Contract obligations
+Run this in written-spec mode too — items 1–6 end with it. Its §Apps and §Contract obligations
 are not prototype-specific, and they are the cheapest cross-app check this pipeline has.
 
 ## A gap this pass finds in the design
@@ -175,7 +175,7 @@ Take **REFERENCE §Prototype mode's three-way choice** — **one gap per turn, r
 the same gap at several sites counted as one gap with its sites listed.
 
 - **"Fix it in the design"** routes to the command the config's `design.owned_by` names, and this run
-  **re-reads** the contract before the next gap. 🔴 This step never writes the design itself.
+  **re-reads** the contract before the next gap. This step never writes the design itself.
 - **`--auto`** takes the recommendation and records it in §Decisions as `auto (recommended)`.
 - **A defect in APP code** is reported with a doc-fix vs code-fix recommendation and asked; under
   `--auto` the doc fix lands now and the code fix becomes a `build-time risk` naming the task that

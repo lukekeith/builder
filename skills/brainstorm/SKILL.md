@@ -79,7 +79,7 @@ Take these in order; the first that applies wins.
 ## Intent — the first turn
 
 1. **Read the input** and name what it is: an abstract idea, a directed request, or a brief.
-2. **🔴 Ground it in the code before your first word back** — CONVERSATION §Grounding. Every term
+2. **Ground it in the code before your first word back** — CONVERSATION §Grounding. Every term
    in the input that could name something in the system — a field, an entity, a screen, a status, a
    report column, a feature ("issue date", "the owner view", "a correction") — is a lookup, not a
    question. **Look it up yourself, fast pass first**: one grep for every spelling of every term, then
@@ -268,7 +268,7 @@ each rung said in chat before the next is offered:
    patterns first; a pattern from outside is one the product does not have yet, marked "(from
    research: <where>)" in *built from*, with what building it would take.
 
-🔴 **Never look outside the repo unasked** — rung 1 and the reading of the tool list need no
+Never look outside the repo unasked — rung 1 and the reading of the tool list need no
 consent; any search outside does. Under `--auto` rung 1 is written, the evaluation is written, no
 search runs, and *Research* reads `not run (auto)` (CONVERSATION §Steering and --auto).
 
@@ -297,7 +297,7 @@ reopens the frame with what was learned. A revised set is offered again the same
 then the picker. Every turn rewrites §Discovery · *Concepts* with each concept's
 standing and why.
 
-🔴 **Discovery is answered by picking** — the frame, the research offer and the concepts are each
+Discovery is answered by picking — the frame, the research offer and the concepts are each
 one AskUserQuestion (CONVERSATION §Ways on). The exit is the user naming the concept. **Picking one
 names it outright**: state the two-line confirmation below and go on in the same turn — no "Right?".
 A combination, or a concept in the user's own words, is confirmed in two lines — "**Concept:** <name>

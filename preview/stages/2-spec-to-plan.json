@@ -78,9 +78,9 @@
         }
       ],
       "stamp": {
-        "hash": "a15a7f46b3d1",
-        "version": "5.5.0",
-        "date": "2026-10-28"
+        "hash": "e4e3a9cc9173",
+        "version": "6.4.1",
+        "date": "2026-12-14"
       }
     },
     {
@@ -141,9 +141,9 @@
         }
       ],
       "stamp": {
-        "hash": "180929ce5793",
-        "version": "6.0.0",
-        "date": "2026-11-03"
+        "hash": "8598f79c6627",
+        "version": "6.4.1",
+        "date": "2026-12-14"
       }
     },
     {
@@ -185,7 +185,7 @@
         }
       ],
       "stamp": {
-        "hash": "78118e750b31",
+        "hash": "686a8552076c",
         "version": "6.4.1",
         "date": "2026-12-14"
       }
@@ -197,7 +197,7 @@
       "when": "The audit's single pass ends: one SPEC edit, the manifest at audited, committed.",
       "source": "skills/audit/SKILL.md §Exit",
       "sources": [
-        "skills/audit/SKILL.md §🔴 The pass cap",
+        "skills/audit/SKILL.md §The pass cap",
         "skills/audit/SKILL.md §A gap this pass finds in the design"
       ],
       "feature": "cert-tags",
@@ -266,9 +266,9 @@
         }
       ],
       "stamp": {
-        "hash": "a98c2d80e325",
-        "version": "6.2.0",
-        "date": "2026-11-05"
+        "hash": "e56700c27c6c",
+        "version": "6.4.1",
+        "date": "2026-12-14"
       }
     },
     {
@@ -371,7 +371,7 @@
       "source": "skills/plan/SKILL.md §Hand off",
       "sources": [
         "skills/plan/SKILL.md §The go-ahead",
-        "skills/plan/SKILL.md §🔴 One app per phase, the producer before its consumers"
+        "skills/plan/SKILL.md §One app per phase, the producer before its consumers"
       ],
       "feature": "cert-tags",
       "turns": [
@@ -417,9 +417,9 @@
         }
       ],
       "stamp": {
-        "hash": "dd458fda99f0",
-        "version": "6.2.0",
-        "date": "2026-11-05"
+        "hash": "69e44b74022c",
+        "version": "6.4.1",
+        "date": "2026-12-14"
       }
     },
     {
@@ -472,9 +472,9 @@
         }
       ],
       "stamp": {
-        "hash": "14ba9fb71176",
-        "version": "5.5.0",
-        "date": "2026-10-31"
+        "hash": "f2532c3667f0",
+        "version": "6.4.1",
+        "date": "2026-12-14"
       }
     },
     {
@@ -626,9 +626,9 @@
         }
       ],
       "stamp": {
-        "hash": "bedd4d96688d",
-        "version": "5.5.0",
-        "date": "2026-10-31"
+        "hash": "440678347795",
+        "version": "6.4.1",
+        "date": "2026-12-14"
       }
     },
     {
@@ -717,7 +717,7 @@
       "source": "skills/plan/SKILL.md §Size dials",
       "sources": [
         "skills/spec/SKILL.md §3. Prove it, commit, hand on",
-        "skills/audit/SKILL.md §🔴 The pass cap",
+        "skills/audit/SKILL.md §The pass cap",
         "skills/resume/REFERENCE.md §MANIFEST.md"
       ],
       "feature": "cert-history",
@@ -792,9 +792,9 @@
         }
       ],
       "stamp": {
-        "hash": "5ab21d123f3b",
-        "version": "6.0.0",
-        "date": "2026-11-03"
+        "hash": "8f1f818d5f31",
+        "version": "6.4.1",
+        "date": "2026-12-14"
       }
     },
     {
@@ -895,7 +895,7 @@
         }
       ],
       "stamp": {
-        "hash": "19d01f796edf",
+        "hash": "80ca85021668",
         "version": "6.4.1",
         "date": "2026-12-14"
       }
@@ -951,9 +951,9 @@
         }
       ],
       "stamp": {
-        "hash": "3d4aba6a882e",
-        "version": "6.2.3",
-        "date": "2026-11-16"
+        "hash": "0b33462d71bf",
+        "version": "6.4.1",
+        "date": "2026-12-14"
       }
     },
     {
