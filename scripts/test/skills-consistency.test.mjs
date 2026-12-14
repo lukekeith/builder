@@ -1037,3 +1037,13 @@ test('the skills a fleet session reads say once that <builder> is "$BUILDER_DIR"
     for (const m of read(p).matchAll(/(?:<builder>|"\$BUILDER_DIR")\/(scripts\/[\w./-]+?\.(?:mjs|sh))/g)) assert.ok(existsSync(join(ROOT, m[1])), `${p}: ${m[1]}`)
   }
 })
+
+test('a PASS on code already in the target ships in the same sitting — no choice after sign-off', () => {
+  const signoff = read('skills/signoff/SKILL.md')
+  assert.match(signoff, /^## Already merged$/m)
+  assert.match(signoff, /Never offer the choice after\s+sign-off for it/)
+  assert.match(signoff, /git log <target>\.\.HEAD --format=%h -- \. ':\(exclude\)<registry>'/)
+  assert.match(signoff, /condense\.mjs <folder> --ship --merged <sha>/)
+  assert.match(signoff, /signed off \+ shipped — it was already in <target>; nothing left to do/)
+  assert.match(read('skills/resume/SKILL.md'), /when it has already merged, on the target with\s+`--merged <sha>`/)
+})

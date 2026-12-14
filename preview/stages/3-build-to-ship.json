@@ -526,9 +526,61 @@
         }
       ],
       "stamp": {
-        "hash": "bdeeecdee542",
-        "version": "6.0.0",
-        "date": "2026-11-03"
+        "hash": "5616cc7fb984",
+        "version": "6.4.1",
+        "date": "2026-12-14"
+      }
+    },
+    {
+      "id": "signoff-already-merged",
+      "skill": "signoff",
+      "title": "/builder:signoff — PASS on code already merged",
+      "when": "You signed off a feature whose code is already in main — built here, merged by hand, or its PR merged before your walk. There is nothing left to choose: the sign-off ships it on main, and that is the last step.",
+      "source": "skills/signoff/SKILL.md §Already merged",
+      "sources": [
+        "skills/signoff/SKILL.md §Handoff",
+        "skills/ship/SKILL.md §At ship"
+      ],
+      "feature": "cert-tags",
+      "turns": [
+        {
+          "role": "user",
+          "text": "/builder:signoff --path docs/features/cert-tags works on web and mobile — tagging, the duplicate check and the filter all behave"
+        },
+        {
+          "role": "tool",
+          "text": "⏺ Bash(node <builder>/scripts/condense.mjs docs/features/cert-tags --signoff human …) — SPEC: signed off, condensed · commit: docs(ACME-412): cert-tags signed off"
+        },
+        {
+          "role": "tool",
+          "text": "⏺ Bash(git fetch --quiet origin main · git log main..HEAD -- . \":(exclude)docs/features\" · gh pr view 57 --json state,mergeCommit) — no code outside main · PR #57 MERGED 4e1d07b"
+        },
+        {
+          "role": "tool",
+          "text": "⏺ Bash(git switch main · git merge --ff-only origin/main · git merge --no-edit builder/cert-tags) — main up to date · the sign-off commit carried"
+        },
+        {
+          "role": "tool",
+          "text": "⏺ Bash(node <builder>/scripts/condense.mjs docs/features/cert-tags --ship --merged 4e1d07b) — SPEC: header flipped to SHIPPED · MANIFEST.md: removed · workspace: removed · archived: docs/features/_archive/cert-tags · commit: docs(ACME-412): cert-tags shipped — merged 4e1d07b"
+        },
+        {
+          "role": "claude",
+          "inferred": true,
+          "text": "**Recorded — PASS**, and the code was already in `main` (PR #57 merged as `4e1d07b`), so there is nothing to check or open. Shipped on `main`:\n\n> ✅ SHIPPED 2026-10-23 — merged 4e1d07b · ACME-412 · signed off by Luke Keith: \"works on web and mobile — tagging, the duplicate check and the filter all behave\" · not verified\n\n`MANIFEST.md` and the workspace removed, the folder archived."
+        },
+        {
+          "role": "claude",
+          "text": "Full spec: docs/features/_archive/cert-tags/SPEC.md\n\n```\n📍 cert-tags: signed off + shipped — it was already in main; nothing left to do\n```\n\n`main` is 2 commits ahead of `origin/main` — the push is yours; `/builder:tidy` removes `builder/cert-tags` and its worktree."
+        },
+        {
+          "role": "note",
+          "text": "Already merged = no commit on the branch outside main touches anything but the registry, or the manifest's PR reads MERGED. No numbered footer and no Pick up line: the feature is DONE. Under --hold nothing ships — the sign-off and hold are recorded and /builder:ship ships it when the hold lifts. A dirty tree or a main that has diverged from origin stops after the sign-off, naming /builder:ship --path <folder>."
+        }
+      ],
+      "stamp": {
+        "hash": "3cab296f848c",
+        "version": "6.4.1",
+        "date": "2026-12-14"
       }
     },
     {
@@ -600,9 +652,9 @@
         }
       ],
       "stamp": {
-        "hash": "a3f81102ccb0",
-        "version": "6.0.0",
-        "date": "2026-11-03"
+        "hash": "f955bf2597a0",
+        "version": "6.4.1",
+        "date": "2026-12-14"
       }
     },
     {
@@ -927,9 +979,9 @@
         }
       ],
       "stamp": {
-        "hash": "1e700bec6292",
-        "version": "6.0.0",
-        "date": "2026-11-03"
+        "hash": "1c38df1b8e55",
+        "version": "6.4.1",
+        "date": "2026-12-14"
       }
     },
     {

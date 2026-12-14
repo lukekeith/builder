@@ -386,7 +386,8 @@ On a hold it runs locally; §Ship waits for the hold. Under `--agent-walk` nobod
 0. **Did this code already ship inside another PR?**
    `git merge-base --is-ancestor <the manifest's head> origin/<base_branch>` succeeds → **open no
    PR**; take the ship moment through `/builder:ship --path <folder>` on the carrying PR while it is
-   open, so its merge carries the line.
+   open, so its merge carries the line — or, when it has already merged, on the target with
+   `--merged <sha>` (signoff §Already merged has the steps), and that is the last step.
 1. **Review the diff locally** with whatever the config's §Companion skills names for review.
    Offered, not assumed — the human has already walked it. Skipped = say why.
 2. **Open ONE PR for the whole feature**, base the config's `base_branch`:

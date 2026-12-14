@@ -4,6 +4,22 @@
 `claude plugin tag --push`, which refuses to tag unless `plugin.json` and the marketplace entry
 agree — see [RELEASING.md](RELEASING.md).
 
+## 6.4.1
+
+**Signing off a feature that is already merged is the last step.** Nothing to change in
+`.claude/builder.md`.
+
+**Changed:**
+- `/builder:signoff` on a PASS checks whether the code is already in the target (`merge_into`,
+  default `base_branch`): no commit on the branch outside the target touches anything but the
+  registry, or the manifest's PR reads `MERGED`. That covers a `build: here` feature, a hand merge,
+  or a PR merged before the walk. It then ships the feature on the target in the same sitting
+  (`condense.mjs --ship --merged <sha>`) and ends on `signed off + shipped — nothing left to do`.
+  There is no choice of check and no PR to open. Nothing is pushed.
+- Under `--hold`, or with a dirty tree or a target that has diverged from origin, it stops after
+  the sign-off and names `/builder:ship --path <folder>` to finish.
+- `/builder:resume` §Ship sends a feature whose PR has already merged the same way.
+
 ## 6.4.0
 
 **The fleet status is about the run in progress.** Its notes no longer pile up from every earlier

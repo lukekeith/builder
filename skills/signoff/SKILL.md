@@ -76,6 +76,10 @@ record nothing.
 
 4. **Write** per §What gets written, then hand off. One commit — that commit IS the durable proof.
 
+5. **On PASS, is the code already in the target?** When it is, the ship is taken here and the
+   sign-off is the last step — §Already merged. Otherwise the footer offers the choice after sign-off
+   (§Handoff).
+
 ## A fleet worktree
 
 The feature is parked `waiting for your walk` (test plan `human=yes`), and the fleet's worktree
@@ -153,6 +157,46 @@ the human who typed this command, `<words>` their verdict verbatim on one line, 
 **PROBLEMS and PARTIAL do not condense** — `PLAN.md` still holds the task blocks the `## Fixes` work
 runs against, and the §Plan index still points at them; both stay.
 
+## Already merged
+
+A feature built on the target (`build: here`), merged by hand, or whose PR merged before the walk has
+nothing left after a PASS: no check to choose, no PR to open. 🔴 **Never offer the choice after
+sign-off for it** — ship it in the same sitting and stop. Not in a fleet worktree (the fleet lands
+it), and not under `--hold` (below).
+
+**The test, after the sign-off commit.** The target is the config's `merge_into` (default
+`base_branch`); `git fetch --quiet origin <target>` first, then use `origin/<target>` when it is
+ahead of the local one. The code is in the target when **no commit on this branch outside the target
+touches anything but the registry** — `git log <target>..HEAD --format=%h -- . ':(exclude)<registry>'`
+prints nothing — or when the manifest's `pr:` reads `MERGED` in `gh pr view <pr> --json state`.
+Anything printed → not merged: the normal footer.
+
+**The commit that brought it in** (`<sha>`): the PR's `mergeCommit` when there is one; else the
+manifest's `head` when it is on the target's first-parent line (`build: here`, a fast-forward); else
+the first commit of `git rev-list --first-parent --reverse --ancestry-path <head>..<target>` — the
+merge.
+
+**Then ship it on the target** — ship §At ship, *Already merged, never shipped*:
+
+1. On a feature branch, move to the target: its worktree when `git worktree list` shows it checked
+   out elsewhere, else `git switch <target>`. A dirty tree here (step 2's staged `commit: manual`
+   work) → stop and say so: the sign-off stands, and `/builder:ship --path <folder>` run on the
+   target finishes it.
+2. Bring the local target up to `origin/<target>` with `git merge --ff-only` when it is behind; a
+   target that has diverged from origin → stop and say so, the same way.
+3. `git merge --no-edit <branch>` — it carries only the registry commits (the sign-off), since the
+   code is already there. Already on the target → skip it.
+4. `node <builder>/scripts/condense.mjs <folder> --ship --merged <sha>` — the header flips to
+   `✅ SHIPPED <date> — merged <sha> · …`, the manifest and workspace go, the folder is archived, one
+   commit. After a crash, re-run the same command.
+
+Nothing is pushed: say the target is ahead of `origin/<target>` and that the push is theirs, and that
+`/builder:tidy` removes the merged branch and its worktree. Ship's one-lesson check (§At ship) runs
+before step 4, as it does for any human ship.
+
+**Under `--hold`**, record the sign-off and the hold, ship nothing, and say the code is already in the
+target — the hold has no PR left to hold; `/builder:ship --path <folder>` ships it when they lift it.
+
 ## The go-ahead
 
 A manifest at `state: planned` with `go-ahead: none` is not a walk: it is the **build go-ahead**,
@@ -202,6 +246,7 @@ description, and the SPEC header carries it from then on.
 | Outcome | Footer |
 |---|---|
 | PASS | the `Full spec:` and `Pick up where you left off` lines, `📍 <feature>: signed off + condensed — what next?`, then REFERENCE §The two-way footer's signed-off row: `1. Agent — sent to agents who quick-check it and merge it on their own; you get the review of what landed` · `2. Step by step — carry on here (next: you choose — a quick check, ship it as is, or a full verify — then the PR), pausing for you before the PR opens` (Step by step runs `/builder:resume --path <folder>`, which opens with that choice) · `Reply 1 or 2 — "go" is 1.` Without an `agent_walk:` block there is no footer to pick from: the `Full spec:` and `Pick up` lines, then resume §After sign-off right away — its three choices explained, then its one picker (**Quick check (Recommended)** · **Ship it** · **Full verify**); none is required |
+| PASS, already merged (§Already merged) | the `Full spec:` line at its archived path, then `📍 <feature>: signed off + shipped — it was already in <target>; nothing left to do` and the one line naming the push and `/builder:tidy`. **No numbered footer, no `Pick up` line** — the feature is DONE |
 | PASS + HOLD | the same as PASS, with `— 🛑 held; local steps only —` in the `📍` line: whichever is picked runs locally, and the PR waits for the hold to lift |
 | PROBLEMS / PARTIAL | the `Full spec:` and `Pick up where you left off` lines, `📍 <feature>: <n> fixes owed — what next?`, then REFERENCE §The two-way footer's fixes-owed row: `1. Agent — sent to agents who fix what was found, re-check it and merge it on their own; you get the review of what landed` · `2. Step by step — fix them here one at a time, then re-walk what they touched` (Step by step runs `/builder:resume --path <folder>`) · `Reply 1 or 2 — "go" is 1.` |
 
