@@ -16,7 +16,7 @@ This is distinct from coverage (design → its own conventions), journey edges (
 alignment (fields → columns). A feature can be green on all three and still delete a capability at
 cutover; this check is what catches that, at the cheapest moment to learn it.
 
-🔴 **In a multi-app repo a surface exists once per consumer**, and those copies are not
+In a multi-app repo a surface exists once per consumer, and those copies are not
 interchangeable. A surface check that inventories one of them is the incomplete one — and where the
 config marks a consumer `released_artifact: true`, that is the copy nobody can hot-fix.
 

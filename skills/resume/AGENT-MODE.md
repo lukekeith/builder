@@ -13,13 +13,13 @@ section of the file (`docs.mjs fleet-build`); `docs.mjs resume-agent` prints all
 
 **Under the fleet (`BUILDER_DIR` is set), `<builder>` is `"$BUILDER_DIR"`** — use it as is; never resolve the path or prefix a command with `B=…;`.
 
-`--agent-walk` **implies `--auto`**. 🔴 **A go-ahead is never a reason to park**: handing the feature
+`--agent-walk` **implies `--auto`**, and a go-ahead is never a reason to park: handing the feature
 to agents was the go-ahead.
 
-🔴 **Never call AskUserQuestion or ExitPlanMode** — nobody is there to answer, and a headless run that
-asks hangs until it times out.
+Under `--agent-walk`, never call AskUserQuestion or ExitPlanMode: nobody is there to answer, and a
+headless run that asks hangs until it times out.
 
-🔴 **Nothing runs in the background, and no turn ends waiting.** A headless `claude -p` run **exits
+Nothing runs in the background and no turn ends waiting, because a headless `claude -p` run **exits
 when its last turn ends**, and whatever it left running goes with it — a test run cut off half-way,
 a reviewer whose verdict is never read, a feature the fleet then parks for "no progress". So under
 `--agent-walk`, in this command and every step it runs:
@@ -37,7 +37,7 @@ a reviewer whose verdict is never read, a feature the fleet then parks for "no p
   pick this up when …", or "still running". Work that cannot finish in this run ends at a committed
   manifest the next run resumes from.
 
-🔴 **Agent mode builds to done. It does not park on work.** A spec the human approved and handed
+Agent mode builds to done and does not park on work, because a spec the human approved and handed
 to agents has no reason to stop short of merged: a merge conflict, a red verdict, a failing agent walk,
 a plan that came out large, a dev env that won't start — each of those is work, and the run does it.
 A park is reserved for **a product decision the spec leaves open that no ruling can responsibly
@@ -51,7 +51,7 @@ auto-ruled" are never reasons: rule, record the ruling where the hand-off lists 
 | A merge conflict · a red verdict · a failed agent walk · a stalled step | work it — never a park. The fleet hands conflicts and the walk env to a run of their own (fleet §What it will do) |
 | A dev env or verifier env that won't come up at a phase close (an env-broken verdict, exit 3; build §Phase close step 2) | work it once, the config's way (its `verify:` block's `setup`, `db.url`, a check's `cwd` — a fleet build reads it with `node <builder>/scripts/docs.mjs config-key verify`), and request again; env-broken a second time parks (`kind: stuck`) with the verifier's reason as the `blocked:` line (build §Phase close) |
 | An app the config marks `commit: manual` | park at the start of that app's phase; earlier phases stay committed |
-| A fix that needs `.claude/builder.md` changed — an `agent_walk.env` value, a `verify:` line, a hook | 🔴 **never edit the config** — the fleet reads the main checkout's copy, so an edit in this worktree does nothing, and the config is the human's to change. Park as a **human step**: `blocked: "config change needed — <what and why> — next: apply the diff in PARKED.md to .claude/builder.md on <target>, then /builder:agent"`, with `<folder>/PARKED.md` (`kind: human-step`) carrying the exact diff (the block as it is: `docs.mjs config-key <key>`) and, when you can tell, the value's required form (a JSON list for a pydantic `List[str]`, say). The fleet also parks any branch that changed the config before it merges |
+| A fix that needs `.claude/builder.md` changed — an `agent_walk.env` value, a `verify:` line, a hook | 🔴 do not edit the config — the fleet reads the main checkout's copy, so an edit in this worktree does nothing, and the config is the human's to change. Park as a **human step**: `blocked: "config change needed — <what and why> — next: apply the diff in PARKED.md to .claude/builder.md on <target>, then /builder:agent"`, with `<folder>/PARKED.md` (`kind: human-step`) carrying the exact diff (the block as it is: `docs.mjs config-key <key>`) and, when you can tell, the value's required form (a JSON list for a pydantic `List[str]`, say). The fleet also parks any branch that changed the config before it merges |
 | **Any other point that would ask, including ones added later** | the rule above. A pause missing from this table is never a reason to ask |
 
 **Agent mode's job is a feature merged into the target branch.** A run that stops short of that
@@ -86,7 +86,7 @@ Every point that would ask — past the build lane's table above — resolves on
 
 | Pause | Under `--agent-walk` |
 |---|---|
-| Decisions gate · go-ahead · prototype gap · audit code defect | as `--auto`: the recommendation, recorded `auto (recommended)`. 🔴 **A go-ahead is never a reason to park**, however many decisions were auto-ruled on the way to it: handing the feature to agents was the go-ahead. A run that wrote `blocked: "no human go-ahead …"` misread this table |
+| Decisions gate · go-ahead · prototype gap · audit code defect | as `--auto`: the recommendation, recorded `auto (recommended)`. A run that wrote `blocked: "no human go-ahead …"` misread this table |
 | A plan that wants to split | build it whole — record `Ruling: built as one feature under --agent-walk — <the split it wanted>` (plan §Writing the plan's dials). Never a park |
 | An open scope question the spec can't answer, and no ruling can settle without guessing at what the product should be | park — the spec needs a human. A question a reasonable reading of the SPEC settles is a ruling, not this |
 | An audit `blocked:` finding | park, citing it — it is a spec defect (a released contract it would break, a promise it can't keep) |
@@ -101,7 +101,7 @@ only to park (a plan's split) and would otherwise still raise their own pauses (
 (build §When the last phase signs: `advance.mjs … --commit walk-lane`), writes the hand-off
 (`handoff.mjs write`), and ends the run.
 
-🔴 **A fresh context per stage — under `--no-dev-env` (the fleet's build lane).** End the run, with
+Under `--no-dev-env` (the fleet's build lane), each stage gets a fresh context: end the run, with
 its handoff, at two more commits: **the audit's** (`state: audited`) and **the go-ahead's**
 (`state: planned` with `go-ahead:` set). The fleet sees a manifest that moved and starts the next run
 on it at once, with a clean context. Everything the next stage needs is on disk — SPEC §Findings and

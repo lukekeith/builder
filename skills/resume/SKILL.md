@@ -24,8 +24,8 @@ output; nobody reads an unattended footer or says go, so §Condense, §The two-w
 §Continuing on "go" are `docs.mjs section` reads there, and each step it runs prints its own config.
 
 **State changes go through the scripts** (REFERENCE §The scripts): a manifest key, a ledger line and
-its commit are one `node <builder>/scripts/advance.mjs <folder> …` call, never a hand `sed`. 🔴 Each
-is idempotent — **after a crash or a session that died, re-run the same command**; it finishes what
+its commit are one `node <builder>/scripts/advance.mjs <folder> …` call, never a hand `sed`. Each
+is idempotent, so after a crash or a session that died, re-run the same command: it finishes what
 is missing or says `already applied`.
 
 **`--here` (not under `--agent-walk`)** → write `build: here` to the manifest (once; a manifest that
@@ -44,8 +44,6 @@ behind it → `/builder:intake`. Hand it there verbatim, flags included, and sto
 state, runs the next step, and keeps going until a human gate. Formats, gates, house rules and every
 shape a step writes live in [REFERENCE.md](REFERENCE.md) — **this file is the flow, REFERENCE is the
 facts, and the config is the project.**
-
-🔴 **Building the feature outranks recording it** (REFERENCE §The first principle).
 
 ## The order (md and lg)
 
@@ -104,9 +102,9 @@ only one of them converts. `<builder>/scripts/list-features.mjs` marks a convert
 
 | The manifest says | Next |
 |---|---|
-| SPEC header `✅ SHIPPED`, or a README header opening `SHIPPED` | ⛔ **DONE — run no step.** Print the header line; follow-on work is a new feature: `/builder:brainstorm <the new thing>` |
+| SPEC header `✅ SHIPPED`, or a README header opening `SHIPPED` | done, so run no step. Print the header line; follow-on work is a new feature: `/builder:brainstorm <the new thing>` |
 | `blocked:` reads `waiting for your walk …` (test plan `human=yes`: the agent walk passed) | your walk, in the fleet's worktree `<wt>` — the row's `worktree` in `.builder/fleet/fleet.json`, kept for you when the fleet ends (gone → `git worktree add <wt> <the row's branch>` first): 1. start `<wt>`'s walk env — `agent_walk.start` run in `<wt>` with `agent_walk.env` ({feature} filled in), as the walk lane does; 2. print `<wt>`'s `walk.md` (`cd <wt> && <builder>/scripts/workspace <feature>`); 3. 🔒 stop, giving the exact command to type: `/builder:signoff --path <wt>/<registry>/<feature>` (the absolute path) — it reads, writes and commits in `<wt>`, and its migration-status check runs with that same `agent_walk.env`; 4. whatever its verdict, `/builder:signoff` hands it back with `node <builder>/scripts/fleet.mjs <feature> --detach --into <target>` (the manifest's `target:`) — run it yourself when it didn't — on PASS the fleet verifies and lands it; on PROBLEMS the agents work the `## Fixes`, re-walk, and park again for your walk. Never unpark it any other way — `/builder:agent` doesn't either. Under `--agent-walk`, end the run |
-| `blocked:` set (anything but `none`) | ⛔ **parked.** Show why and the recommended next step — from `<folder>/PARKED.md` when there is one (*What is stuck*, *Recommended next step*, and the last *History* line), else the line split per REFERENCE §How a park reads. Then **offer to unpark**, one AskUserQuestion: **Unpark and dig in (Recommended)** — set `blocked: none`, append `unparked by <you> YYYY-MM-DD` to the record's History, commit `chore(<feature>): unparked — was: <the line>` (`advance.mjs <folder> --set blocked=none --add <folder>/PARKED.md --commit "chore({feature}): unparked — was: <the line>"`), then start from *Where to dig* with [`systematic-debugging`](../systematic-debugging/SKILL.md) before anything else, and carry on to the manifest's step; or **Leave it parked**. A `kind: human-step` park recommends its human step instead. Under `--agent-walk`, end the run: the fleet reads the line, and retries it itself |
+| `blocked:` set (anything but `none`) | ⛔ parked. Show why and the recommended next step — from `<folder>/PARKED.md` when there is one (*What is stuck*, *Recommended next step*, and the last *History* line), else the line split per REFERENCE §How a park reads. Then offer to unpark, one AskUserQuestion: **Unpark and dig in (Recommended)** — set `blocked: none`, append `unparked by <you> YYYY-MM-DD` to the record's History, commit `chore(<feature>): unparked — was: <the line>` (`advance.mjs <folder> --set blocked=none --add <folder>/PARKED.md --commit "chore({feature}): unparked — was: <the line>"`), then start from *Where to dig* with [`systematic-debugging`](../systematic-debugging/SKILL.md) before anything else, and carry on to the manifest's step; or **Leave it parked**. A `kind: human-step` park recommends its human step instead. Under `--agent-walk`, end the run: the fleet reads the line, and retries it itself |
 | **no manifest, and build state on disk** (phase docs, a `STATUS.md`) | §Converting a folder from an earlier pipeline — the one action offered |
 | **no manifest, no build state** | not a feature yet — analysis that feeds a design conversation. Hand to `/builder:brainstorm --path <folder> <what you want built>` |
 | **a `SPEC.md` with no manifest** | half-written, or a half-finished conversion. Write the missing manifest from what the SPEC records, then re-enter this table |
@@ -114,7 +112,7 @@ only one of them converts. `<builder>/scripts/list-features.mjs` marks a convert
 | `state: spec` **and** the design key carries a ref | `/builder:align --path <folder>` |
 | `state: spec` with no design ref, or `state: aligned` | `/builder:audit --path <folder>` |
 | `state: audited` **and** §Decisions has an OPEN row | §The decisions gate |
-| `state: audited` **and** §Findings & risks has a `blocked:` row | ⛔ name each row and the clearer it carries; the plan step refuses until they are gone. A `build-time risk` row is not a blocker |
+| `state: audited` **and** §Findings & risks has a `blocked:` row | name each row and the clearer it carries, because the plan step refuses until they are gone. A `build-time risk` row is not a blocker |
 | `state: audited`, no OPEN row, no `blocked:` row | `/builder:plan --path <folder>` |
 | `state: planned` with a go-ahead, or `state: building`, **and** `build: here` | `/builder:build --path <folder> --here` — build §Build here; never the fleet |
 | `state: planned` **and** `go-ahead: none` **and** `build: here` | `/builder:plan --path <folder>` — its go-ahead shows the slice table and proceeds straight into the build here (plan §Build here) |
@@ -152,8 +150,8 @@ rather than restated so a fix lands in one place.
 
 A legacy folder whose status is SHIPPED is not converted: `git mv` it into `<registry>/_archive/`.
 
-🔴 **Two things that recipe insists on, because getting them wrong is expensive:** do not rewrite or
-delete the existing docs, and **do not translate a prior pipeline's "verified" into a sign-off**.
+🔴 Two things that recipe insists on, because getting them wrong is expensive: do not rewrite or
+delete the existing docs, and do not translate a prior pipeline's "verified" into a sign-off.
 The walk here comes *before* the merge tier's verdict is read, so a pre-walk verdict is not one of
 ours — write `walk: none`, say plainly in the SPEC that nobody has exercised it, and let the human
 spend the gate.
@@ -173,7 +171,7 @@ related rows folded into the same message, each briefed first in chat per REFERE
 before it becomes the row's Ruling; REFERENCE §SPEC.md's §Decisions comment block says what that
 means. An answer given as "yes, do that", or one carrying an "etc.", is not yet a ruling: write the
 version a later session can check code against, and read it back when the translation added anything
-that was not said. 🔴 **Never quote the user's words as the ruling** — operationalize them into a
+that was not said. Never quote the user's words as the ruling: operationalize them into a
 closed list, a measured value or an enumerated set of deviations. Then apply the consequences to the
 SPEC sections the ruling touches, fill `Who / date`, and move on. A ruling is never deleted — it is
 superseded in place, with a date. Under `--auto` this gate takes recommendations (§`--auto`).
@@ -200,12 +198,13 @@ touches neither the SPEC header nor the PR lock.
 ## 🔒 The walk (before the deep pass)
 
 1. **The phase tier is green on HEAD** — `verify.mjs verdict <branch> HEAD --tier phase` (REFERENCE §The verifier);
-   none or older → request `--tier phase` and wait. ⛔ not the merge tier — that runs beside the walk
+   none or older → request `--tier phase` and wait. Not the merge tier, which runs beside the walk
    (under the fleet; otherwise verify requests it).
-1b. 🔴 **Walk readiness** — REFERENCE §Walk readiness, whenever the manifest's `ready:` is not
+1b. **Walk readiness** — REFERENCE §Walk readiness, whenever the manifest's `ready:` is not
    `yes` at the current HEAD, or anything since could have left the dev environment behind (a new
-   migration, a restart-class change). Pending → hand off the one step that's left; ⛔ **never print
-   the walk script or name `/builder:signoff` over a pending readiness.**
+   migration, a restart-class change). Pending → hand off the one step that's left; never print
+   the walk script or name `/builder:signoff` over a pending readiness, since nobody walks a build
+   the dev environment isn't running.
 1c. **After an `--auto` run, the review first.** When the manifest carries `auto: on` or
    `agent-walk: on` — no human approved the design, the audit or the go-ahead, because nobody was
    asked — open the hand-off with **the full review of what was built**: REFERENCE §The review,
@@ -233,7 +232,7 @@ skill read first, its test shipping with it, one commit each — in the main con
 runs only at `state: planned` or `building`. **Each fix names its app**, and a fix crossing an app
 boundary is not a fix: it is a contract change and goes through `/builder:revise` first.
 
-🔴 **The craft skills bind here too, and this is where they are most often skipped** — the work is in
+The craft skills bind here too, and this is where they are most often skipped, because the work is in
 the main context, with no implementer brief to carry them. A row that came from a review is read
 through [`receiving-code-review`](../receiving-code-review/SKILL.md) before it is acted on; a row
 describing a symptom is a [`systematic-debugging`](../systematic-debugging/SKILL.md) job before it is
@@ -280,7 +279,7 @@ all read `— shipped`. On selection, continue at Step 1 with that child's path.
 - A child in flight → `/builder:resume --path <registry>/<child>`.
 - **One program go-ahead** covers the decomposition and the order; each child then keeps its own
   three gates and ships **one PR per child**, serial by default.
-- 🔴 **Children are ordered by the contract, not by convenience** — a child producing a contract
+- Children are ordered by the contract, not by convenience: a child producing a contract
   another consumes ships first.
 - The picker shows a program as "3/5 children shipped". When the last child ships, `/builder:ship`
   flips PROGRAM's own header.
@@ -300,8 +299,8 @@ Autopilot for work whose shape is already agreed. Recorded on the manifest as
 | A prototype gap | the recommended one of REFERENCE §Prototype mode's three options — "fix it in the design" only for a bounded, mechanical fix, **never a design change** |
 | The audit finds a code defect | it becomes a build task carried as a `build-time risk` row naming the task that settles it — never silently fixed before the go-ahead |
 | **The go-ahead** | the slice table is presented in the hand-off with the recommended test plan, recorded `tests:` with `go-ahead: auto (recommended)`, and the run proceeds |
-| **The walk** | ⛔ **the terminal state.** The review of what was built (§🔒 The walk step 1c), the walk script, land everything, stop |
-| A commit in an app the config marks `commit: manual` | ⛔ **never** — staged and left for the human under every flag |
+| **The walk** | ⛔ the terminal state. The review of what was built (§🔒 The walk step 1c), the walk script, land everything, stop |
+| A commit in an app the config marks `commit: manual` | ⛔ none — staged and left for the human under every flag |
 
 `--auto` never writes a sign-off, opens or pushes a PR, lifts a `hold:`, drops a capability users
 already have, edits the design, or widens scope. Nothing about it touches the PR lock.
@@ -396,9 +395,9 @@ On a hold it runs locally; §Ship waits for the hold. Under `--agent-walk` nobod
    header's sign-off line; what changes for users; added · changed · removed; the data, migrations
    named; what changes in each app (a released app's transition); how it was tested — the walk, by
    whom, and which check ran after it (verify READY, the quick check, or none); then `Spec: <registry>/<feature>/SPEC.md` as a reference line.
-   🔴 **Print the body in full in the chat first** — the human approves what the PR will say, never a
+   🔴 Print the body in full in the chat first — the human approves what the PR will say, not a
    title and a path.
-   🔴 Only on a sign-off with no hold, and only on a branch that is not the base. **Ask once first**
+   🔴 Only on a sign-off with no hold, and only on a branch that is not the base. Ask once first
    — one AskUserQuestion, **Open the PR** / **Not yet** — under the printed body (an edit they ask
    for is made, the body printed again, and the question asked again) — even when an affirmative brought you here:
    "go" continued the pipeline, it did not name an outward-facing action. **One PR for the
@@ -436,7 +435,7 @@ and makes those calls. The records say so everywhere — `walk: agent-pass`, the
 commit — so nobody mistakes it for human-tested. A human `/builder:signoff` over an agent one
 sets `agent-walk: off` and hands the rest back to the human flow.
 
-🔴 **Where the config marks an app `commit: manual`, the lock is stricter still**: committing there
+🔴 Where the config marks an app `commit: manual`, the lock is stricter still: committing there
 is an explicit user call at every size and under every flag — typically because that app produces a
 released artifact nobody can hot-fix.
 
@@ -445,7 +444,7 @@ released artifact nobody can hot-fix.
 1. **What just happened** — two to four plain sentences, no session shorthand.
 2. **The next action as a copy/paste command**, or the file, the exact edit, and the command to
    re-run.
-3. **Then KEEP GOING.** 🔴 A step ending with work still to do and no decision pending continues into
+3. **Then keep going.** A step ending with work still to do and no decision pending continues into
    the next in the same turn. Stop only for a real decision; the two unconditional gates and the PR
    lock; something destructive or outward-facing; a manual-commit app; or context running out — then
    land the current phase, write the manifest, commit, and hand off with *"say go to continue here,

@@ -69,7 +69,7 @@ Scope: <kind> <title>  (<n> items)
 ```
 
 **4. Read the contract, not the index.** A registry row or a listing entry is an index. For each
-in-scope item the normative document is its contract. 🔴 **Read it in full** — its designed states,
+in-scope item the normative document is its contract. Read it in full, because its designed states,
 its variant axes, its props, its tokens and its open questions are the requirements, and an unread
 open question becomes a mid-build surprise.
 
@@ -87,7 +87,7 @@ it. Say which items are unbuilt in the scope echo and in SPEC §Prototype, becau
 matters to the plan — an unbuilt item's states have never been seen, so its first build task carries
 more risk and the audit's coverage item leans on the contract alone.
 
-🔴 **Never report an unbuilt item as built**, and never render one to make it so: that is the design
+Never report an unbuilt item as built, and never render one to make it so: that is the design
 pipeline's work, offered as an option, never absorbed into this one.
 
 ## Persisting the selection

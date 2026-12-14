@@ -5,7 +5,7 @@ before writing anything into a feature folder; steps cite sections by name (`REF
 
 **Contents:** §The first principle · §The scripts · §Sizes · §The classifier · §Flags · §Continuing on "go" · §The two-way footer · §Before a picker · §The review — what an approval shows · §Branch and ticket · §Where things live · §MANIFEST.md · §SPEC.md · §PLAN.md · §PROGRAM.md · §Prototype mode · §The craft skills · §The project's own rules · §The verifier · §Walk readiness · §Condense · §Agent model tiering
 
-🔴 **This plugin knows nothing about your project.** Every project fact — the apps, the tests, the
+This plugin knows nothing about your project. Every project fact — the apps, the tests, the
 house rules, the landmines, the recipe skills, the design source — lives in ONE host file,
 **`.claude/builder.md`** (`PROJECT.template.md` is the blank). This reference says what the pipeline
 *does*; that config says what it does it *to*. **Read the config before any step that touches code,
@@ -17,7 +17,7 @@ from the repo (or `cp <builder>/PROJECT.template.md .claude/builder.md` and fill
 
 ## The first principle
 
-🔴 **Building the feature outranks recording it.** What is retained is high-level; the detail of
+Building the feature outranks recording it. What is retained is high-level; the detail of
 every little change is not. The pipelines this replaced produced suites of 15+ numbered docs per
 feature — one reached 99KB in its ledger alone — which then had to be kept in sync with each other
 by hand. **Git history is the full record; the working tree keeps only what a future reader needs.**
@@ -39,7 +39,7 @@ Three rules follow, binding on every skill in the family:
 ## The scripts
 
 The plugin ships its own; nothing needs installing. Resolve the directory **once per session** and
-paste the absolute path thereafter — 🔴 a shell variable does not survive between Bash calls:
+paste the absolute path thereafter — a shell variable does not survive between Bash calls:
 
 ```bash
 # The supported way: Claude Code sets this to the plugin's own directory, whatever
@@ -53,7 +53,7 @@ paste the absolute path thereafter — 🔴 a shell variable does not survive be
 }
 ```
 
-🔴 **Prefer `$CLAUDE_PLUGIN_ROOT`.** It is the documented, portable way for a plugin to reference its
+Prefer `$CLAUDE_PLUGIN_ROOT`, because it is the documented, portable way for a plugin to reference its
 own files, and it is correct for every install shape — marketplace, vendored, or a local skills
 directory. The fallbacks exist only because it is not set in every context, and each has a flaw the
 variable does not:
@@ -63,11 +63,11 @@ variable does not:
 
 Three details in the fallbacks, each paid for by a real failure:
 
-- 🔴 **`${CLAUDE_CONFIG_DIR:-$HOME/.claude}`, never a hardcoded `~/.claude`.** The config directory
+- Use `${CLAUDE_CONFIG_DIR:-$HOME/.claude}`, never a hardcoded `~/.claude`, because the config directory
   moves — on the machine this was written, it is `~/.claude-home` — and a hardcoded path finds
   nothing there while looking convincingly correct.
-- 🔴 **No bare `…/plugins/*/…` glob.** Under `zsh` an unmatched glob aborts the whole command.
-- 🔴 **`sort -V | tail -1`**, not `head -1`: a marketplace keeps every version it has fetched side by
+- No bare `…/plugins/*/…` glob, because under `zsh` an unmatched glob aborts the whole command.
+- `sort -V | tail -1`, not `head -1`: a marketplace keeps every version it has fetched side by
   side, so an unsorted `find` returns a stale one — with 2.0.0, 6.3.0 and 10.0.0 present it picked
   6.3.0, and `-V` is what makes 10.0.0 beat 6.3.0.
 
@@ -80,7 +80,7 @@ Below, `<builder>/scripts/x` means that resolved path.
 |---|---|
 | `list-features.mjs` | every feature in the registry with its state and next command — the picker's data source. `--json` · `--check` · `--all` · `--status` (the `/builder:status` table) |
 | `check-obligations.mjs` | the cross-section gate on a `SPEC.md` (§SPEC.md). Exit 1 = a dangling obligation, and it names its own rows |
-| `verify/verify.mjs request\|verdict\|wait\|release\|carry\|cancel\|status` | 🔴 **the only way tests are run** (§The verifier): requests a tier for a commit, reads verdicts, waits on one (up to 9 minutes per call; exit 75 → call again), lands a held merge |
+| `verify/verify.mjs request\|verdict\|wait\|release\|carry\|cancel\|status` | the only way tests are run (§The verifier): requests a tier for a commit, reads verdicts, waits on one (up to 9 minutes per call; exit 75 → call again), lands a held merge |
 | `workspace <feature>` | prints and ensures the git-ignored workspace for one feature. `--remove <feature>` deletes it — the ship step's call, because `rm -rf "$(…)"` is refused by the harness |
 | `task-brief PLAN N OUT` | extracts one task's text for its implementer |
 | `review-package BASE HEAD OUT` | the commit list, stat summary and diff a reviewer reads in one call |
@@ -96,10 +96,9 @@ Below, `<builder>/scripts/x` means that resolved path.
 | `walk-script.mjs <folder>` | `<WS>/walk.md` from SPEC §Testing, per app, `[risk]`-tagged, with the cross-app E steps under `--agent-walk`; the orchestrator fills only its marked blocks |
 | `handoff.mjs write\|read <folder>` | the build lane's end state for the walk lane (`<WS>/handoff.md`); `read` exits 3 with `stale:` when the manifest or the code moved since |
 
-🔴 **Every one of these is idempotent — after a crash, a `/clear` or a session that died, re-run the
-same command.** Each looks before it writes: a ledger line already there is skipped, an unchanged
-manifest is not rewritten, a commit already made prints `already applied`, a condense already done
-prints `already condensed` / `already shipped`. Never hand-edit what one of them half-wrote; run it
+Every one of these is idempotent — after a crash, a `/clear` or a session that died, re-run the
+same command: work already done prints `already applied`, `already condensed` or `already shipped`.
+Never hand-edit what one of them half-wrote; run it
 again. Unattended runs (`--agent-walk`, the fleet) rely on exactly this.
 
 **Separate outputs with `echo ---`**, never a row of `=` signs: under zsh a word starting with `=` is a
@@ -129,14 +128,14 @@ evidence.
    it.
 3. A new screen or shared component? **Any → at least md.**
 
-   🔴 **A new command, endpoint or route that only its own app uses is not md on its own.** One app,
+   A new command, endpoint or route that only its own app uses is not md on its own. One app,
    on data that app already stores, no new screen, nothing outside the app calling it — `notes edit`,
    a `GET /export` the app's own UI links to — is sm: it is code inside existing contracts. It becomes
    md the moment another app or a released artifact depends on it, or it needs a model, a schema row,
    a permission or a screen.
 4. **Apps touched (from the config's `apps:`)? Two+ → lg.** Three+ with independently shippable
-   slices → xl. 🔴 **A slice is shippable only when it gives the user something they can use on its
-   own** — say, in one sentence, what they can do once it alone lands. A layer is not a slice: a
+   slices → xl. A slice is shippable only when it gives the user something they can use on its
+   own — say, in one sentence, what they can do once it alone lands. A layer is not a slice: a
    shell with nothing behind it, a data model no screen uses, a UI whose action does nothing yet.
    Fewer than two such slices → **lg, one spec**, however many apps and files it touches.
 5. Fits one sitting? **No → at least md** (the spec exists so `/clear` can happen).
@@ -146,7 +145,7 @@ as a question — read the code, run the experiment, report what you found — a
 feature folder. A spike that concludes "yes, and here's how" becomes a `/builder:brainstorm` (or `/builder:intake`) run
 afterwards.
 
-🔴 **In a multi-app repo, rule 4 is the one that bites.** A change that crosses an app boundary is
+In a multi-app repo, rule 4 is the one that bites. A change that crosses an app boundary is
 never sm, because the contract between the apps is the thing that breaks — and when a consumer is a
 released artifact (the config's `released_artifact: true`), it breaks somewhere that cannot be
 hot-fixed. **The sm/md line is drawn by contracts, not file count**: a change inside one app and
@@ -302,8 +301,8 @@ launches the agents itself, builds here, or, without the block, names `/builder:
 
 ## Before a picker
 
-🔴 **When a choice is offered in a picker (AskUserQuestion), the text above it explains the choice —
-it is never a second menu.** The user selects with the arrow keys; what they need on screen first is
+When a choice is offered in a picker (AskUserQuestion), the text above it explains the choice —
+it is never a second menu. The user selects with the arrow keys; what they need on screen first is
 what each option means and why the recommended one is first:
 
 - **What is being decided**, in one plain sentence, and why it matters.
@@ -322,12 +321,12 @@ approaches, the decisions gate, the go-ahead's test-plan questions, the test pla
 
 ## The review — what an approval shows
 
-🔴 **No approval asks anyone to read a file.** Every point where the human approves shows, in the
+No approval asks anyone to read a file. Every point where the human approves shows, in the
 chat, what they are approving — in plain words, with the product's own names (screens, commands,
 fields, buttons), never spec shorthand (`D3`, `§Contract`, `T#`, `SC#`). A file path is a
 **reference line** under the review (`Full spec: <registry>/<feature>/SPEC.md`), never the thing
-approved. 🔴 **A bare approval request — "Spec written, approve?" — with nothing summarized is not an
-approval**, and no step may ask one.
+approved. 🔴 A bare approval request — "Spec written, approve?" — with nothing summarized is not an
+approval, and no step may ask one.
 
 This is not the section-by-section approval 4.10.1 removed ("§Apps: right?" — a format nobody can
 judge). The review is about **impact**, which a person can judge.
@@ -361,7 +360,7 @@ B. Change something — say what
 Reply A or B — "go" is A.
 ```
 
-🔴 **The last part ends with the step's own ways on** — its footer, its A/B/C — and the reference
+The last part ends with the step's own ways on — its footer, its A/B/C — and the reference
 line just above them. A change at any part is applied (the record, the SPEC, the plan — whatever
 holds it) and **that part re-shown**, with the same two ways on; the review goes on from there. A
 reply in the user's own words is a change, never an A.
@@ -481,7 +480,7 @@ Nothing changed → one line: `The audit changed nothing in the design you appro
 
 ### Under `--auto` and `--agent-walk`
 
-🔴 **No approval is asked, so no review is printed** — not at §Confirm, the small path, spec, audit,
+No approval is asked, so no review is printed — not at §Confirm, the small path, spec, audit,
 the go-ahead or revise. In an unattended run writing it costs minutes of output and nobody reads it.
 Each of those steps says in one line what it did and how many rulings it took as `auto
 (recommended)`.
@@ -514,14 +513,14 @@ Given `--ticket`, a skill *checks* that the current branch name carries the key 
 does not; it never checks anything out. On resume, a current branch different from the manifest's
 `branch:` gets one line of warning and the run continues.
 
-🔴 **No skill dispatches an implementer or commits while the checked-out branch is the config's
-`base_branch`.** Stop, say the human cuts the branch, and name why: work reaches the base branch only
+🔴 No skill dispatches an implementer or commits while the checked-out branch is the config's
+`base_branch`. Stop, say the human cuts the branch, and name why: work reaches the base branch only
 through a PR.
 
 **Tickets are whatever the config's `ticket.system` says.** When `ticket.dossier` names a path
 pattern, the dossier for `--ticket <id>` is **design input**: a dossier that records a confirmed
 blast radius is exactly the scope statement §Apps needs, so a ticket with one starts from settled
-scope. 🔴 **The family never writes to the ticket system.** Reporting a fix back is a separate,
+scope. 🔴 The family does not write to the ticket system. Reporting a fix back is a separate,
 explicit command the config's §Companion skills names.
 
 ## Where things live
@@ -759,7 +758,7 @@ transition.>
 **Blast radius:** <what else reads this data.>
 ```
 
-🔴 **Every app the config declares gets a row, including the ones it doesn't touch.** An omission you
+Every app the config declares gets a row, including the ones it doesn't touch. An omission you
 can read is a decision; a missing row is an oversight. The audit re-derives every ⬜ claim, and
 `check-obligations.mjs` fails on a missing row and on an in-scope app with no section of its own.
 
@@ -781,7 +780,7 @@ The interface between the producer and its consumers, in whatever form the proje
 **Every row names at least one consumer** — an interface with no consumer is either dead or a
 consumer nobody audited, and `check-obligations.mjs` fails on it.
 
-🔴 **The contract FREEZES when the producer's phase verifies.** From that moment consumers code
+🔴 The contract freezes when the producer's phase verifies. From that moment consumers code
 against it and it is not edited to suit them: a consumer needing a different shape is a
 `/builder:revise` contract change that re-opens the freeze deliberately, re-taking the go-ahead if
 the phase table moves. The manifest records `contract: frozen <date>`. The reason is blunt: two
@@ -816,9 +815,9 @@ Read it there rather than from a restatement.
 
 The two rules worth repeating because everything else depends on them:
 
-- 🔴 **Nothing sits between task blocks, and nothing after the last one.** `task-brief` reads a task
+- Nothing sits between task blocks, and nothing after the last one. `task-brief` reads a task
   from its heading to the next `Task <n>` heading at any level, or to end of file for the last one.
-- 🔴 **One app per task, and per phase.** A phase is one app's: the verifier's phase tier waits on
+- One app per task, and per phase. A phase is one app's: the verifier's phase tier waits on
   that app, and a task straddling apps makes the wait cover neither cleanly.
 
 ## PROGRAM.md
@@ -835,10 +834,10 @@ xl only, ~50 lines.
 ## Out of scope
 ```
 
-🔴 **Children are ordered by the contract**, not by convenience: a child producing a contract another
+Children are ordered by the contract, not by convenience: a child producing a contract another
 consumes ships first — the phase rule, one level up.
 
-🔴 **Children are cut by value, never by layer.** Each child's *One line* says what the user can do
+Children are cut by value, never by layer. Each child's *One line* says what the user can do
 once that child alone has shipped. A child that can't say it (a shell, a data model, a step whose
 output nothing uses yet) folds into the child that makes it useful. Two value-sized children beat
 five layered ones: every child costs an audit, a plan, a go-ahead, a walk and a landing, and children
@@ -887,7 +886,7 @@ each consumer reads it from; `SC#`/`T#` rows written; manifest `state: aligned`.
 | **Write it into the SPEC** | the *app* is what changes | an `N#` add → `T#`/`SC#` rows; a deliberate divergence from the live surface → a §Decisions ruling; something a build phase settles → a §Findings row |
 | **Out of scope** | neither, for now | a §Out of scope line with the decider, so the cut is visible rather than forgotten |
 
-🔴 **This family NEVER writes the design.** Contracts, registries, tokens and design notes belong to
+This family never writes the design: contracts, registries, tokens and design notes belong to
 the commands the config names. Prototype mode *reads* the design and *routes* a gap to its owner. The
 design layer is frozen after the go-ahead: a change then goes through `builder:revise`.
 
@@ -896,7 +895,7 @@ a bounded, mechanical fix — never for a design change.
 
 **An unbuilt design item is still requirements** — its contract is normative whether or not anyone
 rendered it. Say which items are unbuilt, because it changes the plan's risk: their states have never
-been seen. 🔴 Never report an unbuilt item as built, and never build one to make a check pass — that
+been seen. Never report an unbuilt item as built, and never build one to make a check pass — that
 is the design pipeline's work, offered as an option.
 
 ## The craft skills
@@ -912,14 +911,14 @@ gets only what its brief contains.
 | [`receiving-code-review`](../receiving-code-review/SKILL.md) | receiving review feedback, before implementing any of it | every implementer in the fix loop · the main context working a `## Fixes` list |
 | [`verification-before-completion`](../verification-before-completion/SKILL.md) | about to claim anything is complete, fixed or passing | every verdict claim, every phase close, `/builder:verify`'s whole verdict, and every hand-off that says a thing works |
 
-🔴 **`verification-before-completion` is the rule the verifier exists to enforce**, stated
+`verification-before-completion` is the rule the verifier exists to enforce, stated
 once: *no completion claim without fresh verification evidence.* A phase close that reports green
 without a verdict for HEAD, a verdict quoting a run from an earlier tree without
 saying so, or a hand-off that calls something done because an agent said so — each is the same
 violation, and each is what a verdict's sha, the `quote it and say which` rule and the PR lock are
 built to prevent.
 
-🔴 **`test-driven-development` outranks a plan step that contradicts it.** The plan's steps are
+`test-driven-development` outranks a plan step that contradicts it. The plan's steps are
 written in its cycle — failing test, watch it fail, minimal code, watch it pass, commit — and a task
 block that omits the failing test is a plan defect, reported rather than quietly followed.
 
@@ -938,7 +937,7 @@ These live in `.claude/builder.md` and are **read there, every time**:
 | what this project has already paid to learn | §Standing traps | every step |
 | the design source and what a build needs from it | §Design source | prototype mode |
 
-🔴 **A step that needs one of these and cannot find the config does not guess.** It says which
+A step that needs one of these and cannot find the config does not guess: it says which
 section is missing and stops.
 
 ## The verifier
@@ -999,7 +998,7 @@ flake list and the known failures.
 
 ## Walk readiness
 
-🔴 **A green verdict is not a walkable app.** Tests run against their own database and their own
+A green verdict is not a walkable app. Tests run against their own database and their own
 process; the human walks the *dev* environment. A migration applied to the test database but not the
 dev one, a server still running the old code, a client missing a regenerated type — every test
 passes and the app the human opens is broken. **Nobody is asked to walk, or to sign off, a build
@@ -1018,7 +1017,7 @@ the code every other finished feature has landed on. Readiness there:
 - still applies migrations and regenerates — steps 1–2 below — but against **that** environment's
   database;
 - runs `agent_walk.smoke` in step 3, in place of §Walk readiness's own **smoke**;
-- 🔴 **never runs §Walk readiness's `start`, and never restarts anything** — the fleet owns that
+- never runs §Walk readiness's `start`, and never restarts anything — the fleet owns that
   process for the whole walk, and restarting it out from under a running poll is the race this split
   exists to avoid.
 
@@ -1029,15 +1028,15 @@ readiness again (twice at most). The
 walker's URLs, wherever step 3 loads a page or hits an endpoint, come from `agent_walk.driver` and
 `agent_walk.env`, never from §Walk readiness's own start/smoke commands.
 
-🔴 **Under the fleet, the walk's migrations are applied to the walk env's database, not your dev DB.**
-Your dev DB gets them when the feature lands: `scripts/fleet.mjs` runs `apply:` then `regenerate:` in
+Under the fleet, the walk's migrations go to the walk env's database, and `scripts/fleet.mjs` applies
+them to your dev DB when the feature lands: it runs `apply:` then `regenerate:` in
 the checkout it merged into (apply_mode `agent`, additive migrations only) or notes the command.
 
 1. **Migrations.** List the migrations this branch adds
    (`git diff --name-only --diff-filter=A <base_branch>...HEAD -- <the config's migrations path>`),
    then run the config's **status** command against the **dev** database.
    - None pending → say so, with the status output's one line.
-   - Pending → 🔴 **ask, don't assume and don't skip.** One AskUserQuestion naming each pending
+   - Pending → 🔴 ask, don't assume and don't skip. One AskUserQuestion naming each pending
      migration and the database it would hit: **Apply them now** (recommended) · **I'll apply them
      myself** · **Stop here**. The config's `apply_mode:` decides whether the first option exists:
      `ask` (the default) offers it; `human` drops it — print the exact command instead; `agent`
@@ -1055,8 +1054,8 @@ the checkout it merged into (apply_mode `agent`, additive migrations only) or no
    command when the agent may start it, otherwise by asking the human to — run the config's
    **smoke** commands, then exercise what this feature touched: hit each changed endpoint or route,
    load each changed page (with a browser tool when one is available, reading its console), and read
-   the server's log for errors raised while you did. 🔴 **An error, a failed request or a console
-   error on a changed surface is a defect, not a walk item**: it becomes a fix dispatch against the
+   the server's log for errors raised while you did. An error, a failed request or a console
+   error on a changed surface is a defect, not a walk item: it becomes a fix dispatch against the
    task that caused it, then this step runs again. A pre-existing error on an untouched surface is
    named in the hand-off, not fixed.
 4. **Record it** in the manifest: `ready: yes <YYYY-MM-DD> <sha>` when all three passed, or
@@ -1091,7 +1090,7 @@ not condense: the §Plan index and `PLAN.md` may both still be needed for the fi
 | manifest `verify: READY`, `QUICK …` or `SKIPPED …`, `hold: none` | ready to ship | open the PR, then `/builder:ship` on it — in agent mode, ship; the merge queue lands it |
 | manifest `hold:` set | parked | local-only steps until the human lifts the hold |
 
-**Legacy layouts.** 🔴 **The manifest is the discriminator.** A folder holding `MANIFEST.md` is this
+**Legacy layouts.** The manifest is the discriminator. A folder holding `MANIFEST.md` is this
 pipeline's; a folder without one is something else, and no step runs on it until it is converted:
 
 | Shape | What it is | What happens |
@@ -1101,7 +1100,7 @@ pipeline's; a folder without one is something else, and no step runs on it until
 | a `SPEC.md` with no manifest and no condensed header | a half-written feature, or a half-finished conversion | write the missing manifest from what the SPEC records |
 | a README or SPEC header that opens `SHIPPED` | **DONE** | no step runs on it |
 
-**The conversion recipe.** 🔴 **Do not rewrite the content.** The old suite's analysis is the
+**The conversion recipe.** Do not rewrite the content: the old suite's analysis is the
 expensive part and it stays exactly where it is.
 
 1. **Write `MANIFEST.md`** from what the folder already records: `size:` from its breadth, `apps:`
@@ -1109,7 +1108,7 @@ expensive part and it stays exactly where it is.
    `built`; some → `building`; none but a plan exists → `planned`; else `audited` or `spec`),
    `ticket:`, `contract:` (`frozen <date>` when the producer's phase is verified, else `open`), and
    `next: /builder:resume --path <folder>`.
-   🔴 **A prior pipeline's "verified" is not this pipeline's sign-off.** The walk here comes BEFORE
+   🔴 A prior pipeline's "verified" is not this pipeline's sign-off. The walk here comes BEFORE
    the merge tier's verdict is read, so a pre-walk verdict is not one of ours: write `walk: none` and `verify: none`
    unless a human actually exercised the feature, and say so in the SPEC. A `/builder:signoff`
    record's authority comes from the human typing it; writing one any other way forges the gate.
