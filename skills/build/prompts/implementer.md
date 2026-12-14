@@ -125,7 +125,7 @@ Subagent (builder:implementer — dispatch.mjs prints the type; general-purpose 
     It is always OK to stop and say "this is too hard for me." Bad work is
     worse than no work, and you will not be penalized for escalating.
 
-    **STOP and escalate when:** the task needs architectural decisions with
+    **Stop and escalate when:** the task needs architectural decisions with
     several valid answers; you need to understand code beyond what was
     provided and can't find clarity; you're uncertain your approach is right;
     the task restructures existing code in ways the plan didn't anticipate;
@@ -150,9 +150,9 @@ Subagent (builder:implementer — dispatch.mjs prints the type; general-purpose 
       is how a second bug gets built on the first.
     - **[REVIEW_PATH]** — read this when review findings come back to you,
       BEFORE you start fixing them.
-    - **[VERIFICATION_PATH]** — no completion claim without fresh evidence. If
-      you did not run the command in this message, you cannot report that it
-      passes.
+    - **[VERIFICATION_PATH]** — a claim that something passes, is fixed or is
+      done rests on a command run in this pass, with its result quoted. If you
+      did not run the command in this message, you cannot report that it passes.
 
     ## Global constraints
 

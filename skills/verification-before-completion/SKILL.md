@@ -5,120 +5,34 @@ description: Use when about to claim work is complete, fixed, or passing, before
 
 # Verification Before Completion
 
-> Vendored from superpowers (MIT — see [LICENSE-THIRD-PARTY.md](../../LICENSE-THIRD-PARTY.md)).
-> The rules are upstream's; the project's own commands come from `.claude/builder.md`.
+> Adapted from superpowers (MIT — see [LICENSE-THIRD-PARTY.md](../../LICENSE-THIRD-PARTY.md)).
+> The project's own commands come from `.claude/builder.md`.
 
+**What it is for.** A report that something works is worth only the evidence behind it. Whoever reads
+it — the human, the next agent, the verifier — acts on it as fact, so each such claim rests on a
+command run in this pass, with its result quoted.
 
-## Overview
+**When it applies.** Before any claim, in any words or by implication, that something passes, is
+fixed or is done — a test run, a build, a bug fix, a finished task or phase, an agent's hand-off — and
+before committing, opening a PR or moving on because of it. Not to a plan or a question; a guess about
+the state is reported as a guess.
 
-**Core principle:** Evidence before claims, always.
+**What done looks like.**
+- Each claim names the command that proves it, run in full in this pass after the last change to what
+  it checks, and quotes its result — exit code and counts (`34/34 pass`), not "looks good".
+- Whatever was not run is called unverified, in those words. Nothing is left to be inferred.
 
-**Violating the letter of this rule is violating the spirit of this rule.**
+**The rules that remain**
+- An earlier run — an earlier message, tree or agent's — is not evidence now; quote it only as a quote,
+  saying which run on which tree. A remembered green hides the regression a fresh run would show.
+- Check the thing the claim is about, not a neighbour of it. A clean linter is not a passing build;
+  passing tests are not the requirements met (re-read them and check each one); changed code is not a
+  fixed bug (re-run the original symptom).
+- A regression test counts once it has gone red and green: it passes with the fix, fails with the fix
+  reverted, and passes again restored. A test that has only ever passed may not catch the bug.
+- An agent's "done" is a claim, not evidence. Read its diff and run the check before passing it on —
+  the agent may have misread the task or stopped short.
+- When the output contradicts the claim, report the actual state with that output. "Should pass" or
+  "probably fixed" in place of a run is an unverified claim: run the command, or say it is unverified.
 
-## The Iron Law
-
-```
-NO COMPLETION CLAIMS WITHOUT FRESH VERIFICATION EVIDENCE
-```
-
-If you haven't run the verification command in this message, you cannot claim it passes.
-
-## The Gate Function
-
-```
-BEFORE claiming any status or expressing satisfaction:
-
-1. IDENTIFY: What command proves this claim?
-2. RUN: Execute the FULL command (fresh, complete)
-3. READ: Full output, check exit code, count failures
-4. VERIFY: Does output confirm the claim?
-   - If NO: State actual status with evidence
-   - If YES: State claim WITH evidence
-5. ONLY THEN: Make the claim
-
-Skip any step = lying, not verifying
-```
-
-## Common Failures
-
-| Claim | Requires | Not Sufficient |
-|-------|----------|----------------|
-| Tests pass | Test command output: 0 failures | Previous run, "should pass" |
-| Linter clean | Linter output: 0 errors | Partial check, extrapolation |
-| Build succeeds | Build command: exit 0 | Linter passing, logs look good |
-| Bug fixed | Test original symptom: passes | Code changed, assumed fixed |
-| Regression test works | Red-green cycle verified | Test passes once |
-| Agent completed | VCS diff shows changes | Agent reports "success" |
-| Requirements met | Line-by-line checklist | Tests passing |
-
-## Red Flags - STOP
-
-- Using "should", "probably", "seems to"
-- Expressing satisfaction before verification ("Great!", "Perfect!", "Done!", etc.)
-- About to commit/push/PR without verification
-- Trusting agent success reports
-- Relying on partial verification
-- Thinking "just this once"
-- Tired and wanting work over
-- **ANY wording implying success without having run verification**
-
-## Rationalization Prevention
-
-| Excuse | Reality |
-|--------|---------|
-| "Should work now" | RUN the verification |
-| "I'm confident" | Confidence ≠ evidence |
-| "Just this once" | No exceptions |
-| "Linter passed" | Linter ≠ compiler |
-| "Agent said success" | Verify independently |
-| "I'm tired" | Exhaustion ≠ excuse |
-| "Partial check is enough" | Partial proves nothing |
-| "Different words so rule doesn't apply" | Spirit over letter |
-
-## Key Patterns
-
-**Tests:**
-```
-✅ [Run test command] [See: 34/34 pass] "All tests pass"
-❌ "Should pass now" / "Looks correct"
-```
-
-**Regression tests (TDD Red-Green):**
-```
-✅ Write → Run (pass) → Revert fix → Run (MUST FAIL) → Restore → Run (pass)
-❌ "I've written a regression test" (without red-green verification)
-```
-
-**Build:**
-```
-✅ [Run build] [See: exit 0] "Build passes"
-❌ "Linter passed" (linter doesn't check compilation)
-```
-
-**Requirements:**
-```
-✅ Re-read plan → Create checklist → Verify each → Report gaps or completion
-❌ "Tests pass, phase complete"
-```
-
-**Agent delegation:**
-```
-✅ Agent reports success → Check VCS diff → Verify changes → Report actual state
-❌ Trust agent report
-```
-
-## When To Apply
-
-**ALWAYS before:**
-- ANY variation of success/completion claims
-- ANY expression of satisfaction
-- ANY positive statement about work state
-- Committing, PR creation, task completion
-- Moving to next task
-- Delegating to agents
-
-**Rule applies to:**
-- Exact phrases
-- Paraphrases and synonyms
-- Implications of success
-- ANY communication suggesting completion/correctness
+**Read more.** [`test-driven-development`](../test-driven-development/SKILL.md) for the red-green cycle.

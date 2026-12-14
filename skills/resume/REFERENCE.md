@@ -171,7 +171,7 @@ mid-task. When in doubt, the heavier size.
 | `--here` | **build it here, without the ceremony** — the human's choice on a handoff footer (**In this session**, §The two-way footer). Resume records `build: here` on the manifest and routes as usual: align, audit, the decisions gate and the plan still run in full; the go-ahead shows the slice table and proceeds; `/builder:build` then works `PLAN.md` in this session (build §Build here) and stops at `state: built`. No fleet, no worktree, no reviewer agents, no walk-readiness lock, no sign-off or verify. Ignored under `--agent-walk` |
 | `--walk-lane` | the fleet's walk lane when it owns the walk env: walk readiness and the agent walk only — end the run at `signed-off`, or once the walk writes `## Fixes`; verify, fixes and ship belong to the parallel lanes. Never run a test suite or a build here (AGENT-MODE.md) |
 | `--no-dev-env` | never start, migrate or touch the dev environment. Where a step needs it, write `ready: pending "dev env (fleet walk lane)"`, commit, and end the run. The fleet's build lane passes it, so parallel worktrees never share a dev env |
-| `--help` | print the help: on `/builder:brainstorm`, `/builder:intake`, `/builder:spec` or `/builder:resume` the `builder:help` card; on any other family skill its own Invocation line and the flags it reads. Then STOP — no recon, no file touched. Overrides every other flag |
+| `--help` | print the help: on `/builder:brainstorm`, `/builder:intake`, `/builder:spec` or `/builder:resume` the `builder:help` card; on any other family skill its own Invocation line and the flags it reads. Then stop — no recon, no file touched. Overrides every other flag |
 | *free text after the flags* | the work itself: `/builder:brainstorm move the save button into the header` |
 
 **Parsing convention:** flags first, each as `--key value` (bare for a boolean), free text after them
@@ -912,7 +912,8 @@ gets only what its brief contains.
 | [`verification-before-completion`](../verification-before-completion/SKILL.md) | about to claim anything is complete, fixed or passing | every verdict claim, every phase close, `/builder:verify`'s whole verdict, and every hand-off that says a thing works |
 
 `verification-before-completion` is the rule the verifier exists to enforce, stated
-once: *no completion claim without fresh verification evidence.* A phase close that reports green
+once: *a claim that something passes, is fixed or is done rests on a command run in this pass, with
+its result quoted; without one, it says what is unverified.* A phase close that reports green
 without a verdict for HEAD, a verdict quoting a run from an earlier tree without
 saying so, or a hand-off that calls something done because an agent said so — each is the same
 violation, and each is what a verdict's sha, the `quote it and say which` rule and the PR lock are

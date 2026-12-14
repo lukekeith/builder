@@ -54,8 +54,8 @@ the verdict's first line says the feature was not walked. **`walk=risk`** → it
 report's `[risk]` and `E` rows. **`walk=full`** → the whole walk.
 
 This entire skill is [`verification-before-completion`](../verification-before-completion/SKILL.md)
-applied to a feature. Its iron law governs every line of the verdict: *no completion claim without
-fresh verification evidence.* Every item below is a claim that needs a command behind it, run in this
+applied to a feature. Its rule governs every line of the verdict: *a claim that something passes, is
+fixed or is done rests on a command run in this pass, with its result quoted.* Every item below is a claim that needs a command behind it, run in this
 pass; anything quoted from an earlier run is marked as quoted, with which run and on which tree. A
 READY verdict assembled from a remembered or older verdict is the failure this step exists to catch.
 

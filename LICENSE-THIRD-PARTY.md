@@ -24,11 +24,18 @@ version **6.3.0**.
 | `skills/receiving-code-review/` | `receiving-code-review/SKILL.md` |
 | `skills/verification-before-completion/` | `verification-before-completion/SKILL.md` |
 
-The four craft skills are vendored **essentially verbatim** — their rules are upstream's and are not
-this plugin's to improve. Three edits only: an attribution line under each title, cross-references
-repointed from `superpowers:<name>` to the vendored sibling, and — for `systematic-debugging` — four
-files left behind (`test-pressure-1..3.md`, `test-academic.md`, `CREATION-LOG.md`) because they are
-artifacts of how that skill was authored and validated, not things a debugging session reads.
+Three of the four craft skills — `test-driven-development`, `systematic-debugging` and
+`verification-before-completion` — are **adapted**: each `SKILL.md` is rewritten to say what it is
+for, when it applies, what done looks like and the rules that remain, each with its reason. The ritual
+framing is gone — the "Iron Law" blocks, the "Red Flags" lists, the rationalization tables, the
+numbered recitals of how to think and the moral framing — because on current models that wording adds
+cost without adding quality; every rule that mattered is kept, with its reason
+(`docs/specs/2026-12-14-plain-rules-design.md` §B). Their reference files are upstream's techniques,
+changed only where they used capitals for emphasis. `receiving-code-review` remains **verbatim**.
+Across all four, cross-references are repointed from `superpowers:<name>` to the vendored sibling,
+each title carries an attribution line, and four files of `systematic-debugging` are left behind
+(`test-pressure-1..3.md`, `test-academic.md`, `CREATION-LOG.md`) because they are artifacts of how
+that skill was authored and validated, not things a debugging session reads.
 
 **What the adaptation changed**, so a reader of the original is not surprised:
 

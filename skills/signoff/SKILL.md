@@ -62,7 +62,8 @@ record nothing.
    caveat. This step is
    [`verification-before-completion`](../verification-before-completion/SKILL.md) pointed at the
    pipeline itself: the sign-off is the strongest completion claim the whole process makes, so the
-   conditions it was made under are stated as evidence, not summarised into a feeling.
+   conditions it was made under are stated as evidence, and what they leave unverified is named —
+   not summarised into a feeling.
 
 3. **Capture the verdict** — their words verbatim, or ONE AskUserQuestion: *"You ran the
    walk-through — what's the verdict?"* → **PASS** / **PASS + HOLD the PR** / **PROBLEMS** /

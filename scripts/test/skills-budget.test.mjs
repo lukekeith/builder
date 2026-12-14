@@ -34,7 +34,7 @@ test('the maintainer-only benchmark never loads into a consumer session', () => 
 
 // Anthropic's skill guidance: SKILL.md under 500 lines; a reference file over 100 lines opens with a
 // table of contents, so a partial read still shows what the file holds.
-const VENDORED = ['test-driven-development', 'systematic-debugging'] // upstream's files, kept as written
+const VENDORED = ['test-driven-development', 'systematic-debugging'] // their reference files are upstream's techniques, barely touched
 
 test('every SKILL.md is under 500 lines', () => {
   for (const s of skills) {

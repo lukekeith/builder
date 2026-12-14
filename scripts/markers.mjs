@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * markers — every emphasis marker in the plugin's skill files: the glyphs 🔴 and ⛔, and the capitalised
- * words MUST, NEVER, CRITICAL and IMPORTANT.
+ * words MUST, NEVER, CRITICAL, IMPORTANT and STOP.
  *
  *   node <builder>/scripts/markers.mjs --list     file:line<TAB>glyph<TAB>code|prose<TAB>text, one per glyph
  *   node <builder>/scripts/markers.mjs --counts   🔴 <n>  ⛔ <n>  capitals <n>
@@ -14,7 +14,7 @@ import { join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const GLYPHS = ['🔴', '⛔']
-const CAPITALS = /\b(MUST|NEVER|CRITICAL|IMPORTANT)\b/g
+const CAPITALS = /\b(MUST|NEVER|CRITICAL|IMPORTANT|STOP)\b/g
 
 function mdFiles(dir) {
   if (!existsSync(dir)) return []

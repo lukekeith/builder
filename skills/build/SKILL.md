@@ -239,7 +239,7 @@ echo** — when they disagree, the table decides and the mismatch is said out lo
    is no branch point to measure from) prints a request id; `node <builder>/scripts/verify/verify.mjs wait <id>` (Bash timeout 600000) until it exits
    with a verdict — exit 75 means still running: call it again. It runs every test the phase's
    commits can reach, reusing what already passed at this commit. *Fresh* is
-   [`verification-before-completion`](../verification-before-completion/SKILL.md)'s iron law, and
+   [`verification-before-completion`](../verification-before-completion/SKILL.md)'s rule, and
    the verdict is how it is kept: it names the sha it ran at. A result remembered from an earlier
    message is not one. Never run a suite by hand beside it. There is no cross-app walk at a phase close: the
    merge tier and the walk cover that.
