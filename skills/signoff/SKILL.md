@@ -13,7 +13,9 @@ the gate — any sign-off whose commit didn't come from this command is **void**
 re-offers the walk.
 
 Invocation: **`/builder:signoff --path <folder> [--hold "<reason>"] <verdict in your own words>`** —
-without the verdict it is taken by one question. Flags: [REFERENCE](../resume/REFERENCE.md) §Flags.
+without the verdict it is taken by one question. **`/builder:signoff --merged [<verdict>]`** signs
+off every feature already in the target at once — §Signing off merged features. Flags:
+[REFERENCE](../resume/REFERENCE.md) §Flags.
 
 **The docs this step reads, in one call:** `node <builder>/scripts/docs.mjs signoff` — ship §At
 sign-off, REFERENCE §Condense, §Walk readiness, §The two-way footer, §Continuing on "go" and
@@ -198,6 +200,36 @@ before step 4, as it does for any human ship.
 **Under `--hold`**, record the sign-off and the hold, ship nothing, and say the code is already in the
 target — the hold has no PR left to hold; `/builder:ship --path <folder>` ships it when they lift it.
 
+## Signing off merged features
+
+`--merged` is for features whose code is already in the target: merged by hand, built with `build:
+here`, or merged before anyone walked them. The human has been using them and puts their name on all
+of them in one sitting, instead of one `--path` each. It records PASS only: with `--path` or
+`--hold` beside it, say that and stop — a merged feature has no PR left to hold, and a verdict about
+one feature belongs on that feature.
+
+1. `node <builder>/scripts/signoff-merged.mjs plan` — print its output verbatim. It runs on the
+   target with a clean tree only, and fast-forwards the target from origin first; a refusal (another
+   branch, uncommitted changes, a target that has diverged from origin) is printed as is, and you
+   stop. `📍 nothing merged waiting on a sign-off` → stop.
+2. One confirmation, above it REFERENCE §Before a picker in plain words: **what is being decided** —
+   a sign-off in your name and a ship, for each listed feature; **your options** — **Sign off all**,
+   **Not now**, or reply naming the features you want; **why it matters** — the record carries your
+   name and words like any sign-off, and each commit body says no walk ran and walk readiness and
+   per-app coverage were not checked. One AskUserQuestion: **Sign off all** (Recommended) ·
+   **Not now**. A row marked *signed off by you — ship only* is one you signed off earlier; it only
+   ships.
+3. No verdict in the invocation → ask for it in one open question. The words are recorded verbatim
+   on every feature, never paraphrased.
+4. `node <builder>/scripts/signoff-merged.mjs apply <name…> --name "<name>" --words "<their words,
+   verbatim>"` — print its lines. Each feature is one sign-off commit and one ship commit, through
+   the same scripts as a single sign-off; ship's one-lesson check does not run for a batch, so say
+   so in one line. A `✗` line is reported and the rest carry on; re-running the same command
+   finishes a feature that failed half-way.
+
+The walk script is not printed and step 1b's walk readiness does not run: these features are
+already in the target and in use, and the record says so rather than claiming a walk.
+
 ## The go-ahead
 
 A manifest at `state: planned` with `go-ahead: none` is not a walk: it is the **build go-ahead**,
@@ -248,6 +280,7 @@ description, and the SPEC header carries it from then on.
 |---|---|
 | PASS | the `Full spec:` and `Pick up where you left off` lines, `📍 <feature>: signed off + condensed — what next?`, then REFERENCE §The two-way footer's signed-off row: `1. Agent — sent to agents who quick-check it and merge it on their own; you get the review of what landed` · `2. Step by step — carry on here (next: you choose — a quick check, ship it as is, or a full verify — then the PR), pausing for you before the PR opens` (Step by step runs `/builder:resume --path <folder>`, which opens with that choice) · `Reply 1 or 2 — "go" is 1.` Without an `agent_walk:` block there is no footer to pick from: the `Full spec:` and `Pick up` lines, then resume §After sign-off right away — its three choices explained, then its one picker (**Quick check (Recommended)** · **Ship it** · **Full verify**); none is required |
 | PASS, already merged (§Already merged) | the `Full spec:` line at its archived path, then `📍 <feature>: signed off + shipped — it was already in <target>; nothing left to do` and the one line naming the push and `/builder:tidy`. **No numbered footer, no `Pick up` line** — the feature is DONE |
+| `--merged` | the `apply` lines, then `📍 <n> signed off + shipped — already in <target>; nothing left to do` and one line saying the target is ahead of `origin/<target>`, that the push is theirs, and that `/builder:tidy` removes the merged branches and worktrees. **No numbered footer, no `Pick up` line.** Any `✗` line → name it and the re-run command above the `📍` line |
 | PASS + HOLD | the same as PASS, with `— 🛑 held; local steps only —` in the `📍` line: whichever is picked runs locally, and the PR waits for the hold to lift |
 | PROBLEMS / PARTIAL | the `Full spec:` and `Pick up where you left off` lines, `📍 <feature>: <n> fixes owed — what next?`, then REFERENCE §The two-way footer's fixes-owed row: `1. Agent — sent to agents who fix what was found, re-check it and merge it on their own; you get the review of what landed` · `2. Step by step — fix them here one at a time, then re-walk what they touched` (Step by step runs `/builder:resume --path <folder>`) · `Reply 1 or 2 — "go" is 1.` |
 

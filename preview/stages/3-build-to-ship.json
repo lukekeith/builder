@@ -526,9 +526,9 @@
         }
       ],
       "stamp": {
-        "hash": "863fb8ac891b",
-        "version": "6.4.1",
-        "date": "2026-12-14"
+        "hash": "620e75c8c1d7",
+        "version": "6.4.2",
+        "date": "2026-12-17"
       }
     },
     {
@@ -578,9 +578,72 @@
         }
       ],
       "stamp": {
-        "hash": "dd3acd386451",
-        "version": "6.4.1",
-        "date": "2026-12-14"
+        "hash": "995730e82d43",
+        "version": "6.4.2",
+        "date": "2026-12-17"
+      }
+    },
+    {
+      "id": "signoff-merged",
+      "skill": "signoff",
+      "title": "/builder:signoff --merged — every merged feature at once",
+      "when": "Several features are already in main and you have been using them: one command lists them, you confirm once and give one verdict, and each is signed off and shipped.",
+      "source": "skills/signoff/SKILL.md §Signing off merged features",
+      "sources": [
+        "skills/signoff/SKILL.md §Handoff"
+      ],
+      "feature": "cert-tags",
+      "turns": [
+        {
+          "role": "user",
+          "text": "/builder:signoff --merged been using all three in production for a week, no issues"
+        },
+        {
+          "role": "tool",
+          "text": "⏺ Bash(node <builder>/scripts/signoff-merged.mjs plan)"
+        },
+        {
+          "role": "claude",
+          "text": "**acme-certs** — features already in main, waiting on your sign-off:\n\n| Feature | Apps | In main via | Walk |\n|---|---|---|---|\n| cert-tags | api+web+mobile | merge 4be21c0 | not walked |\n| expiry-reminders | api+web | built here 7d03a91 | not walked |\n| bulk-export | api+web | merge c19f2e4 | agent pass |\n\nLeft alone: renewal-flow (2 commits on builder/renewal-flow not in main)\n\nmain is up to date with origin"
+        },
+        {
+          "role": "claude",
+          "text": "**What is being decided:** a sign-off in your name, and a ship, for each of the three features above.\n\n**Your options:** sign off all three, not now, or reply naming just the ones you want.\n\n**Why it matters:** each record carries your name and your words like any sign-off. Each commit body says no walk ran, and that walk readiness and per-app coverage were not checked."
+        },
+        {
+          "role": "picker",
+          "question": "Sign off and ship these 3 merged features?",
+          "options": [
+            {
+              "label": "Sign off all (Recommended)",
+              "description": "cert-tags, expiry-reminders, bulk-export — signed off in your name and shipped on main"
+            },
+            {
+              "label": "Not now",
+              "description": "Nothing changes"
+            }
+          ],
+          "header": "Sign off",
+          "multiSelect": false
+        },
+        {
+          "role": "tool",
+          "text": "⏺ Bash(node <builder>/scripts/signoff-merged.mjs apply cert-tags expiry-reminders bulk-export --name \"Luke Keith\" --words \"been using all three in production for a week, no issues\")"
+        },
+        {
+          "role": "claude",
+          "text": "✓ cert-tags — signed off + shipped (merged 4be21c0)\n✓ expiry-reminders — signed off + shipped (merged 7d03a91)\n✓ bulk-export — signed off + shipped (merged c19f2e4)\n\nShip's one-lesson check doesn't run for a batch.\n\n```\n📍 3 signed off + shipped — already in main; nothing left to do\n```\nmain is 6 commits ahead of origin/main — the push is yours. `/builder:tidy` removes the merged branches and worktrees.",
+          "inferred": true
+        },
+        {
+          "role": "note",
+          "text": "--merged records PASS only and is refused beside --path or --hold. It runs on main with a clean tree, fast-forwards main from origin first, and pushes nothing. A row you signed off earlier but never shipped shows as 'signed off by you — ship only'."
+        }
+      ],
+      "stamp": {
+        "hash": "7e99e93e9609",
+        "version": "6.4.2",
+        "date": "2026-12-17"
       }
     },
     {
@@ -652,9 +715,9 @@
         }
       ],
       "stamp": {
-        "hash": "bf33cdda5906",
-        "version": "6.4.1",
-        "date": "2026-12-14"
+        "hash": "24692b5326e9",
+        "version": "6.4.2",
+        "date": "2026-12-17"
       }
     },
     {

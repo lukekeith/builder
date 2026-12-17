@@ -42,6 +42,7 @@ it can't find the config, that file is what's missing. Nothing else needs instal
 | **Build several specs while you're away** | `/builder:fleet <features…>` |
 | **Build it yourself in this session** | pick **In this session** on a hand-off before the build (or `/builder:resume --path <folder> --here`) — it is planned and built here, then stops for you to try it |
 | **Record that you tried it and it works** | `/builder:signoff --path <folder> <your words>` — only you can type it; `--hold "<reason>"` means "works, don't push yet" |
+| **Sign off everything already merged** | `/builder:signoff --merged <your words>` — every feature whose code is already in the target, signed off and shipped in one go |
 | **Change a feature that's already planned or part-built** | `/builder:revise --path <folder> <the change>` |
 | **Clean up leftover branches and worktrees** | `/builder:tidy` |
 | **Clear finished specs out of the way** | `/builder:archive` — shipped, merged and abandoned folders move into `_archive/`, each kept as its SPEC |

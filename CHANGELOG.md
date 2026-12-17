@@ -4,6 +4,28 @@
 `claude plugin tag --push`, which refuses to tag unless `plugin.json` and the marketplace entry
 agree — see [RELEASING.md](RELEASING.md).
 
+## Unreleased
+
+**`/builder:signoff --merged` signs off every feature that is already merged, in one go.** Nothing
+to change in an existing `.claude/builder.md`.
+
+**Added:**
+- `/builder:signoff --merged [<your words>]` lists every feature whose code is already in the target
+  — built at `state: built` and never walked, or signed off by an agent — takes one confirmation and
+  one verdict, and signs off and ships each one: a sign-off commit and a ship commit per feature,
+  each folder moved to the archive. Nothing is pushed.
+- "Already in the target" is signoff's own test: the feature's branch has no commit outside the
+  registry that the target lacks; with no branch, its recorded `head` is in the target; else its PR
+  is merged.
+- It runs on the target with a clean tree only, and fast-forwards the target from origin first; a
+  target that has diverged from origin is refused with nothing changed.
+- Your name and words are recorded on each feature like any sign-off. Each commit body says it was a
+  batch sign-off with no walk, and that walk readiness and per-app coverage were not checked.
+- A feature that fails is reported and the rest carry on; re-running finishes it. A feature you
+  signed off earlier and never shipped is listed as *ship only*.
+- `scripts/signoff-merged.mjs` (`plan` / `apply`) does the work; `condense.mjs` now exports its human
+  sign-off.
+
 ## 6.4.2
 
 **The skills use emphasis only where it protects something, and the three craft skills are
