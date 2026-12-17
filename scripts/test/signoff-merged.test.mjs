@@ -5,7 +5,11 @@ import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { loadConfig } from '../config.mjs'
-import { plan } from '../signoff-merged.mjs'
+import { plan, apply } from '../signoff-merged.mjs'
+import { openFeature } from '../feature-core.mjs'
+import { signoffHuman } from '../condense.mjs'
+
+process.env.BUILDER_TODAY = '2026-12-15'
 
 const REG = 'docs/features'
 const git = (root, args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
@@ -168,4 +172,84 @@ test('behind origin fast-forwards; diverged blocks', () => {
   commit(fx.root, { 'app/local.js': 'l\n' }, 'local work')
   const q = plan(fx.root, loadConfig(fx.root), { prState: merged(fx.hereHead) })
   assert.match(q.blocked ?? '', /diverged/)
+})
+
+// ── apply ────────────────────────────────────────────────────────────────────────────────────────
+
+const subjects = (root, n) => git(root, ['log', `-${n}`, '--format=%s']).split('\n').reverse()
+const opts = (fx, extra = {}) => ({ name: 'Luke', words: 'been using it', prState: merged(fx.hereHead), fetch: false, ...extra })
+
+test('apply signs off and ships each feature', () => {
+  const fx = fixture()
+  const before = git(fx.root, ['rev-parse', 'HEAD'])
+  const r = apply(fx.root, loadConfig(fx.root), ['merged-branch', 'here'], opts(fx))
+  assert.equal(r.ok, true, r.lines.join('\n'))
+  const mb = short(fx.root, fx.mbMerge)
+  const spec = text(fx.root, `${REG}/_archive/merged-branch/SPEC.md`)
+  assert.match(spec, /^> ✅ SHIPPED/m)
+  assert.match(spec, /^> ✅ SHIPPED 2026-12-15 — merged \w+ · .*signed off by Luke: "been using it"/m)
+  const signedSpec = git(fx.root, ['show', `${git(fx.root, ['log', '-1', '--format=%H', '--grep', 'merged-branch signed off$'])}:${REG}/merged-branch/SPEC.md`])
+  assert.match(signedSpec, /^> ✅ SIGNED OFF 2026-12-15 — \w+ · by Luke: "been using it"$/m)
+  assert.ok(!existsSync(join(fx.root, REG, 'merged-branch')))
+  assert.ok(existsSync(join(fx.root, REG, '_archive/here/SPEC.md')))
+  assert.deepEqual(subjects(fx.root, 4), [
+    'docs(merged-branch): merged-branch signed off',
+    `docs(merged-branch): merged-branch shipped — merged ${mb}`,
+    'docs(here): here signed off',
+    `docs(here): here shipped — merged ${short(fx.root, fx.hereHead)}`,
+  ])
+  const body = git(fx.root, ['log', '-1', '--format=%b', `${before}..HEAD`, '--grep', 'merged-branch signed off'])
+  assert.match(body, /batch sign-off \(--merged\) of 2 merged features — no walk run; walk readiness and per-app coverage not checked/)
+  assert.ok(r.lines.some((l) => l === `✓ merged-branch — signed off + shipped (merged ${mb})`), r.lines.join('\n'))
+})
+
+test('over an agent pass the human line replaces the robot one', () => {
+  const fx = fixture()
+  const r = apply(fx.root, loadConfig(fx.root), ['agent'], opts(fx))
+  assert.equal(r.ok, true, r.lines.join('\n'))
+  const spec = text(fx.root, `${REG}/_archive/agent/SPEC.md`)
+  assert.doesNotMatch(spec, /🤖/)
+  assert.match(spec, /signed off by Luke: "been using it"/)
+  const signed = git(fx.root, ['log', '-1', '--format=%H', '--grep', 'agent signed off$'])
+  assert.match(git(fx.root, ['show', `${signed}:${REG}/agent/MANIFEST.md`]), /^agent-walk: off$/m)
+})
+
+test('a name that is not eligible is refused and the rest go on', () => {
+  const fx = fixture()
+  const r = apply(fx.root, loadConfig(fx.root), ['unmerged', 'here'], opts(fx))
+  assert.equal(r.ok, false)
+  assert.ok(r.lines.some((l) => l.startsWith('✗ unmerged — left alone:')), r.lines.join('\n'))
+  assert.ok(r.lines.some((l) => l === `✓ here — signed off + shipped (merged ${short(fx.root, fx.hereHead)})`), r.lines.join('\n'))
+  assert.ok(existsSync(join(fx.root, REG, '_archive/here/SPEC.md')))
+  assert.ok(existsSync(join(fx.root, REG, 'unmerged/MANIFEST.md')))
+})
+
+test('re-run after a crash finishes the ship without a second sign-off', () => {
+  const fx = fixture()
+  signoffHuman(openFeature(join(fx.root, REG, 'here')), { name: 'Luke', words: 'been using it', set: ['state=signed-off', 'walk=Luke 2026-12-15'], commit: 'docs({key}): {feature} signed off' })
+  const p = plan(fx.root, loadConfig(fx.root), { prState: merged(fx.hereHead), fetch: false })
+  assert.equal(p.items.find((i) => i.name === 'here')?.action, 'resume')
+  const r = apply(fx.root, loadConfig(fx.root), ['here'], opts(fx))
+  assert.equal(r.ok, true, r.lines.join('\n'))
+  assert.ok(r.lines.includes(`✓ here — shipped (merged ${short(fx.root, fx.hereHead)}; already signed off)`), r.lines.join('\n'))
+  assert.equal(git(fx.root, ['log', '--format=%s', '--grep', '^docs(here): here signed off$']).split('\n').length, 1)
+})
+
+test('refuses without --name and --words', () => {
+  const fx = fixture()
+  const before = git(fx.root, ['rev-parse', 'HEAD'])
+  const r = apply(fx.root, loadConfig(fx.root), ['here'], opts(fx, { words: '' }))
+  assert.equal(r.ok, false)
+  assert.match(r.lines.join('\n'), /--name and --words/)
+  assert.equal(git(fx.root, ['rev-parse', 'HEAD']), before)
+})
+
+test('a blocked plan changes nothing', () => {
+  const fx = fixture()
+  git(fx.root, ['switch', '-q', '-c', 'other'])
+  const before = git(fx.root, ['rev-parse', 'HEAD'])
+  const r = apply(fx.root, loadConfig(fx.root), ['here'], opts(fx))
+  assert.equal(r.ok, false)
+  assert.match(r.lines.join('\n'), /runs on main/)
+  assert.equal(git(fx.root, ['rev-parse', 'HEAD']), before)
 })

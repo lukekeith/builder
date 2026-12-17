@@ -172,7 +172,7 @@ function signoffAgent(f, a) {
   return [...out, ...r.lines]
 }
 
-function signoffHuman(f, a) {
+export function signoffHuman(f, a) {
   if (!a.name || !a.words) throw new Error('--signoff human needs --name and --words (the human\'s own, verbatim)')
   const sha = a.sha ?? shortHead(f.root)
   const date = a.date ?? today()

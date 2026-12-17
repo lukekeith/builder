@@ -28,7 +28,8 @@ import { execFileSync } from 'node:child_process'
 import { requireConfig } from './config.mjs'
 import { features, isArchived } from './registry.mjs'
 import { parseManifest, isSet } from './manifest.mjs'
-import { read, git as gitStrict, cli, parseArgs } from './feature-core.mjs'
+import { read, git as gitStrict, cli, parseArgs, today, openFeature } from './feature-core.mjs'
+import { signoffHuman, ship } from './condense.mjs'
 import { loadFleet, fleetDir, fleetAlive } from './fleet-core.mjs'
 
 const git = (root, args) => gitStrict(root, args, { allowFail: true })
@@ -85,7 +86,11 @@ function inTarget(root, cfg, target, name, mf, prState) {
     if (n > 0) return { why: `${n} commit${n === 1 ? '' : 's'} on ${branch} not in ${target}` }
   }
   const head = isSet(mf.head) ? String(mf.head).trim().split(/\s+/)[0] : null
-  if (head && git(root, ['merge-base', '--is-ancestor', head, target]) !== null) return { via: 'head', sha: mergeSha(root, target, head) }
+  if (head && git(root, ['merge-base', '--is-ancestor', head, target]) !== null) {
+    // `head` moves with each registry commit (a sign-off sets it): the code is the last commit at or before it outside the registry.
+    const tip = git(root, ['rev-list', '-n', '1', head, '--', '.', `:(exclude)${reg}`]) || head
+    return { via: 'head', sha: mergeSha(root, target, tip) }
+  }
   if (isSet(mf.pr)) {
     const pr = String(mf.pr).replace(/^#/, '').trim().split(/\s+/)[0]
     const s = prState(root, pr)
@@ -155,6 +160,44 @@ export function plan(root, cfg, { target = cfg.mergeInto, prState = ghPrState, f
   return out
 }
 
+export const batchNote = (n) => `batch sign-off (--merged) of ${n} merged feature${n === 1 ? '' : 's'} — no walk run; walk readiness and per-app coverage not checked`
+
+/**
+ * Sign off and ship each named feature → { ok, lines }. The verdict is the human's: `name` and
+ * `words` are passed through verbatim. One feature failing never stops the rest.
+ */
+export function apply(root, cfg, names, { name, words, target = cfg.mergeInto, prState = ghPrState, fetch = true } = {}) {
+  if (!String(name ?? '').trim() || !String(words ?? '').trim()) return { ok: false, lines: ['apply needs --name and --words — the human\'s own name and verdict, verbatim. Nothing was changed.'] }
+  const p = plan(root, cfg, { target, prState, fetch })
+  if (p.blocked) return { ok: false, lines: [p.blocked] }
+  const lines = []
+  let failed = 0
+  const picked = names.map((n) => ({ n, it: p.items.find((i) => i.name === n || i.path === n) }))
+  const note = batchNote(picked.filter((x) => x.it?.action === 'signoff').length)
+  for (const { n, it } of picked) {
+    if (!it) {
+      failed++
+      const why = p.left.find((l) => l.name === n)?.why
+      lines.push(`✗ ${n} — ${why ? `left alone: ${why}` : 'not a merged feature waiting on a sign-off'}`)
+      continue
+    }
+    const dir = join(root, it.path)
+    try {
+      if (it.action === 'signoff') {
+        const set = ['state=signed-off', `walk=${name} ${today()}`, 'hold=none', 'verify=none', `next=/builder:resume --path ${it.path}`]
+        if (it.walk === 'agent-pass') set.push('agent-walk=off')
+        signoffHuman(openFeature(dir), { name, words, set, ledger: [note], body: note, commit: 'docs({key}): {feature} signed off' })
+      }
+      ship({ _: [dir], merged: it.sha, into: target })
+      lines.push(it.action === 'signoff' ? `✓ ${it.name} — signed off + shipped (merged ${it.sha})` : `✓ ${it.name} — shipped (merged ${it.sha}; already signed off)`)
+    } catch (e) {
+      failed++
+      lines.push(`✗ ${it.name} — ${e.message} — re-run to finish it`)
+    }
+  }
+  return { ok: !failed, lines }
+}
+
 function render(cfg, p) {
   if (p.blocked) return p.blocked
   const out = []
@@ -183,6 +226,11 @@ async function main(argv) {
     const p = plan(cfg.root, cfg, { target })
     console.log(a.json ? JSON.stringify(p, null, 2) : render(cfg, p))
     return p.blocked ? 1 : 0
+  }
+  if (verb === 'apply' && a._.length > 1) {
+    const r = apply(cfg.root, cfg, a._.slice(1), { name: a.name, words: a.words, target })
+    for (const l of r.lines) console.log(l)
+    return r.ok ? 0 : 1
   }
   console.error('usage: signoff-merged.mjs plan [--into <branch>] [--json] | apply <name…> --name "<human>" --words "<verdict>" [--into <branch>]')
   return 2
