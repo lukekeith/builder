@@ -637,11 +637,11 @@
         },
         {
           "role": "note",
-          "text": "--merged records PASS only and is refused beside --path or --hold. It runs on main with a clean tree, fast-forwards main from origin first, and pushes nothing. A row you signed off earlier but never shipped shows as 'signed off by you — ship only'."
+          "text": "--merged records PASS only and is refused beside --path or --hold. It runs on main with a clean tree, fast-forwards main from origin first, and pushes nothing. A row you signed off earlier but never shipped shows as 'signed off by you — ship only'. Each sign-off line, and the archived SHIPPED header, ends '· batch, no walk'; a feature that fails is put back to its last commit and a re-run finishes it."
         }
       ],
       "stamp": {
-        "hash": "7e99e93e9609",
+        "hash": "3169de163839",
         "version": "6.4.2",
         "date": "2026-12-17"
       }

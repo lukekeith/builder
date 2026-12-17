@@ -26,7 +26,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { execFileSync } from 'node:child_process'
 import { requireConfig } from './config.mjs'
-import { features, isArchived } from './registry.mjs'
+import { features, isArchived, ARCHIVE } from './registry.mjs'
 import { parseManifest, isSet } from './manifest.mjs'
 import { read, git as gitStrict, cli, parseArgs, today, openFeature } from './feature-core.mjs'
 import { signoffHuman, ship } from './condense.mjs'
@@ -64,40 +64,62 @@ function syncTarget(root, target, fetch) {
   return { blocked: null, sync: ahead ? `${target} is ${ahead} ahead of origin/${target}` : `${target} is up to date with origin` }
 }
 
-/** Where the feature's code entered the target, short — signoff §Already merged. */
-function mergeSha(root, target, tip) {
-  const firstParent = (git(root, ['rev-list', '--first-parent', target]) ?? '').split('\n')
+/** Where the feature's code entered the target, short — signoff §Already merged. `line` is the
+ *  target's first-parent history as a Set, read once per plan. */
+function mergeSha(root, target, line, tip) {
   const full = git(root, ['rev-parse', tip])
-  if (full && firstParent.includes(full)) return git(root, ['rev-parse', '--short', full])
+  if (full && line.has(full)) return git(root, ['rev-parse', '--short', full])
   const path = (git(root, ['rev-list', '--first-parent', '--reverse', '--ancestry-path', `${tip}..${target}`]) ?? '').split('\n').filter(Boolean)
   return path.length ? git(root, ['rev-parse', '--short', path[0]]) : git(root, ['rev-parse', '--short', full ?? tip])
 }
 
+/** The branch's own code commits, newest first: those on its first-parent line before it meets the
+ *  target's first-parent line, touching anything outside the registry. A branch with none (a spec
+ *  branch, or one fast-forwarded into the target) is no evidence either way. */
+function ownCode(root, reg, line, branch) {
+  const own = []
+  for (const c of (git(root, ['rev-list', '--first-parent', branch]) ?? '').split('\n').filter(Boolean)) {
+    if (line.has(c)) break
+    own.push(c)
+  }
+  if (!own.length) return []
+  const code = new Set((git(root, ['rev-list', '--first-parent', `-n`, String(own.length), branch, '--', '.', `:(exclude)${reg}`]) ?? '').split('\n').filter(Boolean))
+  return own.filter((c) => code.has(c))
+}
+
 /** Is the feature's code in the target? → { via, sha, pr? } or { why }. */
-function inTarget(root, cfg, target, name, mf, prState) {
+function inTarget(root, cfg, target, line, name, mf, prState) {
   const reg = cfg.registry
   const branch = isSet(mf.branch) ? String(mf.branch).trim() : `builder/${name}`
+  let unmerged = null
   if (branch !== target && git(root, ['rev-parse', '--verify', '--quiet', `refs/heads/${branch}`])) {
     const n = Number(git(root, ['rev-list', '--count', `${target}..${branch}`, '--', '.', `:(exclude)${reg}`]) ?? -1)
-    if (n === 0) {
-      const tip = git(root, ['rev-list', '-n', '1', branch, '--', '.', `:(exclude)${reg}`]) || branch
-      return { via: 'branch', sha: mergeSha(root, target, tip) }
+    if (n > 0) unmerged = `${n} commit${n === 1 ? '' : 's'} on ${branch} not in ${target}`
+    else if (n === 0) {
+      const own = ownCode(root, reg, line, branch)
+      if (own.length) return { via: 'branch', sha: mergeSha(root, target, line, own[0]) }
     }
-    if (n > 0) return { why: `${n} commit${n === 1 ? '' : 's'} on ${branch} not in ${target}` }
   }
   const head = isSet(mf.head) ? String(mf.head).trim().split(/\s+/)[0] : null
-  if (head && git(root, ['merge-base', '--is-ancestor', head, target]) !== null) {
+  if (!unmerged && head && git(root, ['merge-base', '--is-ancestor', head, target]) !== null) {
     // `head` moves with each registry commit (a sign-off sets it): the code is the last commit at or before it outside the registry.
     const tip = git(root, ['rev-list', '-n', '1', head, '--', '.', `:(exclude)${reg}`]) || head
-    return { via: 'head', sha: mergeSha(root, target, tip) }
+    return { via: 'head', sha: mergeSha(root, target, line, tip) }
   }
+  // A PR decides last — and also when the branch still holds commits the target lacks: a squash or
+  // rebase merge never brings the branch's own commits in.
   if (isSet(mf.pr)) {
     const pr = String(mf.pr).replace(/^#/, '').trim().split(/\s+/)[0]
     const s = prState(root, pr)
-    if (s?.state === 'MERGED' && s.mergeCommit?.oid) return { via: 'pr', pr, sha: git(root, ['rev-parse', '--short', s.mergeCommit.oid]) ?? s.mergeCommit.oid.slice(0, 7) }
+    const oid = s?.mergeCommit?.oid
+    if (s?.state === 'MERGED' && oid) {
+      if (git(root, ['merge-base', '--is-ancestor', oid, target]) !== null) return { via: 'pr', pr, sha: git(root, ['rev-parse', '--short', oid]) }
+      return { why: `PR #${pr} merged (${oid.slice(0, 7)}) but that commit is not in ${target}` }
+    }
+    if (unmerged) return { why: `${unmerged}; PR #${pr} is ${s?.state ? s.state.toLowerCase() : 'not readable with gh'}` }
     return { why: `PR #${pr} is ${s?.state ? s.state.toLowerCase() : 'not readable with gh'}` }
   }
-  return { why: `no branch, head or merged PR shows its code in ${target}` }
+  return { why: unmerged ?? `no branch, head or merged PR shows its code in ${target}` }
 }
 
 /**
@@ -124,6 +146,7 @@ export function plan(root, cfg, { target = cfg.mergeInto, prState = ghPrState, f
   const reg = cfg.registry
   const fleet = existsSync(join(fleetDir(root), 'fleet.json')) ? loadFleet(root) : null
   const alive = fleet ? fleetAlive(root) : false
+  const line = new Set((git(root, ['rev-list', '--first-parent', target]) ?? '').split('\n').filter(Boolean))
   for (const name of features(root, reg).sort()) {
     const rel = `${reg}/${name}`
     const mfText = read(join(root, rel, 'MANIFEST.md'))
@@ -150,7 +173,7 @@ export function plan(root, cfg, { target = cfg.mergeInto, prState = ghPrState, f
       out.left.push({ name, why: `signed off but held: "${unquote(mf.hold)}" — /builder:ship --path ${rel} when the hold lifts` })
       continue
     }
-    const where = inTarget(root, cfg, target, name, mf, prState)
+    const where = inTarget(root, cfg, target, line, name, mf, prState)
     if (where.why) {
       out.left.push({ name, why: where.why })
       continue
@@ -158,6 +181,17 @@ export function plan(root, cfg, { target = cfg.mergeInto, prState = ghPrState, f
     out.items.push({ name, path: rel, apps: isSet(mf.apps) ? String(mf.apps).trim() : '—', ...where, walk: /^agent-pass/.test(walk) ? 'agent-pass' : 'none', action })
   }
   return out
+}
+
+/** Undo a feature's uncommitted half — staged writes, `git rm`s, a half-done move — back to HEAD,
+ *  so a failed commit never leaves the dirty tree that blocks the re-run. → whether it got there. */
+function putBack(root, paths) {
+  git(root, ['reset', '-q', '--', ...paths])
+  for (const p of paths) {
+    if (git(root, ['ls-tree', '-d', '--name-only', 'HEAD', p])) git(root, ['checkout', '-q', 'HEAD', '--', p])
+    git(root, ['clean', '-fdq', '--', p])
+  }
+  return !git(root, ['status', '--porcelain', '--', ...paths])
 }
 
 export const batchNote = (n) => `batch sign-off (--merged) of ${n} merged feature${n === 1 ? '' : 's'} — no walk run; walk readiness and per-app coverage not checked`
@@ -186,13 +220,14 @@ export function apply(root, cfg, names, { name, words, target = cfg.mergeInto, p
       if (it.action === 'signoff') {
         const set = ['state=signed-off', `walk=${name} ${today()}`, 'hold=none', 'verify=none', `next=/builder:resume --path ${it.path}`]
         if (it.walk === 'agent-pass') set.push('agent-walk=off')
-        signoffHuman(openFeature(dir), { name, words, set, ledger: [note], body: note, commit: 'docs({key}): {feature} signed off' })
+        signoffHuman(openFeature(dir), { name, words, batch: true, set, ledger: [note], body: note, commit: 'docs({key}): {feature} signed off' })
       }
       ship({ _: [dir], merged: it.sha, into: target })
       lines.push(it.action === 'signoff' ? `✓ ${it.name} — signed off + shipped (merged ${it.sha})` : `✓ ${it.name} — shipped (merged ${it.sha}; already signed off)`)
     } catch (e) {
       failed++
-      lines.push(`✗ ${it.name} — ${e.message} — re-run to finish it`)
+      const back = putBack(root, [it.path, `${cfg.registry}/${ARCHIVE}/${it.name}`])
+      lines.push(`✗ ${it.name} — ${e.message} — ${back ? 'put back as it was; re-run to finish it' : `could not be put back: check git status -- ${it.path}`}`)
     }
   }
   return { ok: !failed, lines }

@@ -224,11 +224,12 @@ one feature belongs on that feature.
 4. `node <builder>/scripts/signoff-merged.mjs apply <name…> --name "<name>" --words "<their words,
    verbatim>"` — print its lines. Each feature is one sign-off commit and one ship commit, through
    the same scripts as a single sign-off; ship's one-lesson check does not run for a batch, so say
-   so in one line. A `✗` line is reported and the rest carry on; re-running the same command
-   finishes a feature that failed half-way.
+   so in one line. A `✗` line is reported and the rest carry on: the failed feature is put back to
+   its last commit, and re-running the same command finishes it.
 
 The walk script is not printed and step 1b's walk readiness does not run: these features are
-already in the target and in use, and the record says so rather than claiming a walk.
+already in the target and in use, and the record says so rather than claiming a walk — each
+sign-off line ends `· batch, no walk`, and the `✅ SHIPPED` header keeps it.
 
 ## The go-ahead
 

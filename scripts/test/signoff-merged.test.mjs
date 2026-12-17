@@ -187,9 +187,9 @@ test('apply signs off and ships each feature', () => {
   const mb = short(fx.root, fx.mbMerge)
   const spec = text(fx.root, `${REG}/_archive/merged-branch/SPEC.md`)
   assert.match(spec, /^> ✅ SHIPPED/m)
-  assert.match(spec, /^> ✅ SHIPPED 2026-12-15 — merged \w+ · .*signed off by Luke: "been using it"/m)
+  assert.match(spec, /^> ✅ SHIPPED 2026-12-15 — merged \w+ · .*signed off by Luke: "been using it" · batch, no walk · /m)
   const signedSpec = git(fx.root, ['show', `${git(fx.root, ['log', '-1', '--format=%H', '--grep', 'merged-branch signed off$'])}:${REG}/merged-branch/SPEC.md`])
-  assert.match(signedSpec, /^> ✅ SIGNED OFF 2026-12-15 — \w+ · by Luke: "been using it"$/m)
+  assert.match(signedSpec, /^> ✅ SIGNED OFF 2026-12-15 — \w+ · by Luke: "been using it" · batch, no walk$/m)
   assert.ok(!existsSync(join(fx.root, REG, 'merged-branch')))
   assert.ok(existsSync(join(fx.root, REG, '_archive/here/SPEC.md')))
   assert.deepEqual(subjects(fx.root, 4), [
@@ -252,4 +252,52 @@ test('a blocked plan changes nothing', () => {
   assert.equal(r.ok, false)
   assert.match(r.lines.join('\n'), /runs on main/)
   assert.equal(git(fx.root, ['rev-parse', 'HEAD']), before)
+})
+
+// ── the final review's findings ──────────────────────────────────────────────────────────────────
+
+test('a commit that fails leaves the tree clean, and a re-run finishes the batch', () => {
+  const fx = fixture()
+  const hook = join(fx.root, '.git/hooks/pre-commit')
+  write(fx.root, { '.git/hooks/pre-commit': '#!/bin/sh\nexit 1\n' })
+  execFileSync('chmod', ['+x', hook])
+  const r = apply(fx.root, loadConfig(fx.root), ['here', 'merged-branch'], opts(fx))
+  assert.equal(r.ok, false)
+  assert.equal(git(fx.root, ['status', '--porcelain']), '', 'the failed features are put back')
+  assert.ok(r.lines.every((l) => /put back as it was/.test(l)), r.lines.join('\n'))
+  execFileSync('rm', [hook])
+  const again = apply(fx.root, loadConfig(fx.root), ['here', 'merged-branch'], opts(fx))
+  assert.equal(again.ok, true, again.lines.join('\n'))
+})
+
+test('a PR merged into another branch is left alone', () => {
+  const fx = fixture()
+  git(fx.root, ['switch', '-q', '-c', 'develop'])
+  const elsewhere = commit(fx.root, { 'app/dev.js': 'd\n' }, 'develop work')
+  git(fx.root, ['switch', '-q', 'main'])
+  const p = plan(fx.root, loadConfig(fx.root), { prState: merged(elsewhere), fetch: false })
+  assert.ok(!names(p).includes('pr-only'))
+  assert.match(p.left.find((l) => l.name === 'pr-only')?.why ?? '', /PR #7 merged .*not in main/)
+})
+
+test('a branch with no code of its own is not evidence; head decides', () => {
+  const fx = fixture()
+  git(fx.root, ['branch', 'builder/here', short(fx.root, fx.hereHead) + '~1'])
+  git(fx.root, ['switch', '-q', 'builder/here'])
+  commit(fx.root, { [`${REG}/here/draft.md`]: 'spec draft\n' }, 'here spec draft')
+  git(fx.root, ['switch', '-q', 'main'])
+  const p = plan(fx.root, loadConfig(fx.root), { prState: merged(fx.hereHead), fetch: false })
+  const h = p.items.find((i) => i.name === 'here')
+  assert.equal(h?.via, 'head')
+  assert.equal(h?.sha, short(fx.root, fx.hereHead))
+})
+
+test('a squash-merged PR counts even with its branch still present', () => {
+  const fx = fixture()
+  commit(fx.root, { [`${REG}/unmerged/MANIFEST.md`]: MF('state: built\nwalk: none\nbranch: builder/unmerged\npr: 8\n') }, 'unmerged pr')
+  const squash = commit(fx.root, { 'app/x.js': 'x\n' }, 'squash of unmerged (#8)')
+  const p = plan(fx.root, loadConfig(fx.root), { prState: (root, pr) => (pr === '8' ? { state: 'MERGED', mergeCommit: { oid: squash } } : null), fetch: false })
+  const u = p.items.find((i) => i.name === 'unmerged')
+  assert.equal(u?.via, 'pr')
+  assert.equal(u?.sha, short(fx.root, squash))
 })

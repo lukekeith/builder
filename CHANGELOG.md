@@ -19,9 +19,13 @@ to change in an existing `.claude/builder.md`.
   is merged.
 - It runs on the target with a clean tree only, and fast-forwards the target from origin first; a
   target that has diverged from origin is refused with nothing changed.
-- Your name and words are recorded on each feature like any sign-off. Each commit body says it was a
-  batch sign-off with no walk, and that walk readiness and per-app coverage were not checked.
-- A feature that fails is reported and the rest carry on; re-running finishes it. A feature you
+- Your name and words are recorded on each feature like any sign-off, and the sign-off line and the
+  archived `✅ SHIPPED` header end `· batch, no walk`. Each commit body says it was a batch sign-off
+  with no walk, and that walk readiness and per-app coverage were not checked.
+- A PR counts only when its merge commit is in the target, and it counts after a squash merge even
+  while the feature's branch still exists. A branch with no code of its own is not taken as proof.
+- A feature that fails is reported and put back to its last commit, and the rest carry on;
+  re-running finishes it. A feature you
   signed off earlier and never shipped is listed as *ship only*.
 - `scripts/signoff-merged.mjs` (`plan` / `apply`) does the work; `condense.mjs` now exports its human
   sign-off.

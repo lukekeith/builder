@@ -69,6 +69,9 @@ export function stripPlan(spec) {
   return [...head, ...(tail.length ? ['', ...tail] : [])].join('\n').replace(/\n*$/, '\n')
 }
 
+/** The tail a `/builder:signoff --merged` sign-off carries: signed off in a batch, with no walk. */
+export const BATCH = ' · batch, no walk'
+
 const SIGNOFF_LINE = /^> (✅ SIGNED OFF|🤖 AGENT SIGNED OFF|🤖 AGENT-VERIFIED|✅ SHIPPED|✅ CLOSED|✖ DROPPED)/
 const HOLD_LINE = /^> 🛑 PR HELD/
 
@@ -177,7 +180,7 @@ export function signoffHuman(f, a) {
   const sha = a.sha ?? shortHead(f.root)
   const date = a.date ?? today()
   const hold = a.hold ?? (isSet(f.manifest.hold) ? unquote(f.manifest.hold) : null)
-  const lines = [`> ✅ SIGNED OFF ${date} — ${sha} · by ${a.name}: "${a.words}"`, ...(hold ? [`> 🛑 PR HELD (${date}): "${hold}"`] : [])]
+  const lines = [`> ✅ SIGNED OFF ${date} — ${sha} · by ${a.name}: "${a.words}"${a.batch ? BATCH : ''}`, ...(hold ? [`> 🛑 PR HELD (${date}): "${hold}"`] : [])]
   const { out, add } = condenseFolder(f, lines)
   // Verify is optional after sign-off: unless the caller names one, `next:` is resume, which offers
   // the quick check, ship it, or the full verify.
@@ -261,9 +264,10 @@ export function ship(a) {
       const ticket = isSet(f.manifest.ticket) ? f.manifest.ticket : 'no ticket'
       // Who signed it carries over as it was: a human's name and words, or the agent's walk round. The
       // PR form is only ever a human's (an agent never opens a PR); the merge forms can be either.
-      const human = /· by (.+?): "(.*)"\s*$/.exec(sign)
+      const batch = sign.trimEnd().endsWith(BATCH)
+      const human = /· by (.+?): "(.*)"\s*$/.exec(batch ? sign.trimEnd().slice(0, -BATCH.length) : sign)
       const round = /agent walk round (\d+)/.exec(sign)?.[1]
-      const by = sign.startsWith('> ✅ SIGNED OFF') && human ? `signed off by ${human[1]}: "${human[2]}"` : `🤖 agent signed off (${round ? `walk round ${round}` : 'no walk'}), not human-tested`
+      const by = sign.startsWith('> ✅ SIGNED OFF') && human ? `signed off by ${human[1]}: "${human[2]}"${batch ? BATCH : ''}` : `🤖 agent signed off (${round ? `walk round ${round}` : 'no walk'}), not human-tested`
       if (!merged && !a.into && !human) throw new Error(`cannot read the signer and words from: ${sign}`)
       const where = merged ? `merged ${merged}` : a.into ? `merged into ${a.into}` : `PR #${String(a.pr).replace(/^#/, '')}`
       // Which check ran after the sign-off — verify is optional: verified · quick-checked · not verified.
