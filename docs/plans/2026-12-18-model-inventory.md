@@ -222,7 +222,7 @@ test('loadInventory: missing file → SEED; bad JSON, unknown kind, unknown trus
 - Create: `skills/models/SKILL.md` (`/builder:models` — show, add, set, recompute; runs `models.mjs`; one AskUserQuestion to apply proposals)
 - Modify: `skills/plan/PLAN-FORMAT.md` (`Work:` line beside `Recipe:`; `**Logic:**` section; the levels), `skills/plan/SKILL.md` (write each task to the level the cheapest allowed model for its kind needs: `models.mjs show --for <kind> --repo`)
 - Modify: `skills/build/SKILL.md` + `EXECUTION.md` §Model selection (the inventory picks implementers; the Shell call line: run it in the background, wait, read the report; exit 2/3 → re-dispatch with `--exclude codex`)
-- Modify: `templates/` config template and `skills/init` (the optional `executors:` key, off by default), `skills/help/SKILL.md`, `CHANGELOG.md` `## Unreleased`
+- Modify: `PROJECT.template.md` (repo root) and `skills/init` (the optional `executors:` key, off by default), `skills/help/SKILL.md`, `CHANGELOG.md` `## Unreleased`
 - Modify: preview stages whose output changed; `node preview/preview.mjs --check` then `--stamp`
 - Test: `scripts/test/docs.test.mjs` additions — the skill exists with frontmatter, PLAN-FORMAT names `Work:` and `**Logic:**`, the build skill names `codex-run.mjs`
 
