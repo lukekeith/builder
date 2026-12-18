@@ -4,7 +4,7 @@
 `claude plugin tag --push`, which refuses to tag unless `plugin.json` and the marketplace entry
 agree — see [RELEASING.md](RELEASING.md).
 
-## Unreleased
+## 6.5.0
 
 **`/builder:signoff --merged` signs off every feature that is already merged, in one go.** Nothing
 to change in an existing `.claude/builder.md`.
