@@ -1,5 +1,13 @@
 # Model inventory — the build hands each task to the cheapest model it can trust
 
+> **Parked, 2026-12-20 — not merged.** Built and reviewed on branch `feat/model-inventory` (Codex and
+> Grok executors, per-entry Codex reasoning effort, bake-off results and the build ledger in its
+> commits). The owner's goal was to stretch the weekly Claude limit. In the `tags` bake-off,
+> building was only ~5–10% of a feature's Claude usage; most of it is Opus running the brainstorm,
+> spec, plan, orchestration and walk. Handing builders to Codex therefore saves too little. Next
+> idea worth measuring: the build orchestrator on Sonnet (a bake-off, no code). Builder stays
+> Claude-only.
+
 ## Why
 
 Opus 5.5 finds problems and writes code that works with few rounds. Other models are faster or
