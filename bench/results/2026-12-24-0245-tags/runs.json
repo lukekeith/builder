@@ -1,0 +1,1978 @@
+{
+  "runId": "2026-12-24-0245-tags",
+  "feature": "tags",
+  "fixture": "notes",
+  "model": "opus",
+  "effort": "implementer=low,re-review=low",
+  "startedAt": 1798080345193,
+  "endedAt": 1798081392424,
+  "versions": {
+    "builder": "6.5.0+ff27687-dirty",
+    "superpowers": "6.3.0",
+    "gsd": null
+  },
+  "runs": [
+    {
+      "config": "builder",
+      "pipeline": "builder",
+      "tests": null,
+      "rep": 1,
+      "status": "done",
+      "path": "pipeline",
+      "startedAt": 1798080345672,
+      "endedAt": 1798080694285,
+      "ms": 348613,
+      "installMs": 0,
+      "sessions": [
+        {
+          "name": "brainstorm",
+          "file": "/Users/lukekeith/www/builder/bench/results/2026-12-24-0245-tags/builder-1/session-01-brainstorm.jsonl",
+          "lane": null,
+          "sessionId": "0f6b3629-ac98-41f0-bdd6-3e4fccdbc0dd",
+          "model": "claude-opus-5-6",
+          "models": [
+            "claude-opus-5-6"
+          ],
+          "prompt": "/builder:brainstorm --auto Notes can carry tags.\n\n- `notes add <text> --tag <t>` stores the note with that tag; `--tag` may be given more than once.\n  A tag is one word, lower-case letters, digits and dashes.\n- `notes list` is unchanged for untagged notes; a tagged note's line ends with its tags as\n  ` #t1 #t2` (sorted, space before each `#`).\n- `notes list --tag <t>` shows only notes carrying that tag, in id order.\n- `notes show <id>` prints the text on the first line and, when the note has tags, `tags: t1, t2`\n  (sorted) on the second.\n- `notes tags` lists every tag in use with its count, one per line as `<tag>  <count>`, sorted by\n  tag. With no tags at all it prints nothing.\n- An invalid tag (anything but lower-case letters, digits and dashes) makes `notes add` fail with exit 1 and a message on stderr.\n- Existing notes files without tags keep working.\n\nThe CLI entry stays `src/cli.mjs`, the tests stay under `test/` and run with `npm test`, and\nthere are still no dependencies. The feature is done when it is merged into `main` and\n`npm test` is green.",
+          "totals": {
+            "ms": 54932,
+            "turns": 8,
+            "tokens": {
+              "input": 10,
+              "output": 6938,
+              "cacheRead": 264565
+            },
+            "costUsd": 0.728041,
+            "ended": "result"
+          },
+          "plugins": [
+            "builder 6.5.0",
+            "dox 0.5.10",
+            "superpowers 7.0.2"
+          ],
+          "steps": [
+            {
+              "name": "/builder:brainstorm",
+              "start": 1798080347219,
+              "end": 1798080400962,
+              "ms": 53743,
+              "turns": 12,
+              "toolCalls": {
+                "Bash": 7
+              },
+              "agentToolCalls": 0,
+              "files": [],
+              "commands": [
+                "node /Users/lukekeith/www/builder/scripts/docs.mjs brainstorm",
+                "git ls-files; cat package.json README* CLAUDE.md 2>/dev/null; cat src/*.mjs test",
+                "node /Users/lukekeith/www/builder/scripts/docs.mjs spec-auto",
+                "node /Users/lukekeith/www/builder/scripts/docs.mjs brainstorm --part 2",
+                "node /Users/lukekeith/www/builder/scripts/docs.mjs spec-auto --part 2; cat .giti",
+                "set -e",
+                "set -e"
+              ],
+              "tests": [],
+              "subagents": [],
+              "gaps": [
+                {
+                  "ms": 33756,
+                  "after": "Bash node /Users/lukekeith/www/builder/scripts/docs.mjs spec-auto --part 2; cat .giti"
+                },
+                {
+                  "ms": 8821,
+                  "after": "Bash node /Users/lukekeith/www/builder/scripts/docs.mjs spec-auto --part 2; cat .giti"
+                },
+                {
+                  "ms": 3827,
+                  "after": "Bash set -e"
+                },
+                {
+                  "ms": 1492,
+                  "after": "Bash set -e"
+                },
+                {
+                  "ms": 1406,
+                  "after": "Bash set -e"
+                }
+              ],
+              "split": {
+                "ms": 53743,
+                "orchestrator": 51535,
+                "agents": 0,
+                "tools": 2208
+              }
+            }
+          ],
+          "tail": [],
+          "split": {
+            "ms": 53743,
+            "orchestrator": 51535,
+            "agents": 0,
+            "tools": 2208
+          }
+        },
+        {
+          "name": "fleet 01",
+          "file": "/Users/lukekeith/www/builder/bench/results/2026-12-24-0245-tags/builder-1/session-fleet-note-tags-01.jsonl",
+          "lane": "build",
+          "sessionId": "9c6c254a-8fcc-4942-a2ad-25ef47d46894",
+          "model": "claude-opus-5-6",
+          "models": [
+            "claude-opus-5-6"
+          ],
+          "prompt": "/builder:resume --path docs/features/note-tags --agent-walk",
+          "totals": {
+            "ms": 36225,
+            "turns": 10,
+            "tokens": {
+              "input": 14,
+              "output": 3966,
+              "cacheRead": 333060
+            },
+            "costUsd": 0.710988,
+            "ended": "result"
+          },
+          "plugins": [
+            "builder 6.5.0",
+            "dox 0.5.10",
+            "superpowers 7.0.2"
+          ],
+          "steps": [
+            {
+              "name": "/builder:resume",
+              "start": 1798080404374,
+              "end": 1798080407099,
+              "ms": 2725,
+              "turns": 4,
+              "toolCalls": {
+                "Bash": 2
+              },
+              "agentToolCalls": 0,
+              "files": [],
+              "commands": [
+                "echo \"BD=$BUILDER_DIR FD=$BUILDER_FLEET_DIR\"; B=\"${BUILDER_DIR:-/Users/lukekeith",
+                "B=\"${BUILDER_DIR:-/Users/lukekeith/www/builder}\"; node \"$B/scripts/docs.mjs\" fle"
+              ],
+              "tests": [],
+              "subagents": [],
+              "gaps": [
+                {
+                  "ms": 1539,
+                  "after": "Bash B=\"${BUILDER_DIR:-/Users/lukekeith/www/builder}\"; node \"$B/scripts/docs.mjs\" fle"
+                },
+                {
+                  "ms": 383,
+                  "after": "Bash B=\"${BUILDER_DIR:-/Users/lukekeith/www/builder}\"; node \"$B/scripts/docs.mjs\" fle"
+                },
+                {
+                  "ms": 361,
+                  "after": "Bash echo \"BD=$BUILDER_DIR FD=$BUILDER_FLEET_DIR\"; B=\"${BUILDER_DIR:-/Users/lukekeith"
+                },
+                {
+                  "ms": 294,
+                  "after": "Bash B=\"${BUILDER_DIR:-/Users/lukekeith/www/builder}\"; node \"$B/scripts/docs.mjs\" fle"
+                },
+                {
+                  "ms": 147,
+                  "after": "Bash B=\"${BUILDER_DIR:-/Users/lukekeith/www/builder}\"; node \"$B/scripts/docs.mjs\" fle"
+                }
+              ],
+              "split": {
+                "ms": 2725,
+                "orchestrator": 1834,
+                "agents": 0,
+                "tools": 891
+              }
+            },
+            {
+              "name": "builder:audit",
+              "start": 1798080407099,
+              "end": 1798080438848,
+              "ms": 31749,
+              "turns": 11,
+              "toolCalls": {
+                "Skill": 1,
+                "Bash": 5
+              },
+              "agentToolCalls": 0,
+              "files": [],
+              "commands": [
+                "node \"$BUILDER_DIR/scripts/docs.mjs\" audit-agent",
+                "node \"$BUILDER_DIR/scripts/docs.mjs\" fleet-config audit; cat docs/features/note-",
+                "cat src/*.mjs package.json; for f in $(git ls-files | grep -iE 'test|README|CLAU",
+                "cat > /tmp/nt-edit.py <<'E'",
+                "sed -n 505,525p \"$BUILDER_DIR/skills/resume/REFERENCE.md\""
+              ],
+              "tests": [],
+              "subagents": [],
+              "gaps": [
+                {
+                  "ms": 11690,
+                  "after": "Bash cat src/*.mjs package.json; for f in $(git ls-files | grep -iE 'test|README|CLAU"
+                },
+                {
+                  "ms": 9897,
+                  "after": "Bash cat src/*.mjs package.json; for f in $(git ls-files | grep -iE 'test|README|CLAU"
+                },
+                {
+                  "ms": 2973,
+                  "after": "Bash sed -n 505,525p \"$BUILDER_DIR/skills/resume/REFERENCE.md\""
+                },
+                {
+                  "ms": 1942,
+                  "after": "Bash cat > /tmp/nt-edit.py <<'E'"
+                },
+                {
+                  "ms": 1670,
+                  "after": "Skill builder:audit"
+                }
+              ],
+              "split": {
+                "ms": 31749,
+                "orchestrator": 30256,
+                "agents": 0,
+                "tools": 1493
+              }
+            }
+          ],
+          "tail": [],
+          "split": {
+            "ms": 34474,
+            "orchestrator": 32090,
+            "agents": 0,
+            "tools": 2384
+          }
+        },
+        {
+          "name": "fleet 02",
+          "file": "/Users/lukekeith/www/builder/bench/results/2026-12-24-0245-tags/builder-1/session-fleet-note-tags-02.jsonl",
+          "lane": "build",
+          "sessionId": "50169512-bd23-4bf7-8c8b-ff970c635434",
+          "model": "claude-opus-5-6",
+          "models": [
+            "claude-opus-5-6"
+          ],
+          "prompt": "/builder:resume --path docs/features/note-tags --agent-walk",
+          "totals": {
+            "ms": 72011,
+            "turns": 8,
+            "tokens": {
+              "input": 12,
+              "output": 9233,
+              "cacheRead": 303085
+            },
+            "costUsd": 0.682229,
+            "ended": "result"
+          },
+          "plugins": [
+            "builder 6.5.0",
+            "dox 0.5.10",
+            "superpowers 7.0.2"
+          ],
+          "steps": [
+            {
+              "name": "/builder:resume",
+              "start": 1798080442914,
+              "end": 1798080512983,
+              "ms": 70069,
+              "turns": 13,
+              "toolCalls": {
+                "Bash": 7
+              },
+              "agentToolCalls": 0,
+              "files": [],
+              "commands": [
+                "echo \"BD=$BUILDER_DIR\"; cat docs/features/note-tags/MANIFEST.md; node \"$BUILDER_",
+                "node \"$BUILDER_DIR/scripts/docs.mjs\" fleet-config plan; cat docs/features/note-t",
+                "git ls-files | head -100; ls -la . docs/features/note-tags; git status --short",
+                "cat -n src/cli.mjs src/store.mjs; cat -n test/cli.test.mjs; cat README.md packag",
+                "cat > docs/features/note-tags/PLAN.md <<'EOF'",
+                "F=docs/features/note-tags; A=\"$BUILDER_DIR/scripts/advance.mjs\"",
+                "set -e"
+              ],
+              "tests": [],
+              "subagents": [],
+              "gaps": [
+                {
+                  "ms": 39599,
+                  "after": "Bash cat -n src/cli.mjs src/store.mjs; cat -n test/cli.test.mjs; cat README.md packag"
+                },
+                {
+                  "ms": 12068,
+                  "after": "Bash cat -n src/cli.mjs src/store.mjs; cat -n test/cli.test.mjs; cat README.md packag"
+                },
+                {
+                  "ms": 3965,
+                  "after": "Bash F=docs/features/note-tags; A=\"$BUILDER_DIR/scripts/advance.mjs\""
+                },
+                {
+                  "ms": 2368,
+                  "after": "Bash set -e"
+                },
+                {
+                  "ms": 2094,
+                  "after": "Bash F=docs/features/note-tags; A=\"$BUILDER_DIR/scripts/advance.mjs\""
+                }
+              ],
+              "split": {
+                "ms": 70069,
+                "orchestrator": 65916,
+                "agents": 0,
+                "tools": 4153
+              }
+            }
+          ],
+          "tail": [],
+          "split": {
+            "ms": 70069,
+            "orchestrator": 65916,
+            "agents": 0,
+            "tools": 4153
+          }
+        },
+        {
+          "name": "fleet 03",
+          "file": "/Users/lukekeith/www/builder/bench/results/2026-12-24-0245-tags/builder-1/session-fleet-note-tags-03.jsonl",
+          "lane": "build",
+          "sessionId": "2b550b95-be80-46da-a36c-280e4202338d",
+          "model": "claude-opus-5-6",
+          "models": [
+            "claude-opus-5-6",
+            "claude-sonnet-5-6"
+          ],
+          "prompt": "/builder:resume --path docs/features/note-tags --agent-walk",
+          "totals": {
+            "ms": 141265,
+            "turns": 16,
+            "tokens": {
+              "input": 26,
+              "output": 4243,
+              "cacheRead": 812909
+            },
+            "costUsd": 1.1095780999999998,
+            "ended": "result"
+          },
+          "plugins": [
+            "builder 6.5.0",
+            "dox 0.5.10",
+            "superpowers 7.0.2"
+          ],
+          "steps": [
+            {
+              "name": "/builder:resume",
+              "start": 1798080515454,
+              "end": 1798080654950,
+              "ms": 139496,
+              "turns": 23,
+              "toolCalls": {
+                "Bash": 12,
+                "Agent": 3
+              },
+              "agentToolCalls": 22,
+              "files": [],
+              "commands": [
+                "echo \"BD=$BUILDER_DIR FD=$BUILDER_FLEET_DIR\"; if [ -n \"$BUILDER_FLEET_DIR\" ]; th",
+                "cat docs/features/note-tags/MANIFEST.md docs/features/note-tags/PLAN.md; [ -n \"$",
+                "cat docs/features/note-tags/SPEC.md; cat \"$($BUILDER_DIR/scripts/workspace note-",
+                "B=docs/features/note-tags; node \"$BUILDER_DIR\"/scripts/profile.mjs --levers $B; ",
+                "B=docs/features/note-tags; node \"$BUILDER_DIR\"/scripts/advance.mjs $B --ledger \"",
+                "B=docs/features/note-tags; git log --oneline -2; git status --short; node \"$BUIL",
+                "B=docs/features/note-tags; git log --oneline -2; git status --short; node \"$BUIL",
+                "node \"$BUILDER_DIR\"/scripts/docs.mjs section skills/build/SKILL.md \"When the las",
+                "node \"$BUILDER_DIR\"/scripts/verify/verify.mjs wait my0yrme8-346433; echo \"exit $",
+                "B=docs/features/note-tags; D=2026-12-23",
+                "B=docs/features/note-tags; cat .builder/note-tags/final-review.md; node \"$BUILDE",
+                "B=docs/features/note-tags; python3 - <<'E'"
+              ],
+              "tests": [],
+              "subagents": [
+                {
+                  "type": "builder:implementer",
+                  "first": "Implement Task 1: Tag a note on add and show its tags"
+                },
+                {
+                  "type": "builder:implementer",
+                  "first": "Implement Task 2: Filter the list by a tag and count tags"
+                },
+                {
+                  "type": "builder:reviewer",
+                  "first": "Final review: note-tags"
+                }
+              ],
+              "gaps": [
+                {
+                  "ms": 40350,
+                  "after": "Agent builder:implementer Implement Task 2: Filter the list by a tag and count tags"
+                },
+                {
+                  "ms": 30587,
+                  "after": "Agent builder:implementer Implement Task 1: Tag a note on add and show its tags"
+                },
+                {
+                  "ms": 20404,
+                  "after": "Agent builder:reviewer Final review: note-tags"
+                },
+                {
+                  "ms": 6728,
+                  "after": "Bash node \"$BUILDER_DIR\"/scripts/verify/verify.mjs wait my0yrme8-346433; echo \"exit $"
+                },
+                {
+                  "ms": 4455,
+                  "after": "Bash B=docs/features/note-tags; python3 - <<'E'"
+                }
+              ],
+              "split": {
+                "ms": 139496,
+                "orchestrator": 32458,
+                "agents": 91341,
+                "tools": 15697
+              }
+            }
+          ],
+          "tail": [],
+          "split": {
+            "ms": 139496,
+            "orchestrator": 32458,
+            "agents": 91341,
+            "tools": 15697
+          }
+        },
+        {
+          "name": "fleet 04",
+          "file": "/Users/lukekeith/www/builder/bench/results/2026-12-24-0245-tags/builder-1/session-fleet-note-tags-04.jsonl",
+          "lane": "walk",
+          "sessionId": "f5c28925-1ee2-4269-8a00-2efbd48ac9e0",
+          "model": "claude-opus-5-6",
+          "models": [
+            "claude-opus-5-6"
+          ],
+          "prompt": "/builder:resume --path docs/features/note-tags --agent-walk",
+          "totals": {
+            "ms": 31078,
+            "turns": 15,
+            "tokens": {
+              "input": 22,
+              "output": 2987,
+              "cacheRead": 595951
+            },
+            "costUsd": 0.7917382,
+            "ended": "result"
+          },
+          "plugins": [
+            "builder 6.5.0",
+            "dox 0.5.10",
+            "superpowers 7.0.2"
+          ],
+          "steps": [
+            {
+              "name": "/builder:resume",
+              "start": 1798080657800,
+              "end": 1798080664067,
+              "ms": 6267,
+              "turns": 7,
+              "toolCalls": {
+                "Bash": 4
+              },
+              "agentToolCalls": 0,
+              "files": [],
+              "commands": [
+                "echo \"BD=$BUILDER_DIR FD=$BUILDER_FLEET_DIR\"; B=\"${BUILDER_DIR:-/Users/lukekeith",
+                "B=\"${BUILDER_DIR:-/Users/lukekeith/www/builder}\"; node \"$B/scripts/docs.mjs\" fle",
+                "node \"$BUILDER_DIR/scripts/handoff.mjs\" read docs/features/note-tags; echo \"exit",
+                "git status --short; git log --oneline main..HEAD; git diff --stat main...HEAD; c"
+              ],
+              "tests": [],
+              "subagents": [],
+              "gaps": [
+                {
+                  "ms": 1388,
+                  "after": "Bash node \"$BUILDER_DIR/scripts/handoff.mjs\" read docs/features/note-tags; echo \"exit"
+                },
+                {
+                  "ms": 1341,
+                  "after": "Bash B=\"${BUILDER_DIR:-/Users/lukekeith/www/builder}\"; node \"$B/scripts/docs.mjs\" fle"
+                },
+                {
+                  "ms": 834,
+                  "after": "Bash echo \"BD=$BUILDER_DIR FD=$BUILDER_FLEET_DIR\"; B=\"${BUILDER_DIR:-/Users/lukekeith"
+                },
+                {
+                  "ms": 813,
+                  "after": "Bash node \"$BUILDER_DIR/scripts/handoff.mjs\" read docs/features/note-tags; echo \"exit"
+                },
+                {
+                  "ms": 629,
+                  "after": "Bash B=\"${BUILDER_DIR:-/Users/lukekeith/www/builder}\"; node \"$B/scripts/docs.mjs\" fle"
+                }
+              ],
+              "split": {
+                "ms": 6267,
+                "orchestrator": 4153,
+                "agents": 0,
+                "tools": 2114
+              }
+            },
+            {
+              "name": "builder:agent-walk",
+              "start": 1798080664067,
+              "end": 1798080675317,
+              "ms": 11250,
+              "turns": 8,
+              "toolCalls": {
+                "Skill": 1,
+                "Bash": 4
+              },
+              "agentToolCalls": 0,
+              "files": [],
+              "commands": [
+                "export NOTES_FILE=\"$(mktemp -d)/notes.json\"; n(){ echo \"\\$ notes $*\"; node src/c",
+                "node \"$BUILDER_DIR/scripts/docs.mjs\" agent-walk --no-config",
+                "F=docs/features/note-tags; node \"$BUILDER_DIR/scripts/advance.mjs\" $F --set stat",
+                "node \"$BUILDER_DIR/scripts/verify-quick.mjs\" docs/features/note-tags --max-wait "
+              ],
+              "tests": [],
+              "subagents": [],
+              "gaps": [
+                {
+                  "ms": 2740,
+                  "after": "Skill builder:agent-walk"
+                },
+                {
+                  "ms": 1733,
+                  "after": "Bash node \"$BUILDER_DIR/scripts/docs.mjs\" agent-walk --no-config"
+                },
+                {
+                  "ms": 1722,
+                  "after": "Bash F=docs/features/note-tags; node \"$BUILDER_DIR/scripts/advance.mjs\" $F --set stat"
+                },
+                {
+                  "ms": 1074,
+                  "after": "Bash F=docs/features/note-tags; node \"$BUILDER_DIR/scripts/advance.mjs\" $F --set stat"
+                },
+                {
+                  "ms": 943,
+                  "after": "Bash node \"$BUILDER_DIR/scripts/docs.mjs\" agent-walk --no-config"
+                }
+              ],
+              "split": {
+                "ms": 11250,
+                "orchestrator": 8043,
+                "agents": 0,
+                "tools": 3207
+              }
+            },
+            {
+              "name": "builder:ship",
+              "start": 1798080675317,
+              "end": 1798080687188,
+              "ms": 11871,
+              "turns": 7,
+              "toolCalls": {
+                "Skill": 1,
+                "Bash": 2
+              },
+              "agentToolCalls": 0,
+              "files": [],
+              "commands": [
+                "git merge-base --is-ancestor main HEAD && echo \"main is in this branch\"; ls docs",
+                "node \"$BUILDER_DIR/scripts/condense.mjs\" docs/features/note-tags --ship --into m"
+              ],
+              "tests": [],
+              "subagents": [],
+              "gaps": [
+                {
+                  "ms": 5093,
+                  "after": "Bash node \"$BUILDER_DIR/scripts/condense.mjs\" docs/features/note-tags --ship --into m"
+                },
+                {
+                  "ms": 1507,
+                  "after": "Bash node \"$BUILDER_DIR/scripts/condense.mjs\" docs/features/note-tags --ship --into m"
+                },
+                {
+                  "ms": 1333,
+                  "after": "Skill builder:ship"
+                },
+                {
+                  "ms": 956,
+                  "after": "Bash git merge-base --is-ancestor main HEAD && echo \"main is in this branch\"; ls docs"
+                },
+                {
+                  "ms": 906,
+                  "after": "Skill builder:ship"
+                }
+              ],
+              "split": {
+                "ms": 11871,
+                "orchestrator": 9115,
+                "agents": 0,
+                "tools": 2756
+              }
+            }
+          ],
+          "tail": [],
+          "split": {
+            "ms": 29388,
+            "orchestrator": 21311,
+            "agents": 0,
+            "tools": 8077
+          }
+        }
+      ],
+      "totals": {
+        "ms": 335511,
+        "turns": 57,
+        "tokens": {
+          "input": 84,
+          "output": 27367,
+          "cacheRead": 2309570
+        },
+        "costUsd": 4.0225743,
+        "split": {
+          "ms": 327170,
+          "orchestrator": 203310,
+          "agents": 91341,
+          "tools": 32519
+        }
+      },
+      "score": {
+        "accept": {
+          "passed": 7,
+          "failed": 0,
+          "total": 7
+        },
+        "fixture": {
+          "passed": 4,
+          "failed": 0,
+          "total": 4
+        }
+      },
+      "copy": "/var/folders/m9/828j21md44g2gxs0bdctg5hw0000gp/T/bench/2026-12-24-0245-tags/builder-1",
+      "gitLog": [
+        "d84caab merge(note-tags): agent-verified, not human-tested",
+        "c70b705 docs(note-tags): note-tags ready to land on main",
+        "2ff6ad1 docs(note-tags): note-tags — quick check passed",
+        "bdcf36f docs(note-tags): note-tags agent signed off (not human-tested)",
+        "8df4c08 chore(note-tags): note-tags — built, awaiting the walk",
+        "173f9ec chore(note-tags): note-tags — phases closed, awaiting the walk lane",
+        "6c8ff96 chore(note-tags): note-tags — contract frozen at phase 1",
+        "61bee55 docs(note-tags): note-tags — SC# landed",
+        "7722b9a feat(note-tags): filter the list by tag and count tags",
+        "e3663d0 feat(note-tags): tag notes on add and show their tags",
+        "f009b11 chore(note-tags): note-tags — go-ahead (none · end)",
+        "8112933 docs(note-tags): plan note-tags",
+        "04d79a9 docs(note-tags): note-tags audited",
+        "be7ca4c docs(note-tags): design note-tags",
+        "39e25cb fixture"
+      ]
+    },
+    {
+      "config": "builder",
+      "pipeline": "builder",
+      "tests": null,
+      "rep": 2,
+      "status": "done",
+      "path": "pipeline",
+      "startedAt": 1798080694680,
+      "endedAt": 1798081039992,
+      "ms": 345312,
+      "installMs": 0,
+      "sessions": [
+        {
+          "name": "brainstorm",
+          "file": "/Users/lukekeith/www/builder/bench/results/2026-12-24-0245-tags/builder-2/session-01-brainstorm.jsonl",
+          "lane": null,
+          "sessionId": "5086190f-9feb-45bd-a4bc-0a9b0423ee6e",
+          "model": "claude-opus-5-6",
+          "models": [
+            "claude-opus-5-6"
+          ],
+          "prompt": "/builder:brainstorm --auto Notes can carry tags.\n\n- `notes add <text> --tag <t>` stores the note with that tag; `--tag` may be given more than once.\n  A tag is one word, lower-case letters, digits and dashes.\n- `notes list` is unchanged for untagged notes; a tagged note's line ends with its tags as\n  ` #t1 #t2` (sorted, space before each `#`).\n- `notes list --tag <t>` shows only notes carrying that tag, in id order.\n- `notes show <id>` prints the text on the first line and, when the note has tags, `tags: t1, t2`\n  (sorted) on the second.\n- `notes tags` lists every tag in use with its count, one per line as `<tag>  <count>`, sorted by\n  tag. With no tags at all it prints nothing.\n- An invalid tag (anything but lower-case letters, digits and dashes) makes `notes add` fail with exit 1 and a message on stderr.\n- Existing notes files without tags keep working.\n\nThe CLI entry stays `src/cli.mjs`, the tests stay under `test/` and run with `npm test`, and\nthere are still no dependencies. The feature is done when it is merged into `main` and\n`npm test` is green.",
+          "totals": {
+            "ms": 52165,
+            "turns": 9,
+            "tokens": {
+              "input": 10,
+              "output": 6490,
+              "cacheRead": 264094
+            },
+            "costUsd": 0.7138348,
+            "ended": "result"
+          },
+          "plugins": [
+            "builder 6.5.0",
+            "dox 0.5.10",
+            "superpowers 7.0.2"
+          ],
+          "steps": [
+            {
+              "name": "/builder:brainstorm",
+              "start": 1798080696270,
+              "end": 1798080747233,
+              "ms": 50963,
+              "turns": 11,
+              "toolCalls": {
+                "Bash": 8
+              },
+              "agentToolCalls": 0,
+              "files": [],
+              "commands": [
+                "node /Users/lukekeith/www/builder/scripts/docs.mjs brainstorm",
+                "git ls-files; ls -a . .builder 2>/dev/null; cat package.json src/*.mjs test/*; g",
+                "node /Users/lukekeith/www/builder/scripts/docs.mjs spec-auto",
+                "node /Users/lukekeith/www/builder/scripts/docs.mjs brainstorm --part 2",
+                "node /Users/lukekeith/www/builder/scripts/docs.mjs spec-auto --part 2",
+                "cat .gitignore README.md; /Users/lukekeith/www/builder/scripts/workspace note-ta",
+                "mkdir -p docs/features/note-tags .builder/note-tags",
+                "git add docs/features/note-tags && git commit -qm \"docs(note-tags): design note-"
+              ],
+              "tests": [],
+              "subagents": [],
+              "gaps": [
+                {
+                  "ms": 29090,
+                  "after": "Bash cat .gitignore README.md; /Users/lukekeith/www/builder/scripts/workspace note-ta"
+                },
+                {
+                  "ms": 11133,
+                  "after": "Bash cat .gitignore README.md; /Users/lukekeith/www/builder/scripts/workspace note-ta"
+                },
+                {
+                  "ms": 4217,
+                  "after": "Bash git add docs/features/note-tags && git commit -qm \"docs(note-tags): design note-"
+                },
+                {
+                  "ms": 1812,
+                  "after": "Bash mkdir -p docs/features/note-tags .builder/note-tags"
+                },
+                {
+                  "ms": 1078,
+                  "after": "Bash node /Users/lukekeith/www/builder/scripts/docs.mjs spec-auto"
+                }
+              ],
+              "split": {
+                "ms": 50963,
+                "orchestrator": 48229,
+                "agents": 0,
+                "tools": 2734
+              }
+            }
+          ],
+          "tail": [],
+          "split": {
+            "ms": 50963,
+            "orchestrator": 48229,
+            "agents": 0,
+            "tools": 2734
+          }
+        },
+        {
+          "name": "fleet 01",
+          "file": "/Users/lukekeith/www/builder/bench/results/2026-12-24-0245-tags/builder-2/session-fleet-note-tags-01.jsonl",
+          "lane": "build",
+          "sessionId": "b48dd768-fdbe-49ac-8e53-47634d62693c",
+          "model": "claude-opus-5-6",
+          "models": [
+            "claude-opus-5-6"
+          ],
+          "prompt": "/builder:resume --path docs/features/note-tags --agent-walk",
+          "totals": {
+            "ms": 41597,
+            "turns": 11,
+            "tokens": {
+              "input": 16,
+              "output": 4489,
+              "cacheRead": 411972
+            },
+            "costUsd": 0.7307104,
+            "ended": "result"
+          },
+          "plugins": [
+            "builder 6.5.0",
+            "dox 0.5.10",
+            "superpowers 7.0.2"
+          ],
+          "steps": [
+            {
+              "name": "/builder:resume",
+              "start": 1798080751266,
+              "end": 1798080754541,
+              "ms": 3275,
+              "turns": 4,
+              "toolCalls": {
+                "Bash": 2
+              },
+              "agentToolCalls": 0,
+              "files": [],
+              "commands": [
+                "echo \"BD=$BUILDER_DIR FD=$BUILDER_FLEET_DIR\"; B=\"${BUILDER_DIR:-/Users/lukekeith",
+                "B=\"${BUILDER_DIR:-/Users/lukekeith/www/builder}\"; node \"$B/scripts/docs.mjs\" fle"
+              ],
+              "tests": [],
+              "subagents": [],
+              "gaps": [
+                {
+                  "ms": 1709,
+                  "after": "Bash B=\"${BUILDER_DIR:-/Users/lukekeith/www/builder}\"; node \"$B/scripts/docs.mjs\" fle"
+                },
+                {
+                  "ms": 595,
+                  "after": "Bash B=\"${BUILDER_DIR:-/Users/lukekeith/www/builder}\"; node \"$B/scripts/docs.mjs\" fle"
+                },
+                {
+                  "ms": 371,
+                  "after": "Bash echo \"BD=$BUILDER_DIR FD=$BUILDER_FLEET_DIR\"; B=\"${BUILDER_DIR:-/Users/lukekeith"
+                },
+                {
+                  "ms": 304,
+                  "after": "Bash B=\"${BUILDER_DIR:-/Users/lukekeith/www/builder}\"; node \"$B/scripts/docs.mjs\" fle"
+                },
+                {
+                  "ms": 296,
+                  "after": "Bash B=\"${BUILDER_DIR:-/Users/lukekeith/www/builder}\"; node \"$B/scripts/docs.mjs\" fle"
+                }
+              ],
+              "split": {
+                "ms": 3275,
+                "orchestrator": 2005,
+                "agents": 0,
+                "tools": 1270
+              }
+            },
+            {
+              "name": "builder:audit",
+              "start": 1798080754541,
+              "end": 1798080790839,
+              "ms": 36298,
+              "turns": 13,
+              "toolCalls": {
+                "Skill": 1,
+                "Bash": 6
+              },
+              "agentToolCalls": 0,
+              "files": [],
+              "commands": [
+                "node \"$BUILDER_DIR/scripts/docs.mjs\" audit-agent",
+                "node \"$BUILDER_DIR/scripts/docs.mjs\" fleet-config audit; cat docs/features/note-",
+                "cat -n src/cli.mjs; cat -n src/store.mjs; cat package.json CLAUDE.md README.md 2",
+                "grep -n \"adjacent steps\\|as one run\\|fresh context\\|run as one\" -r $BUILDER_DIR/",
+                "sed -n 500,520p $BUILDER_DIR/skills/resume/REFERENCE.md",
+                "git commit -q --amend -m \"docs(note-tags): note-tags audited\" -m \"Co-Authored-By"
+              ],
+              "tests": [],
+              "subagents": [],
+              "gaps": [
+                {
+                  "ms": 11179,
+                  "after": "Bash cat -n src/cli.mjs; cat -n src/store.mjs; cat package.json CLAUDE.md README.md 2"
+                },
+                {
+                  "ms": 10486,
+                  "after": "Bash cat -n src/cli.mjs; cat -n src/store.mjs; cat package.json CLAUDE.md README.md 2"
+                },
+                {
+                  "ms": 4081,
+                  "after": "Bash git commit -q --amend -m \"docs(note-tags): note-tags audited\" -m \"Co-Authored-By"
+                },
+                {
+                  "ms": 2780,
+                  "after": "Bash sed -n 500,520p $BUILDER_DIR/skills/resume/REFERENCE.md"
+                },
+                {
+                  "ms": 1694,
+                  "after": "Skill builder:audit"
+                }
+              ],
+              "split": {
+                "ms": 36298,
+                "orchestrator": 33747,
+                "agents": 0,
+                "tools": 2551
+              }
+            }
+          ],
+          "tail": [],
+          "split": {
+            "ms": 39573,
+            "orchestrator": 35752,
+            "agents": 0,
+            "tools": 3821
+          }
+        },
+        {
+          "name": "fleet 02",
+          "file": "/Users/lukekeith/www/builder/bench/results/2026-12-24-0245-tags/builder-2/session-fleet-note-tags-02.jsonl",
+          "lane": "build",
+          "sessionId": "39053551-aed4-4677-8697-8e993066dc09",
+          "model": "claude-opus-5-6",
+          "models": [
+            "claude-opus-5-6"
+          ],
+          "prompt": "/builder:resume --path docs/features/note-tags --agent-walk",
+          "totals": {
+            "ms": 66535,
+            "turns": 8,
+            "tokens": {
+              "input": 10,
+              "output": 8516,
+              "cacheRead": 232212
+            },
+            "costUsd": 0.6370504,
+            "ended": "result"
+          },
+          "plugins": [
+            "builder 6.5.0",
+            "dox 0.5.10",
+            "superpowers 7.0.2"
+          ],
+          "steps": [
+            {
+              "name": "/builder:resume",
+              "start": 1798080793245,
+              "end": 1798080858165,
+              "ms": 64920,
+              "turns": 10,
+              "toolCalls": {
+                "Bash": 7
+              },
+              "agentToolCalls": 0,
+              "files": [],
+              "commands": [
+                "B=\"${BUILDER_DIR:-/Users/lukekeith/www/builder}\"; echo \"$BUILDER_DIR\"; node \"$B/",
+                "B=\"${BUILDER_DIR:-/Users/lukekeith/www/builder}\"; node \"$B/scripts/docs.mjs\" fle",
+                "cat docs/features/note-tags/SPEC.md; ls -a docs/features/note-tags; git ls-files",
+                "cat .builder/note-tags/audit-digest.md src/cli.mjs src/store.mjs test/cli.test.m",
+                "cat \"$BUILDER_DIR/skills/test-driven-development/SKILL.md\" | head -120",
+                "cat > docs/features/note-tags/PLAN.md <<'EOF'",
+                "F=docs/features/note-tags; A=\"$BUILDER_DIR/scripts/advance.mjs\""
+              ],
+              "tests": [],
+              "subagents": [],
+              "gaps": [
+                {
+                  "ms": 37950,
+                  "after": "Bash cat \"$BUILDER_DIR/skills/test-driven-development/SKILL.md\" | head -120"
+                },
+                {
+                  "ms": 14435,
+                  "after": "Bash cat \"$BUILDER_DIR/skills/test-driven-development/SKILL.md\" | head -120"
+                },
+                {
+                  "ms": 3273,
+                  "after": "Bash F=docs/features/note-tags; A=\"$BUILDER_DIR/scripts/advance.mjs\""
+                },
+                {
+                  "ms": 2305,
+                  "after": "Bash F=docs/features/note-tags; A=\"$BUILDER_DIR/scripts/advance.mjs\""
+                },
+                {
+                  "ms": 1833,
+                  "after": "Bash cat docs/features/note-tags/SPEC.md; ls -a docs/features/note-tags; git ls-files"
+                }
+              ],
+              "split": {
+                "ms": 64920,
+                "orchestrator": 59513,
+                "agents": 0,
+                "tools": 5407
+              }
+            }
+          ],
+          "tail": [],
+          "split": {
+            "ms": 64920,
+            "orchestrator": 59513,
+            "agents": 0,
+            "tools": 5407
+          }
+        },
+        {
+          "name": "fleet 03",
+          "file": "/Users/lukekeith/www/builder/bench/results/2026-12-24-0245-tags/builder-2/session-fleet-note-tags-03.jsonl",
+          "lane": "build",
+          "sessionId": "a2c7c109-2cb2-497d-9509-bc488f440d5f",
+          "model": "claude-opus-5-6",
+          "models": [
+            "claude-opus-5-6",
+            "claude-sonnet-5-6"
+          ],
+          "prompt": "/builder:resume --path docs/features/note-tags --agent-walk",
+          "totals": {
+            "ms": 146969,
+            "turns": 15,
+            "tokens": {
+              "input": 22,
+              "output": 3803,
+              "cacheRead": 667908
+            },
+            "costUsd": 1.0579848,
+            "ended": "result"
+          },
+          "plugins": [
+            "builder 6.5.0",
+            "dox 0.5.10",
+            "superpowers 7.0.2"
+          ],
+          "steps": [
+            {
+              "name": "/builder:resume",
+              "start": 1798080861108,
+              "end": 1798081006293,
+              "ms": 145185,
+              "turns": 19,
+              "toolCalls": {
+                "Bash": 11,
+                "Agent": 3
+              },
+              "agentToolCalls": 22,
+              "files": [],
+              "commands": [
+                "echo \"B=$BUILDER_DIR F=$BUILDER_FLEET_DIR\"; node \"$BUILDER_DIR\"/scripts/docs.mjs",
+                "node \"$BUILDER_DIR\"/scripts/docs.mjs fleet-setup; cat docs/features/note-tags/MA",
+                "cat docs/features/note-tags/PLAN.md",
+                "git show HEAD:docs/features/note-tags/MANIFEST.md | grep agent-walk; git status ",
+                "node \"$BUILDER_DIR\"/scripts/advance.mjs docs/features/note-tags --ledger \"Pre-fl",
+                "node \"$BUILDER_DIR\"/scripts/dispatch.mjs next docs/features/note-tags --after-im",
+                "node \"$BUILDER_DIR\"/scripts/dispatch.mjs next docs/features/note-tags --after-im",
+                "node \"$BUILDER_DIR\"/scripts/docs.mjs section skills/build/EXECUTION.md \"Finish\";",
+                "node \"$BUILDER_DIR\"/scripts/verify/verify.mjs wait my0yzaqc-b6b036; echo \"exit $",
+                "D=docs/features/note-tags; A=\"$BUILDER_DIR/scripts/advance.mjs\"; T=$(date +%F)",
+                "D=docs/features/note-tags"
+              ],
+              "tests": [],
+              "subagents": [
+                {
+                  "type": "builder:implementer",
+                  "first": "Implement Task 1: Add a note with tags"
+                },
+                {
+                  "type": "builder:implementer",
+                  "first": "Implement Task 2: List, filter, show and count tags"
+                },
+                {
+                  "type": "builder:reviewer",
+                  "first": "Final review: note-tags"
+                }
+              ],
+              "gaps": [
+                {
+                  "ms": 45929,
+                  "after": "Agent builder:implementer Implement Task 2: List, filter, show and count tags"
+                },
+                {
+                  "ms": 30736,
+                  "after": "Agent builder:implementer Implement Task 1: Add a note with tags"
+                },
+                {
+                  "ms": 19851,
+                  "after": "Agent builder:reviewer Final review: note-tags"
+                },
+                {
+                  "ms": 4774,
+                  "after": "Agent builder:reviewer Final review: note-tags"
+                },
+                {
+                  "ms": 4441,
+                  "after": "Bash D=docs/features/note-tags"
+                }
+              ],
+              "split": {
+                "ms": 145185,
+                "orchestrator": 27032,
+                "agents": 101290,
+                "tools": 16863
+              }
+            }
+          ],
+          "tail": [],
+          "split": {
+            "ms": 145185,
+            "orchestrator": 27032,
+            "agents": 101290,
+            "tools": 16863
+          }
+        },
+        {
+          "name": "fleet 04",
+          "file": "/Users/lukekeith/www/builder/bench/results/2026-12-24-0245-tags/builder-2/session-fleet-note-tags-04.jsonl",
+          "lane": "walk",
+          "sessionId": "f11c2f57-6322-429d-8d83-e47447b96017",
+          "model": "claude-opus-5-6",
+          "models": [
+            "claude-opus-5-6"
+          ],
+          "prompt": "/builder:resume --path docs/features/note-tags --agent-walk",
+          "totals": {
+            "ms": 26141,
+            "turns": 15,
+            "tokens": {
+              "input": 20,
+              "output": 2368,
+              "cacheRead": 523322
+            },
+            "costUsd": 0.7402564,
+            "ended": "result"
+          },
+          "plugins": [
+            "builder 6.5.0",
+            "dox 0.5.10",
+            "superpowers 7.0.2"
+          ],
+          "steps": [
+            {
+              "name": "/builder:resume",
+              "start": 1798081009347,
+              "end": 1798081015157,
+              "ms": 5810,
+              "turns": 6,
+              "toolCalls": {
+                "Bash": 4
+              },
+              "agentToolCalls": 0,
+              "files": [],
+              "commands": [
+                "echo \"BD=$BUILDER_DIR FD=$BUILDER_FLEET_DIR\"; B=\"${BUILDER_DIR:-/Users/lukekeith",
+                "B=\"${BUILDER_DIR:-/Users/lukekeith/www/builder}\"; node \"$B/scripts/docs.mjs\" fle",
+                "B=\"${BUILDER_DIR:-/Users/lukekeith/www/builder}\"; node \"$B/scripts/handoff.mjs\" ",
+                "git status --short; T=$(mktemp -d); NOTES_FILE=$T/n.json node src/cli.mjs list; "
+              ],
+              "tests": [],
+              "subagents": [],
+              "gaps": [
+                {
+                  "ms": 2168,
+                  "after": "Bash B=\"${BUILDER_DIR:-/Users/lukekeith/www/builder}\"; node \"$B/scripts/handoff.mjs\" "
+                },
+                {
+                  "ms": 1734,
+                  "after": "Bash B=\"${BUILDER_DIR:-/Users/lukekeith/www/builder}\"; node \"$B/scripts/handoff.mjs\" "
+                },
+                {
+                  "ms": 861,
+                  "after": "Bash echo \"BD=$BUILDER_DIR FD=$BUILDER_FLEET_DIR\"; B=\"${BUILDER_DIR:-/Users/lukekeith"
+                },
+                {
+                  "ms": 484,
+                  "after": "Bash B=\"${BUILDER_DIR:-/Users/lukekeith/www/builder}\"; node \"$B/scripts/handoff.mjs\" "
+                },
+                {
+                  "ms": 263,
+                  "after": "Bash B=\"${BUILDER_DIR:-/Users/lukekeith/www/builder}\"; node \"$B/scripts/handoff.mjs\" "
+                }
+              ],
+              "split": {
+                "ms": 5810,
+                "orchestrator": 3903,
+                "agents": 0,
+                "tools": 1907
+              }
+            },
+            {
+              "name": "builder:agent-walk",
+              "start": 1798081015157,
+              "end": 1798081023870,
+              "ms": 8713,
+              "turns": 6,
+              "toolCalls": {
+                "Skill": 1,
+                "Bash": 3
+              },
+              "agentToolCalls": 0,
+              "files": [],
+              "commands": [
+                "node \"$BUILDER_DIR/scripts/docs.mjs\" agent-walk --no-config",
+                "node \"$BUILDER_DIR/scripts/profile.mjs\" --levers docs/features/note-tags; ls \"$B",
+                "node \"$BUILDER_DIR/scripts/condense.mjs\" docs/features/note-tags --signoff agent"
+              ],
+              "tests": [],
+              "subagents": [],
+              "gaps": [
+                {
+                  "ms": 2482,
+                  "after": "Bash node \"$BUILDER_DIR/scripts/condense.mjs\" docs/features/note-tags --signoff agent"
+                },
+                {
+                  "ms": 1379,
+                  "after": "Bash node \"$BUILDER_DIR/scripts/profile.mjs\" --levers docs/features/note-tags; ls \"$B"
+                },
+                {
+                  "ms": 1097,
+                  "after": "Skill builder:agent-walk"
+                },
+                {
+                  "ms": 987,
+                  "after": "Bash node \"$BUILDER_DIR/scripts/condense.mjs\" docs/features/note-tags --signoff agent"
+                },
+                {
+                  "ms": 858,
+                  "after": "Bash node \"$BUILDER_DIR/scripts/profile.mjs\" --levers docs/features/note-tags; ls \"$B"
+                }
+              ],
+              "split": {
+                "ms": 8713,
+                "orchestrator": 5276,
+                "agents": 0,
+                "tools": 3437
+              }
+            },
+            {
+              "name": "builder:ship",
+              "start": 1798081023870,
+              "end": 1798081033643,
+              "ms": 9773,
+              "turns": 6,
+              "toolCalls": {
+                "Skill": 1,
+                "Bash": 3
+              },
+              "agentToolCalls": 0,
+              "files": [],
+              "commands": [
+                "cat .builder/note-tags/progress.md; git merge-base --is-ancestor main HEAD && ec",
+                "node \"$BUILDER_DIR/scripts/docs.mjs\" fleet-config ship",
+                "node \"$BUILDER_DIR/scripts/condense.mjs\" docs/features/note-tags --ship --into m"
+              ],
+              "tests": [],
+              "subagents": [],
+              "gaps": [
+                {
+                  "ms": 5261,
+                  "after": "Bash node \"$BUILDER_DIR/scripts/condense.mjs\" docs/features/note-tags --ship --into m"
+                },
+                {
+                  "ms": 1288,
+                  "after": "Bash node \"$BUILDER_DIR/scripts/condense.mjs\" docs/features/note-tags --ship --into m"
+                },
+                {
+                  "ms": 1105,
+                  "after": "Skill builder:ship"
+                },
+                {
+                  "ms": 871,
+                  "after": "Bash node \"$BUILDER_DIR/scripts/docs.mjs\" fleet-config ship"
+                },
+                {
+                  "ms": 717,
+                  "after": "Bash node \"$BUILDER_DIR/scripts/docs.mjs\" fleet-config ship"
+                }
+              ],
+              "split": {
+                "ms": 9773,
+                "orchestrator": 8234,
+                "agents": 0,
+                "tools": 1539
+              }
+            }
+          ],
+          "tail": [],
+          "split": {
+            "ms": 24296,
+            "orchestrator": 17413,
+            "agents": 0,
+            "tools": 6883
+          }
+        }
+      ],
+      "totals": {
+        "ms": 333407,
+        "turns": 58,
+        "tokens": {
+          "input": 78,
+          "output": 25666,
+          "cacheRead": 2099508
+        },
+        "costUsd": 3.8798367999999996,
+        "split": {
+          "ms": 324937,
+          "orchestrator": 187939,
+          "agents": 101290,
+          "tools": 35708
+        }
+      },
+      "score": {
+        "accept": {
+          "passed": 7,
+          "failed": 0,
+          "total": 7
+        },
+        "fixture": {
+          "passed": 4,
+          "failed": 0,
+          "total": 4
+        }
+      },
+      "copy": "/var/folders/m9/828j21md44g2gxs0bdctg5hw0000gp/T/bench/2026-12-24-0245-tags/builder-2",
+      "gitLog": [
+        "8c9cacd merge(note-tags): agent-verified, not human-tested",
+        "080d886 docs(note-tags): note-tags ready to land on main",
+        "51a5f8e docs(note-tags): note-tags — quick check passed",
+        "970cc3a docs(note-tags): note-tags agent signed off (not human-tested)",
+        "653695c chore(note-tags): note-tags — built, awaiting the walk",
+        "ea27e21 chore(note-tags): note-tags — phases closed, awaiting the walk lane",
+        "06ebdb3 docs(note-tags): note-tags — SC# landed",
+        "68c1dd9 chore(note-tags): note-tags — contract frozen at phase 1",
+        "5412bed feat(note-tags): list, show and count tags",
+        "a49a3c6 feat(note-tags): add notes with tags",
+        "ea7de2e chore(note-tags): note-tags — go-ahead (none · end)",
+        "5e3d99f docs(note-tags): plan note-tags",
+        "9605a06 docs(note-tags): note-tags audited",
+        "e165ab8 docs(note-tags): design note-tags",
+        "08ba7ef fixture"
+      ]
+    },
+    {
+      "config": "builder",
+      "pipeline": "builder",
+      "tests": null,
+      "rep": 3,
+      "status": "done",
+      "path": "pipeline",
+      "startedAt": 1798081040169,
+      "endedAt": 1798081392424,
+      "ms": 352255,
+      "installMs": 0,
+      "sessions": [
+        {
+          "name": "brainstorm",
+          "file": "/Users/lukekeith/www/builder/bench/results/2026-12-24-0245-tags/builder-3/session-01-brainstorm.jsonl",
+          "lane": null,
+          "sessionId": "53ecefdf-32d0-424e-a9c0-61e1cc20aa3a",
+          "model": "claude-opus-5-6",
+          "models": [
+            "claude-opus-5-6"
+          ],
+          "prompt": "/builder:brainstorm --auto Notes can carry tags.\n\n- `notes add <text> --tag <t>` stores the note with that tag; `--tag` may be given more than once.\n  A tag is one word, lower-case letters, digits and dashes.\n- `notes list` is unchanged for untagged notes; a tagged note's line ends with its tags as\n  ` #t1 #t2` (sorted, space before each `#`).\n- `notes list --tag <t>` shows only notes carrying that tag, in id order.\n- `notes show <id>` prints the text on the first line and, when the note has tags, `tags: t1, t2`\n  (sorted) on the second.\n- `notes tags` lists every tag in use with its count, one per line as `<tag>  <count>`, sorted by\n  tag. With no tags at all it prints nothing.\n- An invalid tag (anything but lower-case letters, digits and dashes) makes `notes add` fail with exit 1 and a message on stderr.\n- Existing notes files without tags keep working.\n\nThe CLI entry stays `src/cli.mjs`, the tests stay under `test/` and run with `npm test`, and\nthere are still no dependencies. The feature is done when it is merged into `main` and\n`npm test` is green.",
+          "totals": {
+            "ms": 50946,
+            "turns": 8,
+            "tokens": {
+              "input": 10,
+              "output": 6546,
+              "cacheRead": 246024
+            },
+            "costUsd": 0.7162847999999999,
+            "ended": "result"
+          },
+          "plugins": [
+            "builder 6.5.0",
+            "dox 0.5.10",
+            "superpowers 7.0.2"
+          ],
+          "steps": [
+            {
+              "name": "/builder:brainstorm",
+              "start": 1798081041754,
+              "end": 1798081091483,
+              "ms": 49729,
+              "turns": 11,
+              "toolCalls": {
+                "Bash": 7
+              },
+              "agentToolCalls": 0,
+              "files": [],
+              "commands": [
+                "node /Users/lukekeith/www/builder/scripts/docs.mjs brainstorm",
+                "git ls-files; git log --oneline | head; cat package.json src/*.mjs test/* README",
+                "node /Users/lukekeith/www/builder/scripts/docs.mjs brainstorm --part 2",
+                "cat test/cli.test.mjs README.md .gitignore; ls -a",
+                "node /Users/lukekeith/www/builder/scripts/docs.mjs spec-auto | head -c 29000",
+                "B=/Users/lukekeith/www/builder; node $B/scripts/docs.mjs spec-auto --part 2 | he",
+                "set -e"
+              ],
+              "tests": [],
+              "subagents": [],
+              "gaps": [
+                {
+                  "ms": 29548,
+                  "after": "Bash B=/Users/lukekeith/www/builder; node $B/scripts/docs.mjs spec-auto --part 2 | he"
+                },
+                {
+                  "ms": 8390,
+                  "after": "Bash node /Users/lukekeith/www/builder/scripts/docs.mjs spec-auto | head -c 29000"
+                },
+                {
+                  "ms": 5364,
+                  "after": "Bash set -e"
+                },
+                {
+                  "ms": 1676,
+                  "after": "Bash B=/Users/lukekeith/www/builder; node $B/scripts/docs.mjs spec-auto --part 2 | he"
+                },
+                {
+                  "ms": 1013,
+                  "after": "Bash git ls-files; git log --oneline | head; cat package.json src/*.mjs test/* README"
+                }
+              ],
+              "split": {
+                "ms": 49729,
+                "orchestrator": 47524,
+                "agents": 0,
+                "tools": 2205
+              }
+            }
+          ],
+          "tail": [],
+          "split": {
+            "ms": 49729,
+            "orchestrator": 47524,
+            "agents": 0,
+            "tools": 2205
+          }
+        },
+        {
+          "name": "fleet 01",
+          "file": "/Users/lukekeith/www/builder/bench/results/2026-12-24-0245-tags/builder-3/session-fleet-tags-01.jsonl",
+          "lane": "build",
+          "sessionId": "332746c6-7dd4-4aca-8cf6-6adbfbbca67c",
+          "model": "claude-opus-5-6",
+          "models": [
+            "claude-opus-5-6"
+          ],
+          "prompt": "/builder:resume --path docs/features/tags --agent-walk",
+          "totals": {
+            "ms": 37140,
+            "turns": 11,
+            "tokens": {
+              "input": 14,
+              "output": 4006,
+              "cacheRead": 334803
+            },
+            "costUsd": 0.7181286,
+            "ended": "result"
+          },
+          "plugins": [
+            "builder 6.5.0",
+            "dox 0.5.10",
+            "superpowers 7.0.2"
+          ],
+          "steps": [
+            {
+              "name": "/builder:resume",
+              "start": 1798081095472,
+              "end": 1798081099021,
+              "ms": 3549,
+              "turns": 4,
+              "toolCalls": {
+                "Bash": 2
+              },
+              "agentToolCalls": 0,
+              "files": [],
+              "commands": [
+                "echo \"BD=$BUILDER_DIR FD=$BUILDER_FLEET_DIR\"; B=\"${BUILDER_DIR:-/Users/lukekeith",
+                "B=\"${BUILDER_DIR:-/Users/lukekeith/www/builder}\"; node \"$B/scripts/docs.mjs\" fle"
+              ],
+              "tests": [],
+              "subagents": [],
+              "gaps": [
+                {
+                  "ms": 1391,
+                  "after": "Bash B=\"${BUILDER_DIR:-/Users/lukekeith/www/builder}\"; node \"$B/scripts/docs.mjs\" fle"
+                },
+                {
+                  "ms": 874,
+                  "after": "Bash B=\"${BUILDER_DIR:-/Users/lukekeith/www/builder}\"; node \"$B/scripts/docs.mjs\" fle"
+                },
+                {
+                  "ms": 565,
+                  "after": "Bash echo \"BD=$BUILDER_DIR FD=$BUILDER_FLEET_DIR\"; B=\"${BUILDER_DIR:-/Users/lukekeith"
+                },
+                {
+                  "ms": 420,
+                  "after": "Bash B=\"${BUILDER_DIR:-/Users/lukekeith/www/builder}\"; node \"$B/scripts/docs.mjs\" fle"
+                },
+                {
+                  "ms": 299,
+                  "after": "Bash B=\"${BUILDER_DIR:-/Users/lukekeith/www/builder}\"; node \"$B/scripts/docs.mjs\" fle"
+                }
+              ],
+              "split": {
+                "ms": 3549,
+                "orchestrator": 1811,
+                "agents": 0,
+                "tools": 1738
+              }
+            },
+            {
+              "name": "builder:audit",
+              "start": 1798081099021,
+              "end": 1798081130855,
+              "ms": 31834,
+              "turns": 13,
+              "toolCalls": {
+                "Skill": 1,
+                "Bash": 6
+              },
+              "agentToolCalls": 0,
+              "files": [],
+              "commands": [
+                "cat docs/features/tags/SPEC.md; git ls-files; cat src/*.mjs package.json; cat CL",
+                "node \"$BUILDER_DIR/scripts/docs.mjs\" audit-agent",
+                "node \"$BUILDER_DIR/scripts/docs.mjs\" fleet-config audit | tail -30; cat test/cli",
+                "cd \"$BUILDER_DIR\"; grep -rn -i \"adjacent steps\\|steps run as one\\|audit's commit",
+                "cat .claude/builder.md | head -40; cat > /tmp/ob.mjs <<'E'",
+                "F=docs/features/tags"
+              ],
+              "tests": [
+                "node \"$BUILDER_DIR/scripts/docs.mjs\" fleet-config audit | tail -30; cat test/cli"
+              ],
+              "subagents": [],
+              "gaps": [
+                {
+                  "ms": 9738,
+                  "after": "Bash node \"$BUILDER_DIR/scripts/docs.mjs\" fleet-config audit | tail -30; cat test/cli"
+                },
+                {
+                  "ms": 8033,
+                  "after": "Bash cat .claude/builder.md | head -40; cat > /tmp/ob.mjs <<'E'"
+                },
+                {
+                  "ms": 2631,
+                  "after": "Bash cat .claude/builder.md | head -40; cat > /tmp/ob.mjs <<'E'"
+                },
+                {
+                  "ms": 2587,
+                  "after": "Bash F=docs/features/tags"
+                },
+                {
+                  "ms": 1946,
+                  "after": "Bash node \"$BUILDER_DIR/scripts/docs.mjs\" fleet-config audit | tail -30; cat test/cli"
+                }
+              ],
+              "split": {
+                "ms": 31834,
+                "orchestrator": 28516,
+                "agents": 0,
+                "tools": 3318
+              }
+            }
+          ],
+          "tail": [],
+          "split": {
+            "ms": 35383,
+            "orchestrator": 30327,
+            "agents": 0,
+            "tools": 5056
+          }
+        },
+        {
+          "name": "fleet 02",
+          "file": "/Users/lukekeith/www/builder/bench/results/2026-12-24-0245-tags/builder-3/session-fleet-tags-02.jsonl",
+          "lane": "build",
+          "sessionId": "04f72db9-fbe0-4003-9211-904ab8112b9d",
+          "model": "claude-opus-5-6",
+          "models": [
+            "claude-opus-5-6"
+          ],
+          "prompt": "/builder:resume --path docs/features/tags --agent-walk",
+          "totals": {
+            "ms": 72036,
+            "turns": 8,
+            "tokens": {
+              "input": 10,
+              "output": 8894,
+              "cacheRead": 228642
+            },
+            "costUsd": 0.6348884,
+            "ended": "result"
+          },
+          "plugins": [
+            "builder 6.5.0",
+            "dox 0.5.10",
+            "superpowers 7.0.2"
+          ],
+          "steps": [
+            {
+              "name": "/builder:resume",
+              "start": 1798081133289,
+              "end": 1798081203606,
+              "ms": 70317,
+              "turns": 11,
+              "toolCalls": {
+                "Bash": 7
+              },
+              "agentToolCalls": 0,
+              "files": [],
+              "commands": [
+                "echo \"BD=$BUILDER_DIR\"; cat docs/features/tags/MANIFEST.md; ls -a docs/features/",
+                "node \"$BUILDER_DIR\"/scripts/docs.mjs plan-agent",
+                "node \"$BUILDER_DIR\"/scripts/docs.mjs fleet-config plan",
+                "cat docs/features/tags/SPEC.md",
+                "cat src/cli.mjs src/store.mjs test/cli.test.mjs README.md package.json .gitignor",
+                "cat > docs/features/tags/PLAN.md <<'EOF'",
+                "F=docs/features/tags; B=\"$BUILDER_DIR/scripts\""
+              ],
+              "tests": [],
+              "subagents": [],
+              "gaps": [
+                {
+                  "ms": 38425,
+                  "after": "Bash cat src/cli.mjs src/store.mjs test/cli.test.mjs README.md package.json .gitignor"
+                },
+                {
+                  "ms": 18077,
+                  "after": "Bash cat src/cli.mjs src/store.mjs test/cli.test.mjs README.md package.json .gitignor"
+                },
+                {
+                  "ms": 2405,
+                  "after": "Bash F=docs/features/tags; B=\"$BUILDER_DIR/scripts\""
+                },
+                {
+                  "ms": 2339,
+                  "after": "Bash cat > docs/features/tags/PLAN.md <<'EOF'"
+                },
+                {
+                  "ms": 2324,
+                  "after": "Bash F=docs/features/tags; B=\"$BUILDER_DIR/scripts\""
+                }
+              ],
+              "split": {
+                "ms": 70317,
+                "orchestrator": 65843,
+                "agents": 0,
+                "tools": 4474
+              }
+            }
+          ],
+          "tail": [],
+          "split": {
+            "ms": 70317,
+            "orchestrator": 65843,
+            "agents": 0,
+            "tools": 4474
+          }
+        },
+        {
+          "name": "fleet 03",
+          "file": "/Users/lukekeith/www/builder/bench/results/2026-12-24-0245-tags/builder-3/session-fleet-tags-03.jsonl",
+          "lane": "build",
+          "sessionId": "6094c3ee-ad7b-4c78-b2e7-fdb75d3415b0",
+          "model": "claude-opus-5-6",
+          "models": [
+            "claude-opus-5-6",
+            "claude-sonnet-5-6"
+          ],
+          "prompt": "/builder:resume --path docs/features/tags --agent-walk",
+          "totals": {
+            "ms": 144870,
+            "turns": 15,
+            "tokens": {
+              "input": 22,
+              "output": 3953,
+              "cacheRead": 681586
+            },
+            "costUsd": 1.1035902000000004,
+            "ended": "result"
+          },
+          "plugins": [
+            "builder 6.5.0",
+            "dox 0.5.10",
+            "superpowers 7.0.2"
+          ],
+          "steps": [
+            {
+              "name": "/builder:resume",
+              "start": 1798081206376,
+              "end": 1798081349253,
+              "ms": 142877,
+              "turns": 21,
+              "toolCalls": {
+                "Bash": 11,
+                "Agent": 3
+              },
+              "agentToolCalls": 23,
+              "files": [],
+              "commands": [
+                "echo \"BD=$BUILDER_DIR FD=$BUILDER_FLEET_DIR\"; if [ -n \"$BUILDER_FLEET_DIR\" ]; th",
+                "if [ -n \"$BUILDER_FLEET_DIR\" ]; then node \"$BUILDER_DIR/scripts/docs.mjs\" fleet-",
+                "cat docs/features/tags/MANIFEST.md docs/features/tags/PLAN.md; git log --oneline",
+                "B=\"$BUILDER_DIR\"; F=docs/features/tags; WS=$(\"$B/scripts/workspace\" tags); echo ",
+                "B=\"$BUILDER_DIR\"; F=docs/features/tags; node $B/scripts/advance.mjs $F --ledger ",
+                "B=\"$BUILDER_DIR\"; git status --short; node $B/scripts/dispatch.mjs next docs/fea",
+                "B=\"$BUILDER_DIR\"; node $B/scripts/dispatch.mjs next docs/features/tags --after-i",
+                "B=\"$BUILDER_DIR\"; node $B/scripts/docs.mjs section skills/build/SKILL.md \"When t",
+                "B=\"$BUILDER_DIR\"; node $B/scripts/verify/verify.mjs wait my0z6g71-03e778; echo \"",
+                "B=\"$BUILDER_DIR\"; F=docs/features/tags; sed -i '' '/^| SC1 /s/| ready |$/| lande",
+                "B=\"$BUILDER_DIR\"; F=docs/features/tags; python3 - <<'E'"
+              ],
+              "tests": [],
+              "subagents": [
+                {
+                  "type": "builder:implementer",
+                  "first": "Implement Task 1: Tag a note on add, and show its tags in list and show"
+                },
+                {
+                  "type": "builder:implementer",
+                  "first": "Implement Task 2: Filter with list --tag and count with tags"
+                },
+                {
+                  "type": "builder:reviewer",
+                  "first": "Final review: tags"
+                }
+              ],
+              "gaps": [
+                {
+                  "ms": 39975,
+                  "after": "Agent builder:implementer Implement Task 2: Filter with list --tag and count with tags"
+                },
+                {
+                  "ms": 27456,
+                  "after": "Agent builder:implementer Implement Task 1: Tag a note on add, and show its tags in list and show"
+                },
+                {
+                  "ms": 22822,
+                  "after": "Agent builder:reviewer Final review: tags"
+                },
+                {
+                  "ms": 7246,
+                  "after": "Agent builder:reviewer Final review: tags"
+                },
+                {
+                  "ms": 4869,
+                  "after": "Bash B=\"$BUILDER_DIR\"; F=docs/features/tags; python3 - <<'E'"
+                }
+              ],
+              "split": {
+                "ms": 142877,
+                "orchestrator": 31273,
+                "agents": 97499,
+                "tools": 14105
+              }
+            }
+          ],
+          "tail": [],
+          "split": {
+            "ms": 142877,
+            "orchestrator": 31273,
+            "agents": 97499,
+            "tools": 14105
+          }
+        },
+        {
+          "name": "fleet 04",
+          "file": "/Users/lukekeith/www/builder/bench/results/2026-12-24-0245-tags/builder-3/session-fleet-tags-04.jsonl",
+          "lane": "walk",
+          "sessionId": "524cdd02-402e-4a6b-be5f-46c11c17d70c",
+          "model": "claude-opus-5-6",
+          "models": [
+            "claude-opus-5-6"
+          ],
+          "prompt": "/builder:resume --path docs/features/tags --agent-walk",
+          "totals": {
+            "ms": 34093,
+            "turns": 16,
+            "tokens": {
+              "input": 24,
+              "output": 2629,
+              "cacheRead": 683118
+            },
+            "costUsd": 0.7928916,
+            "ended": "result"
+          },
+          "plugins": [
+            "builder 6.5.0",
+            "dox 0.5.10",
+            "superpowers 7.0.2"
+          ],
+          "steps": [
+            {
+              "name": "/builder:resume",
+              "start": 1798081353795,
+              "end": 1798081364096,
+              "ms": 10301,
+              "turns": 8,
+              "toolCalls": {
+                "Bash": 5
+              },
+              "agentToolCalls": 0,
+              "files": [],
+              "commands": [
+                "echo \"B=$BUILDER_DIR F=$BUILDER_FLEET_DIR\"; node \"$BUILDER_DIR/scripts/docs.mjs\"",
+                "node \"$BUILDER_DIR/scripts/docs.mjs\" fleet-config resume; echo ------; cat docs/",
+                "node \"$BUILDER_DIR/scripts/handoff.mjs\" read docs/features/tags; echo \"exit $?\";",
+                "cat .builder/tags/walk.md docs/features/tags/SPEC.md; echo ----; cat src/cli.mjs",
+                "node \"$BUILDER_DIR/scripts/advance.mjs\" docs/features/tags --set state=built --s"
+              ],
+              "tests": [],
+              "subagents": [],
+              "gaps": [
+                {
+                  "ms": 3122,
+                  "after": "Bash node \"$BUILDER_DIR/scripts/handoff.mjs\" read docs/features/tags; echo \"exit $?\";"
+                },
+                {
+                  "ms": 1546,
+                  "after": "Bash node \"$BUILDER_DIR/scripts/handoff.mjs\" read docs/features/tags; echo \"exit $?\";"
+                },
+                {
+                  "ms": 1091,
+                  "after": "Bash cat .builder/tags/walk.md docs/features/tags/SPEC.md; echo ----; cat src/cli.mjs"
+                },
+                {
+                  "ms": 952,
+                  "after": "Bash node \"$BUILDER_DIR/scripts/handoff.mjs\" read docs/features/tags; echo \"exit $?\";"
+                },
+                {
+                  "ms": 886,
+                  "after": "Bash cat .builder/tags/walk.md docs/features/tags/SPEC.md; echo ----; cat src/cli.mjs"
+                }
+              ],
+              "split": {
+                "ms": 10301,
+                "orchestrator": 4476,
+                "agents": 0,
+                "tools": 5825
+              }
+            },
+            {
+              "name": "builder:agent-walk",
+              "start": 1798081364096,
+              "end": 1798081376626,
+              "ms": 12530,
+              "turns": 10,
+              "toolCalls": {
+                "Skill": 1,
+                "Bash": 4
+              },
+              "agentToolCalls": 0,
+              "files": [],
+              "commands": [
+                "node \"$BUILDER_DIR/scripts/docs.mjs\" agent-walk --no-config",
+                "node \"$BUILDER_DIR/scripts/profile.mjs\" --levers docs/features/tags; ls \"$BUILDE",
+                "export NOTES_FILE=$(mktemp -d)/n.json; r(){ echo \"\\$ $*\"; node src/cli.mjs \"$@\";",
+                "node \"$BUILDER_DIR/scripts/condense.mjs\" docs/features/tags --signoff agent --no"
+              ],
+              "tests": [],
+              "subagents": [],
+              "gaps": [
+                {
+                  "ms": 2488,
+                  "after": "Bash node \"$BUILDER_DIR/scripts/condense.mjs\" docs/features/tags --signoff agent --no"
+                },
+                {
+                  "ms": 1940,
+                  "after": "Bash node \"$BUILDER_DIR/scripts/profile.mjs\" --levers docs/features/tags; ls \"$BUILDE"
+                },
+                {
+                  "ms": 1482,
+                  "after": "Bash node \"$BUILDER_DIR/scripts/profile.mjs\" --levers docs/features/tags; ls \"$BUILDE"
+                },
+                {
+                  "ms": 1380,
+                  "after": "Skill builder:agent-walk"
+                },
+                {
+                  "ms": 1197,
+                  "after": "Bash export NOTES_FILE=$(mktemp -d)/n.json; r(){ echo \"\\$ $*\"; node src/cli.mjs \"$@\";"
+                }
+              ],
+              "split": {
+                "ms": 12530,
+                "orchestrator": 8566,
+                "agents": 0,
+                "tools": 3964
+              }
+            },
+            {
+              "name": "builder:ship",
+              "start": 1798081376626,
+              "end": 1798081386043,
+              "ms": 9417,
+              "turns": 5,
+              "toolCalls": {
+                "Skill": 1,
+                "Bash": 2
+              },
+              "agentToolCalls": 0,
+              "files": [],
+              "commands": [
+                "cat .builder/tags/progress.md; git merge-base --is-ancestor main HEAD && echo ta",
+                "node \"$BUILDER_DIR/scripts/condense.mjs\" docs/features/tags --ship --into main; "
+              ],
+              "tests": [],
+              "subagents": [],
+              "gaps": [
+                {
+                  "ms": 5011,
+                  "after": "Bash node \"$BUILDER_DIR/scripts/condense.mjs\" docs/features/tags --ship --into main; "
+                },
+                {
+                  "ms": 1481,
+                  "after": "Skill builder:ship"
+                },
+                {
+                  "ms": 1209,
+                  "after": "Bash node \"$BUILDER_DIR/scripts/condense.mjs\" docs/features/tags --ship --into main; "
+                },
+                {
+                  "ms": 752,
+                  "after": "Bash cat .builder/tags/progress.md; git merge-base --is-ancestor main HEAD && echo ta"
+                },
+                {
+                  "ms": 751,
+                  "after": "Bash cat .builder/tags/progress.md; git merge-base --is-ancestor main HEAD && echo ta"
+                }
+              ],
+              "split": {
+                "ms": 9417,
+                "orchestrator": 7994,
+                "agents": 0,
+                "tools": 1423
+              }
+            }
+          ],
+          "tail": [],
+          "split": {
+            "ms": 32248,
+            "orchestrator": 21036,
+            "agents": 0,
+            "tools": 11212
+          }
+        }
+      ],
+      "totals": {
+        "ms": 339085,
+        "turns": 58,
+        "tokens": {
+          "input": 80,
+          "output": 26028,
+          "cacheRead": 2174173
+        },
+        "costUsd": 3.9657836,
+        "split": {
+          "ms": 330554,
+          "orchestrator": 196003,
+          "agents": 97499,
+          "tools": 37052
+        }
+      },
+      "score": {
+        "accept": {
+          "passed": 7,
+          "failed": 0,
+          "total": 7
+        },
+        "fixture": {
+          "passed": 4,
+          "failed": 0,
+          "total": 4
+        }
+      },
+      "copy": "/var/folders/m9/828j21md44g2gxs0bdctg5hw0000gp/T/bench/2026-12-24-0245-tags/builder-3",
+      "gitLog": [
+        "96631bf merge(tags): agent-verified, not human-tested",
+        "fb529d9 docs(tags): tags ready to land on main",
+        "dcd33d3 docs(tags): tags — quick check passed",
+        "a94ad6a docs(tags): tags agent signed off (not human-tested)",
+        "79a100c chore(tags): tags — built, awaiting the walk",
+        "b1077eb chore(tags): tags — phases closed, awaiting the walk lane",
+        "a2c7f2a docs(tags): tags — SC# landed",
+        "49bd402 feat(tags): filter the list by tag and count tags",
+        "f6882f7 feat(tags): tag notes on add and show their tags",
+        "2cfdef0 chore(tags): tags — go-ahead (none · end)",
+        "8d41901 docs(tags): plan tags",
+        "3a5e985 docs(tags): tags audited",
+        "4162518 docs(tags): design tags",
+        "81be848 fixture"
+      ]
+    }
+  ]
+}
