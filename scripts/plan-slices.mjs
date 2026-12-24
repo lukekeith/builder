@@ -11,7 +11,8 @@
  * membership source), else the block's `Phase:` line. --write puts it into SPEC.md: an existing
  * `## Plan` section is replaced by its heading, else it goes after §Findings & risks (before any
  * later section — §Prototype, §Replaced surfaces, `## Fixes`), else at the end. Re-running it writes
- * the same file. A plan over 2× its SPEC is refused (exit 3, see overProportion) and nothing written.
+ * the same file. A plan over 3× its SPEC is refused (exit 3, see overProportion) and nothing written;
+ * one over 2× is written with a note.
  *
  * Levers: --tests, else the manifest's tests:/profile: line, else the recommendation for the folder.
  */
@@ -210,21 +211,36 @@ export function planScan(planText, apps = []) {
   return lines.join('\n') + '\n'
 }
 
+/** Plan and SPEC sizes, the SPEC without its §Plan index (so re-running after the index is written gives the same answer). */
+function proportion(planText, specText) {
+  const spec = String(specText ?? '').replace(/\n## Plan\n[\s\S]*?(?=\n## |$)/, '\n').length
+  const plan = String(planText ?? '').length
+  const kb = (n) => `${(n / 1024).toFixed(1)} KB`
+  const ratio = !spec || plan <= MIN_PLAN ? 0 : plan / spec
+  return { ratio, text: `PLAN.md is ${(Math.ceil(ratio * 10) / 10).toFixed(1)}× its SPEC (${kb(plan)} vs ${kb(spec)})` }
+}
+
 /**
  * PLAN-FORMAT §Self-review 7, enforced: a plan more than MAX_RATIO× its SPEC (and over MIN_PLAN
  * bytes, so a tiny feature is never nagged) is a transcript of the code. On the share benchmark a
- * 76 KB plan for a 21.5 KB SPEC took ~5 minutes to write and 26–35 KB briefs to read. The SPEC is
- * measured without its §Plan index, so re-running after the index is written gives the same answer.
- * Returns null when the plan is in proportion, else the refusal's text.
+ * 76 KB plan for a 21.5 KB SPEC (3.5×) took ~5 minutes to write and 26–35 KB briefs to read. The
+ * limit was 2× until 2026-12-24: planners landed at 2.1–2.8× and spent minutes shaving words and
+ * test assertions to fit, which cost more than the longer plan. Over NOTE_RATIO× is now only noted.
+ * Returns null when the plan is accepted, else the refusal's text.
  */
-export const MAX_RATIO = 2
+export const NOTE_RATIO = 2
+export const MAX_RATIO = 3
 export const MIN_PLAN = 16 * 1024
 export function overProportion(planText, specText) {
-  const spec = String(specText ?? '').replace(/\n## Plan\n[\s\S]*?(?=\n## |$)/, '\n')
-  const plan = String(planText ?? '')
-  if (!spec.length || plan.length <= MIN_PLAN || plan.length <= MAX_RATIO * spec.length) return null
-  const kb = (n) => `${(n / 1024).toFixed(1)} KB`
-  return `PLAN.md is ${(Math.ceil((plan.length / spec.length) * 10) / 10).toFixed(1)}× its SPEC (${kb(plan.length)} vs ${kb(spec.length)}) — over ${MAX_RATIO}×, a transcript of the code (PLAN-FORMAT §Self-review 7). Replace every code block that is not a test assertion, exact spec copy, a migration, the frozen contract, a security mechanism or an algorithm the tests don't determine with the words that decide it, then run this again. The index is not written until then.`
+  const { ratio, text } = proportion(planText, specText)
+  if (ratio <= MAX_RATIO) return null
+  return `${text} — over ${MAX_RATIO}×, a transcript of the code (PLAN-FORMAT §Self-review 7). Replace every code block that is not a test assertion, exact spec copy, a migration, the frozen contract, a security mechanism or an algorithm the tests don't determine with the words that decide it — whole blocks, in one pass — then run this again. Never drop a test assertion or shorten wording to save bytes. The index is not written until then.`
+}
+
+/** The note for an accepted plan over NOTE_RATIO× its SPEC, else null. */
+export function proportionNote(planText, specText) {
+  const { ratio, text } = proportion(planText, specText)
+  return ratio > NOTE_RATIO && ratio <= MAX_RATIO ? `${text} — accepted; don't trim it, go on` : null
 }
 
 /** SPEC §Plan's index for a plan in `rel` (the feature folder, relative to the repo). */
@@ -331,6 +347,8 @@ function main(argv) {
     const next = spliceIndex(spec, index)
     if (next === spec) console.log(`SPEC §Plan: already current (${slices(planText).length} tasks)`)
     else { writeAtomic(join(dir, 'SPEC.md'), next); console.log(`SPEC §Plan: written (${slices(planText).length} tasks) → ${join(dir, 'SPEC.md')}`) }
+    const note = proportionNote(planText, spec)
+    if (note) console.log(`note: ${note}`)
     return
   }
   const manifest = parseManifest(read('MANIFEST.md'))

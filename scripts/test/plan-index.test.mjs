@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { planIndex, spliceIndex, overProportion } from '../plan-slices.mjs'
+import { planIndex, spliceIndex, overProportion, proportionNote } from '../plan-slices.mjs'
 import { leanRepo, run, git, readText, LEAN } from './fixtures/lean-repo.mjs'
 
 const PLAN = readFileSync(join(LEAN, 'note-tags', 'PLAN.md'), 'utf8')
@@ -51,20 +51,49 @@ test('CLI: --index prints it; --index --write puts it in SPEC.md once, however o
   assert.match(spec, /\| F2 \|.*\n\n## Plan\n/)
 })
 
-test('overProportion: a plan over 2× its SPEC (and over 16 KB) is refused; the §Plan index does not count; a tiny plan never is', () => {
+test('overProportion: a plan over 3× its SPEC (and over 16 KB) is refused; the §Plan index does not count; a tiny plan never is', () => {
   const spec = 'x'.repeat(10 * 1024)
-  assert.equal(overProportion('p'.repeat(20 * 1024), spec), null, 'exactly 2× is in proportion')
-  assert.match(overProportion('p'.repeat(25 * 1024), spec), /^PLAN\.md is 2\.5× its SPEC \(25\.0 KB vs 10\.0 KB\) — over 2×/)
+  assert.equal(overProportion('p'.repeat(30 * 1024), spec), null, 'exactly 3× is accepted')
+  assert.match(overProportion('p'.repeat(35 * 1024), spec), /^PLAN\.md is 3\.5× its SPEC \(35\.0 KB vs 10\.0 KB\) — over 3×/)
+  assert.match(overProportion('p'.repeat(30 * 1024 + 1), spec), /^PLAN\.md is 3\.1× /, 'a refusal never reads 3.0×')
   assert.equal(overProportion('p'.repeat(15 * 1024), 'x'.repeat(1024)), null, 'under 16 KB: never nagged')
-  assert.equal(overProportion('p'.repeat(25 * 1024), spec + '\n## Plan\n\n' + '- Phase 1 · Task 1 · a\n'.repeat(10)), overProportion('p'.repeat(25 * 1024), spec))
+  assert.equal(overProportion('p'.repeat(35 * 1024), spec + '\n## Plan\n\n' + '- Phase 1 · Task 1 · a\n'.repeat(10)), overProportion('p'.repeat(35 * 1024), spec))
+})
+
+test('overProportion: the refusal asks for whole blocks in one pass, not wording shaved to a byte count', () => {
+  const over = overProportion('p'.repeat(35 * 1024), 'x'.repeat(10 * 1024))
+  assert.match(over, /in one pass/)
+  assert.match(over, /Never drop a test assertion or shorten wording/)
+})
+
+test('proportionNote: between 2× and 3× the plan is accepted with a note that says not to trim', () => {
+  const spec = 'x'.repeat(10 * 1024)
+  assert.equal(proportionNote('p'.repeat(20 * 1024), spec), null, 'exactly 2× needs no note')
+  assert.match(proportionNote('p'.repeat(25 * 1024), spec), /^PLAN\.md is 2\.5× its SPEC \(25\.0 KB vs 10\.0 KB\) — accepted; don't trim it/)
+  assert.ok(proportionNote('p'.repeat(30 * 1024), spec), 'exactly 3× is accepted, with the note')
+  assert.equal(proportionNote('p'.repeat(35 * 1024), spec), null, 'over 3× is the refusal\'s')
+  assert.equal(proportionNote('p'.repeat(15 * 1024), 'x'.repeat(6 * 1024)), null, 'under 16 KB: never nagged')
 })
 
 test('CLI: --index --write refuses an over-long plan with exit 3 and leaves SPEC.md alone', () => {
   const r = leanRepo('note-tags')
   const before = readText(join(r.folder, 'SPEC.md'))
-  writeFileSync(join(r.folder, 'PLAN.md'), PLAN + '\n```js\n' + '// transcript\n'.repeat(Math.ceil((before.length * 2.2) / 14)) + '```\n')
+  writeFileSync(join(r.folder, 'PLAN.md'), PLAN + '\n```js\n' + '// transcript\n'.repeat(Math.ceil((before.length * 3.2) / 14)) + '```\n')
   const w = run('plan-slices.mjs', [r.rel, '--index', '--write'], { cwd: r.root })
   assert.equal(w.status, 3)
-  assert.match(w.stderr, /over 2×, a transcript of the code \(PLAN-FORMAT §Self-review 7\)/)
+  assert.match(w.stderr, /over 3×, a transcript of the code \(PLAN-FORMAT §Self-review 7\)/)
   assert.equal(readText(join(r.folder, 'SPEC.md')), before)
+})
+
+test('CLI: --index --write writes the index for a plan between 2× and 3×, exit 0, with the note', () => {
+  const r = leanRepo('note-tags')
+  const spec = readText(join(r.folder, 'SPEC.md'))
+  const size = Math.max(spec.length * 2.5, 17 * 1024)
+  writeFileSync(join(r.folder, 'SPEC.md'), spec + 'x'.repeat(Math.max(0, Math.ceil(size / 2.5) - spec.length)) + '\n')
+  writeFileSync(join(r.folder, 'PLAN.md'), PLAN + '\n' + 'w'.repeat(Math.ceil(size - PLAN.length)) + '\n')
+  const w = run('plan-slices.mjs', [r.rel, '--index', '--write'], { cwd: r.root })
+  assert.equal(w.status, 0, w.stderr)
+  assert.match(w.stdout, /SPEC §Plan: written/)
+  assert.match(w.stdout, /note: PLAN\.md is 2\.\d× its SPEC .* accepted/)
+  assert.match(readText(join(r.folder, 'SPEC.md')), /\n## Plan\n/)
 })

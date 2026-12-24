@@ -240,11 +240,13 @@ checklist you run yourself — not a subagent dispatch.
 5. **One app per task.** No task block's Files cross an app boundary; every block has an `App:` line
    that matches its phase's row.
 6. **One app per phase.** Every `## Phases` row names one app, and every task in it is that app's.
-7. **Proportion.** Compare the plan's length to the SPEC's. A plan several times longer than its spec
-   is a transcript of the program. The plan is words, test assertions, and the opinionated code above: if code blocks
-   beyond those are most of the document, replace them with words, and re-check each step is
-   still unambiguous. Over **2×** the SPEC (and over 16 KB), `plan-slices.mjs --index --write`
-   refuses with exit 3 and writes no index — cut the plan and run it again.
+7. **Proportion.** A plan several times longer than its spec is a transcript of the program. The plan
+   is words, test assertions, and the opinionated code above: if code blocks beyond those are most of
+   the document, replace them with words, and re-check each step is still unambiguous. Do it once, by
+   whole blocks; never drop a test assertion or shorten wording to save bytes, and don't count bytes
+   yourself. Over **3×** the SPEC (and over 16 KB), `plan-slices.mjs --index --write` refuses with
+   exit 3 and writes no index — cut the plan and run it again. Any other size is accepted: a `note:`
+   about it needs no edit.
 
 Fix what you find inline. No need to re-review — fix and move on. A SPEC requirement with no task
 gets a task.
