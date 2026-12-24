@@ -362,3 +362,14 @@ test('renderReport heads the report with the builder label as recorded', () => {
   const md = renderReport({ ...DATA, versions: { builder: '5.4.2+abc1234-dirty' }, runs: [] })
   assert.match(md, /^builder 5\.4\.2\+abc1234-dirty · /m)
 })
+
+test('parseStream: every model a session ran on, its subagents\' too; a synthetic message is none', () => {
+  const m = (model, parent = null) => JSON.stringify({ type: 'assistant', parent_tool_use_id: parent, message: { model, content: [] } })
+  const p = parseStream([m('claude-opus-5-6'), m('claude-sonnet-5-6', 'a1'), m('<synthetic>'), m('claude-sonnet-5-6', 'a1')].join('\n'))
+  assert.equal(p.model, 'claude-opus-5-6')
+  assert.deepEqual(p.models, ['claude-opus-5-6', 'claude-sonnet-5-6'])
+})
+test('renderReport: the header names the models that ran beside the alias, and the effort setting', () => {
+  const md = renderReport({ ...DATA, model: 'opus', effort: 'implementer=low', runs: [run('builder', 1, { sessions: [{ name: 's', steps: [], models: ['claude-opus-5-6', 'claude-sonnet-5-6'] }] })] })
+  assert.match(md, / · opus \(claude-opus-5-6, claude-sonnet-5-6\) · effort implementer=low · /)
+})

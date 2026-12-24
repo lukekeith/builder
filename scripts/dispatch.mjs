@@ -34,7 +34,8 @@
  *                          and renders prompts/task-reviewer.md with §Contract verbatim and its status.
  *      --phase N           review=app: one review of the phase's whole diff, every brief and report.
  *   re-review --task N --round R   the scoped re-review: FIX_BASE = the head the previous review saw
- *                          (recorded when it was rendered), the fix diff, the findings verbatim; at effort: medium.
+ *                          (recorded when it was rendered), the fix diff, the findings verbatim; at effort: medium
+ *                          (BUILDER_EFFORT changes it: effortFor).
  *      --final             the one scoped re-review of the final review's fix wave.
  *   final-review           review-package <merge-base with the target> HEAD → review-final.diff;
  *                          the ledger's deferred-minor and parked lines; the SPEC path; the
@@ -147,6 +148,23 @@ export function modelFor({ kind, tiny = false, round = 0, models = 'default' }) 
     default:
       throw new Error(`no model tier for kind ${kind}`)
   }
+}
+const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max']
+const EFFORT_KINDS = ['implementer', 'final-fix', 'task-review', 'phase-review', 're-review', 'final-review', 'agent-walk', 'walk-batch']
+/**
+ * The effort the Agent call names, or null to leave it to Claude Code. Only a scoped re-review names one by default:
+ * medium, so a session set higher does not spend its level on a few-line fix diff. `setting` ($BUILDER_EFFORT,
+ * `implementer=low,re-review=low`) is for measuring a level on a benchmark. A raised dispatch — a stronger model than the
+ * kind's default, asked for or escalated to — ignores it: that task proved hard.
+ */
+export function effortFor({ kind, raised = false }, setting = process.env.BUILDER_EFFORT) {
+  const set = {}
+  for (const part of (setting ?? '').split(',').map((s) => s.trim()).filter(Boolean)) {
+    const [k, level] = part.split('=')
+    if (!EFFORT_KINDS.includes(k) || !EFFORTS.includes(level)) throw new Error(`BUILDER_EFFORT: ${part} is not <kind>=<level> — kinds ${EFFORT_KINDS.join(', ')}; levels ${EFFORTS.join(', ')}`)
+    set[k] = level
+  }
+  return (raised ? null : set[kind]) ?? (kind === 're-review' ? 'medium' : null)
 }
 const modelsLever = (f) => parseTestPlan(f.manifest).levers.models ?? 'default'
 /** Why the default is what it is — printed beside the model, so the orchestrator sees what to weigh before raising it. */
@@ -513,7 +531,7 @@ function finalFix(f, a, ws) {
     REPORT_FILE: reportPath,
     ...craftValues(),
   })
-  return { file: join(ws, 'dispatch-implementer-final-fix.md'), body, description: `Fix the final review's findings: ${f.feature}`, model: modelFor({ kind: 'final-fix', models: modelsLever(f) }), agentType: agentTypeOf(f, 'implementer') }
+  return { kind: 'final-fix', file: join(ws, 'dispatch-implementer-final-fix.md'), body, description: `Fix the final review's findings: ${f.feature}`, model: modelFor({ kind: 'final-fix', models: modelsLever(f) }), agentType: agentTypeOf(f, 'implementer') }
 }
 
 function implementer(f, a, ws) {
@@ -566,6 +584,8 @@ function implementer(f, a, ws) {
   body = body.replace(/\[One line on where this fits\.[^\]]*\]/, () => ctx.join('\n'))
   body = fill(body, { BRIEF_FILE: briefPath, APP: t.app, COMMIT_INSTRUCTION: commit, REPORT_FILE: reportPath, ...craftValues() })
   return {
+    kind: 'implementer',
+    raised: round >= 4 || model !== dflt,
     file: join(ws, `dispatch-implementer-task-${n}${round ? `-round-${round}` : ''}.md`),
     agentType: recipe?.mcp ? mcpAgent(f) : agentTypeOf(f, recipe && !recipe.path ? 'implementer-skills' : 'implementer'),
     body,
@@ -618,7 +638,7 @@ function taskReview(f, a, ws) {
       DIFF_FILE: diff,
       FINDINGS_FILE: findingsPath(ws, `review-phase-${a.phase}`),
     })
-    return { file: join(ws, `dispatch-task-review-phase-${a.phase}.md`), body, description: `Review phase ${a.phase} (${app}, tasks ${members.map((t) => t.n).join(', ')})`, model: modelFor({ kind: 'phase-review', models: modelsLever(f) }), findings: findingsPath(ws, `review-phase-${a.phase}`), agentType: agentTypeOf(f, 'reviewer') }
+    return { kind: 'phase-review', file: join(ws, `dispatch-task-review-phase-${a.phase}.md`), body, description: `Review phase ${a.phase} (${app}, tasks ${members.map((t) => t.n).join(', ')})`, model: modelFor({ kind: 'phase-review', models: modelsLever(f) }), findings: findingsPath(ws, `review-phase-${a.phase}`), agentType: agentTypeOf(f, 'reviewer') }
   }
   const { t } = taskOf(f, a.task)
   const rec = (st.tasks[t.n] ??= {})
@@ -644,7 +664,7 @@ function taskReview(f, a, ws) {
     FINDINGS_FILE: findingsPath(ws, `task-${t.n}-review`),
   })
   const tiny = recipeOf(taskOf(f, t.n).block)?.tiny
-  return { file: join(ws, `dispatch-task-review-task-${t.n}.md`), agentType: agentTypeOf(f, 'reviewer'), body, description: tpl.description.replace('Task N', `Task ${t.n}`), model: modelFor({ kind: 'task-review', tiny: !!tiny, models: modelsLever(f) }), why: defaultWhy({ tiny: !!tiny, models: modelsLever(f) }), findings: findingsPath(ws, `task-${t.n}-review`) }
+  return { kind: 'task-review', file: join(ws, `dispatch-task-review-task-${t.n}.md`), agentType: agentTypeOf(f, 'reviewer'), body, description: tpl.description.replace('Task N', `Task ${t.n}`), model: modelFor({ kind: 'task-review', tiny: !!tiny, models: modelsLever(f) }), why: defaultWhy({ tiny: !!tiny, models: modelsLever(f) }), findings: findingsPath(ws, `task-${t.n}-review`) }
 }
 
 function reReview(f, a, ws) {
@@ -681,9 +701,7 @@ function reReview(f, a, ws) {
     body,
     description: a.final ? `Re-review the final review's fix wave` : tpl.description.replace('Task N', label).replace('round R', `round ${round}`),
     model: modelFor({ kind: 're-review', round, models: modelsLever(f) }),
-    // A scoped re-review checks one fix diff against findings already written: medium effort is
-    // enough, and the reviewer's default spent high-effort thinking on a few-line diff.
-    effort: 'medium',
+    kind: 're-review',
     findings: out,
     agentType: agentTypeOf(f, 'reviewer'),
   }
@@ -720,7 +738,7 @@ function finalReview(f, a, ws) {
     HEAD_SHA: head,
     FINDINGS_FILE: findingsPath(ws, 'final-review'),
   })
-  return { file: join(ws, 'dispatch-final-review.md'), body, description: tpl.description.replace('<feature>', f.feature), model: modelFor({ kind: 'final-review' }), findings: findingsPath(ws, 'final-review'), agentType: agentTypeOf(f, 'reviewer') }
+  return { kind: 'final-review', file: join(ws, 'dispatch-final-review.md'), body, description: tpl.description.replace('<feature>', f.feature), model: modelFor({ kind: 'final-review' }), findings: findingsPath(ws, 'final-review'), agentType: agentTypeOf(f, 'reviewer') }
 }
 
 /**
@@ -809,7 +827,7 @@ function agentWalk(f, a, ws) {
     `Report: ${join(out, 'report.md')} — first line \`sha: <HEAD at walk start>\` (\`git rev-parse --short HEAD\` before your first item: the code this round walked), then a table \`# · App · Item · Result · Evidence\`, then one line: \`verdict: PASS\` or \`verdict: PROBLEMS (<k>)\`.`,
   )
   if (a.context) lines.push('', a.context.trim())
-  return { file: join(ws, `dispatch-agent-walk-round-${n}.md`), body: lines.join('\n') + '\n', description: `Agent walk round ${n}`, model: modelFor({ kind: 'agent-walk' }) }
+  return { kind: 'agent-walk', file: join(ws, `dispatch-agent-walk-round-${n}.md`), body: lines.join('\n') + '\n', description: `Agent walk round ${n}`, model: modelFor({ kind: 'agent-walk' }) }
 }
 
 /**
@@ -876,7 +894,7 @@ function walkBatch(features, a, root) {
   )
   if (a.context) lines.push('', a.context.trim())
   const ws = join(root, '.builder', '_walk')
-  return { file: join(ws, 'dispatch-walk-batch.md'), body: lines.join('\n') + '\n', description: `Agent walk — batch of ${walks.length}`, model: modelFor({ kind: 'walk-batch' }) }
+  return { kind: 'walk-batch', file: join(ws, 'dispatch-walk-batch.md'), body: lines.join('\n') + '\n', description: `Agent walk — batch of ${walks.length}`, model: modelFor({ kind: 'walk-batch' }) }
 }
 
 // ---- next: the bookkeeping between two dispatches, in one call -----------------------------------
@@ -998,13 +1016,14 @@ function next(f, a, ws) {
  * §Model selection picks (modelFor), the description and the prompt.
  */
 function emit(r, root) {
+  const effort = effortFor(r)
   writeAtomic(r.file, r.body)
   const rel = (p) => relative(root, p) || '.'
   console.log(`wrote ${rel(r.file)}${r.note ? ` · ${r.note}` : ''}`)
   if (r.findings) console.log(`findings: ${rel(r.findings)}`)
   // The walker stays general-purpose: its driver's tools (a browser MCP, a device bridge) are the project's.
   // The prompt's path stays absolute: the agent's Read wants one, and its cwd may not be the repo root.
-  console.log(`Agent call — subagent_type: ${r.agentType ?? 'general-purpose'} · model: ${r.model} (${r.why ?? 'default'})${r.effort ? ` · effort: ${r.effort}` : ''} · description: ${r.description} · prompt: Read ${r.file} and do what it says.`)
+  console.log(`Agent call — subagent_type: ${r.agentType ?? 'general-purpose'} · model: ${r.model} (${r.why ?? 'default'})${effort ? ` · effort: ${effort}` : ''} · description: ${r.description} · prompt: Read ${r.file} and do what it says.`)
 }
 
 const RENDER = { implementer, 'task-review': taskReview, 're-review': reReview, 'final-review': finalReview, 'agent-walk': agentWalk }
@@ -1045,7 +1064,7 @@ async function main(argv) {
     for (const l of r.lines) console.log(l)
     // The next implementer takes --model itself (it records the model that ran); a task review is overridden here.
     const override = r.render && r.render.why !== '--model' ? raiseOnly(overrideOf(a), r.render.model, 'task-review') : null
-    if (override) Object.assign(r.render, { model: override, why: '--model' })
+    if (override) Object.assign(r.render, { model: override, why: '--model', raised: true })
     if (r.render) emit(r.render, f.root)
     return 0
   }
@@ -1058,7 +1077,7 @@ async function main(argv) {
   const ws = f.ws()
   const r = RENDER[kind](f, a, ws)
   const override = r.why === '--model' ? null : raiseOnly(overrideOf(a), r.model, kind)
-  if (override) Object.assign(r, { model: override, why: '--model' })
+  if (override) Object.assign(r, { model: override, why: '--model', raised: true })
   emit(r, f.root)
   return 0
 }

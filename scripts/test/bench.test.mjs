@@ -636,6 +636,12 @@ test('--dry-run of a feature on another fixture copies that fixture', () => {
   assert.doesNotMatch(readFileSync(join(dry, '.claude', 'builder.md'), 'utf8'), /\{claude_args\}/)
 })
 
+test('run refuses a BUILDER_EFFORT dispatch.mjs would reject, before any session starts', () => {
+  const r = runBench(makeRoot(), ['run', 'tags', '--only', 'builder', '--dry-run'], {}, { BUILDER_EFFORT: 'implementor=low' })
+  assert.notEqual(r.status, 0)
+  assert.match(r.stderr, /BUILDER_EFFORT: implementor=low is not <kind>=<level>/)
+})
+
 test('expectOf: a feature meant for the small path says so in feature.json', async () => {
   const { expectOf } = await import('../bench.mjs')
   const dir = mkdtempSync(join(tmpdir(), 'feat-'))
@@ -649,11 +655,12 @@ const historyRows = (f) => (existsSync(f) ? readFileSync(f, 'utf8').trim().split
 test('history: a fixture run appends exactly one row per config, with no project name and schema 1', () => {
   const root = makeRoot()
   const hist = join(root, 'hist', 'history.jsonl')
-  const r = runBench(root, ['run', 'tags', '--only', 'gsd,superpowers'], { '/superpowers:brainstorming': SP }, { BENCH_GSD_INSTALL: 'sh -c "echo no network >&2; exit 1"', BENCH_HISTORY: hist })
+  const r = runBench(root, ['run', 'tags', '--only', 'gsd,superpowers'], { '/superpowers:brainstorming': SP }, { BENCH_GSD_INSTALL: 'sh -c "echo no network >&2; exit 1"', BENCH_HISTORY: hist, BUILDER_EFFORT: 'implementer=low' })
   assert.equal(r.status, 0, r.stderr)
   const rows = historyRows(hist)
   const id = readdirSync(join(root, '.builder', 'bench')).find((n) => n.endsWith('-tags'))
   assert.deepEqual(rows.map((x) => [x.suite, x.case, x.size, x.kind, x.config, x.outcome, x.control, x.schema]), [[id, 'tags', 'sm', 'fixture', 'superpowers', 'landed', false, 1], [id, 'tags', 'sm', 'fixture', 'gsd', 'failed', false, 1]])
+  assert.deepEqual(rows.map((x) => x.effort), ['implementer=low', 'implementer=low'])
   assert.doesNotMatch(readFileSync(hist, 'utf8'), new RegExp(root.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
 })
 test('history: a fixture run outside the builder repo with no BENCH_HISTORY writes none; BENCH_CONTROL marks a control', () => {

@@ -89,13 +89,15 @@ cases scheduled into lanes that fit a night. Design: `docs/specs/2026-10-29-benc
   across builder versions: the suite appends its cases when it writes its report, `bench.mjs` its configs when a run ends
   (in the builder repo, or wherever `BENCH_HISTORY` points). A row carries the case id, size, builder label, outcome, the
   status's category, wall, cost, tokens, turns, the build lane per plan task, stage minutes, plan and spec lines, fix
-  rounds and findings — never a project name, a path or a status's detail; a rebuilt report adds nothing, a re-run is a
+  rounds and findings, the exact model ids that ran and the `BUILDER_EFFORT` setting — never a project name, a path or a status's detail; a rebuilt report adds nothing, a re-run is a
   new row. `bench-suite.mjs history [<case>…] [--since <date>]` (`/builder:benchmark --history`) shows each case's runs
   in time order with the change against its previous builder, and marks `⚠ regressed` a case whose newest run is over 10%
   worse on tokens ÷ task, wall or cost than the one before, or landed before and does not now. `history --backfill`
   appended the results already on this machine as `schema: 0` rows (measured before the per-task build numbers and the
   corrected stage split; a result that has them is `schema: 1`); schema-0 rows are shown but never flagged against.
-  Regressions compare a case's newest run with its newest earlier run under a different builder. Outside the builder
+  Regressions compare a case's newest run with its newest earlier run under a different builder on the same models and
+  effort setting: `opus` and `sonnet` move to a new model on their own, and that change is not builder's. A row from
+  before the ids were recorded is compared only with another such row. Outside the builder
   repo a fixture run writes no history unless `BENCH_HISTORY` is set. Design: `docs/specs/2026-10-31-benchmark-history-design.md`.
 - **Before a run** `plan` warns when the shell sets `DATABASE_URL` or `PG*`: every case's setup, fleet and sessions inherit them.
 - **Preflight.** Each case's dry run — and the case again when it starts, hours into a suite — refuses on a machine that
@@ -109,4 +111,6 @@ cases scheduled into lanes that fit a night. Design: `docs/specs/2026-10-29-benc
 - **Clones** live outside every repo — `$BENCH_TMP/<suite-id>/<item>/clone` (`$TMPDIR/bench-suite` by default) — so no
   repo's `CLAUDE.md` loads into a case's sessions; a clone inside any git repo is refused.
 - **Env.** `BENCH_LOCAL`, `BENCH_SUITE_OUT`, `BENCH_FLEET`, `BENCH_CASE`, `BENCH_FIXTURE_RUNNER` (test stubs); `BENCH_TMP`; `BENCH_HISTORY` (the history file);
+  `BUILDER_EFFORT` (`implementer=low,re-review=low` — the effort `dispatch.mjs` names for those kinds, to measure a level; a
+  dispatch raised to a stronger model ignores it. Unset, only the re-review names one: medium);
   `BENCH_SETUP_TIMEOUT_MS` (20 min), `BENCH_CASE_FLEET_TIMEOUT_MS` (24 h), `BENCH_CASE_KILL_GRACE_MS` (10 s).

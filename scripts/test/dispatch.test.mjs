@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { execFileSync } from 'node:child_process'
 import { join, relative, resolve } from 'node:path'
 import { leanRepo, run as runScript, git, readText, SCRIPTS } from './fixtures/lean-repo.mjs'
-import { promptOf, fill, taskBlock, modelFor, citedDecisions } from '../dispatch.mjs'
+import { promptOf, fill, taskBlock, modelFor, effortFor, citedDecisions } from '../dispatch.mjs'
 
 const BUILDER = join(SCRIPTS, '..')
 const WS = (r) => join(r.root, '.builder', r.feature)
@@ -841,6 +841,40 @@ test('dispatch: every kind prints paths relative to the repo root, no brief: lin
   writeFileSync(mf, readText(mf).replace(/^tests: .*$/m, 'tests: walk=risk review=slice models=economy'))
   call(['implementer', r.rel, '--task', '1'], { model: 'haiku' })
   call(['task-review', r.rel, '--task', '1'], { model: 'sonnet' })
+})
+
+test('effortFor: a scoped re-review names medium; BUILDER_EFFORT sets a kind\'s effort, never a raised dispatch\'s', () => {
+  assert.equal(effortFor({ kind: 'implementer' }, ''), null)
+  assert.equal(effortFor({ kind: 're-review' }, undefined), 'medium')
+  const env = 'implementer=low, re-review=low'
+  assert.equal(effortFor({ kind: 'implementer' }, env), 'low')
+  assert.equal(effortFor({ kind: 're-review' }, env), 'low')
+  assert.equal(effortFor({ kind: 'final-review' }, env), null)
+  assert.equal(effortFor({ kind: 'implementer', raised: true }, env), null)
+  assert.equal(effortFor({ kind: 're-review', raised: true }, env), 'medium')
+  for (const bad of ['implementor=low', 'implementer=lowest', 'low']) assert.throws(() => effortFor({ kind: 'implementer' }, bad), /BUILDER_EFFORT/, bad)
+})
+
+test('dispatch: BUILDER_EFFORT prints on the kinds it names; a round 4 or a --model raise drops it', () => {
+  const r = leanRepo('note-tags')
+  const ws = WS(r)
+  const effort = (...args) => {
+    const res = run('dispatch.mjs', args, { cwd: r.root, env: { BUILDER_EFFORT: 'implementer=low,re-review=low,task-review=high' } })
+    assert.equal(res.status, 0, res.stderr)
+    return agentCall(res).effort
+  }
+  assert.equal(effort('implementer', r.rel, '--task', '1'), 'low')
+  commitTask(r)
+  assert.equal(effort('task-review', r.rel, '--task', '1'), 'high')
+  assert.equal(effort('task-review', r.rel, '--task', '1', '--model', 'opus'), undefined)
+  writeFileSync(join(ws, 'task-1-review.md'), '#### Important\n- src/cli.mjs:1 — x\n')
+  const round = (n) => ['implementer', r.rel, '--task', '1', '--round', String(n), '--findings-file', join(ws, 'task-1-review.md')]
+  assert.equal(effort(...round(1)), 'low')
+  assert.equal(effort(...round(4)), undefined)
+  commitTask(r, 'src/cli.mjs', 'fix(note-tags): round 1')
+  assert.equal(effort('re-review', r.rel, '--task', '1', '--round', '1', '--findings-file', join(ws, 'task-1-review.md')), 'low')
+  assert.equal(effort('implementer', r.rel, '--task', '2', '--model', 'opus'), undefined)
+  assert.equal(effort('implementer', r.rel, '--task', '2', '--round', '1', '--findings', '- y'), undefined, 'the raised model again')
 })
 
 test('dispatch walk-batch: one Agent-call line on the most capable model, paths relative to the walk root', () => {

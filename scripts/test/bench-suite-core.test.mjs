@@ -430,7 +430,7 @@ test('renderSuiteReport: a --replan suite names each case start in the header; a
 })
 
 // ── history: one row per finished case or fixture config, no project name ──
-const ROW_KEYS = ['at', 'suite', 'case', 'size', 'kind', 'config', 'builder', 'control', 'replan', 'outcome', 'reason', 'wallMin', 'costUsd', 'tokens', 'turns', 'build', 'stages', 'planLines', 'specLines', 'fixRounds', 'findings', 'schema']
+const ROW_KEYS = ['at', 'suite', 'case', 'size', 'kind', 'config', 'builder', 'control', 'replan', 'outcome', 'reason', 'wallMin', 'costUsd', 'tokens', 'turns', 'build', 'stages', 'planLines', 'specLines', 'fixRounds', 'findings', 'models', 'effort', 'schema']
 test('historyRowFromResult: a suite Result as a history row — every field, minutes, per-task build numbers', () => {
   const measure = { ...measureFromRow({ ...row(90, 4.5, { build: 30 * 60000, plan: 6 * 60000 }), size: { tasks: 4 }, timing: [buildRun(8000, 40, ['implement'], 70000)] }), quality: { fixRounds: 2, finalFindings: { critical: 0, important: 3, minor: 7 } } }
   const r = { id: 'a19', size: 'lg', kind: 'archived', project: 'secretproj', control: false, builder: '5.5.0+44a7438', status: 'done', replan: 'from-audited', measure, specLines: 249, planLines: 3321, planTasks: 9 }
@@ -440,7 +440,7 @@ test('historyRowFromResult: a suite Result as a history row — every field, min
     at: '2026-10-31T10:00:00.000Z', suite: '2026-10-31-1237-suite', case: 'a19', size: 'lg', kind: 'archived', config: null, builder: '5.5.0+44a7438', control: false, replan: 'from-audited',
     outcome: 'landed', reason: 'done', wallMin: 90, costUsd: 4.5, tokens: 1515, turns: 30,
     build: { tokens: 8000, turns: 40, tasks: 4, tokensPerTask: 2000, turnsPerTask: 10, peakCtx: 70000 },
-    stages: { build: 30, plan: 6 }, planLines: 3321, specLines: 249, fixRounds: 2, findings: { critical: 0, important: 3, minor: 7 }, schema: 1,
+    stages: { build: 30, plan: 6 }, planLines: 3321, specLines: 249, fixRounds: 2, findings: { critical: 0, important: 3, minor: 7 }, models: null, effort: null, schema: 1,
   })
   assert.doesNotMatch(JSON.stringify(h), /secretproj/)
 })
@@ -462,6 +462,21 @@ test('historyRowFromResult: a build with no task count gives no per-task numbers
   assert.deepEqual(historyRowFromResult({ id: 'x', status: 'done', measure }, { at: 'T', suite: 's' }).build, { tokens: 9000, turns: 30, tasks: null, tokensPerTask: null, turnsPerTask: null, peakCtx: null })
   assert.equal(historyRowFromResult({ id: 'x', status: 'done', measure, planTasks: 3 }, { at: 'T', suite: 's' }).build.tokensPerTask, 3000)
 })
+test('historyRowFromResult: the models an archived case ran on, from its archive row, and the effort setting it ran under', () => {
+  const t = (byModel) => ({ ...buildRun(1, 1, ['implement']), tokens: { input: 1, output: 0, cacheRead: 0, cacheCreation: 0, byModel } })
+  const measure = measureFromRow({ ...row(1, 1, {}), timing: [t({ 'claude-sonnet-5-6': {}, 'claude-opus-5-6[1m]': {} }), t({ 'claude-opus-5-6': {}, unknown: {} })] })
+  const h = historyRowFromResult({ id: 'x', status: 'done', measure, effort: 'implementer=low' }, { at: 'T', suite: 's' })
+  assert.deepEqual(h.models, { main: null, all: ['claude-opus-5-6', 'claude-sonnet-5-6'] })
+  assert.equal(h.effort, 'implementer=low')
+})
+test('historyRowsFromRuns: the models every session of a config ran on, its main thread\'s first; none from sessions that recorded only the main model', () => {
+  const s = (models) => ({ name: 'fleet 01', model: 'claude-opus-5-6[1m]', ...(models ? { models } : {}), totals: { ms: 1, turns: 1, costUsd: 1, tokens: {} } })
+  const data = (sessions, status = 'done') => ({ runId: 'r', feature: 'tags', endedAt: 1, effort: 're-review=low', runs: [{ config: 'builder', status, ms: 1, sessions }] })
+  const [h] = historyRowsFromRuns(data([s(['claude-opus-5-6']), s(['claude-opus-5-6', 'claude-sonnet-5-6'])], 'parked'))
+  assert.deepEqual(h.models, { main: 'claude-opus-5-6', all: ['claude-opus-5-6', 'claude-sonnet-5-6'] })
+  assert.equal(h.effort, 're-review=low')
+  assert.equal(historyRowsFromRuns(data([s(null)]))[0].models, null)
+})
 test('historyFinished: stopped, waiting, running and refused cases are not finished', () => {
   assert.deepEqual(['done', 'parked: x', 'failed: y', 'timed out', 'failed: stopped', 'stopped', 'waiting', 'running', 'refused: z'].map(historyFinished), [true, true, true, true, false, false, false, false, false])
 })
@@ -477,7 +492,7 @@ test('historyRowsFromRuns: one row per config in a fixture run, its median done 
   assert.deepEqual(rows[0], {
     at: '2026-10-30T15:00:00.000Z', suite: '2026-10-30-1410-tags', case: 'tags', size: 'sm', kind: 'fixture', config: 'builder', builder: '5.5.0+44a7438', control: false, replan: null,
     outcome: 'landed', reason: 'done', wallMin: 10, costUsd: 0.5, tokens: 200, turns: 10, build: null, stages: { brainstorm: 1, fleet: 8 },
-    planLines: null, specLines: null, fixRounds: null, findings: null, schema: 1,
+    planLines: null, specLines: null, fixRounds: null, findings: null, models: null, effort: null, schema: 1,
   })
   assert.deepEqual([rows[1].config, rows[1].outcome, rows[1].reason, rows[1].wallMin], ['gsd', 'failed', 'failed', null])
   assert.doesNotMatch(JSON.stringify(rows), /\/Users\//)
@@ -511,10 +526,10 @@ test('renderHistory: per case, its runs in time order with builder, outcome and 
   assert.match(md, /^# Benchmark history — 4 runs of 2 cases$/m)
   assert.ok(md.indexOf('## tags') < md.indexOf('## a19'), 'cases by size, then id')
   const a = sectionOf(md, 'a19')
-  assert.match(a, /\| at \| suite \| builder \| outcome \| wall \| tokens \| tokens ÷ task \| cost \| Δ tokens ÷ task \| Δ wall \| Δ cost \|/)
+  assert.match(a, /\| at \| suite \| builder \| models \| outcome \| wall \| tokens \| tokens ÷ task \| cost \| Δ tokens ÷ task \| Δ wall \| Δ cost \|/)
   const lines = a.split('\n').filter((l) => /^\| 2026/.test(l))
   assert.deepEqual(lines.map((l) => l.split(' | ')[1]), ['s1', 's2', 's3'])
-  assert.match(lines[0], /^\| 2026-10-30 10:00 \| s1 \| 5\.5\.0\+aaaaaaa \| landed \| 1h40m \| 1\.0M \| 10k \| \$10\.00 \| — \| — \| — \|$/)
+  assert.match(lines[0], /^\| 2026-10-30 10:00 \| s1 \| 5\.5\.0\+aaaaaaa \| — \| landed \| 1h40m \| 1\.0M \| 10k \| \$10\.00 \| — \| — \| — \|$/)
   // s3 is the first under 5.6.0: against s2, the newest run under the builder before it
   assert.match(lines[2], /\| 9k \| \$8\.00 \| -10% \| -33% \| -20% \|$/)
   assert.doesNotMatch(a, /regressed/)
@@ -559,4 +574,32 @@ test('historyRegressions: runs on one builder never flag; the newest is judged a
   // a schema-0 run under the other builder is passed over for an older schema-1 one
   const skip0 = [hr({ wallMin: 100 }), hr({ at: '2026-10-30T12:00:00.000Z', suite: 's1b', builder: '5.5.5+bbbbbbb', wallMin: 500, schema: 0 }), hr({ at: '2026-10-31T00:00:00.000Z', suite: 's2', builder: '5.6.0+ccccccc', wallMin: 130 })]
   assert.match(renderHistory(skip0), /⚠ regressed: wall \+30%/)
+})
+
+const O55 = { main: 'claude-opus-5-5', all: ['claude-opus-5-5', 'claude-sonnet-5-5'] }
+const O56 = { main: 'claude-opus-5-6', all: ['claude-opus-5-6', 'claude-sonnet-5-6'] }
+const later = (o) => hr({ at: '2026-10-31T00:00:00.000Z', suite: 's2', builder: '5.6.0+ccccccc', wallMin: 200, ...o })
+const flagged = (...rows) => /regressed/.test(renderHistory(rows))
+test('history: a run is compared only with one on the same models', () => {
+  assert.equal(flagged(hr({ models: O56 }), later({ models: O56 })), true)
+  assert.equal(flagged(hr({ models: O55 }), later({ models: O56 })), false, 'a new version of a tier')
+  assert.equal(flagged(hr({ models: O56 }), later({ models: { main: 'claude-sonnet-5-6', all: O56.all } })), false, 'another orchestrator')
+  assert.equal(flagged(hr({ models: O56 }), later({ models: { ...O56, all: ['claude-haiku-5-5', ...O56.all] } })), true, 'a tier only one run used is the builder\'s choice, not a model change')
+  // the model change between them does not hide an older run on the same models
+  assert.equal(flagged(hr({ models: O56 }), hr({ at: '2026-10-30T12:00:00.000Z', suite: 's1b', builder: '5.5.5+bbbbbbb', models: O55 }), later({ models: O56 })), true)
+})
+test('history: a row from before models were recorded is compared only with another such row, or one that ran nothing', () => {
+  assert.equal(flagged(hr({}), later({})), true)
+  assert.equal(flagged(hr({}), later({ models: O56 })), false)
+  assert.equal(flagged(hr({ models: O56 }), later({ models: null, costUsd: null, wallMin: null, outcome: 'failed', reason: 'failed' })), true, 'crashed before any session: landed before, failed now')
+})
+test('history: a run is compared only with one under the same effort setting', () => {
+  assert.equal(flagged(hr({ effort: 'implementer=low' }), later({})), false)
+  assert.equal(flagged(hr({ effort: 'implementer=low' }), later({ effort: 'implementer=low' })), true)
+})
+test('renderHistory: each run names its models and effort; the change columns are — across a model change', () => {
+  const md = renderHistory([hr({ models: O55 }), later({ models: O56, effort: 'implementer=low' }), later({ at: '2026-11-01T00:00:00.000Z', builder: '5.7.0+ddddddd', suite: 's3' })])
+  const lines = md.split('\n').filter((l) => /^\| 2026/.test(l))
+  assert.match(lines[1], /\| 5\.6\.0\+ccccccc \| opus-5-6, sonnet-5-6 · implementer=low \| landed \|.*\| — \| — \| — \|$/)
+  assert.match(lines[2], /\| 5\.7\.0\+ddddddd \| — \| landed \|/)
 })

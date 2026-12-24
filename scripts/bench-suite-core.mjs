@@ -399,6 +399,16 @@ function buildOrchestrator(row) {
   return { tokens, turns, tasks: row.size?.tasks > 0 ? row.size.tasks : null, peakCtx: peaks.length ? Math.max(...peaks) : null }
 }
 
+/**
+ * The exact model ids a run used — { main, all } — or null when they were not recorded: an alias (opus) moves to a new
+ * model with no change here. `main` is the orchestrator's (null for an archive row, which does not tell the threads apart).
+ */
+function modelsOf(ids, main = null) {
+  const clean = (id) => String(id).replace(/\[.*\]$/, '') // claude-opus-5-6[1m]: the context window, not another model
+  const all = [...new Set(ids.map(clean))].filter((id) => id.startsWith('claude-')).sort()
+  return all.length ? { main: main && clean(main), all } : null
+}
+
 /** An archive row as a Measure; a field with no source is null. */
 export function measureFromRow(row) {
   const { ms, usd } = wallCost(row)
@@ -416,6 +426,7 @@ export function measureFromRow(row) {
     stages: row.stages ?? null,
     byKind: row.byKind ?? null,
     quality: row.quality ?? null,
+    models: modelsOf((row.timing ?? []).flatMap((t) => Object.keys(t.tokens?.byModel ?? {}))),
     build: buildOrchestrator(row),
   }
 }
@@ -570,7 +581,7 @@ const historyRow = (o) => ({
   at: o.at ?? null, suite: o.suite ?? null, case: o.case ?? null, size: o.size ?? null, kind: o.kind ?? null, config: o.config ?? null, builder: o.builder ?? null,
   control: !!o.control, replan: o.replan ?? null, outcome: o.outcome, reason: o.reason, wallMin: minutesOf(o.measure?.wallMs), costUsd: o.measure?.costUsd == null ? null : cents(o.measure.costUsd),
   tokens: num(o.measure?.tokens), turns: num(o.measure?.turns), build: o.build ?? null, stages: stageMinutes(o.measure?.stages), planLines: num(o.planLines), specLines: num(o.specLines),
-  fixRounds: num(o.measure?.quality?.fixRounds), findings: o.measure?.quality?.finalFindings ?? null, schema: o.schema ?? HISTORY_SCHEMA,
+  fixRounds: num(o.measure?.quality?.fixRounds), findings: o.measure?.quality?.finalFindings ?? null, models: o.models ?? null, effort: o.effort ?? null, schema: o.schema ?? HISTORY_SCHEMA,
 })
 
 /**
@@ -583,7 +594,7 @@ export function historyRowFromResult(r, { at, suite, builder = null, schema = HI
   return historyRow({
     at, suite, case: control ? String(r.id).replace(/@main$/, '') : r.id, size: r.size, kind: r.kind ?? 'archived', builder: r.builder ?? builder, control,
     replan: r.replan === true ? 'prefix' : r.replan, outcome: OUTCOMES[reason] ?? 'failed', reason, measure: r.measure,
-    build: buildOfRow(r.measure?.build, r.planTasks), planLines: r.planLines, specLines: r.specLines, schema,
+    build: buildOfRow(r.measure?.build, r.planTasks), planLines: r.planLines, specLines: r.specLines, models: r.measure?.models, effort: r.effort, schema,
   })
 }
 
@@ -593,8 +604,10 @@ export function historyRowsFromRuns(data, { at, size = null, control = false, sc
   const when = at ?? (data?.endedAt > 0 ? new Date(data.endedAt).toISOString() : data?.startedAt > 0 ? new Date(data.startedAt).toISOString() : null)
   return [...new Set(runs.map((r) => r.config))].map((config) => {
     const mine = runs.filter((r) => r.config === config)
+    const sessions = mine.flatMap((r) => r.sessions ?? [])
+    const models = modelsOf(sessions.flatMap((s) => s.models ?? []), sessions.find((s) => s.model)?.model)
     const reason = mine.some((r) => r.status === 'done') ? 'done' : statusCategory(mine[0]?.status)
-    return historyRow({ at: when, suite: data.runId, case: data.feature, size, kind: 'fixture', config, builder: data.versions?.builder, control, outcome: OUTCOMES[reason] ?? 'failed', reason, measure: measureFromRuns(data, config), schema })
+    return historyRow({ at: when, suite: data.runId, case: data.feature, size, kind: 'fixture', config, builder: data.versions?.builder, control, outcome: OUTCOMES[reason] ?? 'failed', reason, measure: measureFromRuns(data, config), models, effort: data.effort, schema })
   })
 }
 
@@ -617,15 +630,35 @@ export const parseHistory = (text) => String(text ?? '').split('\n').flatMap((l)
 const pctChange = (v, base) => (v == null || base == null || !(base > 0) ? null : Math.round(((v - base) / base) * 100))
 const HISTORY_METRICS = [['tokens ÷ task', (r) => r.build?.tokensPerTask ?? null], ['wall', (r) => r.wallMin], ['cost', (r) => r.costUsd]]
 
+/** claude-opus-5-6 → opus */
+const familyOf = (id) => id.split('-')[1]
+/** A row that spent something on models nobody recorded: a run from before the history kept them. */
+const modelsUnknown = (r) => !r.models && r.costUsd != null
+
 /**
- * Why a case's newest run (controls left out) is worse than its newest earlier run under a different builder, or [] —
+ * Whether a change between two runs can be the builder's: the same effort setting, orchestrator model and version of every
+ * tier both used. A tier only one of them used is the builder's own choice. Unrecorded models match only unrecorded ones.
+ */
+function comparable(a, b) {
+  if ((a.effort ?? null) !== (b.effort ?? null) || modelsUnknown(a) !== modelsUnknown(b)) return false
+  if (!a.models || !b.models) return true
+  if (a.models.main !== b.models.main) return false
+  const ids = (r, fam) => r.models.all.filter((id) => familyOf(id) === fam).join()
+  return a.models.all.map(familyOf).every((fam) => !ids(b, fam) || ids(a, fam) === ids(b, fam))
+}
+
+/** The newest of `earlier` (in time order) that `r` is compared with: a different builder on the same models and effort. */
+const previousOf = (r, earlier) => earlier.findLast((p) => p.builder !== r.builder && comparable(p, r))
+
+/**
+ * Why a case's newest run (controls left out) is worse than the run it is compared with (previousOf), or [] —
  * runs on one builder never flag, and a schema-0 row is never judged nor judged against.
  */
 export function historyRegressions(rows) {
   const runs = rows.filter((r) => !r.control)
   const now = runs.at(-1)
   if (!now || !(now.schema >= 1)) return []
-  const was = runs.slice(0, -1).reverse().find((r) => r.schema >= 1 && r.builder !== now.builder)
+  const was = previousOf(now, runs.slice(0, -1).filter((r) => r.schema >= 1))
   if (!was) return []
   const out = HISTORY_METRICS.flatMap(([name, f]) => {
     const p = pctChange(f(now), f(was))
@@ -635,9 +668,12 @@ export function historyRegressions(rows) {
   return out
 }
 
+/** opus-5-6, sonnet-5-6 · implementer=low */
+const modelsCell = (r) => [r.models?.all.map((id) => id.replace(/^claude-/, '')).join(', '), r.effort].filter(Boolean).join(' · ') || DASH
+
 /**
  * The history view: per case (by size, then id), its runs in time order — builder, outcome and the key numbers, and the
- * change against the case's previous run under a different builder; a case whose newest run regressed is marked ⚠.
+ * change against the run it is compared with (previousOf); a case whose newest run regressed is marked ⚠.
  */
 export function renderHistory(rows, { cases = [], since = null } = {}) {
   const picked = rows.filter((r) => (!cases.length || cases.includes(r.case)) && (!since || String(r.at ?? '') >= since))
@@ -651,15 +687,15 @@ export function renderHistory(rows, { cases = [], since = null } = {}) {
   const sz = (r) => (SIZES.includes(r.size) ? SIZES.indexOf(r.size) : SIZES.length)
   const ordered = [...groups].sort(([ka, [a]], [kb, [b]]) => sz(a) - sz(b) || ka.localeCompare(kb))
   const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`
-  const out = [`# Benchmark history — ${plural(picked.length, 'run')} of ${plural(ordered.length, 'case')}${since ? ` since ${since}` : ''}`, '', 'Δ: against the case\'s previous run under a different builder. † backfilled (schema 0) — shown, never flagged against.', '']
-  const head = ['at', 'suite', 'builder', 'outcome', 'wall', 'tokens', 'tokens ÷ task', 'cost', 'Δ tokens ÷ task', 'Δ wall', 'Δ cost']
+  const out = [`# Benchmark history — ${plural(picked.length, 'run')} of ${plural(ordered.length, 'case')}${since ? ` since ${since}` : ''}`, '', 'Δ: against the case\'s previous run under a different builder, on the same models and effort setting. † backfilled (schema 0) — shown, never flagged against.', '']
+  const head = ['at', 'suite', 'builder', 'models', 'outcome', 'wall', 'tokens', 'tokens ÷ task', 'cost', 'Δ tokens ÷ task', 'Δ wall', 'Δ cost']
   for (const [k, rs] of ordered) {
     const runs = [...rs].sort((a, b) => String(a.at ?? '').localeCompare(String(b.at ?? '')))
     const reg = historyRegressions(runs)
     const body = runs.map((r, i) => {
-      const prev = runs.slice(0, i).reverse().find((p) => p.builder !== r.builder)
+      const prev = previousOf(r, runs.slice(0, i))
       return [
-        `${String(r.at ?? DASH).slice(0, 16).replace('T', ' ')}${r.schema >= 1 ? '' : ' †'}`, r.suite, `${r.builder ?? DASH}${r.control ? ' (control)' : ''}`, r.outcome,
+        `${String(r.at ?? DASH).slice(0, 16).replace('T', ' ')}${r.schema >= 1 ? '' : ' †'}`, r.suite, `${r.builder ?? DASH}${r.control ? ' (control)' : ''}`, modelsCell(r), r.outcome,
         r.wallMin == null ? DASH : duration(r.wallMin * 60000), tokStr(r.tokens), tokStr(r.build?.tokensPerTask), usd(r.costUsd),
         ...HISTORY_METRICS.map(([, f]) => (prev ? delta(f(r), f(prev)) : DASH)),
       ]

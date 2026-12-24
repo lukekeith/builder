@@ -23,6 +23,7 @@ import { fileURLToPath } from 'node:url'
 import { readBrainstormHeader } from './brainstorm-file.mjs'
 import { parseStream, deriveSteps, sessionTotals, runTotals, parseTap, renderReport, renderStatusTable, attachSplits } from './bench-core.mjs'
 import { historyRowsFromRuns, parseHistory, historyKey } from './bench-suite-core.mjs'
+import { effortFor } from './dispatch.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 export const BUILDER = resolve(HERE, '..')
@@ -164,7 +165,7 @@ export function sessionRecord({ name, lane, prompt, file, copy = null }) {
   const text = existsSync(file) ? readFileSync(file, 'utf8') : ''
   const parsed = parseStream(text)
   const lines = text.split('\n').filter((l) => l.trim() && !l.startsWith('{'))
-  const rec = { name, file, lane, sessionId: parsed.sessionId, model: parsed.model, prompt, totals: sessionTotals(parsed), plugins: parsed.plugins.filter((x) => x.path !== 'builtin').map((x) => `${x.name} ${x.version ?? ''}`.trim()), steps: deriveSteps(parsed, { prompt, root: copy }), tail: lines.slice(-10) }
+  const rec = { name, file, lane, sessionId: parsed.sessionId, model: parsed.model, models: parsed.models, prompt, totals: sessionTotals(parsed), plugins: parsed.plugins.filter((x) => x.path !== 'builtin').map((x) => `${x.name} ${x.version ?? ''}`.trim()), steps: deriveSteps(parsed, { prompt, root: copy }), tail: lines.slice(-10) }
   return attachSplits(rec, parsed)
 }
 
@@ -671,7 +672,7 @@ const featureSize = (feature) => {
 export async function runAll(plan) {
   const outRoot = join(RESULTS, plan.id)
   mkdirSync(outRoot, { recursive: true })
-  const data = { runId: plan.id, feature: plan.feature, fixture: plan.fixture, model: plan.model, startedAt: Date.now(), endedAt: null, versions: versions(), runs: [] }
+  const data = { runId: plan.id, feature: plan.feature, fixture: plan.fixture, model: plan.model, effort: process.env.BUILDER_EFFORT || null, startedAt: Date.now(), endedAt: null, versions: versions(), runs: [] }
   const save = () => {
     writeJson(join(outRoot, 'runs.json'), data)
     writeFileSync(join(outRoot, 'REPORT.md'), renderReport({ ...data, budgets: budgetsFor(data.feature) }))
@@ -728,6 +729,11 @@ function planRun() {
     die(e.message)
   }
   if (!existsSync(join(FIXTURES, fixture, '.claude', 'builder.md'))) die(`feature '${feature}' names fixture '${fixture}' — bench/fixtures/ has: ${readdirSync(FIXTURES).join(', ') || 'nothing'}`)
+  try {
+    effortFor({ kind: 'implementer' }) // a bad BUILDER_EFFORT fails here, not at the first dispatch of a paid run
+  } catch (e) {
+    die(e.message)
+  }
   const configs = MATRIX.filter((m) => !only || only.includes(m.config))
   return { feature, fixture, request, configs, repeat, model, expect: expectOf(join(FEATURES, feature)), id: process.env.BENCH_RUN_ID ?? runId(feature) }
 }

@@ -11,9 +11,9 @@ const TEST_RE = /\b(npm|pnpm|yarn)\s+(run\s+)?test\b|\bnode\s+--test\b|\bvitest\
 
 const ms = (iso) => (iso ? Date.parse(iso) : NaN)
 
-/** One stream-json file → { sessionId, model, result, events }. Non-JSON lines are skipped. */
+/** One stream-json file → { sessionId, model, models, result, events } — models every id that answered, subagents too. Non-JSON lines are skipped. */
 export function parseStream(text) {
-  const out = { sessionId: null, model: null, result: null, plugins: [], events: [] }
+  const out = { sessionId: null, model: null, models: [], result: null, plugins: [], events: [] }
   for (const line of String(text ?? '').split('\n')) {
     if (!line.trim()) continue
     let ev
@@ -25,6 +25,8 @@ export function parseStream(text) {
     if (!ev || typeof ev !== 'object' || !ev.type) continue
     out.sessionId ??= ev.session_id ?? null
     out.model ??= ev.model ?? ev.message?.model ?? null
+    const id = ev.message?.model
+    if (id && id !== '<synthetic>' && !out.models.includes(id)) out.models.push(id)
     if (ev.type === 'result') out.result = ev
     if (ev.type === 'system' && ev.subtype === 'init' && Array.isArray(ev.plugins) && !out.plugins.length) out.plugins = ev.plugins
     const parent = ev.parent_tool_use_id ?? null
@@ -386,7 +388,8 @@ export function turnsPerStep(rows, stepNames, budgets = {}) {
 export function renderReport(data) {
   const { rows, text: summary } = renderSummary(data)
   const v = data.versions ?? {}
-  const out = [`# benchmark ${data.runId} — ${data.feature}`, '', `builder ${v.builder ?? '—'} · superpowers ${v.superpowers ?? '—'} · gsd ${v.gsd ?? '—'} · ${data.model ?? 'default model'} · ${new Date(data.startedAt).toISOString()}`, '', '## Summary', '', summary]
+  const ran = [...new Set((data.runs ?? []).flatMap((r) => (r.sessions ?? []).flatMap((s) => s.models ?? [])))].sort()
+  const out = [`# benchmark ${data.runId} — ${data.feature}`, '', `builder ${v.builder ?? '—'} · superpowers ${v.superpowers ?? '—'} · gsd ${v.gsd ?? '—'} · ${data.model ?? 'default model'}${ran.length ? ` (${ran.join(', ')})` : ''}${data.effort ? ` · effort ${data.effort}` : ''} · ${new Date(data.startedAt).toISOString()}`, '', '## Summary', '', summary]
   const stepNames = [...new Set(rows.flatMap((r) => Object.keys(r.steps)))]
   out.push('', '## Time per step', '', `| Config | ${stepNames.map(cell).join(' | ')} |`, `|---|${stepNames.map(() => '---').join('|')}|`)
   for (const r of rows) out.push(`| ${r.config} | ${stepNames.map((n) => (n in r.steps ? spread(r.steps[n], r.stepRange?.[n], dur) : '—')).join(' | ')} |`)
