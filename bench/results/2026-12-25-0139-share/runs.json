@@ -1,0 +1,799 @@
+{
+  "runId": "2026-12-25-0139-share",
+  "feature": "share",
+  "fixture": "notes-hub",
+  "model": "opus",
+  "effort": null,
+  "startedAt": 1798162748173,
+  "endedAt": 1798164023738,
+  "versions": {
+    "builder": "6.5.0+9d5d8b3-dirty",
+    "superpowers": "6.3.0",
+    "gsd": null
+  },
+  "runs": [
+    {
+      "config": "builder",
+      "pipeline": "builder",
+      "tests": null,
+      "rep": 1,
+      "status": "done",
+      "path": "pipeline",
+      "startedAt": 1798162748561,
+      "endedAt": 1798164023738,
+      "ms": 1275177,
+      "installMs": 0,
+      "sessions": [
+        {
+          "name": "brainstorm",
+          "file": "/Users/lukekeith/www/builder/bench/results/2026-12-25-0139-share/builder/session-01-brainstorm.jsonl",
+          "lane": null,
+          "sessionId": "8c19f942-3323-4322-8029-ba8b0d1d4519",
+          "model": "claude-opus-5-6",
+          "models": [
+            "claude-opus-5-6"
+          ],
+          "prompt": "/builder:brainstorm --auto Notes can be shared through the server: share a note, get a short code, and anyone with the code\ncan fetch a copy of it until it expires.\n\nThe server (`apps/server`):\n\n- It keeps shared notes behind a share code: 8 characters, lower-case letters and digits, unique.\n  Shares live in the server's store, so with `STORE_FILE` set they survive a restart.\n- Every share has an owner. A request names its owner with the `x-owner-token` header; any\n  non-empty string is a token. Creating, listing and deleting shares need it (401 without it);\n  fetching one by its code does not.\n- `POST /shares` with `{ \"text\": \"...\", \"days\": n }` stores a share and answers 201\n  `{ \"code\", \"expiresAt\" }`. `days` is a whole number from 1 to 30 and defaults to 7; `expiresAt`\n  is the creation time plus that many days, as an ISO 8601 string. Empty text or a bad `days` is\n  a 400.\n- `GET /shares/:code` answers 200 `{ \"code\", \"text\", \"expiresAt\" }`; 404 for a code it doesn't\n  know, 410 once the share has expired (the current time is at or past `expiresAt`).\n- `GET /shares` answers 200 with the token's owner's unexpired shares, oldest first, each\n  `{ \"code\", \"text\", \"expiresAt\" }`.\n- `DELETE /shares/:code` deletes the owner's share: 204; 404 for an unknown code; 403 when the\n  share belongs to another owner.\n- Errors answer `{ \"error\": \"<message>\" }`, as the server's other routes do.\n- When `NOTES_NOW` is set (an ISO 8601 timestamp) the server takes it as the current time — that\n  is how expiry gets tested.\n\nThe CLI (`apps/cli`):\n\n- It reads the server's URL from `NOTES_SERVER` (e.g. `http://localhost:4000`). A command that\n  needs the server fails when `NOTES_SERVER` is unset (the message says so) or the server can't be\n  reached.\n- Its owner token is made on first use and kept in the notes file, so a different `NOTES_FILE` is\n  a different owner. Existing notes files keep working.\n- `notes share <id> [--days <n>]` shares the note's text and prints only the code. A missing note\n  fails with `no note <id>`.\n- `notes fetch <code>` adds the shared text as a new local note and prints its id. An unknown code\n  fails with `no share <code>`; an expired one fails with a message saying it has expired.\n- `notes shares` lists your unexpired shares, oldest first, one per line as\n  `<code>  <YYYY-MM-DD>  <text>`, the date being the UTC day of `expiresAt`. With none it prints\n  nothing.\n- `notes unshare <code>` deletes your share and prints `unshared <code>`; someone else's share or\n  an unknown code fails.\n- Every failure exits 1 with a one-line message on stderr.\n\nThe entry points stay `apps/cli/src/cli.mjs` and `apps/server/src/server.mjs` (which listens on\n`PORT`), each app's tests stay under its `test/` and run with `npm test --prefix apps/<app>`, and\nthere are still no dependencies. The feature is done when it is merged into `main` and `npm test`\nis green.",
+          "totals": {
+            "ms": 114825,
+            "turns": 10,
+            "tokens": {
+              "input": 12,
+              "output": 14335,
+              "cacheRead": 364005
+            },
+            "costUsd": 1.048213,
+            "ended": "result"
+          },
+          "plugins": [
+            "builder 6.5.0",
+            "dox 0.5.10",
+            "superpowers 7.0.2"
+          ],
+          "steps": [
+            {
+              "name": "/builder:brainstorm",
+              "start": 1798162750034,
+              "end": 1798162863732,
+              "ms": 113698,
+              "turns": 13,
+              "toolCalls": {
+                "Bash": 9
+              },
+              "agentToolCalls": 0,
+              "files": [],
+              "commands": [
+                "node /Users/lukekeith/www/builder/scripts/docs.mjs brainstorm",
+                "git ls-files | head -80; ls -a .builder 2>/dev/null; cat package.json apps/*/pac",
+                "node /Users/lukekeith/www/builder/scripts/docs.mjs brainstorm --part 2",
+                "node /Users/lukekeith/www/builder/scripts/docs.mjs spec-auto; cat .gitignore; no",
+                "sed -n '28,260p' /Users/lukekeith/.claude/projects/-private-var-folders-m9-828j2",
+                "sed -n '261,900p' /Users/lukekeith/.claude/projects/-private-var-folders-m9-828j",
+                "node /Users/lukekeith/www/builder/scripts/docs.mjs spec-auto --part 2",
+                "set -e",
+                "set -e"
+              ],
+              "tests": [],
+              "subagents": [],
+              "gaps": [
+                {
+                  "ms": 57536,
+                  "after": "Bash node /Users/lukekeith/www/builder/scripts/docs.mjs spec-auto --part 2"
+                },
+                {
+                  "ms": 41812,
+                  "after": "Bash node /Users/lukekeith/www/builder/scripts/docs.mjs spec-auto --part 2"
+                },
+                {
+                  "ms": 4351,
+                  "after": "Bash set -e"
+                },
+                {
+                  "ms": 1728,
+                  "after": "Bash set -e"
+                },
+                {
+                  "ms": 1657,
+                  "after": "Bash node /Users/lukekeith/www/builder/scripts/docs.mjs spec-auto; cat .gitignore; no"
+                }
+              ],
+              "split": {
+                "ms": 113698,
+                "orchestrator": 110905,
+                "agents": 0,
+                "tools": 2793
+              }
+            }
+          ],
+          "tail": [],
+          "split": {
+            "ms": 113698,
+            "orchestrator": 110905,
+            "agents": 0,
+            "tools": 2793
+          }
+        },
+        {
+          "name": "fleet 01",
+          "file": "/Users/lukekeith/www/builder/bench/results/2026-12-25-0139-share/builder/session-fleet-share-notes-01.jsonl",
+          "lane": "build",
+          "sessionId": "d6ab4828-013e-43f5-bb9e-5802e427b093",
+          "model": "claude-opus-5-6",
+          "models": [
+            "claude-opus-5-6"
+          ],
+          "prompt": "/builder:resume --path docs/features/share-notes --agent-walk",
+          "totals": {
+            "ms": 135202,
+            "turns": 16,
+            "tokens": {
+              "input": 24,
+              "output": 15413,
+              "cacheRead": 858986
+            },
+            "costUsd": 1.2668252,
+            "ended": "result"
+          },
+          "plugins": [
+            "builder 6.5.0",
+            "dox 0.5.10",
+            "superpowers 7.0.2"
+          ],
+          "steps": [
+            {
+              "name": "/builder:resume",
+              "start": 1798162868142,
+              "end": 1798162872980,
+              "ms": 4838,
+              "turns": 4,
+              "toolCalls": {
+                "Bash": 2
+              },
+              "agentToolCalls": 0,
+              "files": [],
+              "commands": [
+                "echo \"BD=$BUILDER_DIR FD=$BUILDER_FLEET_DIR\"; B=\"${BUILDER_DIR:-/Users/lukekeith",
+                "B=\"${BUILDER_DIR:-/Users/lukekeith/www/builder}\"; node \"$B/scripts/docs.mjs\" fle"
+              ],
+              "tests": [],
+              "subagents": [],
+              "gaps": [
+                {
+                  "ms": 1729,
+                  "after": "Bash B=\"${BUILDER_DIR:-/Users/lukekeith/www/builder}\"; node \"$B/scripts/docs.mjs\" fle"
+                },
+                {
+                  "ms": 1347,
+                  "after": "Bash B=\"${BUILDER_DIR:-/Users/lukekeith/www/builder}\"; node \"$B/scripts/docs.mjs\" fle"
+                },
+                {
+                  "ms": 992,
+                  "after": "Bash echo \"BD=$BUILDER_DIR FD=$BUILDER_FLEET_DIR\"; B=\"${BUILDER_DIR:-/Users/lukekeith"
+                },
+                {
+                  "ms": 483,
+                  "after": "Bash B=\"${BUILDER_DIR:-/Users/lukekeith/www/builder}\"; node \"$B/scripts/docs.mjs\" fle"
+                },
+                {
+                  "ms": 286,
+                  "after": "Bash B=\"${BUILDER_DIR:-/Users/lukekeith/www/builder}\"; node \"$B/scripts/docs.mjs\" fle"
+                }
+              ],
+              "split": {
+                "ms": 4838,
+                "orchestrator": 1634,
+                "agents": 0,
+                "tools": 3204
+              }
+            },
+            {
+              "name": "builder:audit",
+              "start": 1798162872980,
+              "end": 1798163001458,
+              "ms": 128478,
+              "turns": 23,
+              "toolCalls": {
+                "Skill": 1,
+                "Bash": 11
+              },
+              "agentToolCalls": 0,
+              "files": [],
+              "commands": [
+                "node \"$BUILDER_DIR/scripts/docs.mjs\" audit-agent",
+                "node \"$BUILDER_DIR/scripts/docs.mjs\" fleet-config audit; echo; echo -----; cat d",
+                "git ls-files; wc -l $(git ls-files | grep -E '\\.(mjs|js|json)$'); ls docs/featur",
+                "cat -n README.md package.json .gitignore; for f in apps/server/package.json apps",
+                "for f in apps/cli/package.json apps/cli/src/*.mjs apps/cli/test/*.mjs; do echo \"",
+                "D=$(mktemp -d); cat > $D/p.mjs <<EOF",
+                "M=$(dirname $BUILDER_FLEET_DIR); cat $M/share-notes/brainstorm.md",
+                "cat > /tmp/sn_edit.py <<'EOF'",
+                "grep -n -A1 \"gains that\" docs/features/share-notes/SPEC.md | cat -vet",
+                "sed -i '' -e 's/^r(\"  and an `env` option/r(\"and an `env` option/' -e 's/\"\"\"  an",
+                "rm -f /tmp/sn_edit.py; F=docs/features/share-notes; node \"$BUILDER_DIR/scripts/a"
+              ],
+              "tests": [],
+              "subagents": [],
+              "gaps": [
+                {
+                  "ms": 47102,
+                  "after": "Bash for f in apps/cli/package.json apps/cli/src/*.mjs apps/cli/test/*.mjs; do echo \""
+                },
+                {
+                  "ms": 29698,
+                  "after": "Bash M=$(dirname $BUILDER_FLEET_DIR); cat $M/share-notes/brainstorm.md"
+                },
+                {
+                  "ms": 7685,
+                  "after": "Bash grep -n -A1 \"gains that\" docs/features/share-notes/SPEC.md | cat -vet"
+                },
+                {
+                  "ms": 6313,
+                  "after": "Bash D=$(mktemp -d); cat > $D/p.mjs <<EOF"
+                },
+                {
+                  "ms": 5866,
+                  "after": "Bash rm -f /tmp/sn_edit.py; F=docs/features/share-notes; node \"$BUILDER_DIR/scripts/a"
+                }
+              ],
+              "split": {
+                "ms": 128478,
+                "orchestrator": 119500,
+                "agents": 0,
+                "tools": 8978
+              }
+            }
+          ],
+          "tail": [],
+          "split": {
+            "ms": 133316,
+            "orchestrator": 121134,
+            "agents": 0,
+            "tools": 12182
+          }
+        },
+        {
+          "name": "fleet 02",
+          "file": "/Users/lukekeith/www/builder/bench/results/2026-12-25-0139-share/builder/session-fleet-share-notes-02.jsonl",
+          "lane": "build",
+          "sessionId": "831ed119-47cd-4cc3-90cf-90e8708a9c7b",
+          "model": "claude-opus-5-6",
+          "models": [
+            "claude-opus-5-6"
+          ],
+          "prompt": "/builder:resume --path docs/features/share-notes --agent-walk",
+          "totals": {
+            "ms": 250275,
+            "turns": 8,
+            "tokens": {
+              "input": 10,
+              "output": 33584,
+              "cacheRead": 289575
+            },
+            "costUsd": 1.4648029999999999,
+            "ended": "result"
+          },
+          "plugins": [
+            "builder 6.5.0",
+            "dox 0.5.10",
+            "superpowers 7.0.2"
+          ],
+          "steps": [
+            {
+              "name": "/builder:resume",
+              "start": 1798163003892,
+              "end": 1798163252394,
+              "ms": 248502,
+              "turns": 11,
+              "toolCalls": {
+                "Bash": 7
+              },
+              "agentToolCalls": 0,
+              "files": [],
+              "commands": [
+                "cat docs/features/share-notes/MANIFEST.md docs/features/share-notes/SPEC.md; ech",
+                "node \"$BUILDER_DIR\"/scripts/docs.mjs plan-agent",
+                "node \"$BUILDER_DIR\"/scripts/docs.mjs fleet-config plan",
+                "sed -n 1,60p .claude/builder.md; for f in README.md package.json apps/*/package.",
+                "ls -la . .builder 2>/dev/null; find . -name 'audit-digest.md' -not -path './node",
+                "cat > /tmp/sn-plan.md <<'EOF'",
+                "F=docs/features/share-notes"
+              ],
+              "tests": [],
+              "subagents": [],
+              "gaps": [
+                {
+                  "ms": 135152,
+                  "after": "Bash ls -la . .builder 2>/dev/null; find . -name 'audit-digest.md' -not -path './node"
+                },
+                {
+                  "ms": 89369,
+                  "after": "Bash ls -la . .builder 2>/dev/null; find . -name 'audit-digest.md' -not -path './node"
+                },
+                {
+                  "ms": 9926,
+                  "after": "Bash cat > /tmp/sn-plan.md <<'EOF'"
+                },
+                {
+                  "ms": 3177,
+                  "after": "Bash cat > /tmp/sn-plan.md <<'EOF'"
+                },
+                {
+                  "ms": 2882,
+                  "after": "Bash node \"$BUILDER_DIR\"/scripts/docs.mjs fleet-config plan"
+                }
+              ],
+              "split": {
+                "ms": 248502,
+                "orchestrator": 245146,
+                "agents": 0,
+                "tools": 3356
+              }
+            }
+          ],
+          "tail": [],
+          "split": {
+            "ms": 248502,
+            "orchestrator": 245146,
+            "agents": 0,
+            "tools": 3356
+          }
+        },
+        {
+          "name": "fleet 03",
+          "file": "/Users/lukekeith/www/builder/bench/results/2026-12-25-0139-share/builder/session-fleet-share-notes-03.jsonl",
+          "lane": "build",
+          "sessionId": "ab4f09ca-a202-48d1-9da3-d11feeff4163",
+          "model": "claude-opus-5-6",
+          "models": [
+            "claude-opus-5-6",
+            "claude-sonnet-5-6"
+          ],
+          "prompt": "/builder:resume --path docs/features/share-notes --agent-walk",
+          "totals": {
+            "ms": 664894,
+            "turns": 26,
+            "tokens": {
+              "input": 44,
+              "output": 7850,
+              "cacheRead": 1574043
+            },
+            "costUsd": 2.4664703,
+            "ended": "result"
+          },
+          "plugins": [
+            "builder 6.5.0",
+            "dox 0.5.10",
+            "superpowers 7.0.2"
+          ],
+          "steps": [
+            {
+              "name": "/builder:resume",
+              "start": 1798163254729,
+              "end": 1798163918068,
+              "ms": 663339,
+              "turns": 36,
+              "toolCalls": {
+                "Bash": 18,
+                "Agent": 7
+              },
+              "agentToolCalls": 65,
+              "files": [],
+              "commands": [
+                "echo \"BD=$BUILDER_DIR FD=$BUILDER_FLEET_DIR\"; B=${BUILDER_DIR:-/Users/lukekeith/",
+                "B=${BUILDER_DIR:-/Users/lukekeith/www/builder}; node $B/scripts/docs.mjs fleet-s",
+                "B=${BUILDER_DIR:-/Users/lukekeith/www/builder}; cat docs/features/share-notes/MA",
+                "B=$BUILDER_DIR; F=docs/features/share-notes; WS=$($B/scripts/workspace share-not",
+                "cat docs/features/share-notes/SPEC.md",
+                "P=docs/features/share-notes/PLAN.md; grep -nE '^### Task|^\\*\\*(Files|Interfaces)",
+                "B=$BUILDER_DIR; F=docs/features/share-notes;",
+                "node $BUILDER_DIR/scripts/dispatch.mjs next docs/features/share-notes --after-im",
+                "node $BUILDER_DIR/scripts/dispatch.mjs next docs/features/share-notes --after-im",
+                "B=$BUILDER_DIR; node $B/scripts/dispatch.mjs next docs/features/share-notes --af",
+                "B=$BUILDER_DIR; F=docs/features/share-notes; D=$(date +%F)",
+                "node $BUILDER_DIR/scripts/dispatch.mjs next docs/features/share-notes --after-im",
+                "node $BUILDER_DIR/scripts/dispatch.mjs next docs/features/share-notes --after-im",
+                "B=$BUILDER_DIR; F=docs/features/share-notes; node $B/scripts/dispatch.mjs next $",
+                "B=$BUILDER_DIR; F=docs/features/share-notes",
+                "B=$BUILDER_DIR; F=docs/features/share-notes",
+                "cat .builder/share-notes/final-review.md; cat apps/cli/src/cli.mjs apps/cli/pack",
+                "B=$BUILDER_DIR; F=docs/features/share-notes"
+              ],
+              "tests": [],
+              "subagents": [
+                {
+                  "type": "builder:implementer",
+                  "first": "Implement Task 1: Request reading that survives large, split and malformed reque"
+                },
+                {
+                  "type": "builder:implementer",
+                  "first": "Implement Task 2: The four /shares routes"
+                },
+                {
+                  "type": "builder:implementer",
+                  "first": "Implement Task 3: NOTES_NOW, the README and the contract freeze"
+                },
+                {
+                  "type": "builder:implementer",
+                  "first": "Implement Task 4: One-line failures and the CLI test helpers"
+                },
+                {
+                  "type": "builder:implementer",
+                  "first": "Implement Task 5: notes share, the owner token and the server client"
+                },
+                {
+                  "type": "builder:implementer",
+                  "first": "Implement Task 6: notes fetch, shares and unshare"
+                },
+                {
+                  "type": "builder:reviewer",
+                  "first": "Final review: share-notes"
+                }
+              ],
+              "gaps": [
+                {
+                  "ms": 186116,
+                  "after": "Agent builder:implementer Implement Task 1: Request reading that survives large, split and malformed reque"
+                },
+                {
+                  "ms": 86981,
+                  "after": "Agent builder:implementer Implement Task 5: notes share, the owner token and the server client"
+                },
+                {
+                  "ms": 69903,
+                  "after": "Agent builder:reviewer Final review: share-notes"
+                },
+                {
+                  "ms": 58711,
+                  "after": "Agent builder:implementer Implement Task 4: One-line failures and the CLI test helpers"
+                },
+                {
+                  "ms": 58258,
+                  "after": "Agent builder:implementer Implement Task 6: notes fetch, shares and unshare"
+                }
+              ],
+              "split": {
+                "ms": 663339,
+                "orchestrator": 60921,
+                "agents": 539027,
+                "tools": 63391
+              }
+            }
+          ],
+          "tail": [],
+          "split": {
+            "ms": 663339,
+            "orchestrator": 60921,
+            "agents": 539027,
+            "tools": 63391
+          }
+        },
+        {
+          "name": "fleet 04",
+          "file": "/Users/lukekeith/www/builder/bench/results/2026-12-25-0139-share/builder/session-fleet-share-notes-04.jsonl",
+          "lane": "walk",
+          "sessionId": "98ad49d6-6c6c-411e-8035-c056bd36a5af",
+          "model": "claude-opus-5-6",
+          "models": [
+            "claude-opus-5-6"
+          ],
+          "prompt": "/builder:resume --path docs/features/share-notes --agent-walk",
+          "totals": {
+            "ms": 68820,
+            "turns": 16,
+            "tokens": {
+              "input": 20,
+              "output": 3634,
+              "cacheRead": 635570
+            },
+            "costUsd": 1.2754008000000001,
+            "ended": "result"
+          },
+          "plugins": [
+            "builder 6.5.0",
+            "dox 0.5.10",
+            "superpowers 7.0.2"
+          ],
+          "steps": [
+            {
+              "name": "/builder:resume",
+              "start": 1798163923507,
+              "end": 1798163938520,
+              "ms": 15013,
+              "turns": 12,
+              "toolCalls": {
+                "Bash": 7
+              },
+              "agentToolCalls": 0,
+              "files": [],
+              "commands": [
+                "echo \"$BUILDER_DIR\"; env | grep '^BUILDER'; node \"$BUILDER_DIR\"/scripts/docs.mjs",
+                "node \"$BUILDER_DIR\"/scripts/docs.mjs fleet-config resume",
+                "cat docs/features/share-notes/MANIFEST.md; node \"$BUILDER_DIR\"/scripts/handoff.m",
+                "cat .builder/share-notes/walk.md; git status --short; git log --oneline main..HE",
+                "cat docs/features/share-notes/SPEC.md",
+                "U=http://localhost:4917; S=$(mktemp -d); H='x-owner-token: ready-smoke'",
+                "cat $BUILDER_FLEET_DIR/logs/share-notes-start.log; node \"$BUILDER_DIR\"/scripts/a"
+              ],
+              "tests": [],
+              "subagents": [],
+              "gaps": [
+                {
+                  "ms": 4794,
+                  "after": "Bash cat docs/features/share-notes/SPEC.md"
+                },
+                {
+                  "ms": 1407,
+                  "after": "Bash cat docs/features/share-notes/SPEC.md"
+                },
+                {
+                  "ms": 1374,
+                  "after": "Bash cat docs/features/share-notes/MANIFEST.md; node \"$BUILDER_DIR\"/scripts/handoff.m"
+                },
+                {
+                  "ms": 1248,
+                  "after": "Bash U=http://localhost:4917; S=$(mktemp -d); H='x-owner-token: ready-smoke'"
+                },
+                {
+                  "ms": 1036,
+                  "after": "Bash cat docs/features/share-notes/MANIFEST.md; node \"$BUILDER_DIR\"/scripts/handoff.m"
+                }
+              ],
+              "split": {
+                "ms": 15013,
+                "orchestrator": 10947,
+                "agents": 0,
+                "tools": 4066
+              }
+            },
+            {
+              "name": "builder:agent-walk",
+              "start": 1798163938520,
+              "end": 1798163990857,
+              "ms": 52337,
+              "turns": 11,
+              "toolCalls": {
+                "Skill": 1,
+                "Bash": 5,
+                "Agent": 1
+              },
+              "agentToolCalls": 6,
+              "files": [],
+              "commands": [
+                "node \"$BUILDER_DIR\"/scripts/docs.mjs agent-walk --no-config",
+                "F=docs/features/share-notes; node \"$BUILDER_DIR\"/scripts/docs.mjs fleet-config a",
+                "W=.builder/share-notes/agent-walk/round-1; cat $W/report.md; ls -la $W; git stat",
+                "F=docs/features/share-notes; node \"$BUILDER_DIR\"/scripts/condense.mjs $F --signo",
+                "grep -rh \"Ruling:\" .builder/share-notes/*.md | sort -u | cut -c1-400"
+              ],
+              "tests": [],
+              "subagents": [
+                {
+                  "type": "general-purpose",
+                  "first": "Agent walk round 1"
+                }
+              ],
+              "gaps": [
+                {
+                  "ms": 36659,
+                  "after": "Agent general-purpose Agent walk round 1"
+                },
+                {
+                  "ms": 4601,
+                  "after": "Bash grep -rh \"Ruling:\" .builder/share-notes/*.md | sort -u | cut -c1-400"
+                },
+                {
+                  "ms": 1986,
+                  "after": "Bash F=docs/features/share-notes; node \"$BUILDER_DIR\"/scripts/docs.mjs fleet-config a"
+                },
+                {
+                  "ms": 1654,
+                  "after": "Bash W=.builder/share-notes/agent-walk/round-1; cat $W/report.md; ls -la $W; git stat"
+                },
+                {
+                  "ms": 1642,
+                  "after": "Agent general-purpose Agent walk round 1"
+                }
+              ],
+              "split": {
+                "ms": 52337,
+                "orchestrator": 13748,
+                "agents": 36659,
+                "tools": 1930
+              }
+            }
+          ],
+          "tail": [],
+          "split": {
+            "ms": 67350,
+            "orchestrator": 24695,
+            "agents": 36659,
+            "tools": 5996
+          }
+        },
+        {
+          "name": "fleet 05",
+          "file": "/Users/lukekeith/www/builder/bench/results/2026-12-25-0139-share/builder/session-fleet-share-notes-05.jsonl",
+          "lane": "build",
+          "sessionId": "42f01894-9f62-4234-b52e-0042e82dfca2",
+          "model": "claude-opus-5-6",
+          "models": [
+            "claude-opus-5-6"
+          ],
+          "prompt": "/builder:resume --path docs/features/share-notes --agent-walk",
+          "totals": {
+            "ms": 21780,
+            "turns": 11,
+            "tokens": {
+              "input": 14,
+              "output": 2363,
+              "cacheRead": 335435
+            },
+            "costUsd": 0.647139,
+            "ended": "result"
+          },
+          "plugins": [
+            "builder 6.5.0",
+            "dox 0.5.10",
+            "superpowers 7.0.2"
+          ],
+          "steps": [
+            {
+              "name": "/builder:resume",
+              "start": 1798163994500,
+              "end": 1798163997578,
+              "ms": 3078,
+              "turns": 5,
+              "toolCalls": {
+                "Bash": 3
+              },
+              "agentToolCalls": 0,
+              "files": [],
+              "commands": [
+                "echo \"$BUILDER_DIR | $BUILDER_FLEET_DIR\"; node \"$BUILDER_DIR\"/scripts/docs.mjs r",
+                "node \"$BUILDER_DIR\"/scripts/docs.mjs fleet-config resume",
+                "cat docs/features/share-notes/MANIFEST.md; git diff; git status --short; git log"
+              ],
+              "tests": [],
+              "subagents": [],
+              "gaps": [
+                {
+                  "ms": 1434,
+                  "after": "Bash cat docs/features/share-notes/MANIFEST.md; git diff; git status --short; git log"
+                },
+                {
+                  "ms": 512,
+                  "after": "Bash echo \"$BUILDER_DIR | $BUILDER_FLEET_DIR\"; node \"$BUILDER_DIR\"/scripts/docs.mjs r"
+                },
+                {
+                  "ms": 444,
+                  "after": "Bash cat docs/features/share-notes/MANIFEST.md; git diff; git status --short; git log"
+                },
+                {
+                  "ms": 325,
+                  "after": "Bash node \"$BUILDER_DIR\"/scripts/docs.mjs fleet-config resume"
+                },
+                {
+                  "ms": 246,
+                  "after": "Bash node \"$BUILDER_DIR\"/scripts/docs.mjs fleet-config resume"
+                }
+              ],
+              "split": {
+                "ms": 3078,
+                "orchestrator": 1931,
+                "agents": 0,
+                "tools": 1147
+              }
+            },
+            {
+              "name": "builder:ship",
+              "start": 1798163997578,
+              "end": 1798164014541,
+              "ms": 16963,
+              "turns": 9,
+              "toolCalls": {
+                "Skill": 1,
+                "Bash": 5
+              },
+              "agentToolCalls": 0,
+              "files": [],
+              "commands": [
+                "node \"$BUILDER_DIR\"/scripts/docs.mjs ship --no-config",
+                "node \"$BUILDER_DIR\"/scripts/docs.mjs fleet-config ship",
+                "WS=$(\"$BUILDER_DIR\"/scripts/workspace share-notes); echo \"$WS\"; ls \"$WS\"; cat \"$",
+                "cd .builder/share-notes; grep -niE \"timeout|10 ?s|never answers|F9\" task-5-repor",
+                "cd \"$(git rev-parse --show-toplevel)\" && node \"$BUILDER_DIR\"/scripts/condense.mj"
+              ],
+              "tests": [],
+              "subagents": [],
+              "gaps": [
+                {
+                  "ms": 6621,
+                  "after": "Bash cd \"$(git rev-parse --show-toplevel)\" && node \"$BUILDER_DIR\"/scripts/condense.mj"
+                },
+                {
+                  "ms": 2465,
+                  "after": "Bash WS=$(\"$BUILDER_DIR\"/scripts/workspace share-notes); echo \"$WS\"; ls \"$WS\"; cat \"$"
+                },
+                {
+                  "ms": 2003,
+                  "after": "Bash cd .builder/share-notes; grep -niE \"timeout|10 ?s|never answers|F9\" task-5-repor"
+                },
+                {
+                  "ms": 1721,
+                  "after": "Skill builder:ship"
+                },
+                {
+                  "ms": 1435,
+                  "after": "Bash cd \"$(git rev-parse --show-toplevel)\" && node \"$BUILDER_DIR\"/scripts/condense.mj"
+                }
+              ],
+              "split": {
+                "ms": 16963,
+                "orchestrator": 14972,
+                "agents": 0,
+                "tools": 1991
+              }
+            }
+          ],
+          "tail": [],
+          "split": {
+            "ms": 20041,
+            "orchestrator": 16903,
+            "agents": 0,
+            "tools": 3138
+          }
+        }
+      ],
+      "totals": {
+        "ms": 1255796,
+        "turns": 87,
+        "tokens": {
+          "input": 124,
+          "output": 77179,
+          "cacheRead": 4057614
+        },
+        "costUsd": 8.1688513,
+        "split": {
+          "ms": 1246246,
+          "orchestrator": 579704,
+          "agents": 575686,
+          "tools": 90856
+        }
+      },
+      "score": {
+        "accept": {
+          "passed": 9,
+          "failed": 0,
+          "total": 9
+        },
+        "fixture": {
+          "passed": 18,
+          "failed": 0,
+          "total": 18
+        }
+      },
+      "copy": "/var/folders/m9/828j21md44g2gxs0bdctg5hw0000gp/T/bench/2026-12-25-0139-share/builder",
+      "gitLog": [
+        "d039261 merge(share-notes): agent-verified, not human-tested",
+        "0a7e18a docs(share-notes): share-notes ready to land on main",
+        "a8693b8 docs(share-notes): share-notes agent signed off (not human-tested)",
+        "024d355 chore(share-notes): share-notes — built, awaiting the walk",
+        "d8e7744 chore(share-notes): share-notes — phases closed, awaiting the walk lane",
+        "feff392 docs(share-notes): share-notes — SC# landed",
+        "be4ffb8 feat(cli): notes fetch, shares and unshare",
+        "d8ae5ef feat(cli): notes share",
+        "7a1c24a fix(cli): every failure is one line on stderr",
+        "f77e275 docs(share-notes): share-notes — SC# landed",
+        "dbf85a9 chore(share-notes): share-notes — contract frozen at phase 1",
+        "30771d5 feat(server): NOTES_NOW sets the clock",
+        "3affdec feat(server): share notes by code under /shares",
+        "ab31238 fix(server): read split, oversized and malformed requests safely",
+        "a0d87db chore(share-notes): share-notes — go-ahead (risk · end)",
+        "53f315f docs(share-notes): plan share-notes",
+        "52d9246 docs(share-notes): share-notes audited",
+        "9843d9e docs(share-notes): design share-notes",
+        "4a038d7 fixture"
+      ]
+    }
+  ]
+}
