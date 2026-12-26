@@ -187,7 +187,7 @@ test('fleet-build carries AGENT-MODE §Agent mode in the build lane, not §--age
   const s = fleetRun(['fleet-build', '--no-config']).stdout
   assert.match(s, /^--- skills\/resume\/AGENT-MODE\.md §Agent mode in the build lane/m)
   assert.doesNotMatch(s, /^## `--agent-walk`/m)
-  for (const x of ['Never call AskUserQuestion', 'Never** `run_in_background`', 'verify.mjs\n  wait <id>` in the foreground', 'Never kill a process you did not start', 'Agent mode builds to done', 'env-broken a second time parks', 'has not finished', '`commit: manual` app, or deploy', 'committed\n  manifest the next run resumes from', 'Agent mode outside the build loop"'])
+  for (const x of ['never call AskUserQuestion', 'Never** `run_in_background`', 'verify.mjs\n  wait <id>` in the foreground', 'Never kill a process you did not start', 'Agent mode builds to done', 'env-broken a second time parks', 'has not finished', '`commit: manual` app, or deploy', 'committed\n  manifest the next run resumes from', 'Agent mode outside the build loop"'])
     assert.ok(s.includes(x), x)
   const whole = run('docs.mjs', ['resume-agent', '--no-config'], { cwd: leanRepo('note-tags').root }).stdout
   assert.ok(whole.includes(readFileSync(join(import.meta.dirname, '..', '..', 'skills', 'resume', 'AGENT-MODE.md'), 'utf8').trim()), 'resume-agent prints the whole file')
