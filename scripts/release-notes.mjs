@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * release-notes — one version's section of CHANGELOG.md, for its GitHub release (RELEASING.md step 5).
+ * release-notes — one version's section of CHANGELOG.md, for its GitHub release (RELEASING.md step 6).
  *
  *   node scripts/release-notes.mjs <version> [--changelog <file>]
  *

@@ -20,7 +20,16 @@
    claude plugin validate .
    ```
 
-4. **Commit, then tag and push:**
+4. **Commit, push `main`, and wait for CI to pass.** Tag only when the `test` run for this exact
+   commit is green. If it is red, fix it first, even when the failure is an old one:
+
+   ```bash
+   git push origin main
+   gh run list --workflow test.yml --commit "$(git rev-parse HEAD)"   # the run's ID; it can take a few seconds to appear
+   gh run watch <run-id> --exit-status                                # non-zero when the run fails
+   ```
+
+5. **Tag and push the tag:**
 
    ```bash
    claude plugin tag --push -m "builder %s"
@@ -30,7 +39,7 @@
    agree** — which is the check that stops a release where one says 2.1.0 and the other 2.0.0. Add
    `--dry-run` first to see what it would tag.
 
-5. **Publish the release notes** — every release gets a GitHub release whose body is its CHANGELOG
+6. **Publish the release notes** — every release gets a GitHub release whose body is its CHANGELOG
    section (no project names):
 
    ```bash
