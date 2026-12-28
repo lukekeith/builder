@@ -19,12 +19,13 @@
 // Flat SVG that always exactly fills its container. `?recent=<hours>` sets how long a shipped feature stays listed.
 import { C } from '../lib/kit.js'
 import { page } from '../lib/flat.js'
+import { store } from '../lib/store.js'
 import { LANE, esc, card } from '../lib/fleet.js'
 import { label, estimates, place, predict, walk1 } from '../lib/forecast.js'
 
-const res = await fetch('./data/real/fleet.json')
-if (!res.ok) throw new Error('No fleet records exported yet.\nRun: node mockups/tools/export-fleet.mjs <project folder>')
-const DATA = await res.json(), q = new URLSearchParams(location.search), RECENT = +q.get('recent') || 24
+const DATA = await store.json('./data/real/fleet.json')
+if (!DATA) throw new Error('No fleet records exported yet.\nRun: node mockups/tools/export-fleet.mjs <project folder>')
+const q = new URLSearchParams(location.search), RECENT = +q.get('recent') || 24, ROWS = +q.get('rows') || Infinity // ?rows=4: no more than this many features, however much room there is
 const GREY = '#aebcd6', AMBER = C.st.waiting, HOUR = 3600000
 const STAGES = [['queued', 'queued'], ['audit', 'audit'], ['plan', 'plan'], ['build', 'build'], ['towalk', 'waiting for walk'], ['walk', 'walk'], ['after', 'after walk']].map(([id, name]) => ({ id, name }))
 const IDX = Object.fromEntries(STAGES.map((s, i) => [s.id, i]))
@@ -91,7 +92,7 @@ const pg = page({
   time: {
     end: N, rate: 1 / 3600, speeds: [1, 60, 600, 3600, 21600], speedNames: ['real time', '1 min/s', '10 min/s', '1 h/s', '6 h/s'], speed: 2, speedMenu: true,
     start: (() => { const s = SESS[DATA.default] ?? SESS.at(-1); return s.a + (s.b - s.a) * 0.3 })(), // the replay opens part-way into a busy fleet session, as a live view would be found
-    label: (h) => `${date(h)} · ${clock(h)}`,
+    label: (h) => `${date(h)} · ${clock(h)}`, ms: (ms) => (ms - A) / HOUR,
   },
   legend: [{ c: LANE.build, label: 'agent working', shape: 'bar' }, { c: LANE.walk, label: 'walk under way', shape: 'bar' }, { c: AMBER, label: 'waiting, or past the usual', shape: 'bar' }, { c: GREY, label: 'time spent in a stage passed', shape: 'bar' },
     { c: GREY, label: 'expected, for a stage still to come', shape: 'sq soft' }, { c: C.st.done, label: 'merged' }, { c: C.st.done, label: 'estimated merge', shape: 'ring' }],
@@ -123,7 +124,7 @@ function draw(T) {
   const live = rows.filter((r) => !r.shipped && !r.queued)
 
   const HEAD = 46, PADL = small ? 150 : 230, PADR = small ? 96 : 168, cw = (W - PADL - PADR) / STAGES.length
-  const fit = Math.max(1, Math.floor((H - HEAD - 8) / 34)), list = rows.slice(0, fit), rh = Math.min(64, (H - HEAD - 8) / Math.max(list.length, 1))
+  const fit = Math.max(1, Math.min(ROWS, Math.floor((H - HEAD - 8) / 34))), list = rows.slice(0, fit), rh = Math.min(64, (H - HEAD - 8) / Math.max(list.length, 1))
   let s = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">`
   // the columns: a stage, how many features are in it now, and what it usually takes
   STAGES.forEach((st, k) => {

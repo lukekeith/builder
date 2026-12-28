@@ -19,12 +19,13 @@
 // `node mockups/tools/export-fleet.mjs <project>` from the fleet worktrees' Claude transcripts.
 import { C } from '../lib/kit.js'
 import { page } from '../lib/flat.js'
+import { store } from '../lib/store.js'
 import { KIND, LANE, card } from '../lib/fleet.js'
 import { levels, rate, quiet, counts, inCall, spent } from '../lib/eq.js'
 
-const [fr, ar] = await Promise.all([fetch('./data/real/fleet.json'), fetch('./data/real/activity.json')])
-if (!fr.ok || !ar.ok) throw new Error('No fleet records exported yet.\nRun: node mockups/tools/export-fleet.mjs <project folder>')
-const DATA = await fr.json(), ACT = await ar.json(), q = new URLSearchParams(location.search)
+const [DATA, ACT] = await Promise.all([store.json('./data/real/fleet.json'), store.json('./data/real/activity.json')])
+if (!DATA || !ACT) throw new Error('No fleet records exported yet.\nRun: node mockups/tools/export-fleet.mjs <project folder>')
+const q = new URLSearchParams(location.search)
 const SI = q.has('s') && DATA.sessions[Number(q.get('s'))] ? Number(q.get('s')) : DATA.default, SES = DATA.sessions[SI], FEATS = SES.features
 const AGENTS = ACT.sessions[SI] ?? [], A = SES.a, END = (SES.b - SES.a) / 60000
 const BANDS = ['read', 'edit', 'shell', 'tests', 'agents', 'think'], SHORT = ['rd', 'ed', 'sh', 'ts', 'ag', 'th'],
@@ -40,14 +41,14 @@ const pg = page({
   n: '11', title: 'Agent activity', question: 'Which agents are running right now, and how busy is each one?',
   source: 'the fleet worktrees’ Claude transcripts (call times and tool names only) · parks from the fleet’s output log', real: `real records · ${DATA.project}`,
   encoding: 'one equalizer per agent the session used, always in the same place · dot: muted = not started, white = working, green = done · six bars = kinds of work · a bar rises on a real call, stays up while the call runs, then falls away · the faster the bars bounce, the more calls a minute',
-  time: { end: END, rate: 1 / 60, speeds: [1, 60, 600, 3600], speed: 1, label: (m) => `${date(m)} · ${clock(m)} · ${dur(Math.max(0, m))} in` },
+  time: { end: END, rate: 1 / 60, speeds: [1, 60, 600, 3600], speed: 1, ms: (ms) => (ms - A) / 60000, label: (m) => `${date(m)} · ${clock(m)} · ${dur(Math.max(0, m))} in` },
   legend: [{ c: LANE.build, label: 'build-lane run', shape: 'bar' }, { c: LANE.walk, label: 'walk-lane run', shape: 'bar' }, { c: KIND.audit, label: 'audit', shape: 'bar' }, { c: KIND.implement, label: 'implement', shape: 'bar' },
     { c: KIND['task-review'], label: 'review', shape: 'bar' }, { c: KIND.fix, label: 'fix round', shape: 'bar' }, { c: C.st.waiting, label: 'gone quiet', shape: 'bar' }],
 })
 const pick = document.createElement('select')
 pick.innerHTML = DATA.sessions.map((s, i) => `<option value=${i}${i === SI ? ' selected' : ''}>${new Date(s.a).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} · ${((s.b - s.a) / 3600000).toFixed(1)} h · ${s.features.length} feature${s.features.length > 1 ? 's' : ''} · ${ACT.sessions[i] ? s.features.map((f) => f.name).join(', ').slice(0, 50) : 'no transcripts kept'}</option>`).reverse().join('')
 pick.addEventListener('change', () => { location.search = `?m=11-equalizer&s=${pick.value}&v=${VIEW}&look=${LOOK}${q.has('embed') ? '&embed' : ''}` })
-pg.bar.prepend(pick)
+if (!q.has('widget')) pg.bar.prepend(pick) // on a grid every view shows the same fleet run: there is nothing to choose
 // Two ways to lay out the same agents: a grid of small equalizers, or one row per agent under six shared columns.
 let VIEW = q.get('v') === 'rows' ? 'rows' : 'grid'
 const views = document.createElement('div')

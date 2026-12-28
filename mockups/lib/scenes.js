@@ -17,4 +17,5 @@ export const SCENES = [
   { n: '15', id: '15-lines', title: 'Branch lines', question: 'When did every spec branch off main, how long was it out, and when did it merge back?', scope: 'project' },
   { n: '16', id: '16-run', title: 'Fleet run', question: 'Inside one real fleet session: what happened, and what could be known about the rest at each moment?', scope: 'fleet', approved: true },
   { n: '17', id: '17-tunnel', title: 'Time tunnel', question: 'When does work happen — watched as it happens, looking down time?', scope: 'machine', approved: true },
+  { n: '18', id: '18-timeline', title: 'Master timeline', question: 'What moment is every view showing — and where in the run is that?', scope: 'fleet' },
 ]

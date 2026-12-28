@@ -1,6 +1,7 @@
 // A flat page for charts that are better as SVG than as a 3D scene: the same header, legend and
 // scrubber as the Three.js stage, laid out in normal flow so the chart fills whatever space is left.
 import { SCENES } from './scenes.js'
+import { store } from './store.js'
 
 const CSS = `
 .flat { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 10px; padding: 16px 20px 12px; overflow: hidden; }
@@ -12,6 +13,10 @@ const CSS = `
 .flat header nav a { color: var(--dim); text-decoration: none; font-size: 12px; padding: 4px 10px; border: 1px solid var(--rule); border-radius: 999px; background: var(--panel); }
 .flat .bar { display: flex; gap: 10px 22px; align-items: center; flex-wrap: wrap; }
 .flat .bar select { background: var(--panel); color: var(--text); border: 1px solid var(--rule); border-radius: 8px; padding: 5px 8px; font: inherit; font-size: 12px; max-width: min(100%, 460px); }
+.flat .views { display: flex; border: 1px solid var(--rule); border-radius: 8px; background: var(--panel); overflow: hidden; }
+.flat .views button { all: unset; cursor: pointer; padding: 5px 12px; font-size: 12px; color: var(--dim); white-space: nowrap; }
+.flat .views button + button { border-left: 1px solid var(--rule); }
+.flat .views button.on { color: var(--text); background: rgba(255, 255, 255, .09); }
 .flat .stats { display: flex; gap: 6px 22px; flex-wrap: wrap; }
 .flat .stats div { display: flex; flex-direction: column; }
 .flat .stats span { color: var(--dim); font-size: 11px; }
@@ -61,11 +66,23 @@ export function page(o) {
     <div class=src>${o.encoding ? `<span>${o.encoding}</span>` : ''}<span>reads <code>${o.source}</code> · ${o.real ?? 'sample data'}</span></div></footer>
     <div class=scrub><button tabindex=-1 title="play or pause (space) · R restarts"></button><button tabindex=-1 class=spd title="playback speed"></button><div class=spds title="playback speed"></div><input tabindex=-1 type=range min=0 max=1000 value=0 aria-label="time"><output></output></div>
   </div><div class=tip></div>`
+  // As a widget (?widget) the page is its chart alone, under one title bar that lies over it: the title, then the
+  // page's own controls and figures — the same bar, in the same style, as on the full page — then the settings.
+  if (new URLSearchParams(location.search).has('widget') && !new URLSearchParams(location.search).has('bare')) { // ?bare: no title bar either — for a strip too thin to carry one
+    const w = document.createElement('div'), bar = app.querySelector('.bar')
+    w.className = 'wbar'
+    w.innerHTML = `<b class=wt>${o.title}</b><button class=gear tabindex=-1 title="settings for this view" aria-label="settings for ${o.title}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7"/><path d="M12 2.500v2.500M12 19v2.500M2.500 12H5M19 12h2.500M5.300 5.300l1.800 1.800M16.900 16.900l1.800 1.800M5.300 18.700l1.800-1.800M16.900 7.100l1.800-1.800"/></svg></button>`
+    bar.before(w); w.querySelector('.wt').after(bar)
+  }
   const $ = (q) => app.querySelector(q), chart = $('.chart'), tipEl = $('.tip'), btn = $('.scrub button'), spd = $('.spd'), bar = $('.scrub input'), out = $('.scrub output')
 
   // time: the same contract as the 3D stage — t is owned by the scrubber
   const tm = { end: 60, rate: 1, loop: false, start: 0, label: String, ...o.time }
-  let t = tm.start, playing = true, held = false, gear = tm.speed ?? 0, last = performance.now()
+  // Under a shared clock (lib/store.js — a grid sets one) the page does not keep time itself: every frame it reads
+  // the moment off that clock, so all the views on the grid show the same one. time.ms says how a moment (epoch ms)
+  // maps onto this page's own clock.
+  const led = () => store.shared && !!tm.ms, t0 = led() ? Math.max(0, Math.min(tm.end, tm.ms(store.now()))) : tm.start
+  let t = t0, playing = true, held = false, gear = tm.speed ?? 0, last = performance.now()
   const frames = [], mult = () => (tm.speeds ? tm.speeds[gear] : 1)
   const seek = (x) => { t = Math.max(0, Math.min(tm.end, x)) }
   const toggle = () => { if (!playing && t >= tm.end) seek(0); playing = !playing }
@@ -89,7 +106,8 @@ export function page(o) {
   const tick = (now) => {
     const real = Math.min((now - last) / 1000, 0.05)
     last = now
-    if (playing && !held) { t += real * tm.rate * mult(); if (t >= tm.end) { t = tm.end; playing = false } }
+    if (led()) t = Math.max(0, Math.min(tm.end, tm.ms(store.now())))
+    else if (playing && !held) { t += real * tm.rate * mult(); if (t >= tm.end) { t = tm.end; playing = false } }
     for (const f of frames) f(t, playing && !held)
     if (!held) bar.value = (t / tm.end) * 1000
     bar.style.setProperty('--p', (t / tm.end) * 100 + '%'); out.textContent = tm.label(t); btn.textContent = playing ? '❚❚' : '▶'

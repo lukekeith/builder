@@ -9,6 +9,9 @@
   html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 13px/1.45 ui-sans-serif, -apple-system, "SF Pro Text", "Inter", system-ui, sans-serif; }
   body { display: grid; grid-template-columns: 340px 1fr; }
   nav { border-right: 1px solid var(--rule); overflow-y: auto; padding: 22px 14px 30px; }
+  nav .tabs { display: flex; gap: 2px; margin: 0 8px 16px; padding: 2px; border: 1px solid var(--rule); border-radius: 9px; width: max-content; }
+  nav .tabs a { display: block; padding: 5px 12px; border-radius: 7px; color: var(--dim); font-weight: 600; border: 0; }
+  nav .tabs a.on { background: rgba(255, 255, 255, .09); color: var(--text); border: 0; }
   nav h1 { font-size: 17px; margin: 0 8px 2px; letter-spacing: -.01em; }
   nav > p { margin: 0 8px 16px; color: var(--dim); }
   nav h2 { margin: 18px 8px 6px; font-size: 10.5px; letter-spacing: .09em; text-transform: uppercase; color: var(--dim); font-weight: 600; }
@@ -18,7 +21,7 @@
   nav a span { font: 11px ui-monospace, "SF Mono", Menlo, monospace; color: var(--dim); padding-top: 2px; }
   nav a b { font-weight: 600; }
   nav a b em { font-style: normal; color: #0aac23; }
-  nav > p a { color: inherit; }
+  nav > p a { color: inherit; display: inline; padding: 0; border: 0; text-decoration: underline; text-decoration-color: var(--rule); }
   nav a i { grid-column: 2; font-style: normal; color: var(--dim); font-size: 12px; }
   main { position: relative; }
   iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: var(--bg); }
@@ -26,22 +29,31 @@
   .open:hover { color: var(--text); }
 </style>
 <nav>
+  <div class="tabs"><a href="#" data-tab="viz">Visualizations</a><a href="#grid:" data-tab="grids">Grids</a></div>
   <h1>Builder viz catalog</h1>
-  <p>Where visualizations are built and polished before they go on the <a href="/">dashboard</a>; ✓ marks the ones approved for it. Sixteen so far: eleven in Three.js on sample data, and Pipeline, Spend ridges, Agent activity, Fleet run and Time tunnel drawn flat on real fleet records. Drag to move, scroll to zoom, hover for details. Each view has a scrubber: drag it, space plays or pauses, R restarts. ↑ ↓ to switch.</p>
+  <p id="about">Where visualizations are built and polished before they go on the <a href="/">dashboard</a>; ✓ marks the ones approved for it. Seventeen so far: eleven in Three.js on sample data, and Pipeline, Spend ridges, Agent activity, Fleet run, Time tunnel and Master timeline drawn flat on real fleet records. Drag to move, scroll to zoom, hover for details. Each view has a scrubber: drag it, space plays or pauses, R restarts. ↑ ↓ to switch.</p>
   <div id="list"></div>
 </nav>
 <main><iframe id="view" title="mockup"></iframe><a class="open" id="open" target="_blank">open full screen ↗</a></main>
 <script type="module">
   import { SCENES } from './lib/scenes.js'
+  import { GRIDS } from './lib/grids.js'
   const GROUPS = { machine: 'Whole machine', fleet: 'A fleet run', project: 'One project', feature: 'One feature' }
-  const list = document.getElementById('list'), view = document.getElementById('view'), open = document.getElementById('open')
-  for (const [scope, title] of Object.entries(GROUPS)) {
-    list.insertAdjacentHTML('beforeend', `<h2>${title}</h2>` + SCENES.filter((s) => s.scope === scope).map((s) => `<a href="#${s.id}" data-id="${s.id}"><span>${s.n}</span><b>${s.title}${s.approved ? ' <em title="approved for the dashboard">✓</em>' : ''}</b><i>${s.question}</i></a>`).join(''))
+  const list = document.getElementById('list'), view = document.getElementById('view'), open = document.getElementById('open'), about = document.getElementById('about')
+  const tabs = document.querySelectorAll('.tabs a'), ABOUT = { viz: about.innerHTML, grids: 'Layouts of several visualizations together, as examples for the <a href="/">dashboard</a>. Drag the line between two cells to resize them.' }
+  const title = (s) => `<a href="#${s.id}" data-id="${s.id}"><span>${s.n}</span><b>${s.title}${s.approved ? ' <em title="approved for the dashboard">✓</em>' : ''}</b><i>${s.question}</i></a>`
+  const LISTS = {
+    viz: Object.entries(GROUPS).map(([scope, name]) => `<h2>${name}</h2>` + SCENES.filter((s) => s.scope === scope).map(title).join('')).join(''),
+    grids: '<h2>Layouts</h2>' + GRIDS.map((g, i) => `<a href="#grid:${g.id}" data-id="grid:${g.id}"><span>${String(i + 1).padStart(2, '0')}</span><b>${g.title}</b><i>${g.about}</i></a>`).join(''),
   }
+  let tab = null
   function show() {
-    const id = SCENES.some((s) => s.id === location.hash.slice(1)) ? location.hash.slice(1) : SCENES[0].id
-    view.src = `view.html?m=${id}&embed`
-    open.href = `view.html?m=${id}`
+    const h = decodeURIComponent(location.hash.slice(1)), grids = h.startsWith('grid:')
+    if (tab !== (grids ? 'grids' : 'viz')) { tab = grids ? 'grids' : 'viz'; list.innerHTML = LISTS[tab]; about.innerHTML = ABOUT[tab]; for (const a of tabs) a.classList.toggle('on', a.dataset.tab === tab) }
+    const id = grids ? 'grid:' + (GRIDS.find((g) => 'grid:' + g.id === h) ?? GRIDS[0]).id : SCENES.some((s) => s.id === h) ? h : SCENES[0].id
+    const src = grids ? `grid.html?g=${id.slice(5)}` : `view.html?m=${id}`
+    view.src = grids ? src : src + '&embed'
+    open.href = src
     for (const a of list.querySelectorAll('a')) a.classList.toggle('on', a.dataset.id === id)
   }
   addEventListener('hashchange', show)

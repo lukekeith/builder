@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Builder viz grid</title>
+<style>
+  :root { color-scheme: dark; --bg: #06080c; --text: #e8ecf2; --dim: #8d97a8; --rule: rgba(255, 255, 255, .12); --bar: 26px; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 12px/1 ui-sans-serif, -apple-system, "SF Pro Text", "Inter", system-ui, sans-serif; overflow: hidden; }
+  #grid { position: fixed; inset: 0; display: flex; }
+  .split { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; }
+  .split.col { flex-direction: column; }
+  .split > .split, .split > .cell { flex-basis: 0; min-width: 12px; min-height: 12px; }
+  /* the line between two cells: 1px to look at, wider to take hold of */
+  .line { flex: none; position: relative; background: var(--rule); z-index: 3; }
+  .row > .line { width: 1px; cursor: col-resize; }
+  .col > .line { height: 1px; cursor: row-resize; }
+  .line::after { content: ''; position: absolute; }
+  .row > .line::after { inset: 0 -4px; }
+  .col > .line::after { inset: -4px 0; }
+  .line:not(.still):hover, .line.drag { background: rgba(92, 200, 255, .6); }
+  .line.still { cursor: default; }
+  .cell { position: relative; overflow: hidden; }
+  .cell iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: var(--bg); }
+  /* the title bar stays at the top of its cell, over the view */
+  .cell .title { position: absolute; inset: 0 0 auto 0; height: var(--bar); z-index: 2; display: flex; align-items: center; gap: 8px; padding: 0 4px 0 10px; background: rgba(6, 8, 12, .78); border-bottom: 1px solid rgba(255, 255, 255, .06); white-space: nowrap; }
+  .cell .title b { font-weight: 600; flex: none; }
+  .cell .title span { color: var(--dim); overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1 1 0; }
+  .cell .title button { all: unset; flex: none; width: 22px; height: 22px; display: grid; place-content: center; border-radius: 5px; color: var(--dim); cursor: pointer; }
+  .cell .title button:hover { color: var(--text); background: rgba(255, 255, 255, .07); }
+  .dragging iframe { pointer-events: none; }
+  .none { margin: auto; color: var(--dim); }
+</style>
+<div id="grid"></div>
+<script type="module">
+  import { SCENES } from './lib/scenes.js'
+  import { GRIDS } from './lib/grids.js'
+  import { store } from './lib/store.js'
+  const root = document.getElementById('grid'), G = GRIDS.find((g) => g.id === new URLSearchParams(location.search).get('g')) ?? GRIDS[0]
+  document.title = `${G.title} — Builder viz grid`
+  // sizes the user has dragged to are kept per layout, by each split's place in the tree
+  const KEY = `builder-viz-grid:${G.id}`, saved = (() => { try { return JSON.parse(localStorage.getItem(KEY)) ?? {} } catch { return {} } })()
+  const GEAR = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7"/><path d="M12 2.500v2.500M12 19v2.500M2.500 12H5M19 12h2.500M5.300 5.300l1.800 1.800M16.900 16.900l1.800 1.800M5.300 18.700l1.800-1.800M16.900 7.100l1.800-1.800"/></svg>'
+
+  // one clock for every cell (lib/store.js): set to somewhere in the middle of the latest fleet run — a different
+  // moment each time the grid loads — and run from there a second a second
+  if (G.moment === 'mid-run') {
+    const d = await store.json('data/real/fleet.json'), s = d && (d.sessions[d.default] ?? d.sessions.at(-1))
+    if (s) store.setTime(Math.round(s.a + (s.b - s.a) * (0.35 + 0.35 * Math.random())), 1) // no fleet export: each view keeps its own time
+  }
+
+  function cell(c) {
+    const s = SCENES.find((x) => x.id === c.m), el = document.createElement('div'), q = new URLSearchParams({ m: c.m, ...(c.params ?? {}), ...(c.clear ? { top: 30 } : {}) })
+    if (c.bare) q.set('bare', '')
+    el.className = 'cell'
+    // a flat view draws its own title bar, with its controls and figures in it; a 3D one gets a plain one here
+    el.innerHTML = `<iframe title="${s.title}" src="view.html?${q}&embed&widget"></iframe>` + (s.approved || c.bare ? '' :
+      `<div class="title"><b>${s.title}</b><span>${(c.tags ?? []).join(' · ')}</span><button title="settings for this view" aria-label="settings for ${s.title}">${GEAR}</button></div>`)
+    return el
+  }
+  function build(node, path = '0') {
+    if (!node.split) return cell(node)
+    const el = document.createElement('div'), sizes = saved[path]?.length === node.parts.length ? saved[path] : node.sizes
+    el.className = `split ${node.split}`
+    const kids = node.parts.map((p, i) => { const k = build(p, `${path}.${i}`); if (p.fixed) k.style.flex = `0 0 ${p.fixed}px`; else k.style.flexGrow = sizes[i]; return k })
+    kids.forEach((k, i) => {
+      if (i) {
+        const line = document.createElement('div')
+        line.className = 'line'
+        // the line moves the nearest cells either side that can change size: a fixed strip between them keeps its own
+        const free = (k) => !node.parts[k].fixed, ia = [...Array(i).keys()].reverse().find(free), ib = [...Array(kids.length).keys()].slice(i).find(free)
+        if (ia == null || ib == null) line.classList.add('still')
+        else line.addEventListener('pointerdown', (e) => drag(e, line, el, kids, kids[ia], kids[ib], node.split === 'row', path))
+        el.append(line)
+      }
+      el.append(k)
+    })
+    return el
+  }
+  /** the line follows the pointer; the cells a and b either side of it share what they had between them */
+  function drag(e, line, el, kids, a, b, across, path) {
+    e.preventDefault()
+    const box = (k) => (across ? k.getBoundingClientRect().width : k.getBoundingClientRect().height)
+    const start = across ? e.clientX : e.clientY, pa = box(a), pb = box(b), ga = +a.style.flexGrow, gb = +b.style.flexGrow, MIN = 60
+    line.setPointerCapture(e.pointerId); line.classList.add('drag'); root.classList.add('dragging')
+    const move = (ev) => {
+      const d = Math.max(MIN - pa, Math.min(pb - MIN, (across ? ev.clientX : ev.clientY) - start))
+      a.style.flexGrow = ((ga + gb) * (pa + d)) / (pa + pb); b.style.flexGrow = ((ga + gb) * (pb - d)) / (pa + pb)
+    }
+    const up = () => {
+      line.removeEventListener('pointermove', move); line.classList.remove('drag'); root.classList.remove('dragging')
+      saved[path] = kids.map((k) => +(+k.style.flexGrow).toFixed(3))
+      try { localStorage.setItem(KEY, JSON.stringify(saved)) } catch {}
+    }
+    line.addEventListener('pointermove', move)
+    line.addEventListener('pointerup', up, { once: true }); line.addEventListener('pointercancel', up, { once: true })
+  }
+  root.append(build(G.layout))
+</script>
+</html>

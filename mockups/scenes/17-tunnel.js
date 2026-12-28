@@ -36,14 +36,15 @@
 // so the coil runs off its sides and the clock face sits along its edge.
 import { C } from '../lib/kit.js'
 import { page } from '../lib/flat.js'
+import { store } from '../lib/store.js'
 import { KIND, LANE, card } from '../lib/fleet.js'
 import { label, estimates, place, predict } from '../lib/forecast.js'
 import { TAU, scale, under, lane, bands } from '../lib/tunnel.js'
 
 const q = new URLSearchParams(location.search), HOUR = 3600000, GREY = '#aebcd6', BG = C.bg
-const get = async (url) => { try { const r = await fetch(url); return r.ok ? await r.json() : null } catch { return null } }
+const get = async (url) => { try { const r = await fetch(url); return r.ok ? await r.json() : null } catch { return null } } // for the live read, which must be fresh each time
 // the export on disk opens the view at once; without one, the server is asked to read the transcripts, which takes a while the first time
-const [FLEET, WORK] = await Promise.all([get('./data/real/fleet.json'), get('./data/real/work.json').then((w) => w ?? get('./live/work.json'))])
+const [FLEET, WORK] = await Promise.all([store.json('./data/real/fleet.json'), store.json('./data/real/work.json').then((w) => w ?? get('./live/work.json'))])
 if (!WORK) throw new Error('No work exported yet.\nRun: node mockups/tools/export-work.mjs')
 
 // Time is hours from a local midnight, counted back from the coming midnight, so today sits exactly on the clock face
@@ -164,7 +165,7 @@ const pg = page({
   encoding: 'the centre is the latest moment, the outer edge the earliest · one turn = an hour, a day or a week, clockwise from the top · every arc is one unit of work — a session of yours, a headless run, or an agent sent out — in a band of its own, as long as it ran · more bands = more agents out at once · thickness = how hard it was working: tool calls a minute · grey past now = expected of a running fleet · scroll zooms time, from hours to months · live follows the clock; replay plays the stretch on screen from its start',
   time: {
     end: N, rate: 1 / 3600, speeds: [1, 60, 600, 3600, 21600, 86400], speedNames: ['real time', '1 min/s', '10 min/s', '1 h/s', '6 h/s', '1 day/s'], speed: VIEW.gear, speedMenu: true,
-    start: Math.min(N, wall()), label: (h) => `${date(Math.min(h, N - 1e-6))} · ${clock(h)}${LIVE ? ' · live' : ''}`,
+    start: Math.min(N, wall()), ms: (ms) => (ms - A) / HOUR, label: (h) => `${date(Math.min(h, N - 1e-6))} · ${clock(h)}${LIVE ? ' · live' : ''}`,
   },
   legend: [],
 })
@@ -220,10 +221,14 @@ function replay() {
   if (playBtn.textContent === '▶') press(playBtn)
 }
 modes.addEventListener('click', (e) => { const m = e.target.dataset?.m; if (m === 'live') setLive(true); if (m === 'replay') replay(); e.target.blur?.() })
-flat.querySelector('.scrub').addEventListener('click', (e) => { if (!auto && e.target.closest('button')) setLive(false) })
+flat.querySelector('.scrub').addEventListener('click', (e) => {
+  if (auto || !e.target.closest('button')) return
+  setLive(false)
+  if (e.target.closest('.spds') && playBtn.textContent === '▶') press(playBtn) // picking a speed means play at it — never a speed chosen on a clock that stays stopped
+})
 flat.querySelector('.scrub input').addEventListener('input', () => { HELD = null; setLive(false) }) // scrubbing by hand flies with the hand again
 addEventListener('keydown', (e) => { if (e.target.tagName !== 'INPUT' && [' ', 'r', 'R'].includes(e.key)) setLive(false) })
-setLive(true)
+setLive(!store.shared) // on a grid's shared clock it shows that moment; on its own it follows the wall clock
 
 // What an arc's colour says: the kind of work (as in the other fleet views), or the project it was done in.
 const tint = group('what colour says', [{ id: 'kind', name: 'by kind' }, { id: 'project', name: 'by project' }], (id) => { COLOR = id; legend() })
@@ -233,27 +238,37 @@ const legend = () => {
   flat.querySelector('.legend').innerHTML = items.map((l) => `<li><i class="${l.shape ?? ''}" style="--c:${l.c}"></i>${l.label}</li>`).join('')
   for (const b of tint.children) b.classList.toggle('on', b.dataset.v === COLOR)
 }
-pg.bar.prepend(modes, groups[0], box, groups[1], tint); mark(); legend()
+// how long one lap of the coil is, in a flying view: chosen here (or ?lap=3h), never changed by zooming
+const LAPS = [{ id: '1', name: '1 h' }, { id: '3', name: '3 h' }, { id: '6', name: '6 h' }, { id: '12', name: '12 h' }, { id: '24', name: '1 d' }, { id: '168', name: '1 w' }]
+let LAP = (() => { const h = hoursOf(q.get('lap') ?? ''); return LAPS.some((l) => +l.id === h) ? h : 1 })()
+const laps = group('lap: how much time one turn of the coil is, in the views that follow now', LAPS, (id) => { LAP = +id; markLap() })
+const markLap = () => { for (const b of laps.children) b.classList.toggle('on', +b.dataset.v === LAP) }
+const lapTag = Object.assign(document.createElement('span'), { textContent: 'lap', title: laps.title })
+lapTag.style.cssText = 'font-size:11px;color:var(--dim);margin:0 -2px 0 4px'
+pg.bar.prepend(...(store.shared ? [] : [modes]), groups[0], box, lapTag, laps, groups[1], tint); mark() // on a grid the shared clock decides the moment: live and replay belong to its timeline; markLap(); legend()
 
 // A flying view looks back over SPAN hours, and SPAN is continuous: the wheel zooms it, a button sends it to its
 // length, and either way the view glides there (SPANNOW follows SPAN). Zooming changes one thing only — how far
 // from the centre a moment sits — and that at the same pace at every length:
-//   · One lap of the coil is always an hour, so no arc ever moves round: it only moves in or out.
+//   · One lap of the coil is as long as the lap buttons say (LAP, an hour unless chosen otherwise) and zooming
+//     never changes it, so no arc ever moves round: it only moves in or out.
 //   · A lap that starts on a round time is a line that can be shown: midnight, noon, 6 pm, each hour. Which ones
 //     are shown depends on room alone (lineOf): zooming in, lines fade in between the ones there; zooming out, the
 //     in-between ones fade away. A line that is shown is never moved or swapped. Their names sit on them, in a row
 //     to the left of the centre.
 //   · Where laps are too thin to draw a unit's own chart, it is drawn as a plain groove instead (groove()).
 const ZOOM = [3, 1680] // hours: how far the wheel goes
-const MARKS = [1, 3, 6, 12, 24, 48, 96, 192], ROOM = [24, 36] // hours between lines, each set holding the next · a set shows in full while no more than 24 of its lines fit, and is gone by 36
+const MARKS = [1, 3, 6, 12, 24, 48, 96, 192, 168, 336, 672], ROOM = [24, 36] // hours between lines, each set holding the next · a set shows in full while no more than 24 of its lines fit, and is gone by 36
 const unit = (x) => Math.max(0, Math.min(1, x)), smooth = (x) => x * x * (3 - 2 * x)
 const widen = (h) => 1.3 + 0.4 * unit(Math.log(h / 8) / Math.log(3)) // the longer the stretch, the more the coil widens toward the viewer
 /** how strongly the lap that starts at hour n is drawn as a line when h hours are on screen, 0 to 1 — by the coarsest set it belongs to */
-const lineOf = (n, h) => unit((ROOM[1] - h / MARKS[MARKS.findLastIndex((v) => n % v === 0)]) / (ROOM[1] - ROOM[0]))
+/** the sets of lines a lap of this many hours can show: the ones made of whole laps, each holding the next */
+const marksOf = (lap) => MARKS.filter((v) => v % lap === 0 && (lap === 168 ? v % 168 === 0 : v < 168 || lap === 168)).map((v) => v / lap)
+const lineOf = (n, h, lap = 1) => { const m = marksOf(lap); return unit((ROOM[1] - h / (m[m.findLastIndex((v) => n % v === 0)] * lap)) / (ROOM[1] - ROOM[0])) }
 const gearFor = (h) => (h <= 8 ? 2 : h <= 48 ? 3 : h <= 400 ? 4 : 5)
 let SPAN = VIEW.slice ? 6 : VIEW.back * VIEW.turn, SPANNOW = SPAN
 /** the flying view of the last h hours at moment T — held still at HELD for a replay, and then spread more evenly */
-const flown = (T, h) => { const B = HELD ?? T; return { turn: 1, fly: h, max: B + 1, min: B - h, k: HELD == null ? widen(h) : Math.min(widen(h), 0.8) } }
+const flown = (T, h) => { const B = (HELD ?? T) + (LAP === 168 ? WOFF : 0); return { turn: LAP, fly: h, max: (B + LAP) / LAP, min: (B - h) / LAP, k: HELD == null ? widen(h) : Math.min(widen(h), 0.8) } }
 
 // Which stretch of time is on screen, in rings: { turn, max, min, k }.
 function target(T, fc) {
@@ -446,7 +461,7 @@ function paint(T, alpha) {
   // and fading in as it leaves the centre
   ctx.lineWidth = 1
   for (let s = Math.max(Math.floor((cur.min - 1) * 8) / 8, sNow - (cur.fly ? 2400 : 400)), e = cur.max + 0.2; s < e; s += 1 / 8) {
-    const w = cur.fly ? lineOf(Math.floor(s + 1e-9), cur.fly) : 1 // in a flying view only the laps there is room for are lines
+    const w = cur.fly ? lineOf(Math.floor(s + 1e-9), cur.fly, turn) : 1 // in a flying view only the laps there is room for are lines
     if (w < 0.02) { s = Math.floor(s + 1e-9) + 7 / 8; continue }
     const r = sc.r(s + 1 / 16)
     if (r < RC * 0.8 || sc.r(s + 1 / 8) > RM + 1) continue
@@ -459,11 +474,12 @@ function paint(T, alpha) {
   // the record, up to now
   // Where laps are thin, a unit that runs for a lap or more is a whole ring. There can be thousands, so they are
   // not drawn one by one: each is added to a profile across the radius (soak), which is then laid down in one go.
-  const later = []
+  const later = [], lit = HOVER && HOVER.a < T && seen(HOVER.a, HOVER.b) ? HOVER : null // the band under the pointer: drawn last, at full strength, over the rest dimmed
+  if (lit) ctx.globalAlpha = alpha * 0.28
   if (cur.fly) { const n = (Math.ceil(RM) + 2) * 4; if (!ACC || ACC.length !== n) ACC = new Float32Array(n); else ACC.fill(0) }
   for (const u of UNITS) {
     if (u.a >= T) break
-    if (!seen(u.a, u.b)) continue
+    if (!seen(u.a, u.b) || u === lit) continue
     const done = cur.fly ? soak(u, T) : 0
     if (done < 2) later.push(u, done)
   }
@@ -481,6 +497,7 @@ function paint(T, alpha) {
   }
   for (let i = 0; i < later.length; i += 2) ribbon(later[i], T, later[i].band, later[i].nb, later[i + 1] === 1)
   flushArcs()
+  if (lit) { ctx.globalAlpha = alpha; ribbon(lit, T, lit.band, lit.nb); flushArcs() }
   // what is still expected of the running fleet: thinner and grey, the build one piece per task once that is known
   if (FC) FC.list.forEach(({ p }, fi) => {
     for (const g of p.segs) {
@@ -503,19 +520,26 @@ function paint(T, alpha) {
 
   // the name of each line, in a row to the left of the centre, as far as they fit
   const names = !small
+  if (names) { // one band behind the whole row, so the names read against whatever passes under them
+    const x1 = CX - RC - 6, band = ctx.createLinearGradient(x1 - 28, 0, x1, 0)
+    band.addColorStop(0, rgba(BG, 0.5)); band.addColorStop(1, rgba(BG, 0)) // the page's own background at half strength; it lets go before the centre
+    ctx.fillStyle = rgba(BG, 0.5); ctx.fillRect(0, CY - 10, x1 - 28, 20)
+    ctx.fillStyle = band; ctx.fillRect(x1 - 28, CY - 10, 28, 20)
+  }
   if (names && cur.fly) {
     // on the line itself, where it crosses that row; the lines of a coarser set are placed first, so they keep their names
     const took = [], lo = Math.max(Math.floor(cur.min), Math.ceil(cur.max) - 2400)
     ctx.font = '11px ui-sans-serif, system-ui, sans-serif'
-    for (let lv = MARKS.length - 1; lv >= 0; lv--) for (let n = Math.ceil(cur.max / MARKS[lv]) * MARKS[lv]; n >= lo; n -= MARKS[lv]) {
-      if (lv < MARKS.length - 1 && n % MARKS[lv + 1] === 0) continue
-      const w = lineOf(n, cur.fly), r = sc.r(n + 0.75)
+    const sets = marksOf(turn)
+    for (let lv = sets.length - 1; lv >= 0; lv--) for (let n = Math.ceil(cur.max / sets[lv]) * sets[lv]; n >= lo; n -= sets[lv]) {
+      if (lv < sets.length - 1 && n % sets[lv + 1] === 0) continue
+      const w = lineOf(n, cur.fly, turn), r = sc.r(n + 0.75)
       if (w < 0.05) break
       if (r < RC + 14 || r > RM) continue
-      const name = at(n).getHours() === 0 ? date(n) : ampm(n, false), half = ctx.measureText(name).width / 2 + PLATE, x = CX - r
+      const name = at(n * turn - OFF).getHours() === 0 ? date(n * turn - OFF) : ampm(n * turn - OFF, false), half = ctx.measureText(name).width / 2 + PLATE, x = CX - r
       if (x - half < 44 || took.some(([a, b]) => x + half + 5 > a && x - half - 5 < b)) continue
       took.push([x - half, x + half])
-      ctx.globalAlpha = alpha * w; pill(name, x, CY, C.dim)
+      ctx.globalAlpha = alpha * w; text(name, x, CY + 0.5, C.dim)
     }
     ctx.globalAlpha = alpha
   } else if (names) {
@@ -527,7 +551,7 @@ function paint(T, alpha) {
       ctx.font = '11px ui-sans-serif, system-ui, sans-serif'
       const w = ctx.measureText(name).width, x = CX - (ri + ro) / 2
       if (x + w / 2 + PLATE > edge - 3 || x - w / 2 < 50 || ro - ri < w + PLATE * 2 + 4) continue
-      pill(name, x, CY, n === n0 ? C.text : C.dim); edge = x - w / 2 - PLATE
+      text(name, x, CY + 0.5, n === n0 ? C.text : C.dim); edge = x - w / 2 - PLATE
     }
   }
   ctx.restore()
@@ -561,9 +585,9 @@ cv.addEventListener('wheel', (e) => {
 }, { passive: false })
 
 // Hover: the point is read back as a moment and a lane, and whatever was running there is named.
-let pointer = null
+let pointer = null, HOVER = null // HOVER: the unit under the pointer, lit while the rest dim
 pg.tip = (e) => {
-  pointer = e
+  pointer = e; HOVER = null
   if (!e || !sc) return null
   const box = cv.getBoundingClientRect(), dx = e.clientX - box.left - CX, dy = e.clientY - box.top - CY, rad = Math.hypot(dx, dy)
   if (rad <= RC || rad >= RM) return null
@@ -581,6 +605,7 @@ pg.tip = (e) => {
   let hit = null
   for (const x of UNITS) { if (x.a > t) break; if (t < x.b && inLane(x.band, x.nb)) { hit = x; break } }
   if (!hit) return null
+  HOVER = hit
   const end = Math.min(hit.b, NOW), r = rate(hit, t, 2 / 60), kind = KINDS.find((k) => k.id === hit.kind).name
   return card(PROJECTS[hit.p], hit.k === 'agent' ? `${kind === 'other agent' ? 'agent' : kind + ' agent'}` : kind, [['what', hit.what], ['feature', hit.feature], ['when', `${date(hit.a)} · ${clock(hit.a)} → ${clock(end)}`], ['ran', dur(end - hit.a)], ['model', hit.model], ['tool calls', hit.n], ['here', `${r >= 10 ? Math.round(r) : r.toFixed(1)} calls a minute`]], hit.b > NOW ? 'Still working at this moment.' : '')
 }
@@ -603,7 +628,12 @@ pg.onFrame((t) => {
   if (now >= N) return location.reload() // past midnight: the axis starts again from the new day
   if (!LIVE && t >= now) setLive(true) // a replay that has caught up with the clock
   const T = LIVE ? now : t
-  if (LIVE) { pg.seek(T); if (performance.now() - asked > 30000) refresh() }
+  if (LIVE) {
+    pg.seek(T); if (performance.now() - asked > 30000) refresh()
+    // Live is never paused. The page's own clock stops itself when a step carries it past the end of the day — a fast
+    // speed does that in one frame late in the evening — and left stopped, the next speed picked would do nothing.
+    if (playBtn.textContent === '▶') press(playBtn)
+  }
   for (const u of UNITS) if (u.open && u.b <= now) u.b = now + 1 / 3600 // work that was still going when last read is taken to be going still
   draw(T)
   const out = []

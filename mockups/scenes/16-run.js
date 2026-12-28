@@ -15,12 +15,13 @@
 // stretch of time is on screen (time only — heights stay put); a bar under the chart shows that window.
 import { C } from '../lib/kit.js'
 import { page } from '../lib/flat.js'
+import { store } from '../lib/store.js'
 import { KIND, LANE, esc, card } from '../lib/fleet.js'
 import { label, estimates, place, predict as forecast } from '../lib/forecast.js'
 
-const res = await fetch('./data/real/fleet.json')
-if (!res.ok) throw new Error('No fleet records exported yet.\nRun: node mockups/tools/export-fleet.mjs <project folder>')
-const DATA = await res.json(), q = new URLSearchParams(location.search)
+const DATA = await store.json('./data/real/fleet.json')
+if (!DATA) throw new Error('No fleet records exported yet.\nRun: node mockups/tools/export-fleet.mjs <project folder>')
+const q = new URLSearchParams(location.search)
 const SES = DATA.sessions[Number(q.get('s') ?? DATA.default)] ?? DATA.sessions[DATA.default], FEATS = SES.features
 const GREY = '#aebcd6'
 
@@ -78,7 +79,7 @@ const pg = page({
   n: '16', title: 'Fleet run', question: 'Inside one real fleet session: what happened, and what could be known about the rest at each moment?',
   source: '.builder/fleet/archive.jsonl (timing, meter.dispatches)', real: `real records · ${DATA.project}`,
   encoding: `scroll zooms time · drag pans, sideways through time and up or down through the features · each frame fills as work lands · level = review, fix or waiting · grey steps = expected, as far as it could be known then · lengths estimated from the ${HIST.length} features landed earlier`,
-  time: { end: STOP, rate: 1 / 60, speeds: [1, 60, 600, 3600], speed: 2, label: (m) => `${date(m)} · ${clock(m)} · ${dur(Math.max(0, m - MIN(SES.a)))} in` },
+  time: { end: STOP, rate: 1 / 60, speeds: [1, 60, 600, 3600], speed: 2, ms: (ms) => MIN(ms), label: (m) => `${date(m)} · ${clock(m)} · ${dur(Math.max(0, m - MIN(SES.a)))} in` },
   legend: [{ c: LANE.build, label: 'build-lane run', shape: 'bar' }, { c: LANE.walk, label: 'walk-lane run', shape: 'bar' }, { c: KIND.audit, label: 'audit', shape: 'bar' }, { c: KIND.implement, label: 'implement', shape: 'bar' },
     { c: KIND['task-review'], label: 'review', shape: 'bar' }, { c: KIND.fix, label: 'fix round', shape: 'bar' }, { c: C.st.done, label: 'merged' },
     { c: LANE.build, label: 'built so far', shape: 'sq soft' }, { c: GREY, label: 'expected path, a step per task', shape: 'bar' }, { c: C.st.done, label: 'estimated merge', shape: 'ring' }],
@@ -86,12 +87,15 @@ const pg = page({
 const pick = document.createElement('select')
 pick.innerHTML = DATA.sessions.map((s, i) => `<option value=${i}${s === SES ? ' selected' : ''}>${new Date(s.a).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} · ${((s.b - s.a) / 3600000).toFixed(1)} h · ${s.features.length} feature${s.features.length > 1 ? 's' : ''} · ${s.features.map((f) => f.name).join(', ').slice(0, 50)}</option>`).reverse().join('')
 pick.addEventListener('change', () => { location.search = `?m=16-run&s=${pick.value}${q.has('embed') ? '&embed' : ''}` })
-pg.bar.prepend(pick)
+if (!q.has('widget') && FEATS.length <= 1) pg.bar.prepend(pick) // a widget shows the session it was given; choosing another is for the full page
 if (FEATS.length > 1) { // how much height each feature gets: from all of them at once to one filling the chart
-  pick.insertAdjacentHTML('afterend', `<label class=rowsctl title="how many features share the chart's height — drag up or down in the chart to move between them">features on screen <input type=range min=1 max=${FEATS.length} step=0.5 value=${Math.min(FEATS.length, 2)}><output></output></label>`)
-  const inp = pg.bar.querySelector('.rowsctl input'), out = pg.bar.querySelector('.rowsctl output')
-  out.textContent = inp.value
-  inp.addEventListener('input', () => { ROWS = +inp.value; out.textContent = inp.value; follow = true; dirty = true })
+  const rows = document.createElement('div'), n = Math.min(FEATS.length, 6)
+  rows.className = 'views'; rows.title = "features on screen: how many share the chart's height — drag up or down in the chart to move between them"
+  rows.innerHTML = '<button data-v=auto tabindex=-1 title="as many as the height has room for">auto</button>' + Array.from({ length: n }, (_, i) => `<button data-v="${i + 1}" tabindex=-1>${i + 1}</button>`).join('')
+  const mark = () => { for (const b of rows.children) b.classList.toggle('on', AUTO ? b.dataset.v === 'auto' : +b.dataset.v === ROWS) }
+  rows.addEventListener('click', (e) => { if (e.target.dataset?.v == null) return; AUTO = e.target.dataset.v === 'auto'; if (!AUTO) ROWS = +e.target.dataset.v; mark(); follow = true; dirty = true; e.target.blur() })
+  if (!(q.has('widget') && q.get('rows') === 'auto')) pg.bar.prepend(rows) // a widget set to auto has nothing to pick; if (!q.has('widget')) pg.bar.prepend(pick) // on a grid every view shows the same fleet run: there is nothing to choose
+  queueMicrotask(mark) // ROWS is declared further down
 }
 document.head.insertAdjacentHTML('beforeend', `<style>
   .chart path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
@@ -110,10 +114,13 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 // Layout. The SVG is always exactly the size of its container: nothing scrolls. What changes is the
 // window of time on screen, [V0, V0 + SPANM] minutes — the whole session to begin with.
 const AXIS = 26, MAINH = 30, PADL = 46
+const FRAME = 240 // px: about the height one feature needs to read well; auto gives each as near to this as fits
 let W, H, PX, ROW, x, rowY, mainY, futures, taskEls = [], V0 = 0, SPANM = END, dirty = true
 // Height works the same way as time: no scrolling. ROWS features share the chart's height, so each gets a readable
 // frame; the rest sit above or below the window, and VY (pixels) says how far up the window has moved.
-let ROWS = Math.min(FEATS.length, 2), VY = 0, VYMAX = 0, follow = true, focusKey = ''
+let AUTO = q.get('rows') === 'auto', // ?rows=auto: as many features as the height has room for, a readable frame each
+   ROWS = Math.min(FEATS.length, Math.max(1, Math.round(+q.get('rows')) || 2)), // ?rows=3: how many features share the height
+   VY = 0, VYMAX = 0, follow = true, focusKey = ''
 const setVY = (v, free = false) => { if (!free) v = Math.max(0, Math.min(VYMAX, v)); if (v === VY) return; VY = v; placeRows() }
 // Past an edge a drag stretches instead of stopping dead: the further out, the less it gives, and it springs back on release.
 const rub = (d, dim) => Math.sign(d) * (1 - 1 / ((Math.abs(d) * 0.55) / dim + 1)) * dim
@@ -127,6 +134,7 @@ function layout() {
   dirty = false
   W = pg.chart.clientWidth; H = pg.chart.clientHeight
   const band = H - AXIS - MAINH - 14
+  if (AUTO) ROWS = Math.max(1, Math.min(FEATS.length, Math.round(band / FRAME)))
   PX = (W - PADL - 8) / SPANM; ROW = Math.max(30, band / ROWS); VYMAX = Math.max(0, FEATS.length * ROW - Math.max(band, ROW))
   x = (m) => PADL + (m - V0) * PX; mainY = H - AXIS - MAINH / 2
   const seen = (a, b) => x(b) > PADL - 30 && x(a) < W + 30

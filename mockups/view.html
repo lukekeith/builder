@@ -7,7 +7,9 @@
 <script type="importmap">{ "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/addons/" } }</script>
 <div id="app"></div>
 <script type="module">
-  const m = new URLSearchParams(location.search).get('m') || '01-orbit'
+  const params = new URLSearchParams(location.search), m = params.get('m') || '01-orbit'
+  if (params.has('widget')) document.getElementById('app').classList.add('widget') // the view alone, for a grid cell
+  if (+params.get('top') > 0) document.getElementById('app').style.setProperty('--widget-top', +params.get('top') + 'px')
   if (!/^[\w-]+$/.test(m)) throw new Error('bad mockup id')
   import(`./scenes/${m}.js`).catch((e) => {
     console.error(e)

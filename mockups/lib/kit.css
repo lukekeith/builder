@@ -50,3 +50,20 @@ code, .n, .lab.m { font-family: ui-monospace, "SF Mono", Menlo, monospace; }
 .scrub output { min-width: 132px; text-align: right; font-size: 12px; color: var(--dim); font-variant-numeric: tabular-nums; }
 .scrub .spd { width: auto; padding: 1px 8px; border: 1px solid var(--rule); border-radius: 999px; color: var(--dim); white-space: nowrap; }
 .scrub .spd[hidden] { display: none; }
+
+/* A widget: the view alone, filling whatever it is given — the grid cell around it carries the title and the settings (?widget). */
+.widget .hud > header, .widget .hud > aside, .widget .hud > footer, .widget .hud > .scrub, .widget .hud > nav { display: none; }
+.widget .flat { padding: var(--widget-top, 0px) 0 0; gap: 0; } /* --widget-top: room left for the cell's title bar, for a view whose own headings sit at its top (?top=26) */
+.widget .flat > header, .widget .flat > .bar, .widget .flat > .span, .widget .flat > footer, .widget .flat > .scrub { display: none; }
+.widget .flat .chart { border: 0; border-radius: 0; background: none; }
+.widget .flat > .wbar { position: absolute; inset: 0 0 auto 0; z-index: 5; height: 30px; display: flex; align-items: center; gap: 12px; padding: 0 6px 0 10px; font-size: 11px; background: rgba(6, 8, 12, .8); border-bottom: 1px solid rgba(255, 255, 255, .06); }
+.widget .flat .wbar .wt { flex: none; font-size: 11px; font-weight: 600; white-space: nowrap; }
+.widget .flat .wbar .bar { flex: 1 1 0; min-width: 0; flex-wrap: nowrap; overflow: hidden; white-space: nowrap; gap: 14px; }
+.widget .flat .wbar .bar > * { flex: none; }
+.widget .flat .wbar .stats { flex-wrap: nowrap; gap: 18px; }
+.widget .flat .wbar .stats div { flex: none; flex-direction: row; align-items: baseline; gap: 5px; } /* everything on one line: the name, then the figure */
+.widget .flat .wbar .stats span, .widget .flat .wbar .stats b, .widget .flat .wbar .bar label, .widget .flat .wbar .bar select, .widget .flat .wbar .bar input { font-size: 11px; }
+.widget .flat .wbar .bar select, .widget .flat .wbar .bar input[type=text], .widget .flat .wbar .bar .window { padding: 2px 6px; }
+.widget .flat .wbar .views button { font-size: 11px; padding: 3px 8px; }
+.widget .flat .wbar .gear { all: unset; flex: none; width: 22px; height: 22px; display: grid; place-content: center; border-radius: 6px; color: var(--dim); cursor: pointer; }
+.widget .flat .wbar .gear:hover { color: var(--text); background: rgba(255, 255, 255, .07); }

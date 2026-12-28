@@ -1,0 +1,24 @@
+// The catalog's grid layouts — examples of how the visualizations sit together on a dashboard.
+// A layout is a tree of splits: `row` lays its parts side by side, `col` stacks them; `sizes` are their shares.
+// A leaf is one cell: `m` is the scene (the file under scenes/), `params` its options as they go in the URL,
+// and `tags` the few words in its title bar that say what state the view is in. The title bar lies over the view;
+// `moment: 'mid-run'` opens every cell at the same moment, picked at random from the middle of the latest fleet run,
+// and runs them all from there at the clock's own pace — so the grid looks as a live one would, part-way through.
+// `fixed` gives a cell that many pixels and no more (dragging a line beside it resizes the cells either side of it), and `bare` leaves off its
+// title bar — together, a thin strip such as the master timeline. `clear` starts the view below it instead, for one whose own headings sit along its top edge.
+export const GRIDS = [
+  {
+    id: 'fleet-watch', title: 'Fleet watch', moment: 'mid-run', about: 'One fleet run large, time and activity beside it, the pipeline underneath.',
+    layout: { split: 'col', sizes: [76, 0, 24], parts: [
+      { split: 'row', sizes: [66, 34], parts: [
+        { m: '16-run', params: { rows: 'auto' }, tags: ['latest session', 'auto height', 'real time'] },
+        { split: 'col', sizes: [50, 50], parts: [
+          { m: '17-tunnel', params: { p: '6h', lap: '1h' }, tags: ['6 h', 'lap 1 h', 'real time'] },
+          { m: '11-equalizer', params: { v: 'grid', look: 'heatmap' }, tags: ['heatmap', 'grid', 'real time'] },
+        ] },
+      ] },
+      { m: '18-timeline', params: { controls: 'below' }, fixed: 80, bare: true }, // the scrubber every cell follows, in a row of its own
+      { m: '02-river', params: { rows: 4 }, tags: ['up to 4 features', 'real time'], clear: true },
+    ] },
+  },
+]
