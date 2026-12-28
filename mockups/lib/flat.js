@@ -1,0 +1,127 @@
+// A flat page for charts that are better as SVG than as a 3D scene: the same header, legend and
+// scrubber as the Three.js stage, laid out in normal flow so the chart fills whatever space is left.
+import { SCENES } from './scenes.js'
+
+const CSS = `
+.flat { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 10px; padding: 16px 20px 12px; overflow: hidden; }
+.flat > header { display: flex; gap: 14px; align-items: flex-start; flex-wrap: wrap; }
+.flat > header .n { font-size: 12px; color: var(--dim); border: 1px solid var(--rule); border-radius: 6px; padding: 3px 7px; margin-top: 3px; }
+.flat h1 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.01em; }
+.flat header p { margin: 2px 0 0; color: var(--dim); }
+.flat header nav { margin-left: auto; display: flex; gap: 6px; }
+.flat header nav a { color: var(--dim); text-decoration: none; font-size: 12px; padding: 4px 10px; border: 1px solid var(--rule); border-radius: 999px; background: var(--panel); }
+.flat .bar { display: flex; gap: 10px 22px; align-items: center; flex-wrap: wrap; }
+.flat .bar select { background: var(--panel); color: var(--text); border: 1px solid var(--rule); border-radius: 8px; padding: 5px 8px; font: inherit; font-size: 12px; max-width: min(100%, 460px); }
+.flat .stats { display: flex; gap: 6px 22px; flex-wrap: wrap; }
+.flat .stats div { display: flex; flex-direction: column; }
+.flat .stats span { color: var(--dim); font-size: 11px; }
+.flat .stats b { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.flat .chart { flex: 1 1 0; min-height: 0; overflow: hidden; touch-action: none; cursor: grab; border: 1px solid var(--rule); border-radius: 10px; background: rgba(255, 255, 255, .012); }
+.flat .chart:active { cursor: grabbing; }
+.flat .chart svg { width: 100%; height: 100%; }
+.flat .span { position: relative; flex: none; height: 10px; border-radius: 5px; background: rgba(255, 255, 255, .08); cursor: pointer; touch-action: none; }
+.flat .span .win { position: absolute; top: 0; bottom: 0; border-radius: 5px; background: rgba(174, 188, 214, .45); cursor: grab; }
+.flat .span .now { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: #e8ecf2; pointer-events: none; }
+.flat .chart svg { display: block; }
+.flat > footer { display: flex; justify-content: space-between; align-items: flex-end; gap: 10px 24px; flex-wrap: wrap; }
+.flat .legend { max-width: none; }
+.flat .legend i { box-shadow: none; }
+.flat .legend i.soft { border-radius: 2px; opacity: .35; }
+.flat .src { text-align: left; }
+.flat .scrub { position: static; }
+.flat .spds { display: flex; flex: none; border: 1px solid var(--rule); border-radius: 999px; overflow: hidden; }
+.flat .spds:empty { display: none; }
+.flat .spds button { width: auto; padding: 1px 9px; font-size: 11px; color: var(--dim); white-space: nowrap; }
+.flat .spds button + button { border-left: 1px solid var(--rule); }
+.flat .spds button.on { color: var(--text); background: rgba(255, 255, 255, .1); }
+/* small windows: the chart keeps the room, the explanatory text gives it up */
+@media (max-height: 760px), (max-width: 900px) {
+  .flat { gap: 6px; padding: 10px 12px 8px; }
+  .flat header p, .flat .src { display: none; }
+}
+@media (max-height: 560px), (max-width: 620px) {
+  .flat h1 { font-size: 16px; }
+  .flat header nav, .flat > footer, .flat .stats div:nth-child(n+5) { display: none; }
+  .flat .scrub output { min-width: 0; font-size: 11px; }
+  .flat .spds button:not(.on) { display: none; }
+}
+`
+
+export function page(o) {
+  const app = document.getElementById('app'), embed = new URLSearchParams(location.search).has('embed')
+  const i = SCENES.findIndex((s) => s.n === o.n), prev = SCENES[(i + SCENES.length - 1) % SCENES.length], next = SCENES[(i + 1) % SCENES.length]
+  document.head.insertAdjacentHTML('beforeend', `<style>${CSS}</style>`)
+  document.title = `${o.n} ${o.title} — Builder viz`
+  app.innerHTML = `<div class=flat>
+    <header><span class=n>${o.n}</span><div><h1>${o.title}</h1><p>${o.question}</p></div>${embed ? '' : `<nav><a href="catalog">catalog</a><a href="?m=${prev.id}">← ${prev.n}</a><a href="?m=${next.id}">${next.n} →</a></nav>`}</header>
+    <div class=bar><div class=stats></div></div>
+    <div class=chart></div>
+    <div class=span title="the stretch of time on screen, within the whole session — drag to move it"><i class=win></i><i class=now></i></div>
+    <footer><ul class=legend>${(o.legend ?? []).map((l) => `<li><i class="${l.shape ?? ''}" style="--c:${l.c}"></i>${l.label}</li>`).join('')}</ul>
+    <div class=src>${o.encoding ? `<span>${o.encoding}</span>` : ''}<span>reads <code>${o.source}</code> · ${o.real ?? 'sample data'}</span></div></footer>
+    <div class=scrub><button tabindex=-1 title="play or pause (space) · R restarts"></button><button tabindex=-1 class=spd title="playback speed"></button><div class=spds title="playback speed"></div><input tabindex=-1 type=range min=0 max=1000 value=0 aria-label="time"><output></output></div>
+  </div><div class=tip></div>`
+  const $ = (q) => app.querySelector(q), chart = $('.chart'), tipEl = $('.tip'), btn = $('.scrub button'), spd = $('.spd'), bar = $('.scrub input'), out = $('.scrub output')
+
+  // time: the same contract as the 3D stage — t is owned by the scrubber
+  const tm = { end: 60, rate: 1, loop: false, start: 0, label: String, ...o.time }
+  let t = tm.start, playing = true, held = false, gear = tm.speed ?? 0, last = performance.now()
+  const frames = [], mult = () => (tm.speeds ? tm.speeds[gear] : 1)
+  const seek = (x) => { t = Math.max(0, Math.min(tm.end, x)) }
+  const toggle = () => { if (!playing && t >= tm.end) seek(0); playing = !playing }
+  spd.hidden = !tm.speeds || !!tm.speedMenu
+  if (tm.speeds && tm.speedMenu) { // every speed on show, named by the page (speedNames), instead of one button that cycles
+    const spds = $('.spds'), mark = () => { for (const b of spds.children) b.classList.toggle('on', +b.dataset.g === gear) }
+    spds.innerHTML = tm.speeds.map((v, i) => `<button tabindex=-1 data-g=${i}>${tm.speedNames?.[i] ?? v + '×'}</button>`).join('')
+    spds.addEventListener('click', (e) => { if (e.target.dataset?.g == null) return; gear = +e.target.dataset.g; mark(); e.target.blur() })
+    mark()
+  }
+  spd.addEventListener('click', () => { gear = (gear + 1) % tm.speeds.length; spd.blur() })
+  btn.addEventListener('click', () => { toggle(); btn.blur() })
+  bar.addEventListener('input', () => seek((bar.value / 1000) * tm.end))
+  bar.addEventListener('pointerdown', () => (held = true))
+  addEventListener('pointerup', () => { held = false; bar.blur() })
+  addEventListener('keydown', (e) => {
+    if (e.target.tagName === 'SELECT' || e.target.closest?.('.bar')) return
+    if (e.key === ' ') { e.preventDefault(); toggle() }
+    if (e.key === 'r' || e.key === 'R') { seek(0); playing = true }
+  })
+  const tick = (now) => {
+    const real = Math.min((now - last) / 1000, 0.05)
+    last = now
+    if (playing && !held) { t += real * tm.rate * mult(); if (t >= tm.end) { t = tm.end; playing = false } }
+    for (const f of frames) f(t, playing && !held)
+    if (!held) bar.value = (t / tm.end) * 1000
+    bar.style.setProperty('--p', (t / tm.end) * 100 + '%'); out.textContent = tm.label(t); btn.textContent = playing ? '❚❚' : '▶'
+    if (tm.speeds) spd.textContent = mult() === 1 ? '1× real time' : mult() + '×'
+    requestAnimationFrame(tick)
+  }
+  requestAnimationFrame(tick)
+
+  // Nothing here scrolls. A drag is handed to the chart as a distance in pixels (api.drag), and the chart
+  // decides what that means — for a timeline, which stretch of time is on screen.
+  const api = {}
+  let grab = null
+  chart.addEventListener('pointerdown', (e) => { grab = { x: e.clientX, y: e.clientY }; api.grab?.(); chart.setPointerCapture(e.pointerId) })
+  chart.addEventListener('pointermove', (e) => { if (grab) api.drag?.(e.clientX - grab.x, e.clientY - grab.y) })
+  for (const ev of ['pointerup', 'pointercancel']) chart.addEventListener(ev, () => { if (grab) api.drop?.(); grab = null })
+
+  // hover tips: any element with data-tip="<key>" shows tips[key]()
+  const tips = new Map()
+  let tipAt = null
+  const showTip = (e) => {
+    tipAt = e
+    const el = grab ? null : e.target.closest?.('[data-tip]'), own = el && tips.get(el.dataset.tip)?.(), html = grab ? null : api.tip ? api.tip(e, own) : own // a chart may build the whole tip itself (api.tip)
+    tipEl.style.opacity = html ? 1 : 0
+    if (html) { tipEl.innerHTML = html; tipEl.style.transform = `translate(${e.clientX + 16 + tipEl.offsetWidth > innerWidth - 8 ? e.clientX - 16 - tipEl.offsetWidth : e.clientX + 16}px,${Math.max(8, Math.min(e.clientY + 16, innerHeight - tipEl.offsetHeight - 8))}px)` }
+  }
+  chart.addEventListener('pointermove', showTip)
+  api.retip = () => tipAt && showTip(tipAt) // the tip can change under a still pointer, as time plays
+  chart.addEventListener('pointerleave', () => { tipAt = null; tipEl.style.opacity = 0; api.tip?.(null) })
+
+  return Object.assign(api, {
+    chart, bar: $('.bar'), span: $('.span'), tips, seek, onFrame: (f) => frames.push(f),
+    /** rows: [[label, value, colour?], …] */
+    stats: (rows) => { $('.stats').innerHTML = rows.map(([k, v, c]) => `<div><span>${k}</span><b${c ? ` style="color:${c}"` : ''}>${v}</b></div>`).join('') },
+  })
+}

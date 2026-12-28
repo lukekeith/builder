@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Builder viz catalog</title>
+<style>
+  :root { color-scheme: dark; --bg: #06080c; --text: #e8ecf2; --dim: #8d97a8; --rule: rgba(255, 255, 255, .09); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 13px/1.45 ui-sans-serif, -apple-system, "SF Pro Text", "Inter", system-ui, sans-serif; }
+  body { display: grid; grid-template-columns: 340px 1fr; }
+  nav { border-right: 1px solid var(--rule); overflow-y: auto; padding: 22px 14px 30px; }
+  nav h1 { font-size: 17px; margin: 0 8px 2px; letter-spacing: -.01em; }
+  nav > p { margin: 0 8px 16px; color: var(--dim); }
+  nav h2 { margin: 18px 8px 6px; font-size: 10.5px; letter-spacing: .09em; text-transform: uppercase; color: var(--dim); font-weight: 600; }
+  nav a { display: grid; grid-template-columns: 26px 1fr; gap: 2px 8px; padding: 9px 8px; border-radius: 8px; color: inherit; text-decoration: none; border: 1px solid transparent; }
+  nav a:hover { background: rgba(255, 255, 255, .04); }
+  nav a.on { background: rgba(92, 200, 255, .08); border-color: rgba(92, 200, 255, .35); }
+  nav a span { font: 11px ui-monospace, "SF Mono", Menlo, monospace; color: var(--dim); padding-top: 2px; }
+  nav a b { font-weight: 600; }
+  nav a b em { font-style: normal; color: #0aac23; }
+  nav > p a { color: inherit; }
+  nav a i { grid-column: 2; font-style: normal; color: var(--dim); font-size: 12px; }
+  main { position: relative; }
+  iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: var(--bg); }
+  .open { position: absolute; right: 24px; bottom: 74px; z-index: 2; color: var(--dim); font-size: 11px; text-decoration: none; border: 1px solid var(--rule); border-radius: 999px; padding: 4px 10px; background: rgba(10, 14, 22, .8); }
+  .open:hover { color: var(--text); }
+</style>
+<nav>
+  <h1>Builder viz catalog</h1>
+  <p>Where visualizations are built and polished before they go on the <a href="/">dashboard</a>; ✓ marks the ones approved for it. Sixteen so far: eleven in Three.js on sample data, and Pipeline, Spend ridges, Agent activity, Fleet run and Time tunnel drawn flat on real fleet records. Drag to move, scroll to zoom, hover for details. Each view has a scrubber: drag it, space plays or pauses, R restarts. ↑ ↓ to switch.</p>
+  <div id="list"></div>
+</nav>
+<main><iframe id="view" title="mockup"></iframe><a class="open" id="open" target="_blank">open full screen ↗</a></main>
+<script type="module">
+  import { SCENES } from './lib/scenes.js'
+  const GROUPS = { machine: 'Whole machine', fleet: 'A fleet run', project: 'One project', feature: 'One feature' }
+  const list = document.getElementById('list'), view = document.getElementById('view'), open = document.getElementById('open')
+  for (const [scope, title] of Object.entries(GROUPS)) {
+    list.insertAdjacentHTML('beforeend', `<h2>${title}</h2>` + SCENES.filter((s) => s.scope === scope).map((s) => `<a href="#${s.id}" data-id="${s.id}"><span>${s.n}</span><b>${s.title}${s.approved ? ' <em title="approved for the dashboard">✓</em>' : ''}</b><i>${s.question}</i></a>`).join(''))
+  }
+  function show() {
+    const id = SCENES.some((s) => s.id === location.hash.slice(1)) ? location.hash.slice(1) : SCENES[0].id
+    view.src = `view.html?m=${id}&embed`
+    open.href = `view.html?m=${id}`
+    for (const a of list.querySelectorAll('a')) a.classList.toggle('on', a.dataset.id === id)
+  }
+  addEventListener('hashchange', show)
+  addEventListener('keydown', (e) => {
+    const d = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0
+    if (!d) return
+    e.preventDefault()
+    const links = [...list.querySelectorAll('a')], i = links.findIndex((a) => a.classList.contains('on'))
+    const next = links[(i + d + links.length) % links.length]
+    location.hash = next.dataset.id; next.scrollIntoView({ block: 'nearest' })
+  })
+  show()
+</script>
+</html>

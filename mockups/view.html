@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Builder viz</title>
+<link rel="stylesheet" href="lib/kit.css">
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/addons/" } }</script>
+<div id="app"></div>
+<script type="module">
+  const m = new URLSearchParams(location.search).get('m') || '01-orbit'
+  if (!/^[\w-]+$/.test(m)) throw new Error('bad mockup id')
+  import(`./scenes/${m}.js`).catch((e) => {
+    console.error(e)
+    const pre = document.createElement('pre')
+    pre.className = 'err'; pre.textContent = e.stack || String(e)
+    document.body.appendChild(pre)
+  })
+</script>
+</html>
