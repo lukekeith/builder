@@ -66,14 +66,6 @@ export function page(o) {
     <div class=src>${o.encoding ? `<span>${o.encoding}</span>` : ''}<span>reads <code>${o.source}</code> · ${o.real ?? 'sample data'}</span></div></footer>
     <div class=scrub><button tabindex=-1 title="play or pause (space) · R restarts"></button><button tabindex=-1 class=spd title="playback speed"></button><div class=spds title="playback speed"></div><input tabindex=-1 type=range min=0 max=1000 value=0 aria-label="time"><output></output></div>
   </div><div class=tip></div>`
-  // As a widget (?widget) the page is its chart alone, under one title bar that lies over it: the title, then the
-  // page's own controls and figures — the same bar, in the same style, as on the full page — then the settings.
-  if (new URLSearchParams(location.search).has('widget') && !new URLSearchParams(location.search).has('bare')) { // ?bare: no title bar either — for a strip too thin to carry one
-    const w = document.createElement('div'), bar = app.querySelector('.bar')
-    w.className = 'wbar'
-    w.innerHTML = `<b class=wt>${o.title}</b><button class=gear tabindex=-1 title="settings for this view" aria-label="settings for ${o.title}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7"/><path d="M12 2.500v2.500M12 19v2.500M2.500 12H5M19 12h2.500M5.300 5.300l1.800 1.800M16.900 16.900l1.800 1.800M5.300 18.700l1.800-1.800M16.900 7.100l1.800-1.800"/></svg></button>`
-    bar.before(w); w.querySelector('.wt').after(bar)
-  }
   const $ = (q) => app.querySelector(q), chart = $('.chart'), tipEl = $('.tip'), btn = $('.scrub button'), spd = $('.spd'), bar = $('.scrub input'), out = $('.scrub output')
 
   // time: the same contract as the 3D stage — t is owned by the scrubber
@@ -137,9 +129,22 @@ export function page(o) {
   api.retip = () => tipAt && showTip(tipAt) // the tip can change under a still pointer, as time plays
   chart.addEventListener('pointerleave', () => { tipAt = null; tipEl.style.opacity = 0; api.tip?.(null) })
 
+  // As a widget (?widget) the page is its chart alone: no title, no bar of its own. Its controls and figures are still
+  // made, in the bar that is not shown, and from there they are handed to the title bar of the grid cell the page sits
+  // in (lib/titlebar.js), which draws them — each group of buttons (.views) as one choice; picking there clicks the button here.
+  const host = (() => { try { return new URLSearchParams(location.search).has('widget') ? (window.frameElement?.titlebar ?? null) : null } catch { return null } })()
+  let figures = []
+  if (host) {
+    const tell = () => host.set({
+      controls: [...$('.bar').querySelectorAll('.views')].map((g) => { const btns = [...g.querySelectorAll('button')]; return { label: g.dataset.label, title: g.title, options: btns.map((x) => x.textContent), on: btns.findIndex((x) => x.classList.contains('on')), pick: (n) => btns[n]?.click() } }),
+      stats: figures,
+    })
+    new MutationObserver(tell).observe($('.bar'), { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] })
+  }
+
   return Object.assign(api, {
     chart, bar: $('.bar'), span: $('.span'), tips, seek, onFrame: (f) => frames.push(f),
     /** rows: [[label, value, colour?], …] */
-    stats: (rows) => { $('.stats').innerHTML = rows.map(([k, v, c]) => `<div><span>${k}</span><b${c ? ` style="color:${c}"` : ''}>${v}</b></div>`).join('') },
+    stats: (rows) => { figures = rows; $('.stats').innerHTML = rows.map(([k, v, c]) => `<div><span>${k}</span><b${c ? ` style="color:${c}"` : ''}>${v}</b></div>`).join('') },
   })
 }

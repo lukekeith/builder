@@ -9,15 +9,17 @@
 export const GRIDS = [
   {
     id: 'fleet-watch', title: 'Fleet watch', moment: 'mid-run', about: 'One fleet run large, time and activity beside it, the pipeline underneath.',
-    layout: { split: 'col', sizes: [76, 0, 24], parts: [
+    layout: { split: 'col', sizes: [76, 0, 0, 24], parts: [
       { split: 'row', sizes: [66, 34], parts: [
         { m: '16-run', params: { rows: 'auto' }, tags: ['latest session', 'auto height', 'real time'] },
-        { split: 'col', sizes: [50, 50], parts: [
-          { m: '17-tunnel', params: { p: '6h', lap: '1h' }, tags: ['6 h', 'lap 1 h', 'real time'] },
+        { split: 'col', sizes: [50, 0, 50], parts: [
+          { m: '17-tunnel', params: { p: '6h', mode: 'fill' }, tags: ['last 6 h', 'fill', 'real time'] },
+          { m: '11-equalizer', params: { v: 'fleet', look: 'equalizer' }, title: 'Fleet equalizer', fixed: 88, clear: true }, // the six meters: the whole fleet, by kind of work
           { m: '11-equalizer', params: { v: 'grid', look: 'heatmap' }, tags: ['heatmap', 'grid', 'real time'] },
         ] },
       ] },
       { m: '18-timeline', params: { controls: 'below' }, fixed: 80, bare: true }, // the scrubber every cell follows, in a row of its own
+      { m: '18-timeline', params: { overview: '30d' }, fixed: 40, bare: true }, // the 30 days around it, with a window on the stretch the scrubber shows
       { m: '02-river', params: { rows: 4 }, tags: ['up to 4 features', 'real time'], clear: true },
     ] },
   },

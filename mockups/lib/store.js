@@ -10,6 +10,7 @@
 //   store.seek(ms) · pause() · play() · setPace(n)   what a scrubber does to it (scenes/18-timeline.js)
 //   store.live()              the live edge: "now" for the dashboard. It starts where setTime put the clock and moves on
 //                             in real time whatever the scrubber does; the clock can sit on it or behind it, never past it
+//   store.viewEnd             where the timelines' window of time ends, if it has been dragged back from now (else null)
 //   store.shared              is there a shared clock? (false: each view keeps its own time)
 //   store.json(url)           a file's records — fetched once for the whole page; each caller gets its own copy
 //
@@ -25,12 +26,13 @@ class Store {
   playing = true
   liveAt = null // the live edge when it was set (epoch ms), and the wall-clock moment that was: see live()
   liveSetAt = 0
+  viewEnd = null // where a timeline's window of time ends (epoch ms), when it has been dragged back from now; null: it ends at now (not observed)
   loaded = {} // url → when it was fetched (epoch ms); the records themselves are kept outside MobX, untouched
   mobx = mobx
   #files = new Map()
 
   constructor() {
-    mobx.makeAutoObservable(this, { mobx: false, now: false, live: false, json: false })
+    mobx.makeAutoObservable(this, { mobx: false, now: false, live: false, json: false, viewEnd: false })
   }
   get shared() { return this.anchor != null }
   /** the moment it is on the shared clock: where it was set, plus the time since, at its pace */
@@ -47,7 +49,7 @@ class Store {
   pause() { this.anchor = this.now(); this.playing = false }
   play() { this.setAt = Date.now(); this.playing = true }
   /** back to no shared clock: every view on its own time */
-  release() { this.anchor = this.liveAt = null }
+  release() { this.anchor = this.liveAt = this.viewEnd = null }
 
   /** a JSON file, fetched once per page however many views ask; null if it is not there. Each caller gets a copy of its own to reshape. */
   async json(url) {

@@ -1,8 +1,7 @@
 // The master timeline: one thin strip that says what moment every view on the grid is showing, and moves it.
 //
 // Every view on a grid reads one clock (lib/store.js). This is that clock's face and its handle:
-//   · the strip is the whole fleet run, start to finish, left to right
-//   · the strip runs from the start of the fleet run to now. Its right edge is now — there is nothing to the right
+//   · the strip is the last 12 hours (?span=12h), ending at now. Its right edge is now — there is nothing to the right
 //     of now to show — and the playhead rests there unless it is dragged back
 //   · all of it is drawn in: how many agents were working, minute by minute (brighter = more at once), and a green
 //     tick wherever a feature merged. Dragging back moves the playhead over it; it takes nothing away
@@ -19,16 +18,21 @@ import { C } from '../lib/kit.js'
 import { page } from '../lib/flat.js'
 import { store } from '../lib/store.js'
 
-const [DATA, ACT] = await Promise.all([store.json('./data/real/fleet.json'), store.json('./data/real/activity.json')])
+const [DATA, ACT, WORK] = await Promise.all([store.json('./data/real/fleet.json'), store.json('./data/real/activity.json'), store.json('./data/real/work.json')])
 if (!DATA) throw new Error('No fleet records exported yet.\nRun: node mockups/tools/export-fleet.mjs <project folder>')
 const q = new URLSearchParams(location.search), SI = DATA.sessions[DATA.default] ? DATA.default : DATA.sessions.length - 1
 const SES = DATA.sessions[SI], AGENTS = ACT?.sessions?.[SI] ?? [], MIN = 60000
 const PAD = (SES.b - SES.a) * 0.02, A = SES.a - PAD, B = SES.b + PAD, SPAN = B - A // a little room either side of the run
 
 // how many agents were working in each minute of the run
-const BINS = Math.ceil(SPAN / MIN), BUSY = new Float32Array(BINS)
-for (const g of AGENTS) for (let i = Math.max(0, Math.floor((g.a - A) / MIN)), e = Math.min(BINS - 1, Math.floor((g.b - A) / MIN)); i <= e; i++) BUSY[i]++
-const PEAK = Math.max(1, ...BUSY), MERGES = SES.features.map((f) => f.b).filter((b) => b > A && b < B)
+// How many agents were working in each minute — every agent on the machine (work.json), so this strip and the
+// overview under it count the same thing; the fleet session's own agents alone if that file is not there.
+const WIN = (+/^(\d+(?:\.\d+)?)h$/.exec(q.get('span') ?? '')?.[1] || 12) * 3600000 // ?span=12h: how much time the strip shows, ending at now
+const RUNS = (WORK?.units ?? []).filter((u) => u.n > 0 || u.b - u.a >= 120000), WHO = RUNS.length ? RUNS : AGENTS
+const M0 = Math.floor(Math.min(A, ...WHO.map((u) => u.a)) / MIN), BINS = Math.ceil(Math.max(B, ...WHO.map((u) => u.b)) / MIN) - M0 + 1, BUSY = new Float32Array(BINS)
+for (const g of WHO) for (let i = Math.floor(g.a / MIN) - M0, e = Math.floor(g.b / MIN) - M0; i <= e; i++) BUSY[i]++
+const busyAt = (ms) => BUSY[Math.floor(ms / MIN) - M0] ?? 0
+const MERGES = DATA.sessions.flatMap((x) => x.features.map((f) => f.b))
 
 // on its own page nothing has set the clock yet: it opens part-way into the run, at real-time pace, as the grid does
 if (!store.shared) store.setTime(Math.round(SES.a + (SES.b - SES.a) * 0.45), 1)
@@ -44,7 +48,7 @@ const SKIP = Math.max(1, +q.get('skip') || 30) // ?skip=30: minutes the skip but
 const pg = page({
   n: '18', title: 'Master timeline', question: 'What moment is every view showing — and where in the run is that?',
   source: 'lib/store.js (the shared clock) · .builder/fleet/archive.json · agent transcripts', real: 'real records',
-  encoding: 'the strip is the whole fleet run · the strip ends at now, its right edge: agents working, minute by minute (brighter = more) · green tick = a merge · the playhead rests at now · drag to move every view',
+  encoding: 'the strip is the last 12 hours and ends at now, its right edge: agents working, minute by minute (brighter = more) · green tick = a merge · the playhead rests at now · drag to move every view',
   time: { end: SPAN / MIN, rate: 1 / 60, ms: (ms) => (ms - A) / MIN, label: (m) => `${day(A + m * MIN)} · ${hm(A + m * MIN)}` },
   legend: [{ c: '#6aabf1', label: 'agents working', shape: 'bar' }, { c: C.st.done, label: 'merged', shape: 'bar' }, { c: '#e8ecf2', label: 'the moment on show', shape: 'bar' }],
 })
@@ -79,14 +83,18 @@ document.head.insertAdjacentHTML('beforeend', `<style>
   .tl .live { flex: none; box-sizing: border-box; height: 24px; padding: 0 10px; border: 1px solid var(--rule); border-radius: 8px; background: var(--panel); }
   .tl .live.on { color: ${C.st.running}; background: rgba(255, 255, 255, .09); }
   .tl .track { flex: 1 1 0; min-height: 0; position: relative; cursor: ew-resize; touch-action: none; }
+  .tl.over .track { cursor: grab; }
+  .tl.over .track.held { cursor: grabbing; }
   .tl canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 </style>`)
 
 /** the skip icon streaming players use: an arrow turning back (or forward) round the number of minutes it jumps */
 const jump = (dir) => `<svg class=jump viewBox="0 0 24 24"><g${dir > 0 ? ' transform="translate(24 0) scale(-1 1)"' : ''}><path d="M4 13.5a8 8 0 1 0 8-8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M12.6 2v7L8 5.5z"/></g><text x="12" y="16.2" text-anchor="middle" font-size="7.5" font-weight="600">${SKIP}</text></svg>`
 /** jump back or forward; forward past now lands on now */
-const skip = (dir) => store.seek(Math.max(A, store.now() + dir * SKIP * MIN) >= store.live() - 1000 ? Infinity : Math.max(A, store.now() + dir * SKIP * MIN))
-const edge = () => Math.max(A + MIN, Math.min(B, store.live())) // the strip's right edge: now
+const skip = (dir) => store.seek(Math.max(M0 * MIN, store.now() + dir * SKIP * MIN) >= store.live() - 1000 ? Infinity : Math.max(M0 * MIN, store.now() + dir * SKIP * MIN))
+const last = () => Math.min(B, store.live()) // now, as far as the strips go
+const edge = () => Math.min(last(), store.viewEnd ?? Infinity) // the strip's right edge: now, unless its window has been dragged back on the overview
+const from = () => edge() - WIN // and its left edge: that long before
 
 /** one scrubber in el, as tall as el is */
 function mount(el) {
@@ -110,15 +118,15 @@ function mount(el) {
   const fit = () => { const r = track.getBoundingClientRect(), d = devicePixelRatio || 1; W = r.width; H = r.height; cv.width = Math.round(W * d); cv.height = Math.round(H * d); ctx.setTransform(d, 0, 0, d, 0, 0) }
   new ResizeObserver(fit).observe(track); fit()
 
-  play.addEventListener('click', () => { if (store.playing) store.pause(); else { if (store.now() >= B) store.seek(A); store.play() } play.blur() })
-  live.addEventListener('click', () => { store.seek(Infinity); store.play(); live.blur() }) // back to now, and running
+  play.addEventListener('click', () => { if (store.playing) store.pause(); else { if (store.now() >= B) store.seek(from()); store.play() } play.blur() })
+  live.addEventListener('click', () => { store.viewEnd = null; store.seek(Infinity); store.play(); live.blur() }) // back to now, and running — the window too
   // the buttons follow the clock's state, whoever changed it
   speeds.addEventListener('click', (e) => { if (e.target.dataset?.p) { store.setPace(+e.target.dataset.p); e.target.blur() } })
   store.mobx.autorun(() => { for (const b of speeds.children) b.classList.toggle('on', +b.dataset.p === store.pace) })
   store.mobx.autorun(() => { play.innerHTML = store.playing ? '<svg viewBox="0 0 12 12"><path d="M2.5 1.5h2.4v9H2.5zM7.1 1.5h2.4v9H7.1z"/></svg>' : '<svg viewBox="0 0 12 12"><path d="M2.5 1v10l8-5z"/></svg>' })
 
   let atEnd = false // the pointer is on the right edge: that is now, not a moment a little before it
-  const msAt = (e) => { const r = track.getBoundingClientRect(), f = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)); atEnd = f > 0.995; return atEnd ? Infinity : A + f * (edge() - A) }
+  const msAt = (e) => { const r = track.getBoundingClientRect(), f = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)); atEnd = f > 0.995 && store.viewEnd == null; return atEnd ? Infinity : from() + f * WIN }
   // The playhead moves only while the button is held. The press is kept from the page's own chart handling, which
   // would otherwise take the pointer and with it the release — leaving the playhead following a pointer that had let go.
   track.addEventListener('pointerdown', (e) => {
@@ -133,10 +141,10 @@ function mount(el) {
   track.addEventListener('pointerleave', () => { if (!drag) hover = null })
 
   return () => {
-    const end = edge(), now = Math.max(A, Math.min(end, store.now())), x = (ms) => ((ms - A) / (end - A)) * W, xn = x(now), tall = H >= 30, N = Math.min(BINS, (end - A) / MIN)
+    const end = edge(), t0 = end - WIN, at = store.now(), now = Math.max(t0, Math.min(end, at)), x = (ms) => ((ms - t0) / WIN) * W, xn = x(now), tall = H >= 30
     const lag = Math.round((store.live() - store.now()) / MIN) // left: the playhead's moment, and how far behind now it is; right: now
-    when.innerHTML = `<b>${day(now)} ${clock(now)}</b>${lag >= 1 ? ` <span>−${lag >= 60 ? Math.floor(lag / 60) + ' h ' + String(lag % 60).padStart(2, '0') + ' m' : lag + ' min'}</span>` : ''}`
-    nowis.textContent = `now ${day(end)} ${clock(end)}`
+    when.innerHTML = `<b>${day(at)} ${clock(at)}</b>${lag >= 1 ? ` <span>−${lag >= 60 ? Math.floor(lag / 60) + ' h ' + String(lag % 60).padStart(2, '0') + ' m' : lag + ' min'}</span>` : ''}`
+    nowis.textContent = `now ${day(last())} ${clock(last())}`
     const atNow = store.live() - store.now() < 1500
     live.classList.toggle('on', atNow) // lit while the playhead is at now
     speeds.classList.toggle('off', atNow) // speeds are for replaying what is behind now; at now there is only real time
@@ -144,46 +152,121 @@ function mount(el) {
     ctx.clearRect(0, 0, W, H)
     ctx.fillStyle = 'rgba(255,255,255,.05)'; ctx.fillRect(0, 0, W, H)
     // everything up to now: agents working, a column a pixel. Going back moves the playhead, not this.
+    const col = new Float32Array(Math.ceil(W)), b0 = t0 / MIN - M0, per = WIN / MIN / W // b0: the bin at the left edge · per: bins a pixel
+    let peak = 1
     for (let px = 0; px < W; px++) {
-      const i0 = Math.floor((px / W) * N), i1 = Math.max(i0 + 1, Math.floor(((px + 1) / W) * N))
       let n = 0
-      for (let i = i0; i < i1 && i < BINS; i++) n = Math.max(n, BUSY[i])
-      if (!n) continue
-      const s = n / PEAK
+      for (let i = Math.max(0, Math.floor(b0 + px * per)), e = Math.max(i + 1, Math.floor(b0 + (px + 1) * per)); i < e && i < BINS; i++) n = Math.max(n, BUSY[i])
+      col[px] = n; if (n > peak) peak = n
+    }
+    for (let px = 0; px < W; px++) {
+      const n = col[px]; if (!n) continue
+      const s = n / peak // against the busiest minute on show
       if (tall) { ctx.fillStyle = 'rgba(106,171,241,.75)'; const h = Math.max(1.5, s * (H - 12)); ctx.fillRect(px, H - h, 1, h) } // room to spare: a chart
       else { ctx.fillStyle = `rgba(106,171,241,${(0.22 + 0.7 * s).toFixed(3)})`; ctx.fillRect(px, 0, 1, H) } // a single line: shades
     }
     // the hours, all the way across; named when there is room
     ctx.font = '9px ui-sans-serif, system-ui, sans-serif'; ctx.textBaseline = 'top'
-    const first = new Date(A); first.setMinutes(0, 0, 0)
+    const first = new Date(t0); first.setMinutes(0, 0, 0)
     for (let t = +first + 3600000; t < end; t += 3600000) {
       const px = Math.round(x(t)) + 0.5
       ctx.strokeStyle = `rgba(232,236,242,.28)`; ctx.lineWidth = 1
       ctx.beginPath(); ctx.moveTo(px, tall ? 0 : H - 4); ctx.lineTo(px, H); ctx.stroke()
-      if (tall && W / ((end - A) / 3600000) > 34 && px + 30 < W) { ctx.fillStyle = 'rgb(141,151,168)'; ctx.fillText(hm(t), px + 3, 2) }
+      if (tall && W / (WIN / 3600000) > 34 && px + 30 < W) { ctx.fillStyle = 'rgb(141,151,168)'; ctx.fillText(hm(t), px + 3, 2) }
     }
     ctx.fillStyle = C.st.done
-    for (const m of MERGES) if (m <= end) ctx.fillRect(Math.round(x(m)) - 1, 0, 2, H)
+    for (const m of MERGES) if (m <= end && m >= t0) ctx.fillRect(Math.round(x(m)) - 1, 0, 2, H)
     if (hover != null && !drag) { // where the pointer is, and what moment that would be
       const hv = Math.min(hover, end), hx = Math.round(x(hv)), label = atEnd ? 'now' : hm(hv), w = ctx.measureText(label).width
       ctx.fillStyle = 'rgba(232,236,242,.5)'; ctx.fillRect(hx, 0, 1, H)
       ctx.fillStyle = '#e8ecf2'; ctx.textBaseline = 'middle'; ctx.fillText(label, hx + 5 + w > W ? hx - 5 - w : hx + 5, H / 2 + 0.5)
     }
-    ctx.fillStyle = '#e8ecf2'; ctx.fillRect(Math.min(W - 2, Math.round(xn) - 1), 0, 2, H) // the moment on show
+    if (at >= t0 && at <= end + 1500) { ctx.fillStyle = '#e8ecf2'; ctx.fillRect(Math.min(W - 2, Math.round(xn) - 1), 0, 2, H) } // the moment on show — if it is in this window
     if (store.playing && store.now() >= B) store.pause() // the run is over
   }
 }
 
+// ── the overview ────────────────────────────────────────────────────────────────────────────────────────────────
+// A second strip for the long view (?overview=30d): the last 30 days, ending at now, with every agent on the machine
+// added up. It is not a scrubber and has no controls. What it adds is a window: the stretch of those 30 days that the
+// master timeline shows, start to end — so the small strip can be placed in the month around it.
+const OVER = /^(\d+)d$/.exec(q.get('overview') ?? '')?.[1], DAY = 86400000
+const OBIN = 15 * MIN, OUNITS = (WORK?.units ?? []).filter((u) => u.n > 0 || u.b - u.a >= 120000)
+const O0 = Math.floor(Math.min(...OUNITS.map((u) => u.a), A) / OBIN), OBUSY = new Float32Array(Math.max(1, Math.ceil(Math.max(...OUNITS.map((u) => u.b), B) / OBIN) - O0 + 1))
+for (const u of OUNITS) for (let i = Math.floor(u.a / OBIN) - O0, e = Math.floor(u.b / OBIN) - O0; i <= e; i++) OBUSY[i]++
+function overview(el, days) {
+  el.className = 'tl over'
+  el.innerHTML = '<div class=track title="drag the window to move the stretch the timeline shows"><canvas></canvas></div>'
+  const track = el.querySelector('.track'), cv = el.querySelector('canvas'), ctx = cv.getContext('2d')
+  let W = 0, H = 0, grab = null
+  // The window drags. Pressed outside it, it comes to the pointer first. Taken back to the right edge it ends at now
+  // again, and follows now. (The press is kept from the page's own chart handling, as on the scrubber.)
+  const tAt = (e) => { const r = track.getBoundingClientRect(), end = last(); return end - days * DAY + ((e.clientX - r.left) / r.width) * days * DAY }
+  const put = (end) => { const hi = last(), lo = hi - days * DAY + WIN; store.viewEnd = end >= hi - (days * DAY) / Math.max(1, W) ? null : Math.max(lo, end) }
+  track.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return
+    e.stopPropagation(); e.preventDefault(); track.setPointerCapture(e.pointerId)
+    const t = tAt(e)
+    if (t < from() || t > edge()) put(t + WIN / 2)
+    grab = edge() - t; track.classList.add('held')
+  })
+  track.addEventListener('pointermove', (e) => { if (grab == null) return; if (!(e.buttons & 1)) return drop(); put(tAt(e) + grab) })
+  const drop = () => { grab = null; track.classList.remove('held') }
+  for (const up of ['pointerup', 'pointercancel', 'lostpointercapture']) track.addEventListener(up, drop)
+  const fit = () => { const r = track.getBoundingClientRect(), d = devicePixelRatio || 1; W = r.width; H = r.height; cv.width = Math.round(W * d); cv.height = Math.round(H * d); ctx.setTransform(d, 0, 0, d, 0, 0) }
+  new ResizeObserver(fit).observe(track); fit()
+  return () => {
+    const end = last(), t0 = end - days * DAY, x = (ms) => ((ms - t0) / (end - t0)) * W, tall = H >= 30
+    ctx.clearRect(0, 0, W, H)
+    ctx.fillStyle = 'rgba(255,255,255,.05)'; ctx.fillRect(0, 0, W, H)
+    let peak = 1
+    const col = new Float32Array(Math.ceil(W))
+    for (let px = 0; px < W; px++) {
+      const i0 = Math.floor((t0 + (px / W) * (end - t0)) / OBIN) - O0, i1 = Math.max(i0 + 1, Math.floor((t0 + ((px + 1) / W) * (end - t0)) / OBIN) - O0)
+      let n = 0
+      for (let i = Math.max(0, i0); i < i1 && i < OBUSY.length; i++) if (O0 + i < end / OBIN) n = Math.max(n, OBUSY[i]) // nothing after now
+      col[px] = n; if (n > peak) peak = n
+    }
+    for (let px = 0; px < W; px++) {
+      const n = col[px]; if (!n) continue
+      const k = Math.sqrt(n / peak) // a month has a few very busy hours: the root keeps the ordinary ones visible
+      if (tall) { ctx.fillStyle = 'rgba(106,171,241,.75)'; const h = Math.max(1.5, k * (H - 12)); ctx.fillRect(px, H - h, 1, h) }
+      else { ctx.fillStyle = `rgba(106,171,241,${(0.22 + 0.7 * k).toFixed(3)})`; ctx.fillRect(px, 0, 1, H) }
+    }
+    // the days; named as often as there is room
+    ctx.font = '9px ui-sans-serif, system-ui, sans-serif'; ctx.textBaseline = 'top'
+    const d = new Date(t0); d.setHours(24, 0, 0, 0)
+    const every = Math.max(1, Math.ceil(54 / (W / days)))
+    for (let i = 0; +d < end; d.setDate(d.getDate() + 1), i++) {
+      const px = Math.round(x(+d)) + 0.5, named = i % every === 0
+      ctx.strokeStyle = `rgba(232,236,242,${named ? 0.26 : 0.1})`; ctx.lineWidth = 1
+      ctx.beginPath(); ctx.moveTo(px, tall && named ? 0 : H - 4); ctx.lineTo(px, H); ctx.stroke()
+      if (tall && named && px + 40 < W) { ctx.fillStyle = 'rgb(141,151,168)'; ctx.fillText(day(+d), px + 3, 2) }
+    }
+    // the window: what the master timeline shows, from its start to its end
+    const wa = Math.max(0, x(from())), wb = Math.min(W, x(edge())), ww = Math.max(3, wb - wa), wx = Math.min(wa, W - ww)
+    ctx.fillStyle = 'rgba(6,8,12,.45)'; ctx.fillRect(0, 0, wx, H); ctx.fillRect(wx + ww, 0, W - wx - ww, H) // outside it, set back
+    ctx.fillStyle = 'rgba(232,236,242,.10)'; ctx.fillRect(wx, 0, ww, H)
+    ctx.strokeStyle = '#e8ecf2'; ctx.lineWidth = 1; ctx.strokeRect(wx + 0.5, 0.5, ww - 1, H - 1)
+    const px = x(store.now()); if (px >= 0 && px <= W) { ctx.fillStyle = '#e8ecf2'; ctx.fillRect(Math.min(W - 1, Math.round(px)), 0, 1, H) } // the moment on show
+  }
+}
+
 const draws = []
-if (q.has('widget')) { const el = document.createElement('div'); pg.chart.append(el); draws.push(mount(el)) }
+if (q.has('widget')) { const el = document.createElement('div'); pg.chart.append(el); draws.push(OVER ? overview(el, +OVER) : mount(el)) }
 else for (const [h, name] of [[16, 'strip 16 px — the default: shades'], [40, 'strip 40 px — a small chart'], [72, 'strip 72 px']]) {
   const box = document.createElement('div'), el = document.createElement('div')
   box.innerHTML = `<p class=tl-cap>${name} · controls ${ABOVE ? 'above' : 'below'}</p>`; el.style.height = h + CTL + 'px'
   box.append(el); pg.chart.append(box); draws.push(mount(el))
 }
+if (!q.has('widget')) { // and the overview that goes under it
+  const box = document.createElement('div'), el = document.createElement('div')
+  box.innerHTML = '<p class=tl-cap>overview · 40 px — the last 30 days, with a window on the stretch the timeline above shows (?overview=30d)</p>'; el.style.height = '40px'
+  box.append(el); pg.chart.append(box); draws.push(overview(el, +OVER || 30))
+}
 addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); e.stopImmediatePropagation(); skip(e.key === 'ArrowLeft' ? -1 : 1) } else if (e.key === ' ' && e.target.tagName !== 'INPUT') { e.preventDefault(); e.stopImmediatePropagation(); store.playing ? store.pause() : store.play() } }, true)
 pg.onFrame(() => {
   for (const d of draws) d()
-  const now = store.now(), busy = BUSY[Math.max(0, Math.min(BINS - 1, Math.floor((now - A) / MIN)))]
+  const now = store.now(), busy = busyAt(now)
   pg.stats([['the moment on show', `${day(now)} · ${clock(now)}`], ['behind now', store.live() - now < 1500 ? 'live' : `${Math.round((store.live() - now) / MIN)} min`], ['into the run', `${Math.max(0, Math.floor((now - SES.a) / 3600000))} h ${String(Math.max(0, Math.floor(((now - SES.a) % 3600000) / MIN))).padStart(2, '0')} m`], ['agents working', String(busy)], ['merged so far', `${MERGES.filter((m) => m <= now).length} of ${SES.features.length}`]])
 })

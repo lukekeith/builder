@@ -50,10 +50,10 @@ pick.innerHTML = DATA.sessions.map((s, i) => `<option value=${i}${i === SI ? ' s
 pick.addEventListener('change', () => { location.search = `?m=11-equalizer&s=${pick.value}&v=${VIEW}&look=${LOOK}${q.has('embed') ? '&embed' : ''}` })
 if (!q.has('widget')) pg.bar.prepend(pick) // on a grid every view shows the same fleet run: there is nothing to choose
 // Two ways to lay out the same agents: a grid of small equalizers, or one row per agent under six shared columns.
-let VIEW = q.get('v') === 'rows' ? 'rows' : 'grid'
+let VIEW = ['rows', 'fleet'].includes(q.get('v')) ? q.get('v') : 'grid' // fleet: only the strip that tops the grid — the whole fleet as one equalizer
 const views = document.createElement('div')
 views.className = 'views'; views.title = 'how the agents are laid out'
-views.innerHTML = ['grid', 'rows'].map((v) => `<button data-v=${v} tabindex=-1>${v}</button>`).join('')
+views.innerHTML = ['grid', 'rows', 'fleet'].map((v) => `<button data-v=${v} tabindex=-1>${v}</button>`).join('')
 const mark = () => { for (const b of views.children) b.classList.toggle('on', b.dataset.v === VIEW) }
 views.addEventListener('click', (e) => {
   const v = e.target.dataset?.v
@@ -244,6 +244,25 @@ function grid() {
   for (const r of CELLS) { const g = pg.chart.querySelector('#c' + r.id); r.g = g; r.bars = [...g.querySelectorAll('.bar')]; r.wash = g.querySelector('.wash'); if (r.wash) { r.wy = +r.wash.getAttribute('y'); r.wh = +r.wash.getAttribute('height') } r.note = g.querySelector('#n' + r.id); r.state = '' }
 }
 
+// Only the whole fleet's equalizer — the strip that tops the grid — filling the chart: six meters, one per kind of
+// work, added up over every agent running now. For a grid cell of its own (?v=fleet). The agents are still followed,
+// to add them up; they just have nothing of their own on screen.
+function fleet() {
+  const gw = (W - 2 * PAD) / 6, gl = Math.max(5, Math.floor((gw - 14) / 5) * 5), top = PAD + 19, bh = Math.max(8, Math.min(40, H - top - PAD))
+  let s = `<svg width=${W} height=${H} viewBox="0 0 ${W} ${H}"><defs><pattern id=gsteps x=${PAD} width=5 height=8 patternUnits=userSpaceOnUse><rect width=4 height=8 fill="#fff"/></pattern><mask id=gmeter maskUnits=userSpaceOnUse x=0 y=0 width=${W} height=${H}><rect width=${W} height=${H} fill="url(#gsteps)"/></mask></defs>`, all = ''
+  pg.tips.clear()
+  for (let k = 0; k < 6; k++) {
+    const x = PAD + Math.round(k * gw / 5) * 5
+    s += `<text x=${x} y=${PAD + 11}><tspan fill="#e8ecf2" font-weight=600>${gw >= 110 ? BANDS[k] : SHORT[k]}</tspan>${gw >= 340 ? `<tspan dx=8>${SHORT[k]} · ${MEANS[k]}</tspan>` : gw >= 110 ? `<tspan dx=8>${SHORT[k]}</tspan>` : ''}</text><text class=r id=gv${k} x=${x + gl} y=${PAD + 11}></text>`
+    all += `<rect class=track x=${x} y=${top} width=${gl} height=${bh} /><rect id=gb${k} x=${x} y=${top} width=0 height=${bh} fill="${GREY}" />`
+  }
+  G = { len: gl, wide: gw >= 170 }; TOTALS = null
+  for (const g of BY) g.bars = g.row = null
+  pg.chart.style.overflowY = 'hidden'; pg.chart.classList.remove('pans')
+  pg.chart.innerHTML = s + `<g mask="url(#gmeter)">${all}</g></svg>`
+  for (const r of CELLS) { r.g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); r.bars = []; r.wash = r.note = null; r.state = ''; r.len = r.unit = 1 }
+}
+
 // The same agents as one stack, under six shared columns, the bars lying on their side. Each feature is
 // a row of its own — its name in white, its bars the sum of its agents — followed by a row per agent,
 // all in one column, one text size and one spacing. A row is never thinner than its text, so the stack
@@ -311,7 +330,7 @@ pg.drag = (dx, dy) => { if (VIEW === 'rows' && ROWS) { ROWS.off = held; nudge(-d
 function build() {
   W = pg.chart.clientWidth; H = pg.chart.clientHeight
   const flat = VIEW === 'rows'
-  ;(flat ? rows : grid)()
+  ;(VIEW === 'fleet' ? fleet : flat ? rows : grid)()
   // one way to set a bar for both layouts: `size` is its lit length, in whole steps
   const grad = LOOK === 'heatmap'
   pg.chart.classList.toggle('grad', grad)
@@ -323,7 +342,7 @@ function build() {
   }
   // the heatmap paints a whole cell at once (paint, above): `full` is its length
   for (const r of CELLS) { r.full = flat ? r.len - 1 : r.len; r.upright = !flat }
-  for (const r of CELLS) r.set = grad ? () => {} : flat ? (k, size) => r.bars[k].setAttribute('width', size) : (k, size) => { r.bars[k].setAttribute('y', r.len - size); r.bars[k].setAttribute('height', size) }
+  for (const r of CELLS) r.set = grad || VIEW === 'fleet' ? () => {} : flat ? (k, size) => r.bars[k].setAttribute('width', size) : (k, size) => { r.bars[k].setAttribute('y', r.len - size); r.bars[k].setAttribute('height', size) }
   BY.forEach((g, i) => (g.meta = pg.chart.querySelector('#fm' + i)))
   if (G) { G.bars = [0, 1, 2, 3, 4, 5].map((k) => pg.chart.querySelector('#gb' + k)); G.vals = [0, 1, 2, 3, 4, 5].map((k) => pg.chart.querySelector('#gv' + k)) }
   dirty = false
@@ -347,7 +366,21 @@ function tip(a) {
 
 new ResizeObserver(() => (dirty = true)).observe(pg.chart)
 let lastT = 0, lastMs = performance.now(), pace = 60, win = 72
+// On a grid the clock can be taken anywhere in the fleet's history, not only inside the run this page opened on.
+// The wall is one fleet run's agents, so when the moment on the shared clock belongs to another run the page moves
+// to that run: the one going at that moment, or else the last one that had started by then (its agents stand as
+// done). It waits for the clock to settle first, so scrubbing across a month does not reload at every run it passes.
+const runAt = (ms) => { let k = -1; DATA.sessions.forEach((x, i) => { if (x.a <= ms) k = i }); return k < 0 ? 0 : k }
+let wantRun = SI, wantSince = 0
+function followRun() {
+  const k = runAt(store.now())
+  if (k !== wantRun) { wantRun = k; wantSince = performance.now() }
+  if (wantRun === SI || performance.now() - wantSince < 350) return
+  q.set('s', wantRun); wantSince = Infinity
+  location.replace('?' + q.toString().replace(/=(&|$)/g, '$1'))
+}
 pg.onFrame((T, moving) => {
+  if (store.shared) followRun()
   const ms = A + T * 60000, nowMs = performance.now(), real = Math.min((nowMs - lastMs) / 1000, 0.1)
   // the bars' memory is about a second of watching, whatever the playback speed (never under 20 s of session)
   if (moving && real > 0 && T > lastT) { pace += ((T - lastT) * 60 / real - pace) * 0.1; win = Math.max(20, Math.min(900, pace * 1.2)) }
@@ -371,7 +404,7 @@ pg.onFrame((T, moving) => {
       if (r.note) r.note.textContent = ''
       continue
     }
-    if (r.state !== 'on') { r.state = 'on'; r.g.classList.add('on'); r.g.classList.remove('done', 'parked'); if (G) r.g.parentNode.appendChild(r.g); if (r.wash) r.wash.setAttribute('fill', HEAT) } // drawn last, so its outline is not under a neighbour's
+    if (r.state !== 'on') { r.state = 'on'; r.g.classList.add('on'); r.g.classList.remove('done', 'parked'); if (G) r.g.parentNode?.appendChild(r.g); if (r.wash) r.wash.setAttribute('fill', HEAT) } // drawn last, so its outline is not under a neighbour's
     const t = sec(a), l = levels(a.ev, t, win), n = rate(a.ev, t), gone = quiet(a.ev, t), call = inCall(a.ev, t), flat = gone >= QUIET
     // A lit bar bounces, and how fast is the agent's own tempo: its calls in the last minute. One long call
     // sways slowly; a dozen calls a minute dances. A bar with nothing on it never moves, and nothing moves on pause.

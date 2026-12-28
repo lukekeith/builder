@@ -201,15 +201,23 @@ const svg = () => pg.chart.firstElementChild
 const look = (v0, span = SPANM, free = false) => { SPANM = Math.max(Math.min(span, END), Math.min(END, (W - PADL - 8) / 60)); V0 = free ? v0 : Math.max(0, Math.min(END - SPANM, v0)); dirty = true }
 pg.chart.addEventListener('wheel', (e) => {
   e.preventDefault()
-  if (!e.ctrlKey && Math.abs(e.deltaX) > Math.abs(e.deltaY)) return look(V0 + e.deltaX / PX)
-  const px = e.clientX - pg.chart.getBoundingClientRect().left, m = V0 + (px - PADL) / PX, span = SPANM * Math.exp(e.deltaY * (e.ctrlKey ? 0.01 : 0.0018))
-  look(m - ((px - PADL) / (W - PADL - 8)) * Math.max(Math.min(span, END), Math.min(END, (W - PADL - 8) / 60)), span)
+  if (!e.ctrlKey && Math.abs(e.deltaX) > Math.abs(e.deltaY)) { loose = false; touched = performance.now(); return look(V0 + (e.deltaX / (W - PADL - 8)) * SPANM) }
+  // The zoom is about the pointer and nothing else: the moment under it stays under it, even when that leaves an edge
+  // of the session short of the chart's edge. Nothing pulls the window back afterwards — that is what made it slide.
+  // (the scale is worked out here from the window as it is this instant: PX is only refreshed once a frame, and several
+  // wheel steps can land inside one — measured against a stale PX, each would shift the window a little further off)
+  const px = e.clientX - pg.chart.getBoundingClientRect().left, m = V0 + ((px - PADL) / (W - PADL - 8)) * SPANM, span = SPANM * Math.exp(e.deltaY * (e.ctrlKey ? 0.01 : 0.0018))
+  touched = performance.now()
+  look(m - ((px - PADL) / (W - PADL - 8)) * Math.max(Math.min(span, END), Math.min(END, (W - PADL - 8) / 60)), span, true)
+  loose = V0 < 0 || V0 > END - SPANM
 }, { passive: false })
-let held0 = 0, heldY = 0
+let held0 = 0, heldY = 0, loose = false, touched = 0, wasIn = true // loose: a zoom left the window past an edge, where it stays · touched: when the window was last moved by hand · wasIn: was the playhead on screen last frame
 pg.grab = () => { held0 = V0; heldY = VY; held = true }
 pg.drop = () => (held = false) // anything left stretched past an edge springs back, in the frame loop
 pg.drag = (dx, dy = 0) => { // the chart follows the pointer exactly, both ways
-  look(stretch(held0 - dx / PX, 0, END - SPANM, W - PADL, PX), SPANM, true)
+  touched = performance.now()
+  look(loose ? held0 - dx / PX : stretch(held0 - dx / PX, 0, END - SPANM, W - PADL, PX), SPANM, true)
+  if (loose) loose = V0 < 0 || V0 > END - SPANM
   if (Math.abs(dy) > 4 || !follow) { follow = false; setVY(stretch(heldY + dy, 0, VYMAX, H), true) } // a pan by hand holds until the fleet moves on to another feature
 }
 // where the window should sit to show what is being worked on at minute T
@@ -264,13 +272,16 @@ pg.tip = (e, own) => {
 }
 let drawn = -1, shown = -1
 pg.onFrame((T, moving) => {
-  if (moving && (T < V0 || T > V0 + SPANM * 0.92) && SPANM < END) look(T - SPANM * 0.3) // keep the playhead on screen while it plays
+  // keep the playhead on screen while it plays — when it walks off by itself. A window the viewer has just moved, or
+  // moved away from the playhead, is left where they put it.
+  if (moving && wasIn && performance.now() - touched > 1500 && (T < V0 || T > V0 + SPANM * 0.92) && SPANM < END) look(T - SPANM * 0.3)
+  wasIn = T >= V0 && T <= V0 + SPANM
   if (T !== NOW) { NOW = T; if (hoverX != null) pg.retip() }
   const nowMs = performance.now(), dt = Math.min(nowMs - (pg.lastMs ?? nowMs), 100), back = 1 - Math.exp(-dt / 110)
   pg.lastMs = nowMs
-  if (!held) { // spring back from any edge the window was dragged past
+  if (!held) { // spring back from any edge the window was dragged past (not one a zoom left it past)
     const hi = END - SPANM, to = V0 < 0 ? 0 : hi, vt = VY < 0 ? 0 : VYMAX
-    if (V0 < 0 || V0 > hi) { V0 = Math.abs(to - V0) * PX < 0.5 ? to : V0 + (to - V0) * back; dirty = true }
+    if (!loose && (V0 < 0 || V0 > hi)) { V0 = Math.abs(to - V0) * PX < 0.5 ? to : V0 + (to - V0) * back; dirty = true }
     if (VY < 0 || VY > VYMAX) setVY(Math.abs(vt - VY) < 0.5 ? vt : VY + (vt - VY) * back, true)
   }
   if (dirty) { layout(); placeHover(); if (hoverX != null) pg.retip() }

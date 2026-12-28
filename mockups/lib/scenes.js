@@ -6,7 +6,6 @@ export const SCENES = [
   { n: '04', id: '04-constellation', title: 'Dispatch constellation', question: 'Which agents did this build start, and who is talking to whom?', scope: 'feature' },
   { n: '05', id: '05-skyline', title: 'Plan skyline', question: 'How much of each plan is built, and where are the fix rounds?', scope: 'machine' },
   { n: '06', id: '06-ridges', title: 'Spend ridges', question: 'Which kind of agent is costing money, and when?', scope: 'machine', approved: true },
-  { n: '07', id: '07-helix', title: 'Session helix', question: 'When does work happen, and do the nights line up?', scope: 'machine' },
   { n: '08', id: '08-sphere', title: 'Verification sphere', question: 'Is this feature green, and which checks are still running?', scope: 'feature' },
   { n: '09', id: '09-tree', title: 'Branch tree', question: 'Which branches are open, merged or stuck off main?', scope: 'project' },
   { n: '10', id: '10-radar', title: 'Needs-you radar', question: 'What is waiting on a human, and for how long?', scope: 'machine' },
@@ -18,4 +17,5 @@ export const SCENES = [
   { n: '16', id: '16-run', title: 'Fleet run', question: 'Inside one real fleet session: what happened, and what could be known about the rest at each moment?', scope: 'fleet', approved: true },
   { n: '17', id: '17-tunnel', title: 'Time tunnel', question: 'When does work happen — watched as it happens, looking down time?', scope: 'machine', approved: true },
   { n: '18', id: '18-timeline', title: 'Master timeline', question: 'What moment is every view showing — and where in the run is that?', scope: 'fleet' },
+  { n: '19', id: '19-agent-timeline', title: 'Agent timeline', question: 'When did fleets and agents run — over a day, a month, years?', scope: 'machine' },
 ]

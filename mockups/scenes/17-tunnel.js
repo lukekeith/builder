@@ -1,4 +1,4 @@
-// Looking down time. This is 07 · Session helix seen from straight above and made flat: time is wound into one
+// Looking down time. This began as the Session helix (07, since removed) seen from straight above and made flat: time is wound into one
 // unbroken coil, a turn per hour (or per day, or per week), read clockwise from the top like a clock face — a coil
 // and not separate rings, so that the hand at now and the arcs being drawn go round smoothly, with no step at the
 // top. The centre is the latest moment on screen and the outer edge the earliest, so as time passes the coil leaves
@@ -8,9 +8,14 @@
 // under ~/.claude/projects — tools/work.mjs): the sessions you ran yourself, headless builder runs, and every agent
 // either of them sent out, in every project. Every unit of work is an arc of its own, as long as it ran, in a band
 // of its own across the coil's thickness — so there is one band while one agent is working and ten while ten are,
-// and the arcs sit apart like the sessions on the helix instead of end to end like a bar. A band is a chart of its
+// and the arcs sit apart like the sessions on that helix instead of end to end like a bar. A band is a chart of its
 // own: its thickness follows the tool calls a minute that unit was making, so a run that is only waiting on its
 // agents is a thread and an agent hard at work is a full band. Only times and counts are read, never any text.
+//
+// That is the "line" drawing. The other, "fill" (the buttons at the top, or ?mode=fill), does not draw units apart:
+// wherever anything was working, the coil is filled across its whole thickness, shared out between the colours by
+// how many units of each were out at that moment — three implementers and one review are three quarters green and
+// a quarter pink. Where nothing was working the coil stays empty.
 //
 // It is watched live or after the fact:
 //   · live — the hand is the clock on the wall; the server re-reads the transcripts that have grown and the view
@@ -20,13 +25,11 @@
 //     in to the centre; a replay that catches up with the clock goes back to live. Dragging the scrubber instead
 //     flies: the view travels with the hand.
 //
-// Two kinds of view, switched at the top:
-//   · flying — the view follows now and looks back over any length of time: 6 h, 25 h, a week, a month, three
-//     (the buttons, the box beside them, or ?p=25h); the coil widens toward the viewer, as in a tunnel. The wheel
-//     zooms that length smoothly, from a few hours to a month and more, and a button glides to its length the same way
-//   · a slice (today / this week / this month / this fleet / all) — one fixed stretch of time, evenly spaced;
-//     now moves through it
-// One turn is an hour, a day or a week, whichever keeps the turns few enough to read for the time on screen.
+// The view always follows now and looks back over some length of time — its range: anything from a few hours to
+// ten weeks. The wheel zooms the range smoothly; today / this week / this month / this fleet / all are shortcuts
+// that set it to reach back exactly that far (?p=week, or a length: ?p=25h). The coil widens toward the viewer, as
+// in a tunnel. How long one lap is follows the range unless one is picked (?lap=3h): an hour a lap up to two days
+// on screen, a day a lap beyond that.
 //
 // Past now only what a running fleet could have known is drawn, in grey and thinner (lib/forecast.js, as in 16 and
 // 06): the stages a feature has left, the build cut into one piece per task once the plan is written, and a ring
@@ -37,7 +40,8 @@
 import { C } from '../lib/kit.js'
 import { page } from '../lib/flat.js'
 import { store } from '../lib/store.js'
-import { KIND, LANE, card } from '../lib/fleet.js'
+import { select } from '../lib/select.js'
+import { KIND, LANE, card, esc } from '../lib/fleet.js'
 import { label, estimates, place, predict } from '../lib/forecast.js'
 import { TAU, scale, under, lane, bands } from '../lib/tunnel.js'
 
@@ -71,7 +75,7 @@ for (const f of FEATS) place(f, A, HOUR)
 // Every unit of work is one arc: a stretch of a session you ran, of a headless run, or of an agent either sent out.
 const BIN = WORK.bin / HOUR, REST = 3 / 60 // BIN: tool calls are counted per half minute · REST: how long a band stays free before it is reused
 const KINDS = [
-  { id: 'session', name: 'your session', c: '#e8ecf2' }, { id: 'run', name: 'headless run', c: LANE.build }, { id: 'audit', name: 'audit', c: KIND.audit }, { id: 'implement', name: 'implement', c: KIND.implement },
+  { id: 'session', name: 'your session', c: '#b4c2d6' }, { id: 'run', name: 'headless run', c: LANE.build }, { id: 'audit', name: 'audit', c: KIND.audit }, { id: 'implement', name: 'implement', c: KIND.implement },
   { id: 'review', name: 'review', c: KIND['task-review'] }, { id: 'fix', name: 'fix round', c: KIND.fix }, { id: 'walk', name: 'walk', c: KIND.walk }, { id: 'other', name: 'other agent', c: '#77819a' },
 ]
 const kindOf = (u) => (u.k === 'agent' ? (KINDS.some((k) => k.id === u.role) ? u.role : 'other') : u.k)
@@ -109,9 +113,61 @@ function take(work) {
   const rank = calls.map((n, i) => i).sort((p, n) => calls[n] - calls[p])
   PCOLOR = PROJECTS.map((_, i) => C.cat[rank.indexOf(i)] ?? '#77819a')
   PRANK = rank.filter((i) => calls[i] > 0)
+  tally()
+  // the stretches in which anything at all was working, joined up — what lies between two of them is a gap
+  BUSY = []
+  for (const u of UNITS) { // in order of when they began
+    const b = u.open ? Infinity : u.b, last = BUSY.at(-1) // work still going when last read is taken to be going still
+    if (last && u.a <= last[1]) last[1] = Math.max(last[1], b); else BUSY.push([u.a, b])
+  }
+}
+let BUSY = []
+/** the gap that hour t falls in — nothing working from a to b (either may be unknown: null) — or null if something was working then */
+function gapAt(t) {
+  let lo = 0, hi = BUSY.length
+  while (lo < hi) { const m = (lo + hi) >> 1; if (BUSY[m][0] <= t) lo = m + 1; else hi = m } // lo: the first stretch that begins after t
+  if (lo && BUSY[lo - 1][1] > t) return null
+  return { a: lo ? BUSY[lo - 1][1] : null, b: lo < BUSY.length ? BUSY[lo][0] : null }
+}
+/** the hover card for a gap: how long nothing was working, and between when */
+function gapCard(t) {
+  const g = gapAt(t)
+  if (!g) return null
+  const open = g.b == null || g.b > NOW, b = open ? NOW : g.b, when = (h) => `${date(h)} · ${clock(h)}`
+  if (g.a == null) return card('Nothing working', 'before the first work on record', [['until', open ? '' : when(b)]])
+  return card('Nothing working', open ? 'a gap that is still open' : 'a gap between two stretches of work', [['gap', dur(b - g.a) + (open ? ' so far' : '')], ['from', when(g.a)], ['until', open ? (LIVE ? 'now' : 'this moment') : when(b)]])
 }
 let PRANK = [], COLOR = q.get('c') === 'project' ? 'project' : 'kind'
 const colorOf = (u) => (COLOR === 'project' ? PCOLOR[u.p] : KINDS.find((k) => k.id === u.kind).c)
+// How the work is drawn: "line" — every unit an arc of its own — or "fill" — the coil filled with the colours of
+// what was working, each by its share. The fill reads a tally: for every colour, how many units of it were out,
+// summed along time in steps of BIN, so that the share of any stretch is two look-ups.
+let MODE = q.get('mode') === 'fill' ? 'fill' : 'line', SHADES = [], CUM = new Float64Array(0)
+const OTHERS = '#77819a'
+function tally() {
+  const proj = COLOR === 'project', top = PRANK.slice(0, 8)
+  SHADES = proj ? top.map((i) => ({ c: PCOLOR[i], name: PROJECTS[i] })).concat(PROJECTS.length > top.length ? [{ c: OTHERS, name: 'other projects' }] : []) : KINDS.map((k) => ({ c: k.c, name: k.name }))
+  for (const k of SHADES) k.rgb = [1, 3, 5].map((i) => parseInt(k.c.slice(i, i + 2), 16))
+  const K = SHADES.length, nb = Math.ceil(N / BIN), sum = new Float64Array((nb + 1) * K)
+  for (const u of UNITS) {
+    const k = proj ? (top.indexOf(u.p) + K) % K : KINDS.findIndex((x) => x.id === u.kind) // a project outside the busiest eight is one of the others, the last shade
+    const a = Math.max(0, u.a), b = Math.min(N, u.open ? N : u.b) // work still going when last read is taken to be going still
+    for (let i = Math.floor(a / BIN), e = Math.min(nb - 1, Math.floor(b / BIN)); i <= e; i++) sum[(i + 1) * K + k] += Math.max(0, Math.min(b, (i + 1) * BIN) - Math.max(a, i * BIN))
+  }
+  for (let i = K; i < sum.length; i++) sum[i] += sum[i - K]
+  CUM = sum
+}
+/** into out: for each colour, how many units of it were out on average between hours a and b; returns their sum */
+function shares(a, b, out) {
+  const K = SHADES.length, nb = CUM.length / K - 1, xa = Math.max(0, Math.min(nb, a / BIN)), xb = Math.max(0, Math.min(nb, b / BIN))
+  const ia = Math.min(nb - 1, Math.floor(xa)), ib = Math.min(nb - 1, Math.floor(xb)), fa = xa - ia, fb = xb - ib, len = Math.max(b - a, 1e-9)
+  let all = 0
+  for (let k = 0; k < K; k++) {
+    const pa = CUM[ia * K + k], pb = CUM[ib * K + k]
+    all += out[k] = Math.max(0, pb + (CUM[(ib + 1) * K + k] - pb) * fb - pa - (CUM[(ia + 1) * K + k] - pa) * fa) / len
+  }
+  return all
+}
 take(WORK)
 
 /** What could be said at hour T about the fleet session that is running: per unfinished feature the stages left, and when it should all be done. */
@@ -135,26 +191,32 @@ function aheadLanes(T, n) {
   return { j: top + 1, nl: Math.max(nb, top + 1 + n) }
 }
 
-// The views. A flying view is "the last so much": any length of time, written 6h, 25h, 7d, 2w, 3mo (?p=…, or typed
-// into the box). How long one ring is follows from the length, so there are never too many rings to read: an hour
-// up to two days, a day up to ten weeks, a week beyond that. back and fwd are in rings; k is how much the rings
-// widen toward the viewer. A slice is one fixed stretch: a calendar day, week or month, a fleet session, or everything.
+// The range: how far back the view looks, in hours — it always ends at now. SPAN is where it has been sent and
+// SPANNOW where it is on screen, gliding there. The wheel sets any length; a shortcut (PRESET) is a range that keeps
+// reaching back to the same moment as time goes on: the start of today, of this week (Monday), of this month, of the
+// fleet session that is running (or the last that ran), or of the record.
 const UNIT = { h: 1, d: 24, w: 168, mo: 720 }
 const hoursOf = (txt) => { const m = /^\s*(\d+(?:\.\d+)?)\s*(h|d|w|mo)[a-z]*\s*$/i.exec(txt ?? ''); return m && +m[1] > 0 ? +m[1] * UNIT[m[2].toLowerCase()] : null }
-const lengthName = (h) => (h % 720 === 0 ? `${h / 720} mo` : h % 168 === 0 && h >= 336 ? `${h / 168} w` : h % 24 === 0 && h >= 48 ? `${h / 24} d` : `${+h.toFixed(1)} h`)
-const fly = (h) => { const turn = h <= 48 ? 1 : h <= 1680 ? 24 : 168, back = h / turn; return { id: lengthName(h).replace(' ', ''), name: lengthName(h), turn, back, fwd: 1, k: back <= 8 ? 1.3 : 1.7, gear: turn === 1 ? (h <= 8 ? 2 : 3) : turn === 24 ? 4 : 5 } }
-const VIEWS = [
-  ...[6, 24, 168, 720].map(fly),
-  { id: 'day', name: 'today', turn: 1, slice: true, gear: 3 },
-  { id: 'week', name: 'this week', turn: 24, slice: true, gear: 4 },
-  { id: 'month', name: 'this month', turn: 24, slice: true, gear: 5 },
-  { id: 'fleet', name: 'this fleet', turn: 1, slice: true, gear: 2 },
-  { id: 'all', name: 'all', turn: 24, slice: true, gear: 5 },
-]
-VIEWS[0].name = 'last ' + VIEWS[0].name
-/** the flying view for a length of time: one of the buttons if it is there, otherwise a new one */
-const viewFor = (h) => { const v = fly(h); return VIEWS.find((x) => !x.slice && x.id === v.id) ?? (VIEWS.push(v), v) }
-let VIEW = VIEWS.find((v) => v.id === q.get('p')) ?? (hoursOf(q.get('p')) ? viewFor(hoursOf(q.get('p'))) : VIEWS[0])
+const lengthName = (h) => (h < 47.5 ? `${Math.round(h)} h` : `${Math.round(h / 24)} d`)
+const ZOOM = [3, 1680], zoomed = (h) => Math.max(ZOOM[0], Math.min(ZOOM[1], h)) // hours: how far the wheel goes
+const PRESETS = [{ id: 'day', name: 'today' }, { id: 'week', name: 'this week' }, { id: 'month', name: 'this month' }, { id: 'fleet', name: 'this fleet' }, { id: 'all', name: 'all' }]
+/** the hour a shortcut reaches back to, as things are at hour T */
+function startOf(id, T) {
+  if (id === 'all') return 0
+  if (id === 'fleet') { const s = SESS.find((s) => T >= s.a && T < s.b) ?? SESS.findLast((s) => s.a <= T); if (s) return s.a } // no fleet on record: today
+  const d = at(Math.min(T, N - 1e-6)), day = new Date(d.getFullYear(), d.getMonth(), id === 'week' ? d.getDate() - ((d.getDay() + 6) % 7) : id === 'month' ? 1 : d.getDate())
+  return (day - A) / HOUR
+}
+const spanOf = (id, T) => zoomed(T - startOf(id, T))
+const gearFor = (h) => (h <= 8 ? 2 : h <= 48 ? 3 : h <= 400 ? 4 : 5) // the playback speed that suits a range
+let PRESET = PRESETS.some((x) => x.id === q.get('p')) ? q.get('p') : null
+let SPAN = PRESET ? spanOf(PRESET, wall()) : zoomed(hoursOf(q.get('p')) ?? 6), SPANNOW = SPAN
+// One lap of the coil: as long as the range calls for (auto) — an hour up to two days on screen, a day beyond, with
+// some slack either side of that so it does not flip back and forth — or the length that was picked (?lap=3h).
+const LAPS = [{ id: '1', name: '1 h' }, { id: '3', name: '3 h' }, { id: '6', name: '6 h' }, { id: '12', name: '12 h' }, { id: '24', name: '1 d' }, { id: '168', name: '1 w' }]
+const autoLap = (h, was) => (was === 24 ? (h < 42 ? 1 : 24) : was === 1 ? (h > 54 ? 24 : 1) : h <= 48 ? 1 : 24)
+let LAPSEL = (() => { const h = hoursOf(q.get('lap') ?? ''); return LAPS.some((l) => +l.id === h) ? h : 'auto' })() // what was picked
+let LAP = LAPSEL === 'auto' ? autoLap(SPAN) : LAPSEL, LAPFROM = LAP, lapFade = 1 // LAP: the lap in use · a change of lap fades from the old picture to the new (draw)
 // a week ring begins on a Monday: how far into its week the first midnight is
 const WOFF = ((at(0).getDay() + 6) % 7) * 24, WEEKDAY = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 let OFF = 0
@@ -164,7 +226,7 @@ const pg = page({
   source: 'every Claude transcript under ~/.claude/projects (times and tool-call counts only) · .builder/fleet/archive.jsonl for what a fleet has left', real: `real records · this machine, the last ${WORK.days} days`,
   encoding: 'the centre is the latest moment, the outer edge the earliest · one turn = an hour, a day or a week, clockwise from the top · every arc is one unit of work — a session of yours, a headless run, or an agent sent out — in a band of its own, as long as it ran · more bands = more agents out at once · thickness = how hard it was working: tool calls a minute · grey past now = expected of a running fleet · scroll zooms time, from hours to months · live follows the clock; replay plays the stretch on screen from its start',
   time: {
-    end: N, rate: 1 / 3600, speeds: [1, 60, 600, 3600, 21600, 86400], speedNames: ['real time', '1 min/s', '10 min/s', '1 h/s', '6 h/s', '1 day/s'], speed: VIEW.gear, speedMenu: true,
+    end: N, rate: 1 / 3600, speeds: [1, 60, 600, 3600, 21600, 86400], speedNames: ['real time', '1 min/s', '10 min/s', '1 h/s', '6 h/s', '1 day/s'], speed: gearFor(SPAN), speedMenu: true,
     start: Math.min(N, wall()), ms: (ms) => (ms - A) / HOUR, label: (h) => `${date(Math.min(h, N - 1e-6))} · ${clock(h)}${LIVE ? ' · live' : ''}`,
   },
   legend: [],
@@ -178,31 +240,24 @@ document.head.insertAdjacentHTML('beforeend', `<style>
   .views button + button { border-left: 1px solid var(--rule); }
   .views button.on { color: var(--text); background: rgba(255, 255, 255, .09); }
   .views button.live.on { color: ${C.st.running}; }
-  .window { width: 92px; background: var(--panel); color: var(--text); border: 1px solid var(--rule); border-radius: 8px; padding: 5px 8px; font: inherit; font-size: 12px; }
-  .window.bad { border-color: ${C.st.failed}; }
 </style>`)
-const group = (title, items, on = (id) => pickView(id)) => {
-  const el = document.createElement('div')
-  el.className = 'views'; el.title = title
-  el.innerHTML = items.map((v) => `<button data-v="${v.id}" tabindex=-1>${v.name}</button>`).join('')
-  el.addEventListener('click', (e) => { if (e.target.dataset?.v != null) { on(e.target.dataset.v); e.target.blur() } })
-  return el
+// every choice is a Select (lib/select.js): a row of buttons here, a dropdown in a grid cell's title bar
+const group = (title, items, on, label = '') => select({ title, label, options: items.map((v) => ({ id: v.id, name: v.name })), onPick: on })
+// The range: the shortcuts, and — when the range is one the wheel set — its length, so it always says what is on screen.
+const range = group('range: how far back the view looks, up to now — scroll on the chart to zoom it', PRESETS, (id) => pickRange(id))
+let ranged = null
+const mark = () => {
+  const name = PRESET ?? 'last ' + lengthName(SPAN)
+  if (name === ranged) return
+  ranged = name
+  range.set({ options: PRESET ? PRESETS : [{ id: 'zoom', name }, ...PRESETS], value: PRESET ?? 'zoom' })
 }
-const groups = [group('fly: the view follows now, this far back', VIEWS.filter((v) => !v.slice)), group('a slice: one stretch of time, held still', VIEWS.filter((v) => v.slice))]
-const mark = () => { for (const g of groups) for (const b of g.children) b.classList.toggle('on', b.dataset.v === VIEW.id) }
-// any other length of time: typed here, it becomes a button of its own
-const box = document.createElement('input')
-box.className = 'window'; box.placeholder = '25h, 2w, 3mo…'; box.title = 'any length of time to look back over: hours (h), days (d), weeks (w) or months (mo)'; box.setAttribute('aria-label', 'length of time to watch')
-const addButton = (v) => { if (!groups[0].querySelector(`[data-v="${v.id}"]`)) groups[0].insertAdjacentHTML('beforeend', `<button data-v="${v.id}" tabindex=-1>${v.name}</button>`) }
-box.addEventListener('keydown', (e) => {
-  box.classList.remove('bad')
-  if (e.key !== 'Enter') return
-  const h = hoursOf(box.value)
-  if (!h) { box.classList.add('bad'); return }
-  const v = viewFor(h)
-  addButton(v); pickView(v.id); box.value = ''; box.blur()
-})
-if (!VIEW.slice) addButton(VIEW)
+/** a shortcut was picked: the range reaches back to its start, and keeps doing so */
+function pickRange(id) {
+  if (!PRESETS.some((x) => x.id === id)) return
+  PRESET = id; SPAN = spanOf(id, HELD ?? NOW); mark()
+  press(flat.querySelector(`.spds button[data-g="${gearFor(SPAN)}"]`)) // each range opens at a speed that suits it
+}
 
 // Live or replay. Live: the hand is the clock on the wall. Anything that moves time by hand — the scrubber, play,
 // a speed, space, R — is a replay; one that catches up with the clock goes back to live.
@@ -214,10 +269,10 @@ const flat = pg.chart.closest('.flat'), playBtn = flat.querySelector('.scrub but
 const setLive = (on) => { LIVE = on; if (on) HELD = null; modes.firstChild.classList.toggle('on', on); modes.lastChild.classList.toggle('on', HELD != null) }
 const press = (el) => { auto = true; el?.click(); auto = false } // a click of our own, not the viewer's
 function replay() {
-  const v = VIEW, t = wall()
+  const t = wall()
   HELD = t; setLive(false)
-  pg.seek(Math.max(0, v.slice ? cur.min * cur.turn - OFF : t - SPAN))
-  press(flat.querySelector(`.spds button[data-g="${v.slice ? v.gear : gearFor(SPAN)}"]`))
+  pg.seek(Math.max(0, t - SPAN))
+  press(flat.querySelector(`.spds button[data-g="${gearFor(SPAN)}"]`))
   if (playBtn.textContent === '▶') press(playBtn)
 }
 modes.addEventListener('click', (e) => { const m = e.target.dataset?.m; if (m === 'live') setLive(true); if (m === 'replay') replay(); e.target.blur?.() })
@@ -231,33 +286,34 @@ addEventListener('keydown', (e) => { if (e.target.tagName !== 'INPUT' && [' ', '
 setLive(!store.shared) // on a grid's shared clock it shows that moment; on its own it follows the wall clock
 
 // What an arc's colour says: the kind of work (as in the other fleet views), or the project it was done in.
-const tint = group('what colour says', [{ id: 'kind', name: 'by kind' }, { id: 'project', name: 'by project' }], (id) => { COLOR = id; legend() })
+const tint = group('what colour says', [{ id: 'kind', name: 'by kind' }, { id: 'project', name: 'by project' }], (id) => { COLOR = id; tally(); legend() })
+// How it is drawn: every unit a line of its own, or the coil filled with the colours of what was working.
+const draws = group('line: every unit of work is an arc of its own · fill: the whole coil is filled with the colours of what was working, each by its share', [{ id: 'line', name: 'line' }, { id: 'fill', name: 'fill' }], (id) => { MODE = id; HOVER = null; legend() })
 const legend = () => {
   const items = COLOR === 'project' ? PRANK.slice(0, 8).map((i) => ({ c: PCOLOR[i], label: PROJECTS[i], shape: 'bar' })).concat(PRANK.length > 8 ? [{ c: '#77819a', label: `${PRANK.length - 8} more`, shape: 'bar' }] : []) : KINDS.map((k) => ({ c: k.c, label: k.name, shape: 'bar' }))
-  items.push({ c: GREY, label: 'thicker = more tool calls a minute', shape: 'sq soft' }, { c: C.st.done, label: 'merged' }, { c: GREY, label: 'expected of a running fleet', shape: 'bar' }, { c: C.st.done, label: 'estimated merge', shape: 'ring' })
+  items.push({ c: GREY, label: MODE === 'fill' ? 'share of the coil = share of the units working' : 'thicker = more tool calls a minute', shape: 'sq soft' }, { c: C.st.done, label: 'merged' }, { c: GREY, label: 'expected of a running fleet', shape: 'bar' }, { c: C.st.done, label: 'estimated merge', shape: 'ring' })
   flat.querySelector('.legend').innerHTML = items.map((l) => `<li><i class="${l.shape ?? ''}" style="--c:${l.c}"></i>${l.label}</li>`).join('')
-  for (const b of tint.children) b.classList.toggle('on', b.dataset.v === COLOR)
+  tint.set({ value: COLOR }); draws.set({ value: MODE })
 }
-// how long one lap of the coil is, in a flying view: chosen here (or ?lap=3h), never changed by zooming
-const LAPS = [{ id: '1', name: '1 h' }, { id: '3', name: '3 h' }, { id: '6', name: '6 h' }, { id: '12', name: '12 h' }, { id: '24', name: '1 d' }, { id: '168', name: '1 w' }]
-let LAP = (() => { const h = hoursOf(q.get('lap') ?? ''); return LAPS.some((l) => +l.id === h) ? h : 1 })()
-const laps = group('lap: how much time one turn of the coil is, in the views that follow now', LAPS, (id) => { LAP = +id; markLap() })
-const markLap = () => { for (const b of laps.children) b.classList.toggle('on', +b.dataset.v === LAP) }
-const lapTag = Object.assign(document.createElement('span'), { textContent: 'lap', title: laps.title })
+// how long one lap of the coil is: auto, which follows the range, or a length of its own
+const lapName = (h) => LAPS.find((l) => +l.id === h)?.name ?? `${h} h`
+const laps = group('lap: how much time one turn of the coil is — auto picks it to suit the range', [], (id) => { LAPSEL = id === 'auto' ? 'auto' : +id; markLap() }, 'lap')
+const markLap = () => laps.set({ options: [{ id: 'auto', name: LAPSEL === 'auto' ? `auto · ${lapName(LAP)}` : 'auto' }, ...LAPS], value: String(LAPSEL) })
+const lapTag = Object.assign(document.createElement('span'), { textContent: 'lap', title: laps.el.title })
 lapTag.style.cssText = 'font-size:11px;color:var(--dim);margin:0 -2px 0 4px'
-pg.bar.prepend(...(store.shared ? [] : [modes]), groups[0], box, lapTag, laps, groups[1], tint); mark() // on a grid the shared clock decides the moment: live and replay belong to its timeline; markLap(); legend()
+pg.bar.prepend(draws.el, ...(store.shared ? [] : [modes]), range.el, lapTag, laps.el, tint.el) // on a grid the shared clock decides the moment: live and replay belong to its timeline
+mark(); markLap(); legend()
 
-// A flying view looks back over SPAN hours, and SPAN is continuous: the wheel zooms it, a button sends it to its
+// The view looks back over SPAN hours, and SPAN is continuous: the wheel zooms it, a shortcut sends it to its
 // length, and either way the view glides there (SPANNOW follows SPAN). Zooming changes one thing only — how far
 // from the centre a moment sits — and that at the same pace at every length:
-//   · One lap of the coil is as long as the lap buttons say (LAP, an hour unless chosen otherwise) and zooming
-//     never changes it, so no arc ever moves round: it only moves in or out.
+//   · While the lap stays as long as it is, no arc ever moves round: it only moves in or out. When the lap changes
+//     (auto, as the range passes two days; or a pick) the rings mean something else, so the old picture fades into the new.
 //   · A lap that starts on a round time is a line that can be shown: midnight, noon, 6 pm, each hour. Which ones
 //     are shown depends on room alone (lineOf): zooming in, lines fade in between the ones there; zooming out, the
 //     in-between ones fade away. A line that is shown is never moved or swapped. Their names sit on them, in a row
 //     to the left of the centre.
 //   · Where laps are too thin to draw a unit's own chart, it is drawn as a plain groove instead (groove()).
-const ZOOM = [3, 1680] // hours: how far the wheel goes
 const MARKS = [1, 3, 6, 12, 24, 48, 96, 192, 168, 336, 672], ROOM = [24, 36] // hours between lines, each set holding the next · a set shows in full while no more than 24 of its lines fit, and is gone by 36
 const unit = (x) => Math.max(0, Math.min(1, x)), smooth = (x) => x * x * (3 - 2 * x)
 const widen = (h) => 1.3 + 0.4 * unit(Math.log(h / 8) / Math.log(3)) // the longer the stretch, the more the coil widens toward the viewer
@@ -265,37 +321,9 @@ const widen = (h) => 1.3 + 0.4 * unit(Math.log(h / 8) / Math.log(3)) // the long
 /** the sets of lines a lap of this many hours can show: the ones made of whole laps, each holding the next */
 const marksOf = (lap) => MARKS.filter((v) => v % lap === 0 && (lap === 168 ? v % 168 === 0 : v < 168 || lap === 168)).map((v) => v / lap)
 const lineOf = (n, h, lap = 1) => { const m = marksOf(lap); return unit((ROOM[1] - h / (m[m.findLastIndex((v) => n % v === 0)] * lap)) / (ROOM[1] - ROOM[0])) }
-const gearFor = (h) => (h <= 8 ? 2 : h <= 48 ? 3 : h <= 400 ? 4 : 5)
-let SPAN = VIEW.slice ? 6 : VIEW.back * VIEW.turn, SPANNOW = SPAN
-/** the flying view of the last h hours at moment T — held still at HELD for a replay, and then spread more evenly */
-const flown = (T, h) => { const B = (HELD ?? T) + (LAP === 168 ? WOFF : 0); return { turn: LAP, fly: h, max: (B + LAP) / LAP, min: (B - h) / LAP, k: HELD == null ? widen(h) : Math.min(widen(h), 0.8) } }
-
-// Which stretch of time is on screen, in rings: { turn, max, min, k }.
-function target(T, fc) {
-  const v = VIEW
-  if (!v.slice) return flown(T, SPANNOW)
-  if (v.id === 'all') return { turn: 24, max: N / 24, min: 0, k: 0 }
-  if (v.id === 'day') return { turn: 1, max: (Math.floor(T / 24) + 1) * 24, min: Math.floor(T / 24) * 24, k: 0 }
-  if (v.id === 'week' || v.id === 'month') { // the calendar week (from Monday) or month that now is in, a ring per day
-    const d = at(Math.min(T, N - 1e-6)), day = (x) => Math.round((x - A) / HOUR / 24)
-    const a = v.id === 'week' ? new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7)) : new Date(d.getFullYear(), d.getMonth(), 1)
-    const b = v.id === 'week' ? new Date(a.getFullYear(), a.getMonth(), a.getDate() + 7) : new Date(d.getFullYear(), d.getMonth() + 1, 1)
-    return { turn: 24, max: day(b), min: day(a), k: 0 }
-  }
-  // this fleet: the session that is running, or the last one that ran — from its first hour to the hour it is expected to end in
-  const s = fc?.s ?? SESS.findLast((s) => s.a <= T) ?? SESS[0]
-  if (!s) return { turn: 1, max: (Math.floor(T / 24) + 1) * 24, min: Math.floor(T / 24) * 24, k: 0 } // no fleet on record: today
-  return { turn: 1, max: Math.max(Math.ceil(fc ? Math.max(fc.end, T) : s.b), Math.floor(s.a) + 2), min: Math.floor(s.a), k: 0 }
-}
-// A change of view glides when the rings mean the same thing before and after, and cuts when they do not.
-let cur = null, from = null, glide = 1, lastReal = performance.now()
-function pickView(id) {
-  const was = VIEW
-  VIEW = VIEWS.find((v) => v.id === id); mark()
-  if (VIEW.slice) { from = cur && !cur.fly && VIEW.turn === cur.turn ? { ...cur } : null; glide = from ? 0 : 1 } // a slice glides in when its turns mean the same as what was on screen
-  else { SPAN = VIEW.back * VIEW.turn; if (was.slice) SPANNOW = SPAN } // a flying view is zoomed to, through everything in between
-  press(flat.querySelector(`.spds button[data-g="${VIEW.gear}"]`)) // each view opens at a speed that suits its turns
-}
+/** the view of the last h hours at moment T, a lap `lap` hours long — held still at HELD for a replay, and then spread more evenly */
+const flown = (T, h, lap = LAP) => { const B = (HELD ?? T) + (lap === 168 ? WOFF : 0); return { turn: lap, fly: h, max: (B + lap) / lap, min: (B - h) / lap, k: HELD == null ? widen(h) : Math.min(widen(h), 0.8) } }
+let cur = null, lastReal = performance.now()
 
 const cv = document.createElement('canvas'), ctx = cv.getContext('2d')
 pg.chart.append(cv)
@@ -397,6 +425,57 @@ function groove(a, b, j, nl, color) {
   }
   ctx.stroke(); ctx.globalAlpha = base
 }
+/**
+ * The record as a fill: wherever anything was working, the coil is filled across its thickness and shared out between
+ * the colours by how many units of each were out. Where a lap is thick enough it is cut into short steps along time,
+ * each a stack of the colours; where laps are thinner than that, a ring's worth of time is mixed into one colour,
+ * as strong as the share of that time anything was working — the two fade into each other.
+ */
+const SH = new Float64Array(16), STEPS = new Map(), LEVELS = 4
+function flood(T, alpha) {
+  const turn = cur.turn, sNow = turns(T), K = SHADES.length
+  const thick = (s) => sc.r(s) - sc.r(s + 1), cells = (w) => unit((w - 2) / 2) // how much of a lap this thick is drawn step by step
+  // the rings, for laps too thin to cut up: one colour for each pixel of radius
+  const n = Math.ceil(RM) + 2, g = ctx.createRadialGradient(CX, CY, 0, CX, CY, n)
+  let on = false, any = false
+  for (let i = Math.floor(RC * 0.8); i < n; i++) {
+    const x = sc.s(i + 0.5), q = cells(thick(x - 1)), b = Math.min(x, sNow) * turn - OFF, a = (x - 1) * turn - OFF // the ring at this radius crosses one lap of time
+    const all = q < 1 && b > a ? shares(a, b, SH) * ((b - a) / turn) : 0
+    if (all < 0.004) { if (on) g.addColorStop((i + 0.5) / n, 'rgba(232,236,242,0)'); on = false; continue }
+    if (!on && i) g.addColorStop((i - 0.5) / n, 'rgba(232,236,242,0)')
+    on = any = true
+    let cr = 0, cg = 0, cb = 0, sum = 0
+    for (let k = 0; k < K; k++) { cr += SHADES[k].rgb[0] * SH[k]; cg += SHADES[k].rgb[1] * SH[k]; cb += SHADES[k].rgb[2] * SH[k]; sum += SH[k] }
+    g.addColorStop((i + 0.5) / n, `rgba(${Math.round(cr / sum)},${Math.round(cg / sum)},${Math.round(cb / sum)},${((1 - q) * Math.min(1, all) ** 0.5).toFixed(3)})`)
+  }
+  if (any) { ctx.globalAlpha = alpha; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(CX, CY, RM, 0, TAU); ctx.fill() }
+  // the steps: lap by lap, each step a stack of the colours across the coil's thickness
+  const lo = Math.max(Math.floor(cur.min - 1.2), Math.floor(sc.s(RM + 2)) - 1, Math.floor(-OFF / turn))
+  for (let lap = lo, top = Math.floor(sNow); lap <= top; lap++) {
+    const w = thick(lap + 0.5), q = cells(w)
+    if (q <= 0 || sc.r(lap) < RC * 0.8) continue
+    const rim = Math.min(0.08, 0.6 / w), per = Math.max(24, Math.min(360, turn * 120, Math.ceil((TAU * sc.r(lap + 0.5)) / 4))) // rim: a hair of room on either side, so one lap stays apart from the next
+    for (let i = 0; i < per; i++) {
+      const s0 = lap + i / per, s1 = Math.min(lap + (i + 1) / per, sNow)
+      if (s1 <= s0) break
+      const all = shares(s0 * turn - OFF, s1 * turn - OFF, SH)
+      if (all < 0.02) continue
+      const lv = Math.max(1, Math.round(Math.min(1, all) ** 0.5 * q * LEVELS)), a0 = s0 * TAU, a1 = s1 * TAU, x0 = Math.sin(a0), y0 = -Math.cos(a0), x1 = Math.sin(a1), y1 = -Math.cos(a1)
+      let f = rim
+      for (let k = 0; k < K; k++) {
+        if (SH[k] <= 0) continue
+        const f2 = f + (SH[k] / all) * (1 - 2 * rim), key = k * 8 + lv
+        let path = STEPS.get(key)
+        if (!path) STEPS.set(key, (path = new Path2D()))
+        const ra = Math.max(sc.r(s0 + f), 0), rb = Math.max(sc.r(s1 + f), 0), rc = Math.max(sc.r(s1 + f2), 0), rd = Math.max(sc.r(s0 + f2), 0)
+        path.moveTo(CX + x0 * ra, CY + y0 * ra); path.lineTo(CX + x1 * rb, CY + y1 * rb); path.lineTo(CX + x1 * rc, CY + y1 * rc); path.lineTo(CX + x0 * rd, CY + y0 * rd) // left open: a fill closes each piece itself, and closePath gets slower with every piece on the path
+        f = f2
+      }
+    }
+  }
+  for (const [key, path] of STEPS) { ctx.globalAlpha = (alpha * (key % 8)) / LEVELS; ctx.fillStyle = SHADES[key >> 3].c; ctx.fill(path) }
+  STEPS.clear(); ctx.globalAlpha = alpha
+}
 const text = (s, x, y, color, font = '11px ui-sans-serif, system-ui, sans-serif') => { ctx.font = font; ctx.fillStyle = color; ctx.fillText(s, x, y) }
 /** a label that sits over the drawing: on a small rounded plate, so it reads against whatever passes under it */
 const PLATE = 5
@@ -412,18 +491,17 @@ function draw(T) {
   NOW = T; FC = ahead(T); FCL = FC && aheadLanes(T, FC.list.length)
   ctx.clearRect(0, 0, W, H)
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineCap = 'butt'
-  if (VIEW.slice) {
-    const tg = target(T, FC)
-    glide = Math.min(1, glide + real / 0.45)
-    if (from && glide < 1 && from.turn === tg.turn) { const e = smooth(glide); cur = { turn: tg.turn, max: from.max + (tg.max - from.max) * e, min: from.min + (tg.min - from.min) * e, k: from.k + (tg.k - from.k) * e } }
-    else if (cur && !cur.fly && cur.turn === tg.turn && glide >= 1) { const e = 1 - Math.exp(-real * 9); cur = { turn: tg.turn, max: cur.max + (tg.max - cur.max) * e, min: cur.min + (tg.min - cur.min) * e, k: tg.k } } // a slice that grows by an hour eases out to it
-    else cur = tg
-    paint(T, 1)
-  } else {
-    // the zoom eases toward where it was sent, evenly in the sense that matters: each step the same share longer or shorter
-    SPANNOW = Math.abs(Math.log(SPAN / SPANNOW)) < 1e-4 ? SPAN : SPANNOW * Math.exp(Math.log(SPAN / SPANNOW) * (1 - Math.exp(-real * 7)))
-    cur = flown(T, SPANNOW); paint(T, 1)
-  }
+  if (PRESET) SPAN = spanOf(PRESET, HELD ?? T) // a shortcut keeps reaching back to the same moment
+  // the zoom eases toward where it was sent, evenly in the sense that matters: each step the same share longer or shorter
+  SPANNOW = Math.abs(Math.log(SPAN / SPANNOW)) < 1e-4 ? SPAN : SPANNOW * Math.exp(Math.log(SPAN / SPANNOW) * (1 - Math.exp(-real * 7)))
+  const lap = LAPSEL === 'auto' ? autoLap(SPAN, LAP) : LAPSEL
+  if (lap !== LAP) { LAPFROM = LAP; LAP = lap; lapFade = 0; markLap() }
+  if (lapFade < 1) { // the lap has just changed: the picture with the old lap fades out under the one with the new
+    lapFade = Math.min(1, lapFade + real / 0.35)
+    const e = smooth(lapFade)
+    if (e < 1) { cur = flown(T, SPANNOW, LAPFROM); paint(T, 1 - e) }
+    cur = flown(T, SPANNOW); paint(T, e)
+  } else { cur = flown(T, SPANNOW); paint(T, 1) }
   // the centre: the moment it is
   const big = RC >= 34
   text(date(Math.min(T, N - 1e-6)), CX, CY - (big ? 7 : 5), C.text, `600 ${big ? 13 : 10}px ui-sans-serif, system-ui, sans-serif`)
@@ -474,16 +552,17 @@ function paint(T, alpha) {
   // the record, up to now
   // Where laps are thin, a unit that runs for a lap or more is a whole ring. There can be thousands, so they are
   // not drawn one by one: each is added to a profile across the radius (soak), which is then laid down in one go.
-  const later = [], lit = HOVER && HOVER.a < T && seen(HOVER.a, HOVER.b) ? HOVER : null // the band under the pointer: drawn last, at full strength, over the rest dimmed
+  const fill = MODE === 'fill', later = [], lit = !fill && HOVER && HOVER.a < T && seen(HOVER.a, HOVER.b) ? HOVER : null // the band under the pointer: drawn last, at full strength, over the rest dimmed
+  if (fill) flood(T, alpha)
   if (lit) ctx.globalAlpha = alpha * 0.28
-  if (cur.fly) { const n = (Math.ceil(RM) + 2) * 4; if (!ACC || ACC.length !== n) ACC = new Float32Array(n); else ACC.fill(0) }
+  if (cur.fly && !fill) { const n = (Math.ceil(RM) + 2) * 4; if (!ACC || ACC.length !== n) ACC = new Float32Array(n); else ACC.fill(0) }
   for (const u of UNITS) {
-    if (u.a >= T) break
+    if (fill || u.a >= T) break
     if (!seen(u.a, u.b) || u === lit) continue
     const done = cur.fly ? soak(u, T) : 0
     if (done < 2) later.push(u, done)
   }
-  if (cur.fly) {
+  if (cur.fly && !fill) {
     const n = ACC.length / 4, g = ctx.createRadialGradient(CX, CY, 0, CX, CY, n)
     let on = false
     for (let i = 0; i < n; i++) {
@@ -578,9 +657,8 @@ function paint(T, alpha) {
 // The wheel zooms time: in toward the last few hours, out toward a month and more, through every length in between.
 cv.addEventListener('wheel', (e) => {
   e.preventDefault()
-  if (VIEW.slice) { VIEW = { ...fly(SPAN), id: 'zoom' }; SPANNOW = SPAN } // from a slice, the wheel goes back to flying
-  SPAN = Math.max(ZOOM[0], Math.min(ZOOM[1], SPAN * Math.exp((e.deltaMode ? e.deltaY * 16 : e.deltaY) * 0.0016)))
-  VIEW = VIEWS.find((v) => !v.slice && Math.abs(Math.log((v.back * v.turn) / SPAN)) < 0.03) ?? { ...fly(SPAN), id: 'zoom' } // a button lights when the zoom lands on its length
+  PRESET = null // a range of the viewer's own, from here
+  SPAN = zoomed(SPAN * Math.exp((e.deltaMode ? e.deltaY * 16 : e.deltaY) * 0.0016))
   mark()
 }, { passive: false })
 
@@ -602,9 +680,15 @@ pg.tip = (e) => {
     }
     return null
   }
+  if (MODE === 'fill') { // a fill has no unit under the pointer: it names what was working at that moment, colour by colour
+    const all = shares(t - 1 / 120, Math.min(t + 1 / 120, NOW), SH)
+    if (all < 0.02) return gapCard(t)
+    const rows = SHADES.map((k, i) => [k, SH[i]]).filter(([, v]) => v >= 0.05).sort((p, n) => n[1] - p[1]).map(([k, v]) => [`<i style="display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:7px;background:${k.c}"></i>${esc(k.name)}`, `${Math.round((v / all) * 100)}% · ${v >= 0.95 ? Math.round(v) : v.toFixed(1)} working`])
+    return card(`${date(t)} · ${clock(t)}`, `${Math.max(1, Math.round(all))} working`, rows)
+  }
   let hit = null
   for (const x of UNITS) { if (x.a > t) break; if (t < x.b && inLane(x.band, x.nb)) { hit = x; break } }
-  if (!hit) return null
+  if (!hit) return gapCard(t) // between arcs while others work: nothing to say; where nothing was working at all: the gap
   HOVER = hit
   const end = Math.min(hit.b, NOW), r = rate(hit, t, 2 / 60), kind = KINDS.find((k) => k.id === hit.kind).name
   return card(PROJECTS[hit.p], hit.k === 'agent' ? `${kind === 'other agent' ? 'agent' : kind + ' agent'}` : kind, [['what', hit.what], ['feature', hit.feature], ['when', `${date(hit.a)} · ${clock(hit.a)} → ${clock(end)}`], ['ran', dur(end - hit.a)], ['model', hit.model], ['tool calls', hit.n], ['here', `${r >= 10 ? Math.round(r) : r.toFixed(1)} calls a minute`]], hit.b > NOW ? 'Still working at this moment.' : '')
@@ -624,6 +708,7 @@ refresh().then(() => setTimeout(refresh, 4000))
 
 let shown = ''
 pg.onFrame((t) => {
+  mark()
   const now = wall()
   if (now >= N) return location.reload() // past midnight: the axis starts again from the new day
   if (!LIVE && t >= now) setLive(true) // a replay that has caught up with the clock
@@ -645,7 +730,7 @@ pg.onFrame((t) => {
     ['doing', kinds.slice(0, 4).join(', ') || '—'],
     ['fleet expected done', FC ? `${date(FC.end)} · ${clock(FC.end)}` : '—'],
     ['one turn', cur.turn === 1 ? 'an hour' : cur.turn === 24 ? 'a day' : cur.turn === 168 ? 'a week' : cur.turn + ' hours'],
-  ], key = JSON.stringify(rows)
+  ].slice(q.has('widget') ? 3 : 0), key = JSON.stringify(rows) // in a grid cell's title bar only the last two are shown
   if (key !== shown) { shown = key; pg.stats(rows) }
   if (pointer) pg.retip()
 })
