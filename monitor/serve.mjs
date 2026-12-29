@@ -15,6 +15,7 @@ import { readFileSync, statSync, readdirSync, watch as watchFiles } from 'node:f
 import { join, normalize, extname } from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { open, configDir } from './store.mjs'
+import { openSessions } from './sessions.mjs'
 import { pass, watch } from './collect/index.mjs'
 import { machineId } from './collect/projects.mjs'
 import { api } from './api.mjs'
@@ -44,7 +45,7 @@ try { kept = JSON.parse(readFileSync(join(pages, 'data', 'dashboard.json'), 'utf
 if (ensureFirst(db, { kept, start: GRIDS[0].layout })) console.log(kept ? 'the dashboard this machine had (mockups/data/dashboard.json) is now in the database' : 'made the first dashboard')
 const vizOf = (scenes) => scenes.filter((s) => s.options).map(({ id, title, scope, question, options, fit, bare }) => ({ id, title, scope, question, options, fit, bare: !!bare }))
 const vizzes = vizOf(SCENES), presets = [...GRIDS]
-const handle = api(db, { vizzes, presets }), sockets = live(db)
+const handle = api(db, { vizzes, presets, sessions: () => openSessions(configDir()) }), sockets = live(db)
 
 // --dev: every page is told of each file saved under mockups/, over one long answer that stays open (/dev/changes)
 const DEV = args.includes('--dev'), told = new Set()

@@ -8,6 +8,7 @@
 //   /api/activity?from&to&bin&project              agents working per bin, by project and kind
 //   /api/spend?project · /api/estimates?project&before
 //   /api/changes?since=<seq>&topics=a,b            the change log after a number
+//   /api/sessions                                  the Claude sessions open now, and which are at work (sessions.mjs)
 //   /api/view/work · /api/view/fleet|activity|spend?project=   the shapes the views draw from (views.mjs)
 //   /api/dashboards (GET, POST) · /api/dashboards/:id (GET, PATCH, DELETE) · /api/panels/:id (PATCH) · /api/vizzes
 import * as V from './views.mjs'
@@ -18,7 +19,7 @@ import { detailView, detailIds } from './detail.mjs'
 const body = (req, max = 2e6) => new Promise((done, fail) => { let s = ''; req.on('data', (c) => { s += c; if (s.length > max) { fail(new Error('too large')); req.destroy() } }).on('end', () => { try { done(s ? JSON.parse(s) : {}) } catch { fail(new Error('not JSON')) } }).on('error', fail) })
 const num = (v) => (v == null || v === '' ? undefined : Number.isFinite(+v) ? +v : NaN)
 
-export function api(db, { vizzes = [], presets = [] } = {}) {
+export function api(db, { vizzes = [], presets = [], sessions = () => null } = {}) {
   const cache = new Map(), detailed = new Set(), stepped = new Set()
   /** a view's JSON, built once for as long as nothing has changed (and never older than five seconds: a run going now has no end written) */
   const view = (key, make) => {
@@ -62,6 +63,7 @@ export function api(db, { vizzes = [], presets = [] } = {}) {
       if (!path.startsWith('/api/')) return false
       if (!read) return no(res, 405, 'read only')
       if (path === '/api/vizzes') return send(res, 200, vizzes)
+      if (path === '/api/sessions') return send(res, 200, sessions())
       if (path === '/api/projects') return send(res, 200, V.projects(db))
       if (path === '/api/focus') { const p = V.projectOf(db, null), run = db.get('select id, project_id, a from fleet_run where open = 1 order by a desc limit 1') ?? null; return send(res, 200, { project: p?.id ?? null, name: p?.name ?? null, running: run && { id: run.id, project: run.project_id, a: run.a } }) } // running: the fleet run going now (the newest, if several) — a dashboard moves to one it has not shown yet // where a dashboard looks when nothing has been picked: the fleet running now, else the last
       if (path === '/api/changes') { const since = num(q.get('since')); if (since == null || Number.isNaN(since)) return no(res, 400, 'since=<seq>'); return send(res, 200, { seq: db.lastSeq(), changes: db.changesSince(since, q.get('topics')?.split(',') ?? null) }) }
@@ -75,10 +77,10 @@ export function api(db, { vizzes = [], presets = [] } = {}) {
       }
       if (path === '/api/view/session') { // one session or agent run: ?ids=<agent id>[,<agent id>…]
         const ids = (q.get('ids') ?? '').split(',').filter(Boolean).slice(0, 200)
-        // one read before only for its stretches of work is read now for what it did (once: a transcript that is gone stays as it is)
-        for (const id of ids) if (!detailed.has(id) && detailed.add(id) && !db.get('select 1 x from call where agent_id = ? limit 1', id) && !db.get('select 1 x from call_minute where agent_id = ? limit 1', id)) { try { detailOf(db, id) } catch { /* unreadable: its stretches are still shown */ } }
-        const r = ids.length ? JSON.parse(view(`session:${ids.join()}`, () => V.sessionView(db, ids))) : null
-        return r ? send(res, 200, r) : no(res, 404, 'no such session')
+        // one never read for its steps is read now for what it did (once: a transcript that is gone stays as it is)
+        for (const id of ids) if (!detailed.has(id) && detailed.add(id) && db.get('select 1 x from agent where id = ? and steps is null', id)) { try { detailOf(db, id) } catch { /* unreadable: its stretches are still shown */ } }
+        const text = ids.length ? view(`session:${ids.join()}`, () => V.sessionView(db, ids)) : 'null'
+        return text === 'null' ? no(res, 404, 'no such session') : send(res, 200, text)
       }
       if ((x = /^\/api\/view\/(fleet|activity|spend)$/.exec(path))) {
         const p = project()

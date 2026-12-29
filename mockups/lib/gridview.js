@@ -39,8 +39,27 @@ const CSS = `
   .cell { position: relative; overflow: hidden; }
   .cell iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: var(--bg); }
   .dragging iframe { pointer-events: none; }
+  /* a panel whose view is being loaded with other data (lib/loading.js): covered at once, and the ring only when it takes a moment */
+  .cell > .wait { position: absolute; inset: 0; z-index: 1; display: grid; place-content: center; background: var(--bg); opacity: 0; visibility: hidden; transition: opacity .16s, visibility 0s .16s; }
+  .cell > .wait.on { opacity: 1; visibility: visible; transition: opacity .06s; }
+  .cell > .wait i { width: 22px; height: 22px; box-sizing: border-box; border: 2px solid rgba(255, 255, 255, .14); border-top-color: #aebcd6; border-radius: 50%; opacity: 0; }
+  .cell > .wait.on i { animation: gv-turn .8s linear infinite, gv-show .15s .15s forwards; }
+  @keyframes gv-turn { to { transform: rotate(1turn); } }
+  @keyframes gv-show { to { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .cell > .wait.on i { animation: gv-show .15s .15s forwards; } }
   /* a cell with no title bar still has its settings: a button in its corner, there while the pointer is over the cell */
 `
+
+const GIVE_UP = 20000 // ms: a view that never says it is done is not covered for longer
+/** what covers a panel while its view loads: { el, start, done } */
+function waiting() {
+  const el = document.createElement('div')
+  let timer = 0
+  el.className = 'wait'; el.innerHTML = '<i role=status aria-label="loading"></i>'
+  const done = () => { clearTimeout(timer); el.classList.remove('on'); el.parentElement?.removeAttribute('aria-busy') }
+  const start = () => { clearTimeout(timer); timer = setTimeout(done, GIVE_UP); el.classList.add('on'); el.parentElement?.setAttribute('aria-busy', 'true') }
+  return { el, start, done }
+}
 
 export function gridView(root, layout, { changed = () => {}, settings = null } = {}) {
   if (!document.getElementById('gv-css')) document.head.insertAdjacentHTML('beforeend', `<style id="gv-css">${CSS}</style>`)
@@ -66,7 +85,9 @@ export function gridView(root, layout, { changed = () => {}, settings = null } =
     frame.title = s.title; frame.src = `view.html?${q}&embed&widget`
     frame.memory = { data: c.memory ?? null, save(data) { c.memory = data; this.data = data; changed('memory', c) } }
     frame.pin = c.pin ?? null
-    el.append(frame)
+    const wait = waiting()
+    frame.waiting = { start: wait.start, done: wait.done }
+    el.append(frame, wait.el); wait.start()
     if (!c.bare) { // bare: a strip too thin to carry a bar
       const bar = titlebar({ title: c.title || s.title, tags: c.tags, picks: c.picks, picked: (picks) => { c.picks = picks; changed('picks', c) }, gear: settings && (() => settings(c)) })
       frame.titlebar = bar; el.append(bar.el)

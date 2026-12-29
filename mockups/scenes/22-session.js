@@ -1,10 +1,14 @@
 // One session — or one agent run, the headless runs that built a feature laid end to end — on an even timescale, as
 // Fleet run (16-run.js) draws a fleet. From the monitor: /api/view/session.
 //
+//   · the agents it sent out: each a bar from when it was sent to when it came back
+//   · what it did itself, a row for each kind of work (lib/stages.js), the steps close together as one bar — finer the
+//     further in — with every step a tick under it
+//   · what it committed: commits close together as one bar, each a column in it as high as the lines it changed
+// A faint line down through them marks each new request; its words are in the card of whatever is hovered.
+// Each row is a fixed share of the height (ROWS), there whether or not anything is on it: nothing moves up or down as
+// the window is zoomed, moved or resized, or another session is picked.
 //   · the session's line along the bottom: solid while it worked, thin while it sat idle
-//   · above it, its tool calls over time, stacked by kind of work (read, edit, shell, tests, agents, think)
-//   · the agents it sent out branch off the line: each a bar from when it was sent to when it came back
-//   · what it has cost so far climbs across the chart, when the session says what it cost
 // Nothing is planned ahead in a session, so nothing is drawn right of the present: a session still going ends at an
 // open edge. Flat SVG that fills its container; the wheel zooms time, a drag pans it.
 // Which one: ?ids=<agent id>[,…] (and ?at=<epoch ms>, the moment to open on); on a dashboard, the one picked in the work list (store.focus.run); else the newest.
@@ -12,13 +16,13 @@ import { page } from '../lib/flat.js'
 import { store } from '../lib/store.js'
 import { KIND, esc, card } from '../lib/fleet.js'
 import { data, records } from '../lib/api.js'
+import { loading } from '../lib/loading.js'
+import { isRunning, mark } from '../lib/running.js'
+import { lanes, fold } from '../lib/lanes.js'
+import { ACTS, actOf, groups, named } from '../lib/stages.js'
 
 const q = new URLSearchParams(location.search)
-const BANDS = ['read', 'edit', 'shell', 'tests', 'agents', 'think']
-const BC = { read: '#338ced', edit: '#00a888', shell: '#9887ef', tests: '#d28e05', agents: '#e24d8b', think: '#8d97a8' }
-const MEANS = { read: 'reading and searching', edit: 'editing files', shell: 'shell commands', tests: 'test runs', agents: 'sending agents out', think: 'thinking' }
-const ROLE = { audit: KIND.audit, implement: KIND.implement, review: KIND['task-review'], fix: KIND.fix, walk: KIND.walk }, GREY = '#aebcd6', INK = '#e8ecf2'
-const QUIET = 5 * 60000 // a session whose last work is younger than this is still going
+const ROLE = { audit: KIND.audit, implement: KIND.implement, review: KIND['task-review'], fix: KIND.fix, walk: KIND.walk }, GREY = '#aebcd6', INK = '#e8ecf2', GREEN = '#3fb950'
 const SIT = 20 // minutes: stretches of work closer together than this are one sitting
 
 const picked = () => { const r = store.focus?.run; return r && r.kind !== 'fleet' && r.ids?.length ? r.ids : null }
@@ -26,14 +30,15 @@ let ids = q.get('ids')?.split(',').filter(Boolean) ?? picked()
 if (!ids?.length) { const w = await data.work(), want = q.get('kind') === 'run' ? 'run' : 'session', last = (w?.units ?? []).filter((u) => u.k === want && u.id && (want === 'session' || !u.feature)).sort((x, y) => y.b - x.b)[0]; ids = last ? [last.id] : null } // ?kind=run: the newest agent run instead (the Run view's switch, on a page of its own)
 if (!ids?.length) throw new Error('No session on record yet — or the monitor is not running (npm run dev:all).')
 // on a dashboard, another session or agent run picked in the work list is loaded in this one's place
-if (store.shared && !q.get('ids')) { const was = ids.join(), off = store.mobx.reaction(() => picked()?.join() ?? was, (now) => { if (now !== was) location.reload() }); addEventListener('pagehide', off) }
+if (store.shared && !q.get('ids')) { const was = ids.join(), off = store.mobx.reaction(() => picked()?.join() ?? was, (now) => { if (now !== was) { loading.start(); location.reload() } }); addEventListener('pagehide', off) }
 const SRC = `/api/view/session?ids=${ids.map(encodeURIComponent).join(',')}`
 const load = () => records.json(SRC) // from the page's records (lib/api.js), as every view's are
-let D = await load()
+let [D, OPEN] = await Promise.all([load(), data.sessions()]) // OPEN: the sessions open now, and which are at work
 if (!D) throw new Error('That session is no longer on record.')
 
 // ── what is drawn, worked out from the record (again each time the record changes) ──
-let A, STRETCH, SITS, OWN, AGENTS, LANES, SPEND, COST, WORKED, PEAK = new Map()
+let PLAN = null // the lanes everything is on, worked out for one scale (plan)
+let A, STRETCH, SITS, ASKS, WORK, COMMITS, AGENTS, SPEND, COST, WORKED
 const MIN = (ms) => (ms - A) / 60000
 function derive() {
   A = D.a
@@ -41,18 +46,20 @@ function derive() {
   SITS = []
   for (const s of STRETCH) { const last = SITS.at(-1); if (last && s.a - last.b < SIT) last.b = Math.max(last.b, s.b); else SITS.push({ a: s.a, b: s.b }) }
   WORKED = SITS.reduce((n, s) => n + (s.b - s.a), 0)
-  OWN = new Map() // minute → calls of each kind in it, in BANDS' order
-  for (const [i, band] of BANDS.entries()) { const l = D.bands.own[band] ?? []; for (let k = 0; k < l.length; k += 2) { const row = OWN.get(l[k]) ?? OWN.set(l[k], BANDS.map(() => 0)).get(l[k]); row[i] += l[k + 1] } }
-  // each agent on the first lane that is free when it is sent
-  const free = []
-  AGENTS = D.agents.map((a) => { const b = Math.max(a.b, a.a + 0.2); let lane = free.findIndex((t) => t <= a.a); if (lane < 0) lane = free.length; free[lane] = b + 0.3; return { ...a, b, lane } })
-  LANES = free.length
+  ASKS = D.asks ?? []
+  const all = (D.did ?? []).map(([a, b, kind, text, how, files = [], size]) => ({ a, b, kind, text, how, files, size }))
+  COMMITS = all.filter((d) => d.kind === 'commit')
+  WORK = all.filter((d) => d.kind !== 'commit' && d.kind !== 'think' && d.kind !== 'agent').map((d) => ({ ...d, act: actOf(d) }))
+  PLAN = null
+  AGENTS = D.agents.map((a) => ({ ...a, b: Math.max(a.b, a.a + 0.2), text: a.what || 'An agent' }))
   SPEND = []; COST = 0
   for (let k = 0; k < D.spend.length; k += 2) { COST += D.spend[k + 1]; SPEND.push([D.spend[k], COST]) }
-  PEAK = new Map()
 }
 derive()
-const going = () => Date.now() - D.b < QUIET
+let GOING = false // is it still at work: by Claude Code's own status, else by how long it has been quiet (lib/running.js)
+function going() { return GOING }
+const tell = () => { const it = { k: D.kind, b: Math.max(...D.parts.map((p) => A + p.b * 60000)), till: Math.max(0, ...D.agents.map((a) => A + a.b * 60000)), now: D.parts.at(-1).id }; mark([it], OPEN); GOING = isRunning(it, Date.now()) }
+tell()
 /** how far the record runs, in minutes: to the present while it is going, else to its last work */
 const edge = () => (going() ? Math.max(MIN(D.b), MIN(store.live())) : MIN(D.b))
 const END = () => Math.max(edge(), 1)
@@ -63,32 +70,32 @@ const date = (m) => at(m).toLocaleDateString('en-US', { month: 'short', day: 'nu
 const dur = (m) => (m >= 1440 ? `${Math.floor(m / 1440)} d ${Math.floor((m % 1440) / 60)} h` : m >= 60 ? `${Math.floor(m / 60)} h ${String(Math.floor(m % 60)).padStart(2, '0')} m` : m >= 1 ? `${Math.round(m)} min` : `${Math.round(m * 60)} s`)
 const usd = (n) => '$' + (n >= 100 ? n.toFixed(0) : n.toFixed(2))
 const KINDNAME = { session: 'session', run: 'agent run', agent: 'agent' }
-const NAME = D.kind === 'run' ? (D.feature ? D.feature.replace(/-/g, ' ').replace(/^./, (c) => c.toUpperCase()) : 'Agent run') : 'Session'
+const NAME = D.kind === 'run' ? (D.feature ? D.feature.replace(/-/g, ' ').replace(/^./, (c) => c.toUpperCase()) : 'Agent run') : D.title ?? 'Session'
 
 const pg = page({
-  n: '22', title: 'Session run', question: 'Inside one session: when did it work, on what kind of work, and which agents did it send out?',
+  n: '22', title: 'Session run', question: 'Inside one session: what was it asked, what did it do for each, when, and how long did it all take?',
   source: 'Claude transcripts (stretches of work, tool calls, agents sent out)', real: `real records · ${D.project}`,
-  encoding: 'scroll zooms time · drag pans · bars = tool calls by kind of work · branches = agents it sent out · the line is solid while it worked',
+  encoding: 'scroll zooms time · drag pans · top = the agents it sent out · then its work, a row for each kind · then its commits, higher = more lines changed · a line down = a new request',
   time: { start: END(), end: END() + 1440, rate: 1 / 60, speeds: [1, 60, 600], speed: 1, ms: (ms) => Math.max(0, MIN(ms)), label: (m) => `${date(m)} · ${clock(m)} · ${dur(Math.max(0, m))} in` },
-  legend: [...BANDS.map((b) => ({ c: BC[b], label: MEANS[b], shape: 'bar' })), { c: GREY, label: 'an agent it sent out', shape: 'bar' }],
+  legend: [...Object.values(ACTS).map(([, c, label]) => ({ c, label, shape: 'bar' })), { c: GREY, label: 'an agent it sent out', shape: 'bar' }, { c: GREEN, label: 'a commit', shape: 'bar' }],
 })
 document.head.insertAdjacentHTML('beforeend', `<style>
   .sr text { font-size: 10px; fill: #8d97a8; font-variant-numeric: tabular-nums; }
-  .sr .ag text { fill: #06080c; font-size: 10px; font-weight: 600; pointer-events: none; }
-  .sr .ag rect { cursor: default; }
+  .sr .bar text { fill: ${INK}; font-size: 11px; pointer-events: none; }
   .sr .lab { fill: #6d778a; }
   .sr .who { fill: ${INK}; font-size: 12px; font-weight: 600; }
 </style>`)
 
 // ── the window of time on screen ──
-const PADL = 46, PADR = 10, AXIS = 22, TOP = q.has('widget') && !(+q.get('top') > 0) ? 40 : 10
-let W = 0, H = 0, V0 = 0, SPAN = 60, PX = 1, dirty = true, held = false, held0 = 0, touched = 0
+const PADL = 54, PADR = 10, AXIS = 22, TOP = q.has('widget') && !(+q.get('top') > 0) ? 40 : 10
+let W = 0, H = 0, V0 = 0, SPAN = 60, PX = 1, dirty = true, held = false, held0 = 0, touched = -1e9 // touched: when the window was last moved by hand (never yet)
 // The window never shows more than the session: its start and the end of its record sit a few pixels in from the edges
-// (EDGEPX) when it is zoomed all the way out, and no window reaches further than that. A drag past either end stretches
+// (EDGEPX) when it is zoomed all the way out — on the right far enough (afterPx) for the words of what is being done now,
+// which run on past the present — and no window reaches further than that. A drag past either end stretches
 // and springs back; a zoom keeps the moment under the pointer where it is, as far as those ends allow.
-const EDGEPX = 18, plotW = () => Math.max(60, (pg.chart.clientWidth || W || 800) - PADL - PADR)
-const most = () => END() / (1 - (2 * EDGEPX) / plotW()) // the longest stretch of time a window may show: all of it, and the margins
-const bounds = (span = SPAN) => { const pad = (EDGEPX * span) / plotW(); return [-pad, Math.max(-pad, END() + pad - span)] }
+const EDGEPX = 18, plotW = () => Math.max(60, (pg.chart.clientWidth || W || 800) - PADL - PADR), afterPx = () => Math.max(EDGEPX, Math.min(210, plotW() * 0.25))
+const most = () => END() / (1 - (EDGEPX + afterPx()) / plotW()) // the longest stretch of time a window may show: all of it, and the margins
+const bounds = (span = SPAN) => { const pad = (EDGEPX * span) / plotW(); return [-pad, Math.max(-pad, END() + (afterPx() * span) / plotW() - span)] }
 const rub = (d, dim) => Math.sign(d) * (1 - 1 / ((Math.abs(d) * 0.55) / dim + 1)) * dim
 const stretch = (v, lo, hi, dim, k = 1) => (v < lo ? lo + rub((v - lo) * k, dim) / k : v > hi ? hi + rub((v - hi) * k, dim) / k : v) // k: pixels per minute
 const look = (v0, span = SPAN, free = false) => {
@@ -99,8 +106,9 @@ const look = (v0, span = SPAN, free = false) => {
 /** the sitting a moment falls in — or the last one before it */
 const sitting = (m) => SITS.find((s) => m >= s.a - 1 && m <= s.b + 1) ?? SITS.findLast((s) => s.a <= m) ?? SITS[0]
 /** show one sitting whole, its ends the same few pixels in (up to the present, when it is the one going) */
-const fit = (m) => { const s = sitting(m); if (!s) return look(0, most()); const b = going() && s === SITS.at(-1) ? edge() : s.b, span = Math.max(b - s.a, 4) / (1 - (2 * EDGEPX) / plotW()); look(s.a - (EDGEPX * span) / plotW(), span) }
-fit(+q.get('at') ? MIN(+q.get('at')) : store.shared ? MIN(store.now()) : edge()) // ?at=<ms>: open on the sitting round that moment
+const fit = (m) => { const s = sitting(m); if (!s) return look(0, most()); const b = going() && s === SITS.at(-1) ? edge() : s.b, span = Math.max(b - s.a, 4) / (1 - (EDGEPX + afterPx()) / plotW()); look(s.a - (EDGEPX * span) / plotW(), span) }
+const OPENED = +q.get('at') ? MIN(+q.get('at')) : store.shared ? MIN(store.now()) : edge()
+fit(OPENED) // ?at=<ms>: open on the sitting round that moment
 
 pg.chart.addEventListener('wheel', (e) => {
   e.preventDefault(); touched = performance.now()
@@ -124,15 +132,39 @@ new ResizeObserver(() => (dirty = true)).observe(pg.chart)
 
 // ── drawing ──
 const STEPS = [1, 2, 5, 10, 15, 30, 60, 120, 180, 360, 720, 1440, 2880, 10080]
-let BM = 1, lineY = 0, histTop = 0, histH = 0, laneH = 0, lanesTop = 0
-/** the calls in each bin of `bm` minutes that is on screen: Map(bin → counts by kind) */
-function bins(bm, m0, m1) {
-  const out = new Map()
-  for (const [m, row] of OWN) { if (m < m0 - bm || m > m1) continue; const k = Math.floor(m / bm), had = out.get(k) ?? out.set(k, BANDS.map(() => 0)).get(k); for (let i = 0; i < row.length; i++) had[i] += row[i] }
-  return out
+let lineY = 0
+/** what it had last been asked at a moment: the request a thing was done for */
+const askedAt = (m) => ['Asked', ASKS.findLast((q) => q.a <= m + 0.001)?.text ?? '']
+const COL = 10, changed = (c) => (c.size ? c.size[1] + c.size[2] : 0) // px: a commit's column · the lines it changed
+const LANE = 19, WIDE = 74 // px: a lane with words on it, and the least from one bar of work to the next
+const ROWS = { agents: 21, ...Object.fromEntries(Object.keys(ACTS).map((k) => [k, 10])), commits: 19 } // each row's share of the height, of 100
+/** how many of these were going at once, at most: the lanes they need whatever the scale */
+const atOnce = (list) => { let most = 0; const ends = []; for (const it of list) { const k = ends.findIndex((t) => t <= it.a); ends[k < 0 ? ends.length : k] = it.b; most = Math.max(most, ends.length) } return most }
+/** what is on each row and where, at the scale there is now. Worked out over the whole session, so that nothing changes lanes as the window moves; kept until the scale, the height or the record changes. */
+function plan(room, E) {
+  const on = going(), key = [PX, room, on && Math.floor(E * PX / 24)].join()
+  if (PLAN?.key === key) return PLAN
+  const words = (t, most) => (t ? Math.min(t.length * 5.9 + 16, most) : 0), px = (it, b, want) => ({ ...it, b, x0: it.a * PX, x1: Math.max(b * PX, it.a * PX + 2), want })
+  const row = {}
+  let y = TOP
+  for (const k in ROWS) { const h = (room * ROWS[k]) / 100; row[k] = { y, h }; y += h }
+  const laid = (r, bars) => { const n = Math.max(1, Math.floor((r.h - 4) / LANE), atOnce(bars)); Object.assign(r, { lane: Math.min(LANE, (r.h - 4) / n), items: lanes(bars, n).items }) }
+  laid(row.agents, AGENTS.map((g) => px(g, g.b, words(g.text, 200))))
+  const inAll = (g, i) => g.steps.reduce((n, c) => n + (c.size?.[i] ?? 0), 0)
+  row.commits.most = Math.max(1, ...COMMITS.map(changed))
+  row.commits.items = lanes(groups(COMMITS, { near: 14 / PX, least: WIDE / PX, breaks: ASKS.map((q) => q.a) }).map((g) => {
+    const n = g.steps.length, t = n === 1 ? g.steps[0].text : `${n} commits`, added = inAll(g, 1), removed = inAll(g, 2), it = px({ ...g, text: t, added, removed }, g.b, words(t, 220))
+    let at = -Infinity // each commit's column where it was made, moved along only as far as the one before it needs
+    it.cols = g.steps.map((c) => ({ c, dx: (at = Math.max((c.a - g.a) * PX, at + COL + 2)) }))
+    return { ...it, x1: Math.max(it.x1, it.x0 + at + COL) }
+  }), 1).items
+  for (const act in ACTS) {
+    const steps = WORK.filter((w) => w.act === act).map((w) => (w.how === 'running' && on ? { ...w, b: E } : w))
+    row[act].steps = steps
+    row[act].items = lanes(groups(steps, { near: 14 / PX, least: WIDE / PX, breaks: ASKS.map((q) => q.a) }).map((g) => { const t = named(g); return px({ ...g, text: t }, g.b, words(t, 200)) }), 1).items
+  }
+  return (PLAN = { key, row })
 }
-/** the busiest bin of that size in the whole session: the scale does not jump as the window moves */
-const peak = (bm) => { if (!PEAK.has(bm)) { let top = 1; for (const row of bins(bm, -Infinity, Infinity).values()) top = Math.max(top, row.reduce((a, x) => a + x, 0)); PEAK.set(bm, top) } return PEAK.get(bm) }
 function layout() {
   dirty = false
   W = pg.chart.clientWidth; H = pg.chart.clientHeight
@@ -140,11 +172,7 @@ function layout() {
   PX = (W - PADL - PADR) / SPAN
   const x = (m) => PADL + (m - V0) * PX, m0 = V0, m1 = V0 + SPAN, E = edge()
   lineY = H - AXIS - 12
-  const room = lineY - TOP - 8
-  laneH = LANES ? Math.max(5, Math.min(16, (room * 0.42) / LANES)) : 0
-  const shown = LANES ? Math.min(LANES, Math.floor((room * 0.42) / laneH)) : 0
-  lanesTop = TOP + 4
-  histTop = lanesTop + shown * laneH + (shown ? 14 : 0); histH = Math.max(20, lineY - 6 - histTop)
+  const { row } = plan(lineY - TOP - 6, E)
   let s = `<svg class=sr viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><defs><clipPath id=plot><rect x="${PADL}" y="0" width="${W - PADL - PADR}" height="${H}"/></clipPath></defs>`
   // the hours: a rule and a time at each
   const step = STEPS.find((t) => t * PX >= 64) ?? STEPS.at(-1), off = (at(0).getHours() * 60 + at(0).getMinutes() + at(0).getSeconds() / 60) % step
@@ -155,27 +183,57 @@ function layout() {
     day = d
   }
   let all = s; s = '' // from here: the record itself, drawn twice below — in full left of the playhead, faint right of it
-  // the agents it sent out: a bar each, on a lane, and the branch that leaves the line when it was sent
-  let ag = ''
-  for (const [i, a] of AGENTS.entries()) {
-    if (a.b < m0 || a.a > m1 || a.lane >= shown) continue
-    const c = ROLE[a.role] ?? GREY, X = x(a.a), w = Math.max(2, (a.b - a.a) * PX), y = lanesTop + (shown - 1 - a.lane) * laneH, h = Math.max(3, laneH - 2), chars = Math.floor((w - 8) / 5.6)
-    pg.tips.set(`a${i}`, () => card(a.what || 'An agent it sent out', `${a.role && a.role !== 'other' ? a.role : 'agent'}${a.task ? ` · ${a.task}` : ''}`, [['Sent', `${date(a.a)} · ${clock(a.a)}`], ['Back after', dur(a.b - a.a)], ['Tool calls', a.calls], ['Model', a.model ?? '']]))
-    ag += `<line x1="${X}" x2="${X}" y1="${y + h}" y2="${lineY}" stroke="${c}" stroke-opacity=".3"/><g class=ag><rect data-tip="a${i}" x="${X}" y="${y}" width="${w}" height="${h}" rx="2" fill="${c}"/>${laneH >= 13 && chars >= 4 && a.what ? `<text x="${X + 4}" y="${y + h - 3.5}">${esc(a.what.length > chars ? a.what.slice(0, chars - 1) + '…' : a.what)}</text>` : ''}</g>`
+  /** a bar with its words: on it, and on past its end as far as the next bar of its lane; at the window's edge when it began before */
+  const bar = (it, r, c, tip) => {
+    const X = x(it.a), w = Math.max(3, it.x1 - it.x0), end = X + Math.max(it.room, w), y = r.y + 2 + it.lane * r.lane, h = Math.max(2, r.lane - 3)
+    if (end < PADL || X > W - PADR) return ''
+    const tx = Math.max(X, PADL) + 7, chars = h >= 11 ? Math.floor((end - tx - 3) / 5.9) : 0, t = it.text
+    return `<g class=bar><rect data-tip="${tip}" x="${X}" y="${y}" width="${w}" height="${h}" fill="${c}" fill-opacity=".2"/><rect x="${X}" y="${y}" width="2" height="${h}" fill="${c}"/>${chars >= 3 ? `<text x="${tx}" y="${y + h / 2 + 4}">${esc(t.length > chars ? t.slice(0, chars - 1) + '…' : t)}</text>` : ''}</g>`
   }
-  // its own tool calls, by kind of work: a stack for each stretch of minutes wide enough to see
-  BM = STEPS.find((t) => t * PX >= 5) ?? STEPS.at(-1)
-  const top = peak(BM), bw = Math.max(1, BM * PX - 1)
-  for (const [k, row] of bins(BM, m0, m1)) {
-    let y = lineY - 5
-    for (let i = 0; i < row.length; i++) { if (!row[i]) continue; const h = Math.max(1, (row[i] / top) * histH); y -= h; s += `<rect x="${x(k * BM)}" y="${y}" width="${bw}" height="${h}" fill="${BC[BANDS[i]]}"/>` }
+  // a rule under each row; and down through them all, where each request began
+  for (const k in row) all += `<line x1="${PADL}" x2="${W - PADR}" y1="${row[k].y + row[k].h}" y2="${row[k].y + row[k].h}" stroke="#fff" stroke-opacity=".06"/>`
+  for (const q of ASKS) if (q.a >= m0 && q.a <= m1) s += `<line x1="${x(q.a)}" x2="${x(q.a)}" y1="${TOP + 2}" y2="${lineY}" stroke="${INK}" stroke-opacity=".14"/>`
+  for (const [i, a] of row.agents.items.entries()) {
+    pg.tips.set(`a${i}`, () => card(a.what || 'An agent it sent out', `${a.role && a.role !== 'other' ? a.role : 'agent'}${a.task ? ` · ${a.task}` : ''}`, [askedAt(a.a), ['Sent', `${date(a.a)} · ${clock(a.a)}`], ['Back after', dur(a.b - a.a)], ['Tool calls', a.calls], ['Model', a.model ?? '']]))
+    s += bar(a, row.agents, ROLE[a.role] ?? GREY, `a${i}`)
   }
-  s += ag
-  // what it has cost so far: a line that climbs, on a scale of its own
-  if (COST > 0) {
-    let d = '', last = null
-    for (const [m, v] of SPEND) { if (m > E) break; const Y = lineY - 5 - (v / COST) * histH; d += `${d ? 'L' : 'M'}${x(m)} ${last ?? lineY - 5}L${x(m)} ${Y}`; last = Y }
-    if (d) s += `<path d="${d}L${x(E)} ${last}" fill="none" stroke="${INK}" stroke-opacity=".45"/>`
+  // what it did itself: on each kind's row, a bar for the steps close together and each of them a tick along the foot of it
+  for (const act in ACTS) {
+    const r = row[act], [, c, means] = ACTS[act], y = r.y + 3, h = r.h - 6, foot = Math.max(2, Math.min(6, h * 0.22))
+    for (const [i, g] of r.items.entries()) {
+      const X = x(g.a), w = Math.max(3, g.x1 - g.x0), end = X + Math.max(g.room, w)
+      if (end < PADL || X > W - PADR) continue
+      pg.tips.set(`${act}${i}`, () => {
+        const texts = [...new Set(g.steps.map((d) => d.text).filter(Boolean))], bad = g.steps.filter((d) => d.how === 'failed').length
+        return card(g.text, means, [askedAt(g.a), ['From', `${date(g.a)} · ${clock(g.a)}`], ['Over', g.b > g.a ? dur(g.b - g.a) : ''], ['Failed', bad || '']], g.steps.length > 1 || act === 'edit' ? texts.slice(0, 8).map((d) => esc(d.length > 70 ? d.slice(0, 69) + '…' : d)).join('<br>') + (texts.length > 8 ? `<br>and ${texts.length - 8} more` : '') : '')
+      })
+      const tx = Math.max(X, PADL) + 5, chars = h >= 14 ? Math.floor((end - tx - 3) / 5.9) : 0
+      s += `<g class=bar><rect data-tip="${act}${i}" x="${X}" y="${y}" width="${w}" height="${h}" fill="${c}" fill-opacity=".2"/>${chars >= 2 ? `<text x="${tx}" y="${y + (h - foot) / 2 + 4}">${esc(g.text.length > chars ? g.text.slice(0, chars - 1) + '…' : g.text)}</text>` : ''}</g>`
+    }
+    const ticks = r.steps.filter((d) => d.b >= m0 && d.a <= m1).map((d) => ({ ...d, line: 0, x0: x(d.a), x1: Math.max(x(d.b), x(d.a) + 2) }))
+    for (const d of fold(ticks)) s += `<rect x="${d.x0}" y="${y + h - foot}" width="${d.x1 - d.x0}" height="${foot}" fill="${d.how === 'failed' ? '#e5484d' : c}" style="pointer-events:none"/>`
+  }
+  // what it committed: a bar for the commits close together, and in it a column for each, as high as the lines it changed —
+  // green for lines in, red on top for lines out (by the square root, or one big commit would flatten the rest)
+  {
+    const r = row.commits, y = r.y + 3, h = r.h - 6, head = h >= 30 ? 17 : 0, tall = Math.max(3, h - head - 2)
+    const lines = (a, b) => (a + b ? `+${a.toLocaleString('en-US')} −${b.toLocaleString('en-US')}` : '')
+    for (const [i, g] of r.items.entries()) {
+      const X = x(g.a), w = Math.max(COL, g.x1 - g.x0), end = X + Math.max(g.room, w), one = g.steps.length === 1
+      if (end < PADL || X > W - PADR) continue
+      pg.tips.set(`c${i}`, () => card(g.text, 'committed', [askedAt(g.a), ['At', `${date(g.a)} · ${clock(g.a)}`], ['Lines', lines(g.added, g.removed)], ['Files', one ? g.steps[0].files.slice(0, 4).join(', ') + (g.steps[0].size?.[0] > 4 ? ` +${g.steps[0].size[0] - 4}` : '') : '']],
+        one ? '' : g.steps.slice(0, 8).map((c) => esc(c.text.length > 70 ? c.text.slice(0, 69) + '…' : c.text)).join('<br>') + (g.steps.length > 8 ? `<br>and ${g.steps.length - 8} more` : '')))
+      const tx = Math.max(X, PADL) + 5, chars = h >= 14 ? Math.floor((end - tx - 3) / 5.9) : 0, sum = lines(g.added, g.removed), right = g.cols.at(-1).dx + COL
+      s += `<g class=bar><rect data-tip="c${i}" x="${X}" y="${y}" width="${w}" height="${h}" fill="${GREEN}" fill-opacity=".14"/>`
+      for (const [k, { c, dx }] of g.cols.entries()) {
+        const n = changed(c), H = n ? Math.max(3, tall * Math.sqrt(n / r.most)) : 2, out = n ? (H * c.size[2]) / n : 0, foot = y + h
+        pg.tips.set(`c${i}.${k}`, () => card(c.text, c.how === 'failed' ? 'a commit that failed' : 'committed', [askedAt(c.a), ['At', `${date(c.a)} · ${clock(c.a)}`], ['Lines', c.size ? lines(c.size[1], c.size[2]) : ''], ['Files', c.files.slice(0, 4).join(', ') + (c.size?.[0] > 4 ? ` +${c.size[0] - 4}` : '')]], n ? 'changed since the commit before' : ''))
+        s += `<rect data-tip="c${i}.${k}" x="${X + dx}" y="${foot - H + out}" width="${COL}" height="${H - out}" fill="${c.how === 'failed' ? '#e5484d' : GREEN}"/>${out >= 0.5 ? `<rect data-tip="c${i}.${k}" x="${X + dx}" y="${foot - H}" width="${COL}" height="${out}" fill="#e5484d"/>` : ''}`
+      }
+      if (chars >= 3) s += `<text x="${tx}" y="${y + (head ? 12 : h / 2 + 4)}">${esc(g.text.length > chars ? g.text.slice(0, chars - 1) + '…' : g.text)}</text>`
+      if (head && h >= 44 && sum && end - X - right - 8 > sum.length * 5.9 && X + right > PADL) s += `<text x="${X + right + 5}" y="${y + h - 4}" fill-opacity=".6">${sum}</text>`
+      s += '</g>'
+    }
   }
   // the session's own line: thin from start to the end of the record, solid where it worked
   s += `<line x1="${x(0)}" x2="${x(E)}" y1="${lineY}" y2="${lineY}" stroke="${INK}" stroke-opacity=".22"/>`
@@ -186,9 +244,8 @@ function layout() {
   s += going() ? `<circle id=open cx="${x(E)}" cy="${lineY}" r="3.5" fill="#06080c" stroke="${INK}" stroke-width="1.5"/>` : `<rect x="${x(E) - 1}" y="${lineY - 5}" width="2" height="10" fill="${INK}" fill-opacity=".6"/>`
   s += `</g>`
   // what the rows are, down the left
-  if (shown) s += `<text class=lab x="6" y="${lanesTop + 9}">agents</text>`
-  s += `<text class=lab x="6" y="${histTop + 9}">calls</text><text class=lab x="6" y="${lineY + 3}">${D.kind === 'run' ? 'run' : 'session'}</text>`
-  if (COST > 0) s += `<text x="${W - PADR - 2}" y="${histTop + 9}" text-anchor="end">${usd(COST)} so far</text>`
+  for (const k in row) if (row[k].h >= 10) s += `<text class=lab x="6" y="${row[k].y + Math.min(row[k].h / 2 + 3.5, 15)}"${ACTS[k] ? ` style="fill:${ACTS[k][1]}"` : ''}>${ACTS[k]?.[0] ?? k}</text>`
+  s += `<text class=lab x="6" y="${lineY + 3}">${D.kind === 'run' ? 'run' : 'session'}</text>`
   s += `<g clip-path="url(#plot)"><line id=hover y1="${TOP}" y2="${lineY + 6}" stroke="#fff" stroke-opacity=".3" style="display:none"/><line id=play y1="${TOP}" y2="${lineY + 6}" stroke="${INK}" stroke-width="1.5"/></g></svg>`
   pg.chart.innerHTML = s
 }
@@ -202,9 +259,8 @@ pg.tip = (e, own) => {
   if (own || hoverX == null) return own
   const m = V0 + (px - PADL) / PX
   if (m > edge()) return null
-  const k = Math.floor(m / BM), row = bins(BM, k * BM, k * BM + BM - 0.001).get(k), out = AGENTS.filter((a) => m >= a.a && m <= a.b), busy = STRETCH.some((s) => m >= s.a && m <= s.b)
-  const rows = row ? BANDS.map((b, i) => [MEANS[b], row[i] || '']) : []
-  return card(`${clock(m)} · ${date(m)}`, `${dur(Math.max(0, m))} in · ${busy ? 'working' : 'idle'}`, [...rows, ['Agents out', out.length || '']], row ? `tool calls in ${BM === 1 ? 'that minute' : `those ${dur(BM)}`}` : '')
+  const out = AGENTS.filter((a) => m >= a.a && m <= a.b), busy = STRETCH.some((s) => m >= s.a && m <= s.b), q = ASKS.findLast((a) => a.a <= m), spent = SPEND.findLast(([t]) => t <= m)
+  return card(`${clock(m)} · ${date(m)}`, `${dur(Math.max(0, m))} in · ${busy ? 'working' : 'idle'}`, [['Last asked', q?.text ?? ''], ['Agents out', out.length || ''], ['Spent by then', spent ? usd(spent[1]) : '']])
 }
 
 // ── the figures, in the title bar on a dashboard ──
@@ -219,10 +275,15 @@ figures()
 
 // ── the record changing under it (a session still going): read again, redrawn where it is ──
 let busy = false
-const again = async () => { if (busy) return; busy = true; const d = await load(); busy = false; if (d) { D = d; derive(); figures(); dirty = true } }
+const again = async () => { if (busy) return; busy = true; const d = await load(); busy = false; if (d) { D = d; derive(); tell(); figures(); dirty = true } }
 if (D.projectId) { const off = records.on(`project:${D.projectId}`, again); addEventListener('pagehide', off) }
 
-let lastT = null, lastE = 0, shownAt = 0
+// what its session is doing changes without a record changing
+const asking = setInterval(async () => { if (document.hidden) return; OPEN = await data.sessions(); const was = GOING; tell(); if (GOING !== was) { figures(); dirty = true } }, 2000)
+addEventListener('pagehide', () => clearInterval(asking))
+
+let lastT = store.shared && !+q.get('at') ? OPENED : null, // from the moment it opened on: the clock may be set (by a link) before the first frame
+  lastE = 0, shownAt = 0
 pg.onFrame((T, moving) => {
   const E = edge()
   // the clock taken somewhere else in the session (a click in the work list, a drag on the timeline): show that sitting
@@ -236,7 +297,7 @@ pg.onFrame((T, moving) => {
   // the zoom. Not while the clock is on the past, and not once the window has been moved back by hand to read earlier
   // work (away) — until it is brought to the present again.
   if (going() && T >= E - 0.05 && !held && !away && performance.now() - touched > 600) {
-    const to = E + (EDGEPX * SPAN) / plotW() - SPAN
+    const to = E + (afterPx() * SPAN) / plotW() - SPAN
     if (to > V0 + 0.5 / PX) { const nowMs = performance.now(), dt = Math.min(nowMs - (pg.lastMs ?? nowMs), 100); V0 = (to - V0) * PX < 1.5 ? to : V0 + (to - V0) * (1 - Math.exp(-dt / 140)); loose = false; dirty = true }
   }
   if (!held) { // spring back from an end the window was dragged past
@@ -248,7 +309,8 @@ pg.onFrame((T, moving) => {
   const p = pg.chart.querySelector('#play'), X = PADL + (Math.min(T, E) - V0) * PX
   if (p) { p.setAttribute('x1', X); p.setAttribute('x2', X) }
   const past = pg.chart.querySelector('#past rect'), ahead = pg.chart.querySelector('#ahead rect')
-  if (past) { past.setAttribute('width', Math.max(0, X)); ahead.setAttribute('x', Math.max(0, X)) }
+  const lit = T >= E - 0.05 ? Math.max(W, X) : Math.max(0, X) // at the present there is nothing ahead: words that run on past it are not faint
+  if (past) { past.setAttribute('width', lit); ahead.setAttribute('x', lit) }
   const end = END(), w0 = Math.max(0, Math.min(end, V0)), w1 = Math.max(0, Math.min(end, V0 + SPAN))
   win.style.left = (w0 / end) * 100 + '%'; win.style.width = (Math.max(w1 - w0, 0) / end) * 100 + '%'; nowTick.style.left = (Math.min(T, end) / end) * 100 + '%'
   if (performance.now() - shownAt > 20000) { shownAt = performance.now(); figures() } // running → ended, and the length, as time passes

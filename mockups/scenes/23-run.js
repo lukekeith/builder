@@ -4,6 +4,7 @@
 // newest session. On a page of its own (the catalog) there is no work list to pick in, so it has a switch — a fleet
 // run, a session, an agent run — and shows the newest of whichever is chosen (?kind=fleet|session|run).
 import { store } from '../lib/store.js'
+import { loading } from '../lib/loading.js'
 
 const q = new URLSearchParams(location.search), alone = !store.shared
 const kind = () => { if (alone) return q.get('kind') === 'session' || q.get('kind') === 'run' ? 'session' : 'fleet'; const r = store.focus?.run; return r && r.kind !== 'fleet' && r.ids?.length ? 'session' : 'fleet' }
@@ -15,6 +16,6 @@ if (alone) {
   document.body.append(bar)
 }
 const was = kind()
-if (store.shared) { const off = store.mobx.reaction(kind, (now) => { if (now !== was) location.reload() }); addEventListener('pagehide', off) }
+if (store.shared) { const off = store.mobx.reaction(kind, (now) => { if (now !== was) { loading.start(); location.reload() } }); addEventListener('pagehide', off) }
 if (was === 'session') await import('./22-session.js')
 else { try { await import('./16-run.js') } catch (e) { if (!/No fleet has run/.test(e?.message ?? '')) throw e; await import('./22-session.js') } }

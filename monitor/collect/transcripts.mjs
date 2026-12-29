@@ -26,6 +26,8 @@ export function readTranscripts(db, configDir, { since = 0, now = Date.now() } =
   const root = join(configDir, 'projects'), roots = new Map()
   let read = 0
   if (!existsSync(root)) return { read, roots }
+  // steps read by an earlier way of reading them (summaries taken for requests, a pasted one left out, commits by the wrong line): read again when next looked at
+  if (db.meta('steps') !== '5') { db.run('update agent set steps = null where steps is not null'); db.meta('steps', 5) }
   for (const dir of readdirSync(root)) {
     let files
     try { files = readdirSync(join(root, dir)).filter((f) => f.endsWith('.jsonl')) } catch { continue }
