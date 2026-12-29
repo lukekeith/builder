@@ -439,15 +439,19 @@ pg.onFrame((T, moving) => {
     }
     if (r.state !== 'on') { r.state = 'on'; r.g.classList.add('on'); r.g.classList.remove('done', 'parked'); if (G) r.g.parentNode?.appendChild(r.g); if (r.wash) r.wash.setAttribute('fill', HEAT) } // drawn last, so its outline is not under a neighbour's
     const t = sec(a), l = levels(a.ev, t, win), n = rate(a.ev, t), gone = quiet(a.ev, t), call = inCall(a.ev, t), flat = gone >= QUIET
-    // A lit bar bounces, and how fast is the agent's own tempo: its calls in the last minute. One long call
-    // sways slowly; a dozen calls a minute dances. A bar with nothing on it never moves, and nothing moves on pause.
-    const busy = Math.min(1, n / 12), swing = 0.34 + 0.36 * busy
-    if (moving) r.ph += real * (2.2 + 14 * busy)
+    // Movement is the work itself, and nothing else. A lit bar bounces at the agent's own tempo: its calls in the last
+    // minute — one long call sways slowly, a dozen calls a minute dances. An agent that is running but doing nothing (no
+    // call under way, none in the last minute — a fleet run waiting on its agents, say) stands still; so does everything
+    // on pause.
+    const busy = Math.min(1, n / 12), swing = 0.34 + 0.36 * busy, active = n > 0 || !!call
+    if (moving && active) r.ph += real * (2.2 + 14 * busy)
     const sofar = grad && !G ? counts(a.ev, t) : null
     // Heatmap: a working cell's colour pulses, and how fast is the agent's own tempo — about 5 s a beat on one long call,
     // under 1 s at a dozen calls a minute. In the grid it also fills like a progress bar: the share of the agent's run that has passed.
-    if (grad && moving) r.beat = (r.beat ?? 0) + real * (1.2 + 6 * busy)
-    const beat = 0.62 - 0.38 * Math.cos(r.beat ?? 0), part = a.live ? 1 : (ms - a.a) / Math.max(1, a.b - a.a) // still working: when it ends is not known, so the whole cell
+    // An idle one settles to a steady, low colour: there, and not pulsing.
+    if (grad && moving && active) r.beat = (r.beat ?? 0) + real * (1.2 + 6 * busy)
+    r.glow = (r.glow ?? 0.3) + ((active ? 0.62 - 0.38 * Math.cos(r.beat ?? 0) : 0.3) - (r.glow ?? 0.3)) * (moving ? Math.min(1, real * 6) : 0)
+    const beat = r.glow, part = a.live ? 1 : (ms - a.a) / Math.max(1, a.b - a.a) // still working: when it ends is not known, so the whole cell
     if (r.wash) { // grid: the whole cell, from the bottom up
       r.wash.setAttribute('fill-opacity', beat.toFixed(3))
       // and it fills from the bottom like a progress bar: how far through its run the agent is (known here because the run is over)
