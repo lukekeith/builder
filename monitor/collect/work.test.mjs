@@ -41,3 +41,10 @@ test('a session is filed under the project it ran in, and under its feature in a
   assert.deepEqual(projectOf('/Users/x/www/docs-site/.claude/worktrees/admin-roles'), { project: 'docs-site', feature: 'admin-roles' })
   assert.deepEqual(projectOf(null), { project: 'unknown', feature: null })
 })
+
+test('a session is named by the title Claude Code gave it: the latest one, escapes and all', async () => {
+  const { titleOf } = await import('./work.mjs')
+  assert.equal(titleOf(Buffer.from('{"type":"ai-title","aiTitle":"First"}\n{"x":1}\n{"type":"ai-title","aiTitle":"Cart \\"totals\\" page"}\n')), 'Cart "totals" page')
+  assert.equal(titleOf(Buffer.from('{"type":"summary","summary":"An older one"}\n')), 'An older one')
+  assert.equal(titleOf(Buffer.from('{"type":"user"}\n')), null)
+})

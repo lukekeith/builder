@@ -28,7 +28,7 @@ if (!ids?.length) throw new Error('No session on record yet — or the monitor i
 // on a dashboard, another session or agent run picked in the work list is loaded in this one's place
 if (store.shared && !q.get('ids')) { const was = ids.join(), off = store.mobx.reaction(() => picked()?.join() ?? was, (now) => { if (now !== was) location.reload() }); addEventListener('pagehide', off) }
 const SRC = `/api/view/session?ids=${ids.map(encodeURIComponent).join(',')}`
-const load = () => fetch(SRC).then((r) => (r.ok ? r.json() : null)).catch(() => null)
+const load = () => records.json(SRC) // from the page's records (lib/api.js), as every view's are
 let D = await load()
 if (!D) throw new Error('That session is no longer on record.')
 
@@ -104,19 +104,21 @@ fit(+q.get('at') ? MIN(+q.get('at')) : store.shared ? MIN(store.now()) : edge())
 
 pg.chart.addEventListener('wheel', (e) => {
   e.preventDefault(); touched = performance.now()
-  if (!e.ctrlKey && Math.abs(e.deltaX) > Math.abs(e.deltaY)) { loose = false; return look(V0 + e.deltaX / PX) }
+  if (!e.ctrlKey && Math.abs(e.deltaX) > Math.abs(e.deltaY)) { loose = false; look(V0 + e.deltaX / PX); return left() }
   // the scale is worked out from the window as it is this instant (PX is refreshed once a frame; several wheel steps can land in one)
   const px = e.clientX - pg.chart.getBoundingClientRect().left, f = (px - PADL) / plotW(), m = V0 + f * SPAN
   const span = Math.max(Math.min(SPAN * Math.exp(e.deltaY * (e.ctrlKey ? 0.01 : 0.0018)), most()), Math.min(most(), 2))
   // The zoom is about the pointer and nothing else: the moment under it stays under it, even when that leaves an end
   // of the session short of the chart's edge. Nothing pulls the window back afterwards (loose) — a pan does, by hand.
   look(m - f * span, span, true)
-  const [lo, hi] = bounds(); loose = V0 < lo - 1e-9 || V0 > hi + 1e-9
+  const [lo, hi] = bounds(); loose = V0 < lo - 1e-9 || V0 > hi + 1e-9; left()
 }, { passive: false })
+let away = false // moved back by hand so that the present is off the right of the window: it is not followed until it is in sight again
+const left = () => { away = edge() > V0 + SPAN + 1 / PX }
 let loose = false // a zoom left the window past an end of the session, where it stays until it is moved by hand
 pg.grab = () => { held = true; held0 = V0 }
 pg.drop = () => (held = false) // stretched past an end, it springs back in the frame loop
-pg.drag = (dx) => { touched = performance.now(); const [lo, hi] = bounds(), to = held0 - dx / PX; look(loose ? to : stretch(to, lo, hi, plotW(), PX), SPAN, true); if (loose) loose = V0 < lo || V0 > hi } // loose: it follows the pointer exactly until it is back inside
+pg.drag = (dx) => { touched = performance.now(); const [lo, hi] = bounds(), to = held0 - dx / PX; look(loose ? to : stretch(to, lo, hi, plotW(), PX), SPAN, true); if (loose) loose = V0 < lo || V0 > hi; left() } // loose: it follows the pointer exactly until it is back inside
 const win = pg.span.querySelector('.win'), nowTick = pg.span.querySelector('.now')
 new ResizeObserver(() => (dirty = true)).observe(pg.chart)
 
@@ -152,7 +154,7 @@ function layout() {
     s += `<line x1="${X}" x2="${X}" y1="${TOP}" y2="${lineY + 6}" stroke="#fff" stroke-opacity=".05"/><text x="${X}" y="${H - 7}" text-anchor="middle">${step >= 1440 ? d : clock(m)}${step < 1440 && d !== day && day ? ` · ${d}` : ''}</text>`
     day = d
   }
-  s += `<g clip-path="url(#plot)">`
+  let all = s; s = '' // from here: the record itself, drawn twice below — in full left of the playhead, faint right of it
   // the agents it sent out: a bar each, on a lane, and the branch that leaves the line when it was sent
   let ag = ''
   for (const [i, a] of AGENTS.entries()) {
@@ -178,6 +180,9 @@ function layout() {
   // the session's own line: thin from start to the end of the record, solid where it worked
   s += `<line x1="${x(0)}" x2="${x(E)}" y1="${lineY}" y2="${lineY}" stroke="${INK}" stroke-opacity=".22"/>`
   for (const st of STRETCH) if (st.b >= m0 && st.a <= m1) s += `<rect x="${x(st.a)}" y="${lineY - 1.5}" width="${Math.max(1.5, (st.b - st.a) * PX)}" height="3" fill="${INK}"/>`
+  // Left of the playhead is what has happened, in full colour; right of it the same marks are faint: not yet, at the
+  // moment on show. A bar the playhead is passing through is cut there (the two clips are moved with it, each frame).
+  s = `${all}<clipPath id=past><rect x="0" y="0" width="0" height="${H}"/></clipPath><clipPath id=ahead><rect x="0" y="0" width="${W}" height="${H}"/></clipPath><g clip-path="url(#plot)"><g clip-path="url(#past)">${s}</g><g clip-path="url(#ahead)" opacity=".22" style="pointer-events:none">${s}</g>`
   s += going() ? `<circle id=open cx="${x(E)}" cy="${lineY}" r="3.5" fill="#06080c" stroke="${INK}" stroke-width="1.5"/>` : `<rect x="${x(E) - 1}" y="${lineY - 5}" width="2" height="10" fill="${INK}" fill-opacity=".6"/>`
   s += `</g>`
   // what the rows are, down the left
@@ -221,13 +226,18 @@ let lastT = null, lastE = 0, shownAt = 0
 pg.onFrame((T, moving) => {
   const E = edge()
   // the clock taken somewhere else in the session (a click in the work list, a drag on the timeline): show that sitting
-  if (lastT != null && Math.abs(T - lastT) > Math.max(SPAN * 0.5, 2) && (T < V0 || T > V0 + SPAN) && performance.now() - touched > 800) { loose = false; fit(Math.min(T, E)) }
+  if (lastT != null && Math.abs(T - lastT) > Math.max(SPAN * 0.5, 2) && (T < V0 || T > V0 + SPAN) && performance.now() - touched > 800) { loose = false; away = false; fit(Math.min(T, E)) }
   else if (moving && !held && performance.now() - touched > 1500 && lastT != null && lastT <= V0 + SPAN && T > V0 + SPAN * 0.96 && T < E - 1) look(T - SPAN * 0.3) // played back, the playhead walks off the right: the window moves on
   lastT = T
   if (going() && Math.abs(E - lastE) * PX > 1) { // the open edge moves on with the present — and a window resting on it goes with it
-    const [, hi0] = [0, Math.max(-(EDGEPX * SPAN) / plotW(), lastE + (EDGEPX * SPAN) / plotW() - SPAN)]
-    if (!held && lastE && performance.now() - touched > 1500 && Math.abs(V0 - hi0) * PX < 2) V0 = bounds()[1]
     lastE = E; dirty = true
+  }
+  // Live, the present is kept in sight: when it reaches the right of the window the window goes along with it, whatever
+  // the zoom. Not while the clock is on the past, and not once the window has been moved back by hand to read earlier
+  // work (away) — until it is brought to the present again.
+  if (going() && T >= E - 0.05 && !held && !away && performance.now() - touched > 600) {
+    const to = E + (EDGEPX * SPAN) / plotW() - SPAN
+    if (to > V0 + 0.5 / PX) { const nowMs = performance.now(), dt = Math.min(nowMs - (pg.lastMs ?? nowMs), 100); V0 = (to - V0) * PX < 1.5 ? to : V0 + (to - V0) * (1 - Math.exp(-dt / 140)); loose = false; dirty = true }
   }
   if (!held) { // spring back from an end the window was dragged past
     const [lo, hi] = bounds(), to = V0 < lo ? lo : V0 > hi ? hi : null
@@ -237,6 +247,8 @@ pg.onFrame((T, moving) => {
   if (dirty) layout()
   const p = pg.chart.querySelector('#play'), X = PADL + (Math.min(T, E) - V0) * PX
   if (p) { p.setAttribute('x1', X); p.setAttribute('x2', X) }
+  const past = pg.chart.querySelector('#past rect'), ahead = pg.chart.querySelector('#ahead rect')
+  if (past) { past.setAttribute('width', Math.max(0, X)); ahead.setAttribute('x', Math.max(0, X)) }
   const end = END(), w0 = Math.max(0, Math.min(end, V0)), w1 = Math.max(0, Math.min(end, V0 + SPAN))
   win.style.left = (w0 / end) * 100 + '%'; win.style.width = (Math.max(w1 - w0, 0) / end) * 100 + '%'; nowTick.style.left = (Math.min(T, end) / end) * 100 + '%'
   if (performance.now() - shownAt > 20000) { shownAt = performance.now(); figures() } // running → ended, and the length, as time passes

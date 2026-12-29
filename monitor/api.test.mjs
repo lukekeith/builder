@@ -84,7 +84,7 @@ test('the views are given the shapes they draw from', async () => {
     const work = (await s.get('/api/view/work?days=100000')).body
     assert.deepEqual(work.projects.sort(), ['blog', 'shop']); assert.equal(work.bin, 30000)
     const mine = work.units.find((u) => u.k === 'agent')
-    assert.deepEqual({ ...mine, p: work.projects[mine.p] }, { id: 'ffff0000-1/agent-b1', p: 'shop', k: 'agent', role: 'implement', what: 'Task 2: the basket', feature: 'cart', model: 'haiku-5-5', a: T0 + 11 * MIN, b: T0 + 12 * MIN, n: 2, bins: [0, 1, 2, 1] })
+    assert.deepEqual({ ...mine, p: work.projects[mine.p] }, { id: 'ffff0000-1/agent-b1', p: 'shop', k: 'agent', role: 'implement', what: 'Task 2: the basket', feature: 'cart', title: null, model: 'haiku-5-5', a: T0 + 11 * MIN, b: T0 + 12 * MIN, n: 2, bins: [0, 1, 2, 1] })
     assert.equal(work.units.find((u) => u.k === 'run').role, null) // a run of its own has no role in the list: only the agents it sent out do
     assert.deepEqual(work.fleets.map((f) => [work.projects[f.p], f.a, f.b, f.feats]), [['shop', T0 + 5 * MIN, T0 + 50 * MIN, ['cart']]])
     assert.equal(work.ids[work.projects.indexOf('shop')], 'p1')

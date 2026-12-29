@@ -49,8 +49,9 @@ export function place(f, A, per) {
     const gap = Math.max(0, len - sum) / (r.disp.length + 1), squeeze = sum > len ? len / sum : 1
     let t = r.a
     r.disp.forEach((d, j) => { // audits run side by side; everything else one after another
-      d.len = Math.min((d.ms / per) * (side ? 1 : squeeze), len)
-      d.a = side ? r.a : (t += gap); d.b = d.a + d.len; d.row = side ? j : 0
+      const known = !side && d.at != null // a run still going: its agents are placed where they really started
+      d.len = Math.min((d.ms / per) * (side || known ? 1 : squeeze), len)
+      d.a = side ? r.a : known ? Math.max(r.a, U(d.at)) : (t += gap); d.b = d.a + d.len; d.row = side ? j : 0
       if (!side) t = d.b
     })
   }

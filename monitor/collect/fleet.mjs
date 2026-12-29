@@ -126,9 +126,9 @@ export function link(db, pid, now = Date.now()) {
     for (const t of db.all('select id, a, b, named, run_id from agent where project_id = ? and fleet = 1 and parent_id is null', pid)) {
       const over = (x) => Math.min(t.b, x.b) - Math.max(t.a, x.a), own = runs.filter((x) => x.name === t.named)
       const hit = (own.length ? own : runs).filter((x) => over(x) > 0).sort((p, q) => over(q) - over(p))[0]?.id ?? null
+      db.run('update agent set run_id = ? where parent_id = ? and run_id is not ?', hit, t.id, hit) // the agents it sent out go with it — those it has sent since the last look too
       if (hit === t.run_id) continue
       db.put('agent', { id: t.id, run_id: hit, conf: 'inferred' })
-      db.run('update agent set run_id = ? where parent_id = ?', hit, t.id)
     }
   })
 }

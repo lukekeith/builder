@@ -26,8 +26,8 @@ export function workView(db, { days = 35, now = Date.now() } = {}) {
   const since = now - days * 86400000, names = [], ids = [], at = new Map()
   const p = (id, name) => { let i = at.get(id); if (i == null) { i = names.indexOf(name); if (i < 0) { i = names.push(name) - 1; ids.push(id) } at.set(id, i) } return i }
   const name = new Map(db.all('select id, name from project').map((r) => [r.id, r.name]))
-  const units = db.all(`select s.a, s.b, s.n, s.bins, a.id, a.project_id, a.kind, a.role, a.what, a.feature, a.model from stretch s join agent a on a.id = s.agent_id where s.b >= ? order by s.a`, since)
-    .map((u) => ({ id: u.id, p: p(u.project_id, name.get(u.project_id)), k: u.kind, role: u.kind === 'agent' ? u.role : null, what: u.what, feature: u.feature, model: u.model, a: u.a, b: u.b, n: u.n, bins: parse(u.bins, []) }))
+  const units = db.all(`select s.a, s.b, s.n, s.bins, a.id, a.project_id, a.kind, a.role, a.what, a.feature, a.model, a.title from stretch s join agent a on a.id = s.agent_id where s.b >= ? order by s.a`, since)
+    .map((u) => ({ id: u.id, p: p(u.project_id, name.get(u.project_id)), k: u.kind, role: u.kind === 'agent' ? u.role : null, what: u.what, feature: u.feature, title: u.kind === 'agent' ? null : u.title, model: u.model, a: u.a, b: u.b, n: u.n, bins: parse(u.bins, []) }))
   const fleets = db.all('select id, project_id, a, b, open, feats from fleet_run order by a').map((r) => ({ p: p(r.project_id, name.get(r.project_id)), id: r.id, a: r.a, b: r.b ?? now, feats: parse(r.feats, []), ...(r.open ? { open: true } : null) }))
   return { exported: new Date(now).toISOString(), days, bin: 30000, projects: names, ids, units, fleets, untimed: db.get('select coalesce(sum(untimed), 0) n from project').n }
 }
@@ -68,6 +68,14 @@ function sessionsOf(db, pid, now) {
   const disp = new Map()
   for (const d of db.all('select d.* from dispatch d join run r on r.id = d.run_id where r.project_id = ? order by d.run_id, d.idx', pid)) (disp.get(d.run_id) ?? disp.set(d.run_id, []).get(d.run_id)).push({ k: d.kind, t: /^\d+$/.test(d.task ?? '') ? +d.task : d.task, // a task the fleet numbered is a number again
      ms: d.ms ?? 0, m: d.model ?? '', d: d.description ?? '', u: d.tool_uses ?? 0, x: d.test_runs ?? 0 })
+  // A run still going has no dispatches on record yet — the fleet writes them when the run ends — but the agents it
+  // has sent out so far are in its transcript: those stand in, each with the moment it really started (at).
+  const KIND = { implement: 'implement', fix: 'fix', review: 'task-review', audit: 'audit', walk: 'walk', other: 'other' }
+  for (const a of db.all("select a.run_id, a.role, a.task, a.what, a.model, a.a, a.b, a.calls from agent a where a.project_id = ? and a.fleet = 1 and a.kind = 'agent' and a.run_id is not null and a.a is not null order by a.a", pid)) {
+    if (disp.has(a.run_id) && !disp.get(a.run_id).live) continue
+    const t = /^T?(\d+)$/.exec(a.task ?? '')?.[1], list = disp.get(a.run_id) ?? disp.set(a.run_id, Object.assign([], { live: true })).get(a.run_id)
+    list.push({ k: KIND[a.role] ?? 'other', t: t ? +t : a.task, ms: Math.max(0, (a.b ?? a.a) - a.a), m: a.model ?? '', d: a.what ?? '', u: a.calls ?? 0, x: 0, at: a.a })
+  }
   const runs = new Map()
   for (const r of db.all('select * from run where project_id = ? order by a', pid)) (runs.get(r.feature_id) ?? runs.set(r.feature_id, []).get(r.feature_id)).push({ ...(r.open ? { open: true } : null), id: r.id, n: r.n, lane: r.lane, stage: r.stage, a: r.a, b: r.b ?? now, turns: r.turns, cost: r.cost_usd ?? 0, disp: disp.get(r.id) ?? [] })
   const read = new Map()

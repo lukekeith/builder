@@ -89,10 +89,13 @@ export function gridView(root, layout, { changed = () => {}, settings = null } =
       if (i) {
         const line = document.createElement('div')
         line.className = 'line'
-        // the line moves the nearest cells either side that can change size: a fixed strip between them keeps its own
-        const free = (k) => !node.parts[k].fixed, ia = [...Array(i).keys()].reverse().find(free), ib = [...Array(kids.length).keys()].slice(i).find(free)
+        // The line moves the nearest cells either side that can change size. A cell of a fixed size right beside the
+        // line is moved by it too — it is given a new size, in pixels — as long as something on the other side can
+        // give or take the room; two fixed cells with nothing free beyond them leave the line still.
+        const free = (k) => !node.parts[k].fixed, fa = [...Array(i).keys()].reverse().find(free), fb = [...Array(kids.length).keys()].slice(i).find(free)
+        const ia = !free(i - 1) && fb != null ? i - 1 : fa, ib = !free(i) && fa != null && free(i - 1) ? i : fb
         if (ia == null || ib == null) line.classList.add('still')
-        else line.addEventListener('pointerdown', (e) => drag(e, line, node, kids, kids[ia], kids[ib], node.split === 'row'))
+        else line.addEventListener('pointerdown', (e) => drag(e, line, node, kids, ia, ib, node.split === 'row'))
         el.append(line)
       }
       el.append(k)
@@ -100,19 +103,22 @@ export function gridView(root, layout, { changed = () => {}, settings = null } =
     return el
   }
   /** the line follows the pointer; the cells a and b either side of it share what they had between them */
-  function drag(e, line, node, kids, a, b, across) {
+  function drag(e, line, node, kids, ia, ib, across) {
     e.preventDefault()
+    const a = kids[ia], b = kids[ib], fixed = [ia, ib].filter((k) => node.parts[k].fixed)
     const box = (k) => (across ? k.getBoundingClientRect().width : k.getBoundingClientRect().height)
     const start = across ? e.clientX : e.clientY, pa = box(a), pb = box(b), ga = +a.style.flexGrow, gb = +b.style.flexGrow, MIN = 60
     line.setPointerCapture(e.pointerId); line.classList.add('drag'); holder.classList.add('dragging')
     const move = (ev) => {
       const d = Math.max(MIN - pa, Math.min(pb - MIN, (across ? ev.clientX : ev.clientY) - start))
+      if (fixed.length) { for (const k of fixed) kids[k].style.flex = `0 0 ${Math.round(k === ia ? pa + d : pb - d)}px`; return } // a fixed cell takes its new size; the free one beside it takes what is left
       a.style.flexGrow = ((ga + gb) * (pa + d)) / (pa + pb); b.style.flexGrow = ((ga + gb) * (pb - d)) / (pa + pb)
     }
     const up = () => {
       line.removeEventListener('pointermove', move); line.classList.remove('drag'); holder.classList.remove('dragging')
+      for (const k of fixed) { const part = node.parts[k]; part.fixed = Math.round(box(kids[k])); if (part.id) changed('fixed', part) } // a panel's own size is the panel's; a group's is the layout's
       node.sizes = kids.map((k, i) => (node.parts[i].fixed ? 0 : +(+k.style.flexGrow).toFixed(3)))
-      changed('sizes', node)
+      if (!fixed.length || fixed.some((k) => !node.parts[k].id)) changed('sizes', node)
     }
     line.addEventListener('pointermove', move)
     line.addEventListener('pointerup', up, { once: true }); line.addEventListener('pointercancel', up, { once: true })

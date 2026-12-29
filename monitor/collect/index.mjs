@@ -3,7 +3,7 @@
 import { watch as fsWatch, existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { readTranscripts } from './transcripts.mjs'
+import { readTranscripts, readTitles } from './transcripts.mjs'
 import { readFleet, link } from './fleet.mjs'
 import { fleetRoots } from './fleets.mjs'
 
@@ -20,6 +20,7 @@ export function pass(db, { configDir, now = Date.now(), since = now - FIRST_DAYS
   let fleets = 0
   for (const root of fleetRoots(real)) { try { if (readFleet(db, root, { now, alive })) fleets++ } catch (e) { if (process.env.MONITOR_DEBUG) console.error(root, e) } }
   for (const p of db.all('select distinct project_id id from run')) link(db, p.id, now)
+  readTitles(db, { now }) // sessions read before titles were kept, a few each pass
   db.meta('last_pass', now)
   return { read, fleets, changes: db.lastSeq() - from, ms: Date.now() - began }
 }

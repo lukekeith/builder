@@ -2,7 +2,7 @@
 // the sessions you ran yourself, headless builder runs, and every agent either of them sent out.
 // Only times and counts are kept: when a transcript was active, and how many tool calls it made in each
 // half minute. Never message text, tool names, inputs or results. The strings taken are the folder a session
-// was started in (for the project's name), the model, and a subagent's short description from its side file.
+// was started in (for the project's name), the title Claude Code gave the session, the model, and a subagent's short description from its side file.
 //
 // A transcript is read as bytes and never parsed as JSON: a month of them is several gigabytes, and all that
 // is wanted from a line is its timestamp and how many tool calls it holds.
@@ -22,8 +22,20 @@ const field = (buf, key) => {
   return e < 0 || e - i > 600 ? null : buf.toString('utf8', i + k.length, e)
 }
 
+/** what the session is about, in a line: the title Claude Code gave it (the latest one), or the summary an older one kept */
+export function titleOf(buf) {
+  for (const key of ['aiTitle', 'customTitle', 'summary']) {
+    const k = Buffer.from(`"${key}":"`), i = buf.lastIndexOf(k)
+    if (i < 0) continue
+    let e = i + k.length
+    while (e < buf.length && e - i < 400 && buf[e] !== 34) e += buf[e] === 92 ? 2 : 1 // to the closing quote, over escapes
+    try { const t = JSON.parse(buf.toString('utf8', i + k.length - 1, e + 1)).trim(); if (t) return t.slice(0, 120) } catch { /* cut short: the next kind */ }
+  }
+  return null
+}
+
 /**
- * One transcript → { cwd, entry, model, stretches }. A stretch is a run of lines with no gap over ten minutes:
+ * One transcript → { title, cwd, entry, model, stretches }. A stretch is a run of lines with no gap over ten minutes:
  * { a, b (ms), n (tool calls), bins: [half minute from a, calls in it, …] }.
  */
 export function readWork(buf) {
@@ -47,7 +59,7 @@ export function readWork(buf) {
   }
   const head = buf.subarray(0, Math.min(buf.length, 1 << 20))
   return {
-    cwd: field(head, 'cwd'), entry: field(head, 'entrypoint'), model: (field(buf, 'model') ?? '').replace('claude-', '') || null,
+    title: titleOf(buf), cwd: field(head, 'cwd'), entry: field(head, 'entrypoint'), model: (field(buf, 'model') ?? '').replace('claude-', '') || null,
     stretches: stretches.map(({ a, b, n, at }) => ({ a, b, n, bins: [...at].sort((p, q) => p[0] - q[0]).flat() })),
   }
 }

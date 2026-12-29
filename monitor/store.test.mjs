@@ -27,8 +27,9 @@ test('a database newer than the code is refused', () => {
 
 test('a later migration is run on a database that is behind', () => {
   const at = tmp(); open(at).close()
-  const db = open(at, { migrations: [...MIGRATIONS(), { n: 2, sql: 'create table extra (x integer) strict;' }] })
-  assert.equal(db.meta('schema'), '2'); assert.deepEqual(db.all('select * from extra'), [])
+  const next = MIGRATIONS().at(-1).n + 1
+  const db = open(at, { migrations: [...MIGRATIONS(), { n: next, sql: 'create table extra (x integer) strict;' }] })
+  assert.equal(db.meta('schema'), String(next)); assert.deepEqual(db.all('select * from extra'), [])
 })
 
 test('put writes a row once, and logs one change each time it differs', () => {

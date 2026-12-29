@@ -1,5 +1,6 @@
 // The monitor's API: everything a page reads, under /api, as JSON, on this machine only.
 //   /api/projects                                  every project, busiest first
+//   /api/view/detail?ids= | ?fleet=               what a session, an agent run or a fleet run did, step by step (detail.mjs)
 //   /api/view/session?ids=                      one session or agent run over time: its work, the agents it sent, its spend
 //   /api/focus                                     the project a dashboard looks at when none has been picked
 //   /api/work?from&to&project&kind                 fleet runs and the agents that worked, in a stretch of time
@@ -12,12 +13,13 @@
 import * as V from './views.mjs'
 import * as D from './dashboards.mjs'
 import { detailOf } from './collect/transcripts.mjs'
+import { detailView, detailIds } from './detail.mjs'
 
 const body = (req, max = 2e6) => new Promise((done, fail) => { let s = ''; req.on('data', (c) => { s += c; if (s.length > max) { fail(new Error('too large')); req.destroy() } }).on('end', () => { try { done(s ? JSON.parse(s) : {}) } catch { fail(new Error('not JSON')) } }).on('error', fail) })
 const num = (v) => (v == null || v === '' ? undefined : Number.isFinite(+v) ? +v : NaN)
 
 export function api(db, { vizzes = [], presets = [] } = {}) {
-  const cache = new Map(), detailed = new Set()
+  const cache = new Map(), detailed = new Set(), stepped = new Set()
   /** a view's JSON, built once for as long as nothing has changed (and never older than five seconds: a run going now has no end written) */
   const view = (key, make) => {
     const seq = db.lastSeq(), hit = cache.get(key)
@@ -64,6 +66,13 @@ export function api(db, { vizzes = [], presets = [] } = {}) {
       if (path === '/api/focus') { const p = V.projectOf(db, null), run = db.get('select id, project_id, a from fleet_run where open = 1 order by a desc limit 1') ?? null; return send(res, 200, { project: p?.id ?? null, name: p?.name ?? null, running: run && { id: run.id, project: run.project_id, a: run.a } }) } // running: the fleet run going now (the newest, if several) — a dashboard moves to one it has not shown yet // where a dashboard looks when nothing has been picked: the fleet running now, else the last
       if (path === '/api/changes') { const since = num(q.get('since')); if (since == null || Number.isNaN(since)) return no(res, 400, 'since=<seq>'); return send(res, 200, { seq: db.lastSeq(), changes: db.changesSince(since, q.get('topics')?.split(',') ?? null) }) }
       if (path === '/api/view/work') { const days = num(q.get('days')); if (Number.isNaN(days)) return no(res, 400, 'days'); return send(res, 200, view(`work:${days ?? 35}`, () => V.workView(db, { days: days ?? 35 }))) }
+      if (path === '/api/view/detail') { // what a run did, step by step: ?ids=<agent id>[,…] (a session, an agent run) or ?fleet=<fleet run id>
+        const ids = (q.get('ids') ?? '').split(',').filter(Boolean).slice(0, 200), fleet = q.get('fleet')
+        // steps are read into the database by the collector; one it has not read for its steps is read now, once
+        for (const id of detailIds(db, fleet ? { fleetRun: fleet } : { ids })) if (!stepped.has(id) && stepped.add(id)) { try { detailOf(db, id) } catch { /* its transcript is gone: it stays as it is */ } }
+        const r = fleet || ids.length ? detailView(db, fleet ? { fleetRun: fleet } : { ids }) : null
+        return r ? send(res, 200, r) : no(res, 404, 'no such run')
+      }
       if (path === '/api/view/session') { // one session or agent run: ?ids=<agent id>[,<agent id>…]
         const ids = (q.get('ids') ?? '').split(',').filter(Boolean).slice(0, 200)
         // one read before only for its stretches of work is read now for what it did (once: a transcript that is gone stays as it is)

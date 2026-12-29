@@ -18,6 +18,7 @@ import { open, configDir } from './store.mjs'
 import { pass, watch } from './collect/index.mjs'
 import { machineId } from './collect/projects.mjs'
 import { api } from './api.mjs'
+import { sampleDb } from './sample.mjs'
 import { live } from './live.mjs'
 import { ensureFirst } from './dashboards.mjs'
 
@@ -69,8 +70,20 @@ if (DEV) {
   })
 }
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml' }
+// The sample records are made when first asked for and again every few minutes, so what is "running now" in them stays so.
+let sample = null
+const sampled = () => {
+  if (!sample || Date.now() - sample.at > 180000) { try { sample?.db.close() } catch { /* already closed */ } const sdb = sampleDb(); sample = { at: Date.now(), db: sdb, handle: api(sdb, { vizzes, presets }) } }
+  return sample.handle
+}
 const serve = async (req, res) => {
   const at = new URL(req.url, 'http://x'), path = normalize(decodeURIComponent(at.pathname)).replace(/^(\.\.[/\\])+/, '')
+  if (path.startsWith('/sample/api')) { // the catalog's sample records: the same API over a made-up machine (sample.mjs), read only
+    if (req.method !== 'GET') return res.writeHead(405).end()
+    const u = new URL(at); u.pathname = at.pathname.slice(7)
+    if ((await sampled()(req, res, u)) !== false) return
+    return res.writeHead(404).end('not found')
+  }
   if (path.startsWith('/api')) { if ((await handle(req, res, at)) !== false) return; return res.writeHead(404).end('not found') }
   if (req.method !== 'GET' && req.method !== 'HEAD') return res.writeHead(405).end()
   if (DEV && path === '/dev/changes') { res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' }); res.write(`retry: 400\nevent: boot\ndata: ${BOOT}\n\n`); told.add(res); req.on('close', () => told.delete(res)); return }

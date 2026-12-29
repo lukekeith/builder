@@ -7,6 +7,7 @@
 //   data.activity()    its agents' tool calls, and its parks and failures  │ the dashboard's focus (store.focus),
 //   data.spend()       what each kind of its agents cost                   ┘ or the one this panel is pinned to
 //   data.projects()    every project
+//   records.json(path) any other record of the API, kept the same way (one run's detail, one session's work)
 //   data.on('work' | 'project', fn)    fn() when those records have changed (at most every few seconds)
 //
 // Each caller gets a copy of its own to reshape. On a grid the cells are separate frames; they share the records and
@@ -22,16 +23,18 @@ class Records {
   #due = new Map() // topic → the timer that will tell its listeners
   #told = new Map() // topic → when its listeners were last told
   #ws = null; #seq = null; #tries = 0; #poll = 0; #wait = 0
+  base = new URLSearchParams(location.search).has('sample') ? '/sample' : '' // ?sample: the catalog's made-up records (monitor/sample.mjs) in place of this machine's
   state = 'idle' // idle · live (the socket is open) · polling (no socket: the change log is asked for instead)
 
   /** what a path of the API returns; one request however many views ask, until what it shows has changed */
   async json(path) {
-    if (!this.#kept.has(path)) this.#kept.set(path, fetch(path, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((d) => { if (!d) this.#kept.delete(path); return d }))
+    if (!this.#kept.has(path)) this.#kept.set(path, fetch(this.base + path, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((d) => { if (!d) this.#kept.delete(path); return d }))
     const d = await this.#kept.get(path)
     return d && structuredClone(d)
   }
   /** hear a topic ('work', 'project:<id>', 'dashboard:<id>'); returns the way to stop hearing it */
   on(topic, fn) {
+    if (this.base) return () => {} // sample records do not change: nothing to hear
     const set = this.#subs.get(topic) ?? this.#subs.set(topic, new Set()).get(topic), fresh = !set.size
     set.add(fn)
     if (fresh) this.#say({ sub: [topic], ...(this.#seq == null ? null : { since: this.#seq }) })
@@ -71,7 +74,7 @@ class Records {
     if (m.reset) { this.#seq = m.seq; this.#kept.clear(); for (const t of this.#subs.keys()) this.#tell(t, null); return } // too far behind: everything is read again
     if (m.seq == null) return
     this.#seq = Math.max(this.#seq ?? 0, m.seq)
-    if (m.topic.startsWith('project:')) { const id = m.topic.slice(8); for (const k of [...this.#kept.keys()]) if (k.startsWith('/api/view/work') || k === '/api/projects' || k.includes(`project=${id}`) || k.endsWith('project=')) this.#kept.delete(k) }
+    if (m.topic.startsWith('project:')) { const id = m.topic.slice(8); for (const k of [...this.#kept.keys()]) if (k.startsWith('/api/view/work') || k.startsWith('/api/view/detail') || k.startsWith('/api/view/session') || k === '/api/projects' || k.includes(`project=${id}`) || k.endsWith('project=')) this.#kept.delete(k) }
     this.#tell(m.topic, m)
     if (m.topic.startsWith('project:')) this.#tell('work', m)
   }

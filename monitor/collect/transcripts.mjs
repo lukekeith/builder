@@ -1,16 +1,17 @@
 // Reader: every Claude transcript under <config>/projects → the agents that ran and when they worked.
 //   · every transcript: its stretches of work and tool calls per half minute (work.mjs) — bytes, never parsed
 //   · in detail — each tool call with its kind (activity.mjs) and what the session cost, split by kind of agent
-//     (spend.mjs): a fleet worktree's transcripts always; any other when it has changed within the last day (a session
+//     (spend.mjs), and what it did step by step (detail.mjs): a fleet worktree's transcripts always; any other when it has changed within the last day (a session
 //     going now), or when it is asked for (detailOf: a session somebody opens)
 // A session and the agents it sent out are read together, and only when one of their files has changed size or time.
 // Nothing here is ever removed because a file is gone: the database is the copy that lasts.
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
-import { readWork, projectOf, rootOf } from './work.mjs'
+import { readWork, projectOf, rootOf, titleOf } from './work.mjs'
 import { readTranscript, roleOf } from './activity.mjs'
 import { readUsage, split } from './spend.mjs'
 import { projectFor } from './projects.mjs'
+import { readDetail, writeSteps } from '../detail.mjs'
 
 export const BANDS = ['read', 'edit', 'shell', 'tests', 'agents', 'think'] // as the database names them, in the order activity.mjs numbers them
 const STEP = 600000, RECENT = 86400000
@@ -44,23 +45,43 @@ export function readTranscripts(db, configDir, { since = 0, now = Date.now() } =
   return { read, roots }
 }
 
+/**
+ * Sessions and agent runs read before titles were kept: each one's title is read from its transcript, a few at a time
+ * (most: how many in one go). Returns how many are still to do.
+ */
+export function readTitles(db, { most = 40, now = Date.now() } = {}) {
+  const todo = db.all("select id from agent where kind != 'agent' and fleet = 0 and title is null and b > ? order by b desc", now - 60 * 86400000).filter((a) => !tried.has(a.id))
+  for (const { id } of todo.slice(0, most)) {
+    tried.add(id)
+    const path = db.get("select path from source_pos where path like ? escape '\\'", `%/${id.replace(/[\\%_]/g, '\\$&')}.jsonl`)?.path
+    let title = null
+    try { if (path) title = titleOf(readFileSync(path)) } catch { /* gone, or too big to hold */ }
+    if (title) db.put('agent', { id, title })
+  }
+  return Math.max(0, todo.length - most)
+}
+const tried = new Set() // looked at since this process began: one with no title is not read again and again
+
 function one(db, file, { detail }) {
   let buf
   try { buf = readFileSync(file) } catch { return null } // gone, or too big to hold
   const w = readWork(buf)
   if (!w.stretches.length) return null
-  let t = null, usage = null
-  if (detail) { const text = buf.toString('utf8'); t = readTranscript(text); usage = readUsage(text) }
-  return { w, t, usage, a: t?.a ?? Math.min(...w.stretches.map((s) => s.a)), b: t?.b ?? Math.max(...w.stretches.map((s) => s.b)), calls: w.stretches.reduce((n, s) => n + s.n, 0) }
+  let t = null, usage = null, did = null
+  if (detail) { const text = buf.toString('utf8'); t = readTranscript(text); usage = readUsage(text); did = readDetail(text) }
+  return { w, t, usage, did, a: t?.a ?? Math.min(...w.stretches.map((s) => s.a)), b: t?.b ?? Math.max(...w.stretches.map((s) => s.b)), calls: w.stretches.reduce((n, s) => n + s.n, 0) }
 }
 function store(db, id, row, r) {
-  db.put('agent', { id, ...row, a: r.a, b: r.b, calls: r.calls })
+  // what it is about: its own title, else (read in detail) the first thing it was asked
+  const title = r.w.title ?? (r.did?.items.find((it) => it.kind === 'ask' && it.text[0] !== '/')?.text.split('\n')[0].slice(0, 120) || null)
+  db.put('agent', { id, ...row, a: r.a, b: r.b, calls: r.calls, ...(title ? { title } : null) })
   db.run('delete from stretch where agent_id = ?', id)
   r.w.stretches.forEach((s, i) => db.run('insert into stretch (agent_id, idx, a, b, n, bins) values (?, ?, ?, ?, ?, ?)', id, i, s.a, s.b, s.n, JSON.stringify(s.bins)))
   if (r.t) {
     db.run('delete from call where agent_id = ?', id); db.run('delete from call_minute where agent_id = ?', id)
     for (let i = 0; i < r.t.ev.length; i += 3) db.run('insert into call (agent_id, at, band, ms) values (?, ?, ?, ?)', id, r.t.a + Math.round(r.t.ev[i] * 1000), BANDS[r.t.ev[i + 1]], Math.round(r.t.ev[i + 2] * 1000))
   }
+  if (r.did) writeSteps(db, id, r.did) // what it did, step by step (detail.mjs)
 }
 
 /**

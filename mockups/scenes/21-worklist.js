@@ -135,7 +135,7 @@ function take(w) {
   for (const u of top) {
     const key = u.k === 'run' ? `${u.p}:${u.feature ?? ''}` : u.id ? `s:${u.id}` : null, last = key && open.get(key) // a session's stretches of work close together are one row too
     if (last && u.a <= last.b + GAP) { last.b = Math.max(last.b, u.b); last.n++; if (u.id && !last.ids.includes(u.id)) last.ids.push(u.id); continue }
-    const it = { k: u.k, ids: u.id ? [u.id] : [], key: `${u.k}:${u.id ?? ''}:${u.a}`, p: u.p, a: u.a, b: Math.max(u.b, u.a + 30000), n: 1, title: u.feature ? words(u.feature) : u.k === 'run' ? 'Agent run' : 'Session', sub: [kindName[u.k]], feats: null, text: `${PROJECTS[u.p]} ${kindName[u.k]} ${u.feature ?? ''} ${u.feature ? words(u.feature) : ''}`.toLowerCase() }
+    const it = { k: u.k, ids: u.id ? [u.id] : [], key: `${u.k}:${u.id ?? ''}:${u.a}`, p: u.p, a: u.a, b: Math.max(u.b, u.a + 30000), n: 1, title: u.feature ? words(u.feature) : u.title || (u.k === 'run' ? 'Agent run' : 'Session'), sub: [kindName[u.k]], feats: null, text: `${PROJECTS[u.p]} ${kindName[u.k]} ${u.feature ?? ''} ${u.feature ? words(u.feature) : ''} ${u.title ?? ''}`.toLowerCase() }
     units.push(it); if (key) open.set(key, it)
   }
   ITEMS = units.concat(fleets).sort((x, y) => y.a - x.a)
