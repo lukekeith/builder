@@ -36,6 +36,7 @@ export const SCENES = [
   { n: '21', id: '21-worklist', title: 'Work list', fit: [0.1, 1.1], question: 'Which fleet run or agent built that — and where is it in time?', scope: 'machine', approved: true,
     options: [{ key: 'limit', title: 'No further back than', type: 'text', default: '', hint: 'such as 30d' }] },
   { n: '22', id: '22-session', title: 'Session run', fit: [1.3, 4], question: 'Inside one session: when did it work, on what kind of work, and which agents did it send out?', scope: 'machine', approved: true, options: [] },
-  { n: '23', id: '23-run', title: 'Run', fit: [1.3, 4], question: 'The run picked in the work list — a fleet run, a session or an agent run — drawn as its kind is.', scope: 'machine',
-    options: [{ key: 'rows', title: 'Row height (fleet runs)', type: 'choice', values: ['', 'auto'], names: ['fixed', 'fills the panel'], default: '' }] },  { n: '24', id: '24-detail', title: 'Run detail', fit: [0.3, 1.6], question: 'What did the run that is picked do, step by step — which files changed, what was run, which agents went out?', scope: 'machine', options: [] },
+  { n: '23', id: '23-run', title: 'Run', fit: [1.3, 4], question: 'The run picked in the work list — a fleet run, a session or an agent run — drawn as its kind is.', scope: 'machine', approved: true,
+    options: [{ key: 'rows', title: 'Row height (fleet runs)', type: 'choice', values: ['', 'auto'], names: ['fixed', 'fills the panel'], default: '' }] },  { n: '24', id: '24-detail', title: 'Run detail', fit: [0.3, 1.6], question: 'What did the run that is picked do, step by step — which files changed, what was run, which agents went out?', scope: 'machine',
+    options: [{ key: 'order', title: 'Order', type: 'choice', values: ['', 'oldest'], names: ['newest first', 'oldest first'], default: '' }] },
 ]

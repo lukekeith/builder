@@ -23,7 +23,7 @@ const SIT = 20 // minutes: stretches of work closer together than this are one s
 
 const picked = () => { const r = store.focus?.run; return r && r.kind !== 'fleet' && r.ids?.length ? r.ids : null }
 let ids = q.get('ids')?.split(',').filter(Boolean) ?? picked()
-if (!ids?.length) { const w = await data.work(), last = (w?.units ?? []).filter((u) => u.k === 'session').sort((x, y) => y.b - x.b)[0]; ids = last ? [last.id] : null }
+if (!ids?.length) { const w = await data.work(), want = q.get('kind') === 'run' ? 'run' : 'session', last = (w?.units ?? []).filter((u) => u.k === want && u.id && (want === 'session' || !u.feature)).sort((x, y) => y.b - x.b)[0]; ids = last ? [last.id] : null } // ?kind=run: the newest agent run instead (the Run view's switch, on a page of its own)
 if (!ids?.length) throw new Error('No session on record yet — or the monitor is not running (npm run dev:all).')
 // on a dashboard, another session or agent run picked in the work list is loaded in this one's place
 if (store.shared && !q.get('ids')) { const was = ids.join(), off = store.mobx.reaction(() => picked()?.join() ?? was, (now) => { if (now !== was) location.reload() }); addEventListener('pagehide', off) }
@@ -69,7 +69,7 @@ const pg = page({
   n: '22', title: 'Session run', question: 'Inside one session: when did it work, on what kind of work, and which agents did it send out?',
   source: 'Claude transcripts (stretches of work, tool calls, agents sent out)', real: `real records · ${D.project}`,
   encoding: 'scroll zooms time · drag pans · bars = tool calls by kind of work · branches = agents it sent out · the line is solid while it worked',
-  time: { end: END() + 1440, rate: 1 / 60, speeds: [1, 60, 600], speed: 1, ms: (ms) => Math.max(0, MIN(ms)), label: (m) => `${date(m)} · ${clock(m)} · ${dur(Math.max(0, m))} in` },
+  time: { start: END(), end: END() + 1440, rate: 1 / 60, speeds: [1, 60, 600], speed: 1, ms: (ms) => Math.max(0, MIN(ms)), label: (m) => `${date(m)} · ${clock(m)} · ${dur(Math.max(0, m))} in` },
   legend: [...BANDS.map((b) => ({ c: BC[b], label: MEANS[b], shape: 'bar' })), { c: GREY, label: 'an agent it sent out', shape: 'bar' }],
 })
 document.head.insertAdjacentHTML('beforeend', `<style>

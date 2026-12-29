@@ -45,6 +45,10 @@ document.head.insertAdjacentHTML('beforeend', `<style>${SV_CSS}
   .dt-it { display: grid; grid-template-columns: 44px 14px minmax(0, 1fr); column-gap: 5px; padding: 3px 12px 3px 8px; }
   .dt-it > time { color: #6d778a; font-size: 11px; text-align: right; font-variant-numeric: tabular-nums; padding-top: 1px; cursor: pointer; }
   .dt-it > time:hover { color: var(--text); }
+  /* whatever a click does something to says so under the pointer: a row that opens, the examples' buttons */
+  .dt-it.ask, .dt-it.say, .dt-it.agent, .dt-it.read { cursor: pointer; }
+  .dt-it.ask:hover, .dt-it.say:hover, .dt-it.agent:hover, .dt-it.read:hover { background: rgba(255, 255, 255, .06); }
+  .dt-ex button:hover { color: var(--text); background: rgba(255, 255, 255, .06); }
   .dt-it > i { position: relative; }
   .dt-it > i::before { content: ''; position: absolute; left: 6px; top: -3px; bottom: -3px; width: 1px; background: #333945; }
   .dt-it > i::after { content: ''; position: absolute; left: 3px; top: 6px; width: 7px; height: 7px; border-radius: 50%; background: var(--c); }
@@ -70,7 +74,8 @@ document.head.insertAdjacentHTML('beforeend', `<style>${SV_CSS}
   .dt-cut { padding: 8px 12px 0 68px; color: var(--dim); font-size: 11px; }
 </style>`)
 const app = document.getElementById('app')
-app.innerHTML = `<div class=dt style="padding-top:${+q.get('top') || 0}px"><div class=dt-body></div></div>`
+const BARRED = (() => { try { return q.has('widget') && !!window.frameElement?.titlebar } catch { return false } })() // in a panel: its title bar is the one header there is
+app.innerHTML = `<div class=dt style="padding-top:${Math.max(+q.get('top') || 0, BARRED ? 32 : 0)}px"><div class=dt-body></div></div>` // always below the bar, never under it
 const list = scrollView()
 app.querySelector('.dt-body').append(list.el)
 const bar = (() => { try { return q.has('widget') ? (window.frameElement?.titlebar ?? null) : null } catch { return null } })()
@@ -121,6 +126,10 @@ const head = (p) => `<header><b>${p.going ? '<b class=on title="running now"></b
 // and only the rows in view (and a few either side) are in the page, however many there are. A row's height is a
 // guess until it has been drawn once, then what it measured; the part being read is named in a bar pinned on top.
 const TZ = new Date().getTimezoneOffset() * 60000
+const NEWEST = q.get('order') !== 'oldest' // the latest step first (the default), or the run read from its start (?order=oldest)
+/** is the list on its latest step — the top, newest first; the bottom, oldest first */
+const atEnd = () => { const v = list.viewport; return NEWEST ? v.scrollTop < 2 : v.scrollHeight - v.scrollTop - v.clientHeight < 2 }
+const goEnd = () => { list.viewport.scrollTop = NEWEST ? 0 : OFF[ROWS.length] }
 let D = null, ROWS = [], H = new Float64Array(0), OFF = new Float64Array(1), drawn = '', stick = false
 const seen = new Map() // row → the height it measured at this width
 const hkey = (r) => r.key + (open.has(r.key) ? '+' : '')
@@ -133,19 +142,23 @@ function guess(r) {
 }
 function flatten() {
   ROWS = []
-  for (const [pi, p] of (D?.parts ?? []).entries()) {
-    ROWS.push({ t: 'head', key: `h${pi}`, p, pi })
-    if (p.cut) ROWS.push({ t: 'cut', key: `c${pi}`, p, pi })
+  const parts = [...(D?.parts ?? []).entries()]
+  for (const [pi, p] of NEWEST ? parts.reverse() : parts) {
+    if (!BARRED || parts.length > 1) ROWS.push({ t: 'head', key: `h${pi}`, p, pi }) // in a panel a run of one part needs no header of its own: the title bar says it
+    if (p.cut && !NEWEST) ROWS.push({ t: 'cut', key: `c${pi}`, p, pi })
     let d = null
-    for (let i = 0; i < p.items.length; i++) {
-      const it = p.items[i], dd = Math.floor((it.at - TZ) / 86400000), key = `${pi}.${i}`
+    const n = p.items.length
+    for (let k = 0; k < n; k++) { // a row's key is its place in the record, whichever way the list runs
+      const i = NEWEST ? n - 1 - k : k, it = p.items[i], dd = Math.floor((it.at - TZ) / 86400000), key = `${pi}.${i}`
       if (dd !== d) { d = dd; ROWS.push({ t: 'day', key: `d${pi}.${dd}`, at: it.at, pi }) }
       ROWS.push({ t: 'item', key, it, pi })
       if (it.kind !== 'agent' || !it.items || !open.has(key)) continue
-      for (let j = 0; j < it.items.length; j++) ROWS.push({ t: 'item', key: `${key}.${j}`, it: it.items[j], pi, sub: true })
-      if (!it.items.length) ROWS.push({ t: 'none', key: `${key}.n`, text: 'It left no steps on record.', pi })
+      const m = it.items.length
+      for (let j = 0; j < m; j++) { const x = NEWEST ? m - 1 - j : j; ROWS.push({ t: 'item', key: `${key}.${x}`, it: it.items[x], pi, sub: true }) }
+      if (!m) ROWS.push({ t: 'none', key: `${key}.n`, text: 'It left no steps on record.', pi })
     }
-    if (!p.items.length) ROWS.push({ t: 'none', key: `n${pi}`, text: 'Nothing happened in it.', pi })
+    if (p.cut && NEWEST) ROWS.push({ t: 'cut', key: `c${pi}`, p, pi })
+    if (!n) ROWS.push({ t: 'none', key: `n${pi}`, text: 'Nothing happened in it.', pi })
   }
   H = new Float64Array(ROWS.length)
   for (let i = 0; i < ROWS.length; i++) H[i] = seen.get(hkey(ROWS[i])) ?? guess(ROWS[i])
@@ -162,7 +175,7 @@ let pin = ''
 function rows(force = false, again = 0) {
   const v = list.viewport
   if (!ROWS.length) { win.innerHTML = ''; pinned.hidden = true; drawn = ''; return }
-  if (stick) v.scrollTop = OFF[ROWS.length]
+  if (stick) goEnd()
   const top = v.scrollTop, first = at(top), i0 = Math.max(0, first - 10), i1 = Math.min(ROWS.length, at(top + v.clientHeight) + 11), key = `${i0}:${i1}`
   if (key !== drawn || force) {
     drawn = key
@@ -178,25 +191,53 @@ function rows(force = false, again = 0) {
       if (i < first) moved += h - H[i]
       H[i] = h; changed = true
     }
-    if (changed) { sum(); win.style.transform = `translateY(${OFF[i0]}px)`; if (stick) v.scrollTop = OFF[ROWS.length]; else if (moved) v.scrollTop = top + moved; if (again < 3) return rows(true, again + 1) }
+    if (changed) { sum(); win.style.transform = `translateY(${OFF[i0]}px)`; if (stick) goEnd(); else if (moved) v.scrollTop = top + moved; if (again < 3) return rows(true, again + 1) }
   }
   const p = D.parts[ROWS[first].pi], k = `${ROWS[first].pi}:${p.going}:${JSON.stringify(p.totals)}`
-  pinned.hidden = false
-  if (k !== pin) { pin = k; pinned.innerHTML = head(p) }
+  pinned.hidden = BARRED // in a panel nothing is pinned under the title bar: a second bar
+  if (!BARRED && k !== pin) { pin = k; pinned.innerHTML = head(p) }
 }
-list.viewport.addEventListener('scroll', () => { const v = list.viewport; stick = ROWS.length > 0 && v.scrollHeight - v.scrollTop - v.clientHeight < 24; rows() }, { passive: true })
+list.viewport.addEventListener('scroll', () => { stick = ROWS.length > 0 && atEnd(); if (stick) caught(); rows() }, { passive: true })
+// Any move by hand lets go of the latest step at once, however small — the list is the reader's to scroll at any
+// time — and it is held again only when they are back on it.
+const free = () => { stick = false; requestAnimationFrame(() => { if (ROWS.length && atEnd()) stick = true }) }
+for (const ev of ['wheel', 'pointerdown', 'touchstart', 'keydown']) list.el.addEventListener(ev, free, { passive: true, capture: true })
 let width = 0
 new ResizeObserver(() => { const w = list.viewport.clientWidth; if (w !== width) { width = w; seen.clear(); if (D) flatten() } rows(true) }).observe(list.viewport)
 
+// What has been done since the reader left the end: said in the title bar, with the way back down.
+const DOWN = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"${NEWEST ? ' transform="scale(1 -1)"' : ''}><path d="M12 5v14M6 13l6 6 6-6"/></svg>` // an arrow to where the latest is: down, or up when the newest is first
+let seenN = 0
+const count = () => D?.totals?.steps ?? 0 // every step, those of the agents it sent out too: work inside a running agent is an update
+const caught = () => { if (seenN !== count()) { seenN = count(); figures() } }
+const toEnd = () => { stick = true; seenN = count(); rows(true); figures() }
+function figures() {
+  if (!bar) return
+  if (!D?.parts.length) return bar.set({ stats: [] })
+  const t = D.totals, fresh = stick ? 0 : Math.max(0, count() - seenN), N = (v) => v.toLocaleString('en-US')
+  const act = fresh ? [{ icon: DOWN, text: `View ${N(fresh)} update${fresh === 1 ? '' : 's'}`, title: 'go to the latest step', run: toEnd }] : []
+  // A letter and a figure each, said in full on hover; as many as the panel is wide enough for, the most telling first.
+  const all = [
+    ['s', N(t.steps), null, `${N(t.steps)} steps on record`],
+    ['f', `${N(t.files)} <span style="color:#3fb950">+${N(t.added)}</span> <span style="color:#e5484d">−${N(t.removed)}</span>`, null, `${N(t.files)} files changed · ${N(t.added)} lines added · ${N(t.removed)} removed`],
+    ...(t.failed ? [['x', N(t.failed), '#e5484d', `${N(t.failed)} steps failed`]] : []),
+    ['c', N(t.commits), null, `${N(t.commits)} commits`], ['t', N(t.tests), null, `${N(t.tests)} test runs`], ['a', N(t.agents), null, `${N(t.agents)} agents sent out`],
+  ]
+  const wide = (s) => 17 + 8 + 7 * (s[0].length + s[1].replace(/<[^>]+>/g, '').length)
+  let room = innerWidth - 32 - 8 * bar.el.querySelector('.tt').textContent.length - 17 - (fresh ? 150 : 0)
+  bar.set({ actions: act, stats: all.filter((s) => (room -= wide(s)) >= 0) })
+}
 let shown = ''
 function draw() {
   const none = list.content.querySelector(':scope > .dt-none')
   none?.remove()
+  const v = list.viewport, i0 = ROWS.length ? at(v.scrollTop) : -1, held = i0 >= 0 && !stick ? { key: ROWS[i0].key, by: v.scrollTop - OFF[i0] } : null
   flatten(); pin = ''
+  if (held) { const i = ROWS.findIndex((r) => r.key === held.key); if (i >= 0) v.scrollTop = OFF[i] + held.by } // more was done: what is being read stays where it is
   if (!ROWS.length) { list.content.insertAdjacentHTML('beforeend', `<div class=dt-none>${D ? 'Nothing on record for this run.' : 'Nothing is picked.'}</div>`); bar?.set({ stats: [] }); return rows(true) }
   rows(true)
-  const t = D.totals
-  bar?.set({ stats: [[D.kind === 'fleet' ? 'fleet run' : D.kind === 'run' ? 'agent run' : 'session', esc(D.title ?? D.project)], ['files changed', t.files], ['lines', `<span style="color:#3fb950">+${t.added}</span> <span style="color:#e5484d">−${t.removed}</span>`], ['commits', t.commits], ['test runs', t.tests], ['agents', t.agents], ['steps', t.steps]] })
+  if (stick) seenN = count()
+  figures()
 }
 let off = null, busy = false, want = false
 async function load(fresh = false) {
@@ -211,8 +252,8 @@ async function load(fresh = false) {
   const key = JSON.stringify(d?.parts.map((p) => [p.id, p.items.length, p.b, p.items.at(-1)?.ms, p.going, p.items.at(-1)?.running]) ?? null)
   if (key !== shown || fresh) {
     shown = key; D = d
-    if (fresh) { stick = !!d && Date.now() - d.b < 300000; if (!stick) list.viewport.scrollTop = 0 } // a run still going opens on its latest step, a finished one at its start
-    draw() // reading the end, it stays on the end as more is done
+    if (fresh) { stick = !!d && (NEWEST || Date.now() - d.b < 300000); seenN = d?.totals?.steps ?? 0; if (!stick) list.viewport.scrollTop = 0 } // a run still going opens on its latest step, a finished one at its start
+    draw() // on the latest step, it stays there as more is done
   }
   // hear of more being done in its project (a run still going): read again
   if (fresh) { off?.(); off = d?.projectId ? records.on(`project:${d.projectId}`, () => load()) : null }
@@ -228,4 +269,5 @@ list.content.addEventListener('click', (e) => {
   stick = false; flatten(); rows(true)
 })
 if (store.shared && !q.get('ids') && !q.get('fleet')) { const stop = store.mobx.reaction(() => JSON.stringify(store.focus?.run ?? null), () => load(true)); addEventListener('pagehide', stop) }
+addEventListener('resize', figures)
 load(true)
