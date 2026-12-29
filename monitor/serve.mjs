@@ -4,11 +4,14 @@
 //   /            the dashboard · /d/<id> one of several · /catalog  the workshop the views are made in
 //   /api/…       what the pages read · /api/live  the socket
 //   npm run dev:all   (or: node monitor/serve.mjs [port])   start it, or say it is already running
+//   --dev             for working on it (dev:all passes it): a page takes a change to a file under mockups/ as it is
+//                     saved, with no reload by hand (mockups/lib/hot.js) — and dev:all runs this under node --watch, so
+//                     a change under monitor/ starts it again and the open pages load again
 //   npm run dev:stop  (or: node monitor/serve.mjs --stop)   stop the one that is running
 // It listens on this machine only, and writes nowhere but its database (monitor/cli.mjs status says where that is).
 import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
-import { readFileSync } from 'node:fs'
+import { readFileSync, watch as watchFiles } from 'node:fs'
 import { join, normalize, extname } from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { open, configDir } from './store.mjs'
@@ -22,7 +25,10 @@ const pages = join(import.meta.dirname, '..', 'mockups'), args = process.argv.sl
 const holder = () => { try { return execFileSync('lsof', ['-ti', `tcp:${port}`, '-sTCP:LISTEN'], { encoding: 'utf8' }).trim().split('\n').filter(Boolean).map(Number) } catch { return [] } }
 if (args.includes('--stop')) {
   const pids = holder()
-  for (const pid of pids) process.kill(pid)
+  // started under node --watch (dev:all), the one listening has a parent that would only start it again: that goes first
+  const over = (pid) => { try { const up = +execFileSync('ps', ['-o', 'ppid=', '-p', String(pid)], { encoding: 'utf8' }).trim(); return up > 1 && /--watch/.test(execFileSync('ps', ['-o', 'command=', '-p', String(up)], { encoding: 'utf8' })) ? up : 0 } catch { return 0 } }
+  for (const pid of pids) { const up = over(pid); if (up) try { process.kill(up) } catch { /* already gone */ } }
+  for (const pid of pids) try { process.kill(pid) } catch { /* it went with its parent */ }
   console.log(pids.length ? `stopped the builder monitor on port ${port}` : `nothing is running on port ${port}`)
   process.exit(0)
 }
@@ -35,17 +41,29 @@ const { SCENES } = await import('../mockups/lib/scenes.js'), { GRIDS } = await i
 let kept = null
 try { kept = JSON.parse(readFileSync(join(pages, 'data', 'dashboard.json'), 'utf8')) } catch { /* this machine kept none */ }
 if (ensureFirst(db, { kept, start: GRIDS[0].layout })) console.log(kept ? 'the dashboard this machine had (mockups/data/dashboard.json) is now in the database' : 'made the first dashboard')
-const handle = api(db, { vizzes: SCENES.filter((s) => s.options).map(({ id, title, scope, question, options }) => ({ id, title, scope, question, options })) }), sockets = live(db)
+const handle = api(db, { vizzes: SCENES.filter((s) => s.options).map(({ id, title, scope, question, options, fit }) => ({ id, title, scope, question, options, fit })) }), sockets = live(db)
 
+// --dev: every page is told of each file saved under mockups/, over one long answer that stays open (/dev/changes)
+const DEV = args.includes('--dev'), told = new Set()
+if (DEV) {
+  let soon = null, saved = new Set()
+  watchFiles(pages, { recursive: true }, (_, name) => {
+    if (!name || /(^|[/\\])(\.|data[/\\])|~$|\.test\.mjs$/.test(name)) return
+    saved.add(name.replaceAll('\\', '/')); clearTimeout(soon)
+    soon = setTimeout(() => { for (const path of saved) for (const res of told) res.write(`data: ${JSON.stringify({ path })}\n\n`); saved = new Set() }, 60) // an editor's save is several events: one telling
+  })
+}
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml' }
 const serve = async (req, res) => {
   const at = new URL(req.url, 'http://x'), path = normalize(decodeURIComponent(at.pathname)).replace(/^(\.\.[/\\])+/, '')
   if (path.startsWith('/api')) { if ((await handle(req, res, at)) !== false) return; return res.writeHead(404).end('not found') }
   if (req.method !== 'GET' && req.method !== 'HEAD') return res.writeHead(405).end()
+  if (DEV && path === '/dev/changes') { res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' }); res.write('retry: 400\n\n'); told.add(res); req.on('close', () => told.delete(res)); return }
   const file = join(pages, path === '/' || /^\/d\/[\w-]+\/?$/.test(path) ? 'index.html' : /^\/catalog\/?$/.test(path) ? 'catalog.html' : path)
   if (!file.startsWith(pages) || /[/\\]data[/\\]/.test(file.slice(pages.length))) return res.writeHead(403).end()
   let body
   try { body = await readFile(file) } catch { return res.writeHead(404).end('not found') } // read first: a missing file must not answer twice
+  if (DEV && extname(file) === '.html') body = Buffer.concat([body, Buffer.from('\n<script type="module" src="/lib/hot.js"></script>\n')]) // the page listens for changes
   res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-store' }).end(body)
 }
 // One request going wrong is that request's problem: it is answered 500 and written down, and the monitor keeps serving.
@@ -71,4 +89,4 @@ function start() {
     watch(db, { configDir: configDir() })
   }, 50)
 }
-for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { try { sockets.close(); db.close() } catch {} process.exit(0) })
+for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { try { for (const res of told) res.end(); sockets.close(); db.close() } catch {} process.exit(0) })

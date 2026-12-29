@@ -10,7 +10,7 @@ import { store } from './store.js'
 import { records } from './api.js'
 import { gridView } from './gridview.js'
 import { select } from './select.js'
-import { designer, floatbar, leave, arrive, LAYOUT_ICON } from './designer.js'
+import { designer, floatbar, leave, arrive, matrix, LAYOUT_ICON } from './designer.js'
 import { SCENES } from './scenes.js'
 
 const ME = Math.random().toString(36).slice(2, 10) // this page, so it can tell its own changes from another's
@@ -73,6 +73,36 @@ const CSS = `
   .pm input:hover { border-color: rgba(255, 255, 255, .26); } .pm input:focus { border-color: rgba(255, 255, 255, .55); }
   .pm input::placeholder { color: #6d778a; }
   .pm .q { margin: 2px 0 0; color: #6d778a; line-height: 1.4; }
+  /* panel settings: wide — the views to choose from on the left (searched, each drawn small in this panel's own shape,
+     the ones that suit the shape first), the one chosen on the right: how it will look, then its options */
+  .pm.big { top: 5vh; width: min(1240px, calc(100vw - 48px)); height: min(820px, 90vh); max-height: none; margin-left: calc(min(1240px, 100vw - 48px) / -2); }
+  .pm.big .cols { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 560px) minmax(0, 1fr); }
+  .pm .vl { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid rgba(255, 255, 255, .1); }
+  .pm .vl .find { padding: 12px 14px 8px; display: grid; gap: 8px; }
+  .pm .vl .find input { height: 32px; }
+  .pm .vl .find small { color: #6d778a; }
+  .pm .vl .list { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 14px 14px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; align-content: start; overflow-x: hidden; }
+  .pm .vl .none { grid-column: 1 / -1; padding: 24px 0; color: #6d778a; text-align: center; }
+  .pm .vc { min-width: 0; display: flex; flex-direction: column; gap: 8px; padding: 8px; border: 1px solid rgba(255, 255, 255, .1); border-radius: 9px; }
+  .pm .vc:hover { border-color: rgba(255, 255, 255, .3); }
+  .pm .vc.on { border-color: #e8ecf2; background: rgba(255, 255, 255, .05); }
+  .pm .vc b { font-size: 13px; }
+  .pm .vc p { margin: 0; color: #8d97a8; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .pm .vc .fit { font-size: 11px; font-weight: 600; color: #6d778a; }
+  .pm .vc .fit.ok { color: #4cc38a; }
+  /* a view drawn for show: at the panel's own size, scaled down to fit, and not to be used — nothing in it takes a
+     press, a wheel or the keyboard */
+  .pm .shot { position: relative; display: grid; place-items: center; height: 132px; border-radius: 6px; background: #06080c; overflow: hidden; }
+  .pm .shot > i { display: block; position: relative; overflow: hidden; outline: 1px solid rgba(255, 255, 255, .12); }
+  .pm .shot iframe { position: absolute; left: 0; top: 0; border: 0; transform-origin: 0 0; pointer-events: none; }
+  .pm .pv { display: flex; flex-direction: column; min-height: 0; }
+  .pm .pv .shot { flex: none; height: 44%; margin: 14px 14px 0; border-radius: 8px; }
+  .pm .pv .cap { margin: 8px 14px 0; display: flex; gap: 8px; color: #6d778a; }
+  .pm .pv .cap b { color: #e8ecf2; font-size: 13px; }
+  .pm .pv .cap i { flex: 1; }
+  .pm .pv .body { flex: 1; min-height: 0; }
+  .pm .pv .pickone { margin: auto; color: #6d778a; }
+  .pm .btn[disabled] { opacity: .4; pointer-events: none; }
   .pm .err { color: #ff8a94; padding: 0 14px 12px; }
 `
 
@@ -92,6 +122,7 @@ export async function dashboard(root, top) {
   const shrink = (n) => (n.split ? { split: n.split, sizes: n.sizes, parts: n.parts.map(shrink), ...(n.fixed ? { fixed: n.fixed } : null) } : { panel: n.id })
   const leaves = (n, out = []) => { if (n.split) n.parts.forEach((p) => leaves(p, out)); else out.push(n); return out }
   const blank = !d.layout?.split && !d.layout?.panel // no layout yet: a dashboard just added, still to be designed
+  matrix(root) // the points behind everything: seen through empty panels, and the drawing board's own
   const designing = !blank && new URLSearchParams(location.search).has('design') // ?design: this dashboard's layout back on the drawing board
   const tree = blank ? { split: 'row', sizes: [], parts: [] } : grow(d.layout)
   let known = JSON.stringify(d.layout)
@@ -224,31 +255,75 @@ export async function dashboard(root, top) {
     closeModal(true)
     const draft = { viz: c.m, title: c.title ?? '', config: { ...(c.params ?? {}) }, pin: c.pin ?? null }
     const scrim = document.createElement('div'), el = document.createElement('div')
-    scrim.className = 'scrim'; el.className = 'pm'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'panel settings')
-    el.innerHTML = `<div class=bar><b>Panel settings</b><button class=btn data-do=cancel>Cancel</button><button class="btn go" data-do=apply>Apply</button></div><div class=body></div><div class=err hidden></div>`
-    const body = el.querySelector('.body'), err = el.querySelector('.err')
+    scrim.className = 'scrim'; el.className = 'pm big'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'panel settings')
+    // the panel's own size and shape: every view is shown in it, and the ones that suit it come first
+    const size = grid.box(c) ?? { width: 800, height: 450 }, PW = Math.max(40, size.width), PH = Math.max(40, size.height), shape = PW / PH
+    const off = (v) => { const [lo, hi] = v.fit ?? [0, Infinity]; return shape < lo ? -Math.log(lo / shape) : shape > hi ? Math.log(shape / hi) : 0 } // 0: it suits; under: the panel is too narrow for it; over: too wide
+    const ranked = vizzes.map((v, i) => ({ v, i, off: off(v) })).sort((p, n) => Math.abs(p.off) - Math.abs(n.off) || p.i - n.i)
+    const fitSays = (o) => (o === 0 ? 'Fits this panel' : Math.abs(o) < 0.5 ? 'Close fit' : o < 0 ? 'Better in a wider panel' : 'Better in a taller panel')
+    const ratio = shape >= 1 ? `${+shape.toFixed(1)} : 1` : `1 : ${+(1 / shape).toFixed(1)}`
+    el.innerHTML = `<div class=bar><b>Panel settings</b><button class=btn data-do=cancel>Cancel</button><button class="btn go" data-do=apply>Apply</button></div>
+      <div class=cols><div class=vl><div class=find><input type=text placeholder="Search views" aria-label="search views" spellcheck=false><small>This panel is ${Math.round(PW)} × ${Math.round(PH)} (${ratio}) · the views that suit that shape come first</small></div><div class=list></div></div>
+      <div class=pv><div class=shot></div><div class=cap></div><div class=body></div></div></div><div class=err hidden></div>`
+    const list = el.querySelector('.list'), find = el.querySelector('.find input'), shot = el.querySelector('.pv .shot'), cap = el.querySelector('.pv .cap'), body = el.querySelector('.pv .body'), err = el.querySelector('.err'), go = el.querySelector('[data-do=apply]')
+    // A view drawn for show in `box`: its frame is the panel's size (no bigger than `most` on its long side, the shape
+    // kept), scaled down to fit — so it is laid out as it would be in the panel. Not to be used: it takes no press,
+    // wheel or key.
+    const show = (box, viz, config, most, lazy) => {
+      const k0 = Math.min(1, most / Math.max(PW, PH)), vw = Math.round(PW * k0), vh = Math.round(PH * k0)
+      const bw = box.clientWidth || 236, bh = box.clientHeight || 132, k = Math.min((bw - 2) / vw, (bh - 2) / vh, 1)
+      const wrap = document.createElement('i'), frame = document.createElement('iframe')
+      wrap.style.cssText = `width:${Math.floor(vw * k)}px;height:${Math.floor(vh * k)}px`
+      const set = Object.fromEntries(Object.entries(config ?? {}).filter(([, v]) => v !== '' && v != null))
+      frame.title = `${viz.title}, a preview`; frame.tabIndex = -1; frame.inert = true; frame.setAttribute('aria-hidden', 'true')
+      if (lazy) frame.loading = 'lazy'
+      frame.style.cssText = `width:${vw}px;height:${vh}px;transform:scale(${k})`
+      frame.pin = draft.pin ?? null; frame.memory = { data: null, save() {} }
+      frame.src = `view.html?${new URLSearchParams({ m: viz.id, ...set })}&embed&widget`
+      wrap.append(frame); box.replaceChildren(wrap)
+    }
     const field = (label, control, hint) => { const f = document.createElement('label'); f.className = 'f'; f.innerHTML = `<span>${esc(label)}</span>`; f.append(control); if (hint) f.insertAdjacentHTML('beforeend', `<small>${esc(hint)}</small>`); return f }
     const input = (type, value, on, placeholder = '') => { const i = document.createElement('input'); i.type = type; i.value = value ?? ''; i.placeholder = placeholder; i.addEventListener('input', () => on(i.value)); return i }
+    let again = 0
+    const preview = (wait = 0) => { clearTimeout(again); again = setTimeout(() => { const v = vizzes.find((x) => x.id === draft.viz); if (v && el.isConnected) show(shot, v, draft.config, 1400, false) }, wait) }
+    // the views: searched by name, by what they answer, by id; in the order of how well they suit the panel
+    function cards() {
+      const want = find.value.trim().toLowerCase(), hits = ranked.filter(({ v }) => !want || `${v.title} ${v.question} ${v.id}`.toLowerCase().includes(want))
+      list.replaceChildren()
+      if (!hits.length) list.innerHTML = '<p class=none>No view matches that.</p>'
+      for (const { v, off: o } of hits) {
+        const b = document.createElement('button')
+        b.className = `vc${v.id === draft.viz ? ' on' : ''}`; b.dataset.viz = v.id
+        b.innerHTML = `<span class=shot></span><b>${esc(v.title)}</b><p>${esc(v.question ?? '')}</p><span class="fit${o === 0 ? ' ok' : ''}">${fitSays(o)}</span>`
+        list.append(b)
+        show(b.firstChild, v, {}, 900, true)
+      }
+    }
     function draw() {
       const v = vizzes.find((x) => x.id === draft.viz)
+      for (const b of list.querySelectorAll('.vc')) b.classList.toggle('on', b.dataset.viz === draft.viz)
+      go.disabled = !v
       body.replaceChildren()
-      body.insertAdjacentHTML('beforeend', '<h4>View</h4>')
-      body.append(field('Shows', select({ mode: 'dropdown', title: 'view', options: [...(draft.viz === 'empty' ? [{ id: 'empty', name: 'Choose a view…' }] : []), ...vizzes.map((x) => ({ id: x.id, name: x.title }))], value: draft.viz, onPick: (to) => { if (to === draft.viz) return; draft.viz = to; draft.config = {}; draw() } }).el))
-      if (v?.question) body.insertAdjacentHTML('beforeend', `<p class=q>${esc(v.question)}</p>`)
-      body.append(field('Title', input('text', draft.title, (t) => { draft.title = t }, v?.title ?? '')))
-      if (v?.options.length) body.insertAdjacentHTML('beforeend', '<h4>Options</h4>')
-      for (const o of v?.options ?? []) {
+      if (!v) { shot.replaceChildren(); cap.innerHTML = ''; body.innerHTML = '<p class=q style="padding:14px 0">Choose a view on the left. Each is drawn in this panel\'s shape.</p>'; return }
+      cap.innerHTML = `<b>${esc(v.title)}</b><i></i><span>Preview · not interactive</span>`
+      preview()
+      if (v.question) body.insertAdjacentHTML('beforeend', `<p class=q style="margin-top:10px">${esc(v.question)}</p>`)
+      body.append(field('Title', input('text', draft.title, (t) => { draft.title = t }, v.title ?? '')))
+      if (v.options.length) body.insertAdjacentHTML('beforeend', '<h4>Options</h4>')
+      for (const o of v.options ?? []) {
         const now = draft.config[o.key] ?? o.default ?? ''
-        if (o.type === 'choice') body.append(field(o.title, select({ mode: o.values.length > 3 ? 'dropdown' : 'buttons', title: o.title, options: o.values.map((id, i) => ({ id, name: o.names?.[i] ?? id })), value: String(now), onPick: (to) => { draft.config[o.key] = to } }).el))
-        else body.append(field(o.title, input(o.type === 'number' ? 'number' : 'text', now, (t) => { draft.config[o.key] = t.trim() }, o.type === 'number' ? String(o.default ?? '') : ''), o.hint))
+        if (o.type === 'choice') body.append(field(o.title, select({ mode: o.values.length > 3 ? 'dropdown' : 'buttons', title: o.title, options: o.values.map((id, i) => ({ id, name: o.names?.[i] ?? id })), value: String(now), onPick: (to) => { draft.config[o.key] = to; preview() } }).el))
+        else body.append(field(o.title, input(o.type === 'number' ? 'number' : 'text', now, (t) => { draft.config[o.key] = t.trim(); preview(500) }, o.type === 'number' ? String(o.default ?? '') : ''), o.hint))
       }
       body.insertAdjacentHTML('beforeend', '<h4>Looks at</h4>')
       const withFleets = projects.filter((p) => p.fleet_runs)
-      body.append(field('Project', select({ mode: 'dropdown', title: 'project', options: [{ id: '', name: 'Follows the dashboard' }, ...withFleets.map((p) => ({ id: p.id, name: `Pinned to ${p.name}` }))], value: draft.pin ?? '', onPick: (to) => { draft.pin = to || null } }).el, 'A pinned panel keeps to its project whatever is clicked in the work list. Only the views of one project’s fleet use this.'))
+      body.append(field('Project', select({ mode: 'dropdown', title: 'project', options: [{ id: '', name: 'Follows the dashboard' }, ...withFleets.map((p) => ({ id: p.id, name: `Pinned to ${p.name}` }))], value: draft.pin ?? '', onPick: (to) => { draft.pin = to || null; preview() } }).el, 'A pinned panel keeps to its project whatever is selected elsewhere on the dashboard.'))
     }
-    draw()
+    list.addEventListener('click', (e) => { const to = e.target.closest('.vc')?.dataset.viz; if (!to || to === draft.viz) return; draft.viz = to; draft.config = {}; draw() })
+    find.addEventListener('input', cards)
     const apply = async () => {
       const v = vizzes.find((x) => x.id === draft.viz), config = {}
+      if (!v) return
       for (const [k, val] of Object.entries(draft.config)) { const o = v?.options.find((x) => x.key === k); if (val !== '' && val != null && String(val) !== String(o?.default ?? '')) config[k] = String(val) } // only what differs from the view's own defaults is kept
       const swapped = draft.viz !== c.m, next = { viz: draft.viz, config, title: draft.title.trim() || null, pin: draft.pin, ...(swapped ? { picks: null, tags: null, memory: null } : null), by: ME }
       const r = await call('PATCH', `/api/panels/${c.id}`, next)
@@ -264,6 +339,7 @@ export async function dashboard(root, top) {
     el.getBoundingClientRect() // the start of the transition is drawn before its end is asked for
     scrim.classList.add('in'); el.classList.add('in')
     modal = { scrim, el, onKey }
+    cards(); draw(); find.focus() // once it is on the page: the previews are sized from the boxes they sit in
   }
   function closeModal(now = false) {
     if (!modal) return

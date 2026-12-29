@@ -1,0 +1,21 @@
+// Changes as they are saved, with no reload by hand. The monitor started for development (npm run dev:all) adds this to
+// every page and tells it of each file saved under mockups/ (monitor/serve.mjs, --dev):
+//   · a view (scenes/<id>.js): only the panels showing that view load again — the rest of the page stays as it is
+//   · anything else (lib/, a page, a stylesheet): the page loads again
+// When the monitor itself starts again (a change under monitor/), the page loads again once it is back.
+// Only the outermost page listens; the views in its panels are its to reload.
+if (window.top === window) {
+  let was = false
+  const es = new EventSource('/dev/changes')
+  es.onopen = () => { if (was) location.reload(); was = true } // it went away and came back: the monitor is a new one
+  es.onmessage = (e) => {
+    let path = ''
+    try { path = JSON.parse(e.data).path } catch { return }
+    const view = /^scenes\/(.+)\.js$/.exec(path)?.[1]
+    if (!view) return location.reload()
+    const shows = (w) => { try { return new URLSearchParams(w.location.search).get('m') === view } catch { return false } }
+    if (shows(window) && /view\.html$/.test(location.pathname)) return location.reload() // the view on its own page
+    const again = (doc) => { for (const f of doc.querySelectorAll('iframe')) { try { if (shows(f.contentWindow)) f.contentWindow.location.reload(); else again(f.contentDocument) } catch { /* a frame from elsewhere */ } } }
+    again(document)
+  }
+}

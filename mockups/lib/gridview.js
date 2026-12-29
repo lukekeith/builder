@@ -3,6 +3,7 @@
 //
 //   const grid = gridView(root, layout, { changed, settings })
 //   grid.refresh(cell)   draw one cell again, after its view or its options were changed
+//   grid.box(cell)       how big the cell is drawn: { width, height }
 //
 // layout is the tree lib/grids.js describes — and it is also where everything the viewer sets is kept, so saving the
 // tree saves the grid as it stands:
@@ -18,7 +19,7 @@ import { titlebar, BAR } from './titlebar.js'
 
 const CSS = `
   .gv { position: absolute; inset: 0; display: flex; }
-  .cell.empty { display: grid; place-content: center; background-image: radial-gradient(rgba(255, 255, 255, .13) 1px, transparent 1.5px); background-size: 28px 28px; background-position: center; }
+  .cell.empty { display: grid; place-content: center; } /* nothing of its own behind it: on a dashboard the page's matrix shows through (lib/designer.js, matrix) */
   .cell.empty > div { display: grid; justify-items: center; gap: 10px; color: var(--dim); }
   .cell.empty b { font-weight: 600; }
   .cell.empty button { all: unset; cursor: pointer; height: 28px; padding: 0 12px; border: 1px solid rgba(255, 255, 255, .3); border-radius: 7px; color: var(--text); font-weight: 600; }
@@ -113,5 +114,7 @@ export function gridView(root, layout, { changed = () => {}, settings = null } =
   root.replaceChildren(holder)
   /** a cell drawn again in place, the size it was */
   const refresh = (c) => { const old = els.get(c); if (!old) return; const fresh = cell(c); els.set(c, old); old.className = fresh.className; old.replaceChildren(...fresh.childNodes) } // the cell itself stays: the lines either side hold on to it
-  return { refresh }
+  /** how big a cell is drawn, in px: { width, height } — null for one that is not on the page */
+  const box = (c) => { const r = els.get(c)?.getBoundingClientRect(); return r ? { width: r.width, height: r.height } : null }
+  return { refresh, box }
 }

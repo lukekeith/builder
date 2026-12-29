@@ -74,7 +74,7 @@ const thumb = (tree, w = 132, h = 82) => `<svg viewBox="0 0 ${w} ${h}">${rects(t
 const CUSTOM = `<svg viewBox="0 0 132 82"><rect x="2" y="2" width="128" height="78" rx="2" stroke-dasharray="3 4"/><path class=m d="M2 46H130"/><path class=w d="M2 46H74"/><rect class=n x="71.5" y="43.5" width="5" height="5"/></svg>`
 
 const CSS = `
-  .dz { position: absolute; inset: 0; overflow: hidden; background: var(--bg); user-select: none; -webkit-user-select: none; font-size: 12px; }
+  .dz { position: absolute; inset: 0; overflow: hidden; user-select: none; -webkit-user-select: none; font-size: 12px; }
   .dz > svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
   .dz.draw > svg { cursor: crosshair; }
   .dz text { fill: var(--dim); font: 11px/1 ui-sans-serif, -apple-system, system-ui, sans-serif; font-variant-numeric: tabular-nums; pointer-events: none; }
@@ -165,17 +165,35 @@ export function arrive(host, bar = null) {
     const ease = 'cubic-bezier(.2, .7, .2, 1)'
     // once whoever made the bar has finished setting the page up: only what is showing comes in — a part that is put
     // away (the layout picker, while the board is up) stays away
-    queueMicrotask(() => { for (const k of host.children) if (k !== bar && !k.classList.contains('off')) k.animate([{ opacity: 0, transform: 'scale(.985)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: ease }) })
+    queueMicrotask(() => { for (const k of host.children) if (k !== bar && !k.classList.contains('off')) k.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: ease }) })
     if (bar && m.w) { bar.style.overflow = 'hidden'; bar.animate([{ width: `${m.w}px` }, { width: `${bar.offsetWidth}px` }], { duration: 260, easing: ease }).finished.catch(() => {}).then(() => { bar.style.overflow = '' }) }
   }
 }
+/** the matrix for a page this size: whole cells near PITCH across, counted in twelves each way so the page's half,
+ *  thirds and quarters each fall on a point */
+export const cells = (W, H) => { const cols = Math.max(12, Math.round(W / PITCH / 12) * 12), rows = Math.max(12, Math.round(H / PITCH / 12) * 12); return { cols, rows, cw: W / cols, ch: H / rows } }
+/** The matrix of points, drawn as host's own background and kept to its size: a point at every crossing, every
+ *  fourth one a little stronger. It is the page's, not the layout editor's — the same points sit behind the dashboard
+ *  and the drawing board, so nothing of it changes going from one to the other. What was drawn is remembered, for the
+ *  page to put up before this module has loaded (index.html). */
+export function matrix(host) {
+  const dot = (w, h, d, o) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}'><rect x='${-d / 2}' y='${-d / 2}' width='${d}' height='${d}' fill='#fff' fill-opacity='${o}'/><rect x='${w - d / 2}' y='${-d / 2}' width='${d}' height='${d}' fill='#fff' fill-opacity='${o}'/><rect x='${-d / 2}' y='${h - d / 2}' width='${d}' height='${d}' fill='#fff' fill-opacity='${o}'/><rect x='${w - d / 2}' y='${h - d / 2}' width='${d}' height='${d}' fill='#fff' fill-opacity='${o}'/></svg>`)}")`
+  const paint = () => {
+    const W = host.clientWidth || 1, H = host.clientHeight || 1, { cw, ch } = cells(W, H)
+    const css = { backgroundImage: `${dot(cw * 4, ch * 4, 2.5, 0.3)}, ${dot(cw, ch, 1.5, 0.16)}`, backgroundSize: `${cw * 4}px ${ch * 4}px, ${cw}px ${ch}px`, backgroundPosition: '0 0' } // each tile carries its point in quarters at its four corners: a point at every crossing, from the page's corner
+    Object.assign(host.style, css)
+    try { localStorage.setItem('builder.matrix', JSON.stringify({ W, H, css })) } catch { /* drawn here all the same */ }
+  }
+  new ResizeObserver(paint).observe(host)
+  paint()
+}
 const MORPH = 'builder.morph'
-/** Going into or out of the layout editor, which is another load of the page: what is on host goes out, its floating
+/** Going into or out of the layout editor, which is another load of the page: what is on host goes out (the matrix behind it stays), its floating
  *  bar stays where it is, then go() — and the page that comes next brings its own in around that bar (floatbar). */
 export function leave(host, go) {
   const bar = host.querySelector('.fbar:not(.off)'), still = matchMedia('(prefers-reduced-motion: reduce)').matches
   try { sessionStorage.setItem(MORPH, JSON.stringify({ html: bar?.outerHTML ?? '', css: BAR_CSS, w: bar?.offsetWidth ?? 0, at: Date.now() })) } catch { /* it arrives without the move */ }
-  const out = still ? [] : [...(bar?.parentNode === host ? host.children : bar ? bar.parentNode.children : host.children)].filter((k) => k !== bar && !k.classList.contains('off')).map((k) => k.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.985)' }], { duration: 170, easing: 'ease-in', fill: 'forwards' }).finished)
+  const out = still ? [] : [...(bar?.parentNode === host ? host.children : bar ? bar.parentNode.children : host.children)].filter((k) => k !== bar && !k.classList.contains('off')).map((k) => k.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 170, easing: 'ease-in', fill: 'forwards' }).finished)
   Promise.all(out).catch(() => {}).then(go)
 }
 /** a size as typed: 500 or 500px is pixels; 50% or 0.5 is a share */
@@ -203,8 +221,7 @@ export function designer(root, { done, start = null, cancel = null }) {
   let sel = null, ed = null, overEnd = -1 // a line picked out (its end handles show); one of its ends being dragged; the handle under the pointer
   let here = null, chosen = null, dim = null, dimKey = '' // the pointer; the panel whose size is being set, and its box
   let L = null // the layout as laid out now: every node's rectangle and parent, the panels, the lines between them
-  const size = () => { W = el.clientWidth || 1; H = el.clientHeight || 1; cols = Math.max(12, Math.round(W / PITCH / 12) * 12); rows = Math.max(12, Math.round(H / PITCH / 12) * 12); // in twelves: the page's half, thirds and quarters each fall on a point of the matrix
-    cw = W / cols; ch = H / rows }
+  const size = () => { W = el.clientWidth || 1; H = el.clientHeight || 1; ({ cols, rows, cw, ch } = cells(W, H)) }
   const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi), E = 0.5
   const at = (e) => { const b = el.getBoundingClientRect(); return { x: clamp(e.clientX - b.left, 0, b.width), y: clamp(e.clientY - b.top, 0, b.height) } }
   const pct = (v, of) => `${Math.round((v / of) * 100)}%`
@@ -402,9 +419,7 @@ export function designer(root, { done, start = null, cancel = null }) {
   function draw() {
     size(); relay()
     // the matrix: a point at every crossing, every fourth one a little stronger
-    let s = `<defs><pattern id=dz-p width="${cw}" height="${ch}" patternUnits="userSpaceOnUse" x="${-cw / 2}" y="${-ch / 2}"><rect x="${cw / 2 - 0.75}" y="${ch / 2 - 0.75}" width="1.5" height="1.5" fill="#fff" fill-opacity=".16"/></pattern>
-      <pattern id=dz-q width="${cw * 4}" height="${ch * 4}" patternUnits="userSpaceOnUse" x="${-cw / 2}" y="${-ch / 2}"><rect x="${cw / 2 - 1.25}" y="${ch / 2 - 1.25}" width="2.5" height="2.5" fill="#fff" fill-opacity=".3"/></pattern></defs>
-      <rect width="${W}" height="${H}" fill="url(#dz-p)"/><rect width="${W}" height="${H}" fill="url(#dz-q)"/>`
+    let s = '' // the matrix itself is the page's own background (matrix, below): the same points whether the layout is being edited or not
     let cursor = ''
     if (drawing) {
       const all = L.leaves, hit = new Set(line?.white.map((r) => r.leaf))

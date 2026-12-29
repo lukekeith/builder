@@ -3,7 +3,7 @@
   "private": true,
   "description": "Dev commands for this repo. Not part of the plugin: builder has no dependencies and nothing here is installed.",
   "scripts": {
-    "dev:all": "node monitor/serve.mjs",
+    "dev:all": "node --watch-path=monitor --watch-path=mockups/lib/scenes.js --watch-path=mockups/lib/grids.js --watch-preserve-output monitor/serve.mjs --dev",
     "dev:stop": "node monitor/serve.mjs --stop",
     "monitor": "node monitor/cli.mjs",
     "test:monitor": "node --test \"monitor/**/*.test.mjs\""
