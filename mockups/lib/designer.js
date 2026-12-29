@@ -83,6 +83,8 @@ const CSS = `
   .dz .pick.off { opacity: 0; pointer-events: none; }
   .dz .pick h2 { margin: 0; font-size: 17px; font-weight: 600; color: var(--text); }
   .dz .pick p { margin: -14px 0 0; color: var(--dim); font-size: 13px; }
+  .dz .pick h3 { margin: 4px 0 -10px; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--dim); }
+  .dz .card.ready span { white-space: normal; }
   .dz .cards { display: grid; grid-template-columns: repeat(4, 168px); gap: 12px; }
   .dz .card { all: unset; cursor: pointer; box-sizing: border-box; display: grid; gap: 9px; padding: 13px 13px 11px; border: 1px solid rgba(255, 255, 255, .14); border-radius: 10px; background: #0b0f17; }
   .dz .card:hover, .dz .card:focus-visible { border-color: rgba(255, 255, 255, .6); background: #0e131c; }
@@ -199,12 +201,14 @@ export function leave(host, go) {
 /** a size as typed: 500 or 500px is pixels; 50% or 0.5 is a share */
 export const readSize = (t) => { const m = /^\s*(\d*\.?\d+)\s*(px|%)?\s*$/i.exec(String(t)); if (!m) return null; const v = +m[1], u = m[2]?.toLowerCase(); if (!(v > 0)) return null; return u === '%' ? { unit: 'pct', value: v } : u === 'px' || v > 1 ? { unit: 'px', value: v } : { unit: 'pct', value: v * 100 } }
 
-export function designer(root, { done, start = null, cancel = null }) {
+// presets: ready-made dashboards to offer above the bare layouts — [{ id, name, note, tree }], tree only for the
+// picture; preset(id) is told which was picked (the dashboard takes its panels and their views whole).
+export function designer(root, { done, start = null, cancel = null, presets = [], preset = null }) {
   if (!document.getElementById('dz-css')) document.head.insertAdjacentHTML('beforeend', `<style id="dz-css">${CSS}</style>`)
   const el = document.createElement('div')
   el.className = 'dz'
   el.innerHTML = `<svg></svg>
-    <div class="pick${start ? ' off' : ''}"><h2>New dashboard</h2><p>Start from a layout, or draw your own.</p><div class=cards>${LAYOUTS.map((l) => `<button class=card data-l="${l.id}">${thumb(l.tree())}<div><b>${l.name}</b><span>${l.note}</span></div></button>`).join('')}<button class=card data-l=custom>${CUSTOM}<div><b>Custom</b><span>draw the panels yourself</span></div></button></div></div>
+    <div class="pick${start ? ' off' : ''}"><h2>New dashboard</h2><p>${presets.length ? 'Take a ready-made dashboard, start from a layout, or draw your own.' : 'Start from a layout, or draw your own.'}</p>${presets.length ? `<h3>Ready-made</h3><div class=cards>${presets.map((g) => `<button class="card ready" data-p="${esc(g.id)}">${thumb(g.tree)}<div><b>${esc(g.name)}</b><span>${esc(g.note)}</span></div></button>`).join('')}</div><h3>Layouts</h3>` : ''}<div class=cards>${LAYOUTS.map((l) => `<button class=card data-l="${l.id}">${thumb(l.tree())}<div><b>${l.name}</b><span>${l.note}</span></div></button>`).join('')}<button class=card data-l=custom>${CUSTOM}<div><b>Custom</b><span>draw the panels yourself</span></div></button></div></div>
     <div class="hint off"></div>`
   root.replaceChildren(el)
   const svg = el.querySelector('svg'), pick = el.querySelector('.pick'), hint = el.querySelector('.hint')
@@ -493,6 +497,8 @@ export function designer(root, { done, start = null, cancel = null }) {
   const finish = (layout) => { if (sent) return; sent = true; draw(); Promise.resolve(done(layout)).catch(() => {}).finally(() => { sent = false; draw() }) }
 
   pick.addEventListener('click', (e) => {
+    const ready = e.target.closest('.card')?.dataset.p
+    if (ready) { if (!sent) { sent = true; Promise.resolve(preset?.(ready)).catch(() => {}).finally(() => { sent = false }) } return }
     const id = e.target.closest('.card')?.dataset.l; if (!id) return
     if (id === 'custom') { tree = {}; past = []; stage(true) } else finish(LAYOUTS.find((l) => l.id === id).tree())
   })

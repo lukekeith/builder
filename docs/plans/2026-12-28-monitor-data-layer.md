@@ -90,7 +90,7 @@ non-empty target without it; migrates after). Tests: export → import into an e
 a different project root → history intact and a new `project_path` after a scan.
 
 **Phase check:** `node monitor/cli.mjs scan && node monitor/cli.mjs status` on this machine;
-compare counts with today's `work.json` (units, fleets) and makeready's `fleet.json` (features,
+compare counts with today's `work.json` (units, fleets) and one project's `fleet.json` (features,
 runs). Report the numbers and the first-pass time.
 
 ## Phase 2 — API, and the views move over

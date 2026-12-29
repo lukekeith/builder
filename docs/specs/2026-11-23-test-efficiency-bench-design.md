@@ -1,6 +1,6 @@
 # Test-efficiency benchmark — design
 
-**Status:** proposal. **Why:** `bench/results/2026-11-23-d2m-test-time.md`. On d2m, verification took
+**Status:** proposal. **Why:** `bench/results/2026-11-23-fleet-test-time.md`. On the project measured there, verification took
 about 3/4 of a feature's wall time, and none of tonight's verifier runs ended with a verdict. Any
 change to builder's testing should come from measurements like these, taken on any repo, not from
 how a fleet feels.
@@ -30,7 +30,7 @@ fleet and the verifier record it as they run.
 **Recorded for each fleet run:** agent ms, verifier-wait ms, gate-wait ms, test-command ms by role
 (implementer, reviewer or orchestrator), broad vs targeted.
 
-**Kept:** the verifier's requests and `results.jsonl` are never pruned. d2m's history starts on
+**Kept:** the verifier's requests and `results.jsonl` are never pruned. That project's history starts on
 2026-11-07 because its verify directory was recreated then, not because anything was removed.
 
 **Reported** by `node scripts/test-cost.mjs [--since 7d]` (built), per feature and fleet-wide:
@@ -92,8 +92,8 @@ the repo's own test harness changed, so the bench measures (a) and (b) only.
 ## Order of work
 
 1. **E0** first. It's cheap and every later decision rests on it.
-2. **E1–E3 on d2m**, while the fleet is idle. They give the floor and the contention numbers.
-3. **E4** on d2m plus one other consumer (truesheet or makeready), so a result isn't specific to one
+2. **E1–E3 on that project**, while the fleet is idle. They give the floor and the contention numbers.
+3. **E4** on that project plus one other consumer, so a result isn't specific to one
    repo.
 4. **E5** once E0 has two weeks of history.
 5. **Defects 2 and 3**, once E2 has measured how many connections a suite uses.

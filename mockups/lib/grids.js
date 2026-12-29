@@ -1,4 +1,6 @@
-// The catalog's grid layouts — examples of how the visualizations sit together on a dashboard.
+// The ready-made dashboards — how the visualizations sit together. They ship with Builder: the first is the dashboard a
+// new install starts with, and each is offered when a dashboard is added ("New dashboard"), beside the bare layouts.
+// The catalog shows them too.
 // A layout is a tree of splits: `row` lays its parts side by side, `col` stacks them; `sizes` are their shares.
 // A leaf is one cell: `m` is the scene (the file under scenes/), `params` its options as they go in the URL,
 // and `tags` the few words in its title bar that say what state the view is in. The title bar lies over the view;
@@ -10,8 +12,8 @@ export const GRIDS = [
   {
     id: 'fleet-watch', title: 'Fleet watch', moment: 'mid-run', about: 'A list of all the work down the side; one fleet run large, time and activity beside it, the pipeline underneath.',
     layout: { split: 'row', sizes: [0, 100], parts: [
-     { m: '21-worklist', params: { limit: '30d' }, title: 'Work', tags: ['every project', 'last 30 days'], fixed: 320, clear: true }, // every fleet run and agent run, as a list to search: a click takes every view there
-     { split: 'col', sizes: [76, 0, 0, 24], parts: [
+     { m: '21-worklist', params: { limit: '30d' }, title: 'Work', tags: ['every project', 'last 30 days'], memory: { kinds: ['fleet'], projects: [], when: 0 }, fixed: 320, clear: true }, // every fleet run and agent run, as a list to search: a click takes every view there
+     { split: 'col', sizes: [76.355, 0, 0, 23.645], parts: [
       { split: 'row', sizes: [66, 34], parts: [
         { m: '16-run', params: { rows: 'auto' }, tags: ['latest session', 'auto height', 'real time'] },
         { split: 'col', sizes: [50, 0, 50], parts: [
@@ -20,8 +22,8 @@ export const GRIDS = [
           { m: '11-equalizer', params: { v: 'grid', look: 'heatmap' }, clear: true }, // the cells alone, so they start under the title bar
         ] },
       ] },
-      { m: '18-timeline', params: { controls: 'below' }, fixed: 80, bare: true }, // the scrubber every cell follows, in a row of its own
-      { m: '18-timeline', params: { overview: '30d' }, fixed: 40, bare: true }, // the 30 days around it, with a window on the stretch the scrubber shows
+      { m: '18-timeline', params: {}, fixed: 120, clear: true }, // the scrubber every cell follows, in a row of its own, under its title bar
+      { m: '18-timeline', params: { overview: '30d' }, fixed: 106, bare: true }, // the 30 days around it, with a window on the stretch the scrubber shows
       { m: '02-river', params: { rows: 4 }, tags: ['up to 4 features', 'real time'], clear: true },
      ] },
     ] },

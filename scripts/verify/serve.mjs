@@ -200,7 +200,7 @@ export async function serve(root, { idleMs = 10 * 60000, tickMs = 500, heartbeat
       } else v = r.verify
     }
     // The verify: block as loaded. A fleet keeps the service busy for hours, so it never idles out
-    // to pick up an edit (d2m raised verify.timeout to 45m and every run after it was still cut at
+    // to pick up an edit (a project raised verify.timeout to 45m and every run after it was still cut at
     // 15m): an edited block stops new runs, lets the running ones finish, and returns 'reload'.
     const cfgPath = join(root, '.claude', 'builder.md')
     const stampOf = () => {
@@ -258,7 +258,7 @@ export async function serve(root, { idleMs = 10 * 60000, tickMs = 500, heartbeat
         // Where the commit run would start: the branch's newest green below the sha, else (a branch
         // with no green yet — every run env-broken, say) where it left its target. Covered when the
         // phase run starts there or earlier, or later with only registry files (the plan, the audit)
-        // between: d2m's commit and phase runs of one sha ran side by side for 22 minutes because
+        // between: one project's commit and phase runs of one sha ran side by side for 22 minutes because
         // the branch had no green and the fold needed one.
         const below = ledger.greens(c.branch, ['commit', 'phase']).find((g) => g.sha !== c.sha && tryGit(root, 'merge-base', '--is-ancestor', g.sha, c.sha) !== null)
         const start = below?.sha ?? tryGit(root, 'merge-base', `refs/heads/${c.target}`, c.sha)

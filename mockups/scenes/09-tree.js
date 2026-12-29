@@ -40,7 +40,7 @@ NAMES.forEach((name, i) => {
   }
 })
 st.onFrame((t) => { for (const o of tips) o.halo.scale.setScalar(o.live ? 1.8 + Math.sin(t * 3 + o.ph) * 0.5 : 1.5) })
-st.panel('truesheet · branches', [
+st.panel('shop · branches', [
   ['merged this month', 8, C.st.done], ['agents working', 4, C.st.running], ['waiting for a walk', 2, C.st.waiting], ['parked', 2, C.st.parked],
   ['worktrees on disk', 8], ['oldest open branch', '3.1 days'],
 ])

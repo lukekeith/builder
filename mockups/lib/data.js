@@ -5,7 +5,7 @@ import { C, ST_LABEL, rng } from './kit.js'
 const R = rng(42)
 export const STAGES = ['spec', 'aligned', 'audited', 'planned', 'building', 'built', 'signed-off', 'verified', 'shipped']
 export const SIZES = ['sm', 'md', 'lg', 'xl']
-export const PROJECTS = ['d2m', 'truesheet', 'makeready', 'fai-erp', 'dfwrepro', 'builder'].map((id, i) => ({ id, c: C.cat[i] }))
+export const PROJECTS = ['shop', 'blog', 'docs', 'billing', 'mobile', 'builder'].map((id, i) => ({ id, c: C.cat[i] }))
 export const ROLES = {
   orchestrator: { c: C.cat[0], model: 'opus-5-6' },
   planner: { c: C.cat[1], model: 'opus-5-6' },

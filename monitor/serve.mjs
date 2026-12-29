@@ -11,7 +11,7 @@
 // It listens on this machine only, and writes nowhere but its database (monitor/cli.mjs status says where that is).
 import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
-import { readFileSync, watch as watchFiles } from 'node:fs'
+import { readFileSync, statSync, readdirSync, watch as watchFiles } from 'node:fs'
 import { join, normalize, extname } from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { open, configDir } from './store.mjs'
@@ -41,16 +41,31 @@ const { SCENES } = await import('../mockups/lib/scenes.js'), { GRIDS } = await i
 let kept = null
 try { kept = JSON.parse(readFileSync(join(pages, 'data', 'dashboard.json'), 'utf8')) } catch { /* this machine kept none */ }
 if (ensureFirst(db, { kept, start: GRIDS[0].layout })) console.log(kept ? 'the dashboard this machine had (mockups/data/dashboard.json) is now in the database' : 'made the first dashboard')
-const handle = api(db, { vizzes: SCENES.filter((s) => s.options).map(({ id, title, scope, question, options, fit, bare }) => ({ id, title, scope, question, options, fit, bare: !!bare })) }), sockets = live(db)
+const vizOf = (scenes) => scenes.filter((s) => s.options).map(({ id, title, scope, question, options, fit, bare }) => ({ id, title, scope, question, options, fit, bare: !!bare }))
+const vizzes = vizOf(SCENES), presets = [...GRIDS]
+const handle = api(db, { vizzes, presets }), sockets = live(db)
 
 // --dev: every page is told of each file saved under mockups/, over one long answer that stays open (/dev/changes)
 const DEV = args.includes('--dev'), told = new Set()
+// A change is a file whose time of writing moved — not an event alone: a busy disk (a fleet starting) sends events for
+// files nobody wrote, and a page must not load again for those.
+const BOOT = DEV ? String(Math.max(...readdirSync(import.meta.dirname, { recursive: true }).filter((f) => f.endsWith('.mjs')).map((f) => statSync(join(import.meta.dirname, f)).mtimeMs))) : '' // this monitor's own code, as it was started: a page loads again only when it meets a newer one
 if (DEV) {
   let soon = null, saved = new Set()
+  const wrote = new Map(), moved = (name) => { let t = 0; try { t = statSync(join(pages, name)).mtimeMs } catch { /* gone: that is a change too */ } const was = wrote.get(name); wrote.set(name, t); return was === undefined ? Date.now() - t < 5000 : was !== t }
+  // the list of views and the ready-made dashboards are read again here, so the monitor need not start again for them
+  const again = async (path) => {
+    try {
+      if (path === 'lib/scenes.js') vizzes.splice(0, vizzes.length, ...vizOf((await import(`../mockups/lib/scenes.js?at=${Date.now()}`)).SCENES))
+      if (path === 'lib/grids.js') presets.splice(0, presets.length, ...(await import(`../mockups/lib/grids.js?at=${Date.now()}`)).GRIDS)
+    } catch (e) { console.error(`monitor: ${path} could not be read again —`, e.message) }
+  }
   watchFiles(pages, { recursive: true }, (_, name) => {
     if (!name || /(^|[/\\])(\.|data[/\\])|~$|\.test\.mjs$/.test(name)) return
-    saved.add(name.replaceAll('\\', '/')); clearTimeout(soon)
-    soon = setTimeout(() => { for (const path of saved) for (const res of told) res.write(`data: ${JSON.stringify({ path })}\n\n`); saved = new Set() }, 60) // an editor's save is several events: one telling
+    name = name.replaceAll('\\', '/')
+    if (!moved(name)) return
+    saved.add(name); clearTimeout(soon)
+    soon = setTimeout(async () => { const paths = [...saved]; saved = new Set(); for (const path of paths) await again(path); for (const path of paths) for (const res of told) res.write(`data: ${JSON.stringify({ path })}\n\n`) }, 60) // an editor's save is several events: one telling
   })
 }
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml' }
@@ -58,7 +73,7 @@ const serve = async (req, res) => {
   const at = new URL(req.url, 'http://x'), path = normalize(decodeURIComponent(at.pathname)).replace(/^(\.\.[/\\])+/, '')
   if (path.startsWith('/api')) { if ((await handle(req, res, at)) !== false) return; return res.writeHead(404).end('not found') }
   if (req.method !== 'GET' && req.method !== 'HEAD') return res.writeHead(405).end()
-  if (DEV && path === '/dev/changes') { res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' }); res.write('retry: 400\n\n'); told.add(res); req.on('close', () => told.delete(res)); return }
+  if (DEV && path === '/dev/changes') { res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' }); res.write(`retry: 400\nevent: boot\ndata: ${BOOT}\n\n`); told.add(res); req.on('close', () => told.delete(res)); return }
   const file = join(pages, path === '/' || /^\/d\/[\w-]+\/?$/.test(path) ? 'index.html' : /^\/catalog\/?$/.test(path) ? 'catalog.html' : path)
   if (!file.startsWith(pages) || /[/\\]data[/\\]/.test(file.slice(pages.length))) return res.writeHead(403).end()
   let body

@@ -203,7 +203,7 @@ const done = SPECS.filter((s) => s.status === 'done'), med = (a) => a.sort((p, q
 const out = (fleet) => med(done.filter((s) => !!s.run === fleet).map((s) => s.end - s.start))
 const fl = done.filter((s) => s.run), oldest = SPECS.filter((s) => s.open).sort((a, b) => a.start - b.start)[0]
 const n = (k) => SPECS.filter((s) => s.status === k).length
-st.panel('truesheet · last 14 days', [
+st.panel('shop · last 14 days', [
   ['specs branched', SPECS.length - n('queued')], ['landed on main', done.length, C.st.done], ['agents working', n('running'), C.st.running],
   ['need you', n('waiting'), C.st.waiting], ['parked or failed', n('parked') + n('failed'), C.st.parked], ['queued, path predicted', n('queued') - UNKNOWN.length], ['queued, start not known', UNKNOWN.length],
   ['out for, unattended', span(out(true)) + ' median'], ['out for, attended', span(out(false)) + ' median'],

@@ -33,7 +33,7 @@ export function create(db, { title, tree = null, from = null, blank = false, by 
   })
 }
 /** change a dashboard. rev: the revision the page last saw — a write made from an older one is turned away ('stale') */
-export function patch(db, did, { title, layout, focus, rev, by = null }, now = Date.now()) {
+export function patch(db, did, { title, layout, tree = null, focus, rev, by = null }, now = Date.now()) {
   return db.tx(() => {
     const d = db.get('select rev from dashboard where id = ?', did)
     if (!d) return null
@@ -51,6 +51,8 @@ export function patch(db, did, { title, layout, focus, rev, by = null }, now = D
       const held = new Set(); (function walk(n) { if (n.split) n.parts.forEach(walk); else held.add(n.panel) })(row.layout)
       for (const p of db.all('select id from panel where dashboard_id = ?', did)) if (!held.has(p.id)) db.del('panel', { id: p.id, dashboard_id: did })
     }
+    // tree: a ready-made dashboard taken whole (lib/grids.js) — its panels, views and settings replace what was there
+    if (tree && !layout) { for (const p of db.all('select id from panel where dashboard_id = ?', did)) db.del('panel', { id: p.id, dashboard_id: did }); row.layout = plant(db, did, tree, by) }
     if (focus !== undefined) row.focus = focus
     db.put('dashboard', row)
     return { id: did, rev: row.rev }

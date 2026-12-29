@@ -12,7 +12,7 @@
 //   · a search field and, beside it, a filter button. The search is plain text over what a row says: its project and
 //     its features. Several words must all be found.
 //   · what is filtered on is always on show under the search, as tags, each with a cross, and "Clear".
-//   · the filter button opens the filter modal and does nothing else — after js-ui's FilterPanel: a search over the
+//   · the filter button opens the filter modal and does nothing else: a search over the
 //     filters, Clear all and Show n runs on one row, then sections that fold: kind of work, projects (tabs, a search
 //     of their own, a row per project with its colour and what there is of it, a checkbox), and when. What is chosen
 //     there is a draft: Show applies it; closing any other way leaves the list as it was.
@@ -34,7 +34,7 @@ if (!WORK) throw new Error('The monitor has no work on record yet.\nIs it runnin
 
 const q = new URLSearchParams(location.search), HOUR = 3600000, DAY = 24 * HOUR, ROW = 46
 const LIMIT = (+/^(\d+)d$/.exec(q.get('limit') ?? '')?.[1] || 0) * DAY
-/** a feature's name as words: home-lesson-showcase → Home lesson showcase */
+/** a feature's name as words: cart-totals-page → Cart totals page */
 const words = (slug) => { const s = slug.replace(/[-_]+/g, ' ').trim(); return s.charAt(0).toUpperCase() + s.slice(1) }
 const GAP = 20 * 60000 // headless runs of one feature closer together than this are one agent run (as a fleet run is told: monitor/collect/fleets.mjs)
 const now = () => (store.shared ? store.live() : Date.now())
@@ -100,7 +100,9 @@ document.head.insertAdjacentHTML('beforeend', `<style>
   .wl-row.fleet .wl-a b { font-weight: 600; }
   .wl-a .wl-up { color: var(--ink, #e8ecf2); font-variant-numeric: tabular-nums; } /* still going: the time it has been, counting up */
   .wl-a span { flex: none; color: var(--dim); font-size: 11px; font-variant-numeric: tabular-nums; }
-  .wl-b { grid-column: 2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dim); font-size: 11px; }
+  .wl-b { grid-column: 2; display: flex; align-items: baseline; gap: 8px; min-width: 0; color: var(--dim); font-size: 11px; }
+  .wl-b em { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-style: normal; }
+  .wl-b span { flex: none; font-variant-numeric: tabular-nums; }
   .wl-none { padding: 22px 14px; color: var(--dim); text-align: center; }
 </style>`)
 const app = document.getElementById('app')
@@ -184,6 +186,10 @@ function apply() {
 
 // ── the list: only the rows on screen ─────────────────────────────────────────────────────────────────────────────
 let drawn = ''
+/** a past run's day, short: 12/15 — or, for one of today, the time it began */
+const day = (it) => { const d = new Date(it.a); return fmtDay(now()) === fmtDay(it.a) ? fmtClock(it.a) : `${d.getMonth() + 1}/${d.getDate()}` }
+/** how long it took, short: 25m · 1.5h · 2.1d */
+const took = (ms) => (ms >= DAY ? `${+(ms / DAY).toFixed(1)}d` : ms >= HOUR ? `${+(ms / HOUR).toFixed(1)}h` : `${Math.max(1, Math.round(ms / 60000))}m`)
 const when = (it) => { const today = fmtDay(now()) === fmtDay(it.a); return today ? fmtClock(it.a) : `${fmtDay(it.a)} · ${fmtClock(it.a)}` }
 /** a fleet run is named by its features — the one the search found first, so it is on show */
 function title(it) {
@@ -191,8 +197,8 @@ function title(it) {
   const asked = Q.toLowerCase().split(/\s+/).filter(Boolean), hit = asked.length ? it.feats.filter((f) => asked.some((wd) => `${f} ${words(f)}`.toLowerCase().includes(wd))) : []
   return hit.concat(it.feats.filter((f) => !hit.includes(f))).map(words).join(', ')
 }
-/** how long a run still going has been going, as a clock that counts up: 0:23:41 */
-const since = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}` }
+/** how long a run still going has been going, as a clock that counts up: 00:23:41 */
+const since = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)); return `${String(Math.floor(s / 3600)).padStart(2, '0')}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}` }
 setInterval(() => { const T = now(); for (const el of list.content.querySelectorAll('.wl-up')) el.textContent = since(T - el.dataset.a) }, 1000)
 function rows() {
   const top = list.viewport.scrollTop, h = list.viewport.clientHeight, i0 = Math.max(0, Math.floor(top / ROW) - 4), i1 = Math.min(SHOWN.length, Math.ceil((top + h) / ROW) + 4), key = `${i0}:${i1}:${SHOWN.length}`
@@ -202,8 +208,10 @@ function rows() {
   const T = now()
   let s = ''
   for (let i = i0; i < i1; i++) {
-    const it = SHOWN[i], going = it.open || it.b > T, sub = [...it.sub, PROJECTS[it.p], going ? 'still going' : dur(it.b - it.a)]
-    s += `<div class="wl-row${it.k === 'fleet' ? ' fleet' : ''}${it === SEL ? ' sel' : ''}" data-i=${i} style="top:${i * ROW}px"><i style="background:${COLOR[it.p]}"></i><div class=wl-a><b>${esc(title(it))}</b>${going ? `<span class=wl-up data-a=${it.a} title="started ${when(it)} · still going">${since(T - it.a)}</span>` : `<span>${when(it)}</span>`}</div><div class=wl-b>${esc(sub.join(' · '))}</div></div>`
+    // two lines: what it is and whose on the left; on the right, when — a run still going its clock over what it is
+    // (1 feature), a past one its day over how long it took
+    const it = SHOWN[i], going = it.open || it.b > T, what = it.sub.join(' · '), full = `${what} · started ${when(it)} · ${going ? 'still going' : `took ${dur(it.b - it.a)}`}`
+    s += `<div class="wl-row${it.k === 'fleet' ? ' fleet' : ''}${it === SEL ? ' sel' : ''}" data-i=${i} style="top:${i * ROW}px" title="${esc(full)}"><i style="background:${COLOR[it.p]}"></i><div class=wl-a><b>${esc(title(it))}</b>${going ? `<span class=wl-up data-a=${it.a}>${since(T - it.a)}</span>` : `<span>${day(it)}</span>`}</div><div class=wl-b><em>${esc(PROJECTS[it.p])}</em><span>${going ? esc(what) : took(it.b - it.a)}</span></div></div>`
   }
   list.content.innerHTML = s
 }
@@ -240,7 +248,7 @@ input.addEventListener('keydown', (e) => { // down and up walk the list from the
 })
 
 // ── the filter modal ──────────────────────────────────────────────────────────────────────────────────────────────
-// After js-ui's FilterPanel. It opens under the filter button, over a scrim, 520px wide — over the whole grid, not in
+// It opens under the filter button, over a scrim, 520px wide — over the whole grid, not in
 // this panel. One row: a search over the filters, Clear all, Show n runs. Then sections that fold, each with how many
 // of its filters are chosen. What is chosen is a draft: Show applies it; the scrim, Escape and the button discard it.
 const MODAL_CSS = SV_CSS + `

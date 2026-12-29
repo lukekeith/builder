@@ -240,7 +240,7 @@ function phaseReuse(req, ctx, suites) {
 
 /**
  * What a suite cut at its timeout had already said about the database: tests failing on a server
- * out of connections are why the suite ran long (d2m, 2026-11-23: every run env-broken at 15m, its
+ * out of connections are why the suite ran long (one project, 2026-11-23: every run env-broken at 15m, its
  * partial report 1,900 lines of "Too many database connections"). The partial rows are never
  * recorded as results; this only names the cause in the reason.
  */

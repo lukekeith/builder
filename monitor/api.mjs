@@ -14,7 +14,7 @@ import * as D from './dashboards.mjs'
 const body = (req, max = 2e6) => new Promise((done, fail) => { let s = ''; req.on('data', (c) => { s += c; if (s.length > max) { fail(new Error('too large')); req.destroy() } }).on('end', () => { try { done(s ? JSON.parse(s) : {}) } catch { fail(new Error('not JSON')) } }).on('error', fail) })
 const num = (v) => (v == null || v === '' ? undefined : Number.isFinite(+v) ? +v : NaN)
 
-export function api(db, { vizzes = [] } = {}) {
+export function api(db, { vizzes = [], presets = [] } = {}) {
   const cache = new Map()
   /** a view's JSON, built once for as long as nothing has changed (and never older than five seconds: a run going now has no end written) */
   const view = (key, make) => {
@@ -42,8 +42,11 @@ export function api(db, { vizzes = [] } = {}) {
       }
       if ((x = /^\/api\/dashboards\/([\w-]+)$/.exec(path))) {
         if (read) { const d = D.get(db, x[1]); return d ? send(res, 200, d) : no(res, 404, 'no such dashboard') }
-        if (m === 'PATCH' || m === 'POST') { const r = D.patch( // POST: a page on its way out can only send that
-          db, x[1], await body(req)); return r === 'stale' ? no(res, 409, 'the dashboard was changed elsewhere') : r ? send(res, 200, r) : no(res, 404, 'no such dashboard') }
+        if (m === 'PATCH' || m === 'POST') { // POST: a page on its way out can only send that
+          const b = await body(req), { tree, preset, ...rest } = b // preset: a ready-made dashboard, by its id — its tree is ours, never the caller's
+          const ready = preset == null ? null : presets.find((g) => g.id === preset)
+          if (preset != null && !ready) return no(res, 404, 'no such ready-made dashboard')
+          const r = D.patch(db, x[1], ready ? { ...rest, tree: ready.layout, title: rest.title ?? ready.title } : rest); return r === 'stale' ? no(res, 409, 'the dashboard was changed elsewhere') : r ? send(res, 200, r) : no(res, 404, 'no such dashboard') }
         if (m === 'DELETE') { const r = D.remove(db, x[1]); return r === 'last' ? no(res, 409, 'the last dashboard is kept') : r ? send(res, 200, { ok: true }) : no(res, 404, 'no such dashboard') }
         return no(res, 405, 'GET, PATCH or DELETE')
       }
@@ -56,7 +59,7 @@ export function api(db, { vizzes = [] } = {}) {
       if (!read) return no(res, 405, 'read only')
       if (path === '/api/vizzes') return send(res, 200, vizzes)
       if (path === '/api/projects') return send(res, 200, V.projects(db))
-      if (path === '/api/focus') { const p = V.projectOf(db, null); return send(res, 200, { project: p?.id ?? null, name: p?.name ?? null }) } // where a dashboard looks when nothing has been picked: the fleet running now, else the last
+      if (path === '/api/focus') { const p = V.projectOf(db, null), run = db.get('select id, project_id, a from fleet_run where open = 1 order by a desc limit 1') ?? null; return send(res, 200, { project: p?.id ?? null, name: p?.name ?? null, running: run && { id: run.id, project: run.project_id, a: run.a } }) } // running: the fleet run going now (the newest, if several) — a dashboard moves to one it has not shown yet // where a dashboard looks when nothing has been picked: the fleet running now, else the last
       if (path === '/api/changes') { const since = num(q.get('since')); if (since == null || Number.isNaN(since)) return no(res, 400, 'since=<seq>'); return send(res, 200, { seq: db.lastSeq(), changes: db.changesSince(since, q.get('topics')?.split(',') ?? null) }) }
       if (path === '/api/view/work') { const days = num(q.get('days')); if (Number.isNaN(days)) return no(res, 400, 'days'); return send(res, 200, view(`work:${days ?? 35}`, () => V.workView(db, { days: days ?? 35 }))) }
       if ((x = /^\/api\/view\/(fleet|activity|spend)$/.exec(path))) {

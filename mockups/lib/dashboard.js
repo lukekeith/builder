@@ -13,7 +13,8 @@ import { select } from './select.js'
 import { scrollView } from './scrollview.js'
 import { designer, floatbar, leave, arrive, matrix, lay, readSize, LAYOUT_ICON } from './designer.js'
 import { SCENES } from './scenes.js'
-import { GEAR } from './titlebar.js'
+import { GRIDS } from './grids.js'
+import { GEAR, BAR, titlebar } from './titlebar.js'
 
 const ME = Math.random().toString(36).slice(2, 10) // this page, so it can tell its own changes from another's
 const esc = (t) => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;')
@@ -151,8 +152,18 @@ export async function dashboard(root, top) {
   store.setTime(Date.now(), 1)
   const projects = (await call('GET', '/api/projects')).body ?? []
   let focus = d.focus?.project && projects.some((p) => p.id === d.focus.project) ? d.focus : null
-  focus ??= { project: (await call('GET', '/api/focus')).body?.project ?? null, fleetRun: null }
-  store.setFocus({ project: focus.project, fleetRun: focus.fleetRun ?? null })
+  const at = (await call('GET', '/api/focus')).body ?? {}
+  focus ??= { project: at.project ?? null, fleetRun: null }
+  store.setFocus({ project: focus.project, fleetRun: focus.fleetRun ?? null, seen: d.focus?.seen ?? null })
+  // A fleet run that starts is looked at, at once and with no reload of the page: the dashboard moves to it the first
+  // time it hears of it (`seen` is the last one it moved to — so picking other work afterwards is not undone).
+  const follow = (running) => { if (running?.id && running.id !== store.focus.seen && projects.some((p) => p.id === running.project)) store.setFocus({ project: running.project, fleetRun: running.id, seen: running.id }) }
+  follow(at.running)
+  records.on('work', async () => {
+    const r = await call('GET', '/api/focus')
+    if (r.ok && r.body?.running && !projects.some((p) => p.id === r.body.running.project)) projects.push(...((await call('GET', '/api/projects')).body ?? []).filter((p) => !projects.some((x) => x.id === p.id))) // a project first heard of with this run
+    if (r.ok) follow(r.body?.running)
+  })
 
   // ── saving: a moment after the last change, so a drag or a run of choices is one write ──
   const waits = new Map()
@@ -168,7 +179,7 @@ export async function dashboard(root, top) {
     if (what === 'sizes') later('layout', () => { const layout = shrink(tree); known = JSON.stringify(layout); return dash({ layout }) })
     else if (node.id) later(`${what}:${node.id}`, () => ({ path: `/api/panels/${node.id}`, body: { [what]: node[what] ?? null, by: ME } }))
   }
-  store.mobx.reaction(() => store.focus, (f) => later('focus', () => dash({ focus: { project: f.project, fleetRun: f.fleetRun ?? null } })))
+  store.mobx.reaction(() => store.focus, (f) => later('focus', () => dash({ focus: { project: f.project, fleetRun: f.fleetRun ?? null, seen: f.seen ?? null } })))
   // leaving with a change not yet written: it is sent on the way out
   addEventListener('pagehide', () => { for (const [, w] of waits) { clearTimeout(w.timer); const x = w.make(); navigator.sendBeacon?.(x.path, new Blob([JSON.stringify(x.path.includes('/dashboards/') ? { ...x.body, rev } : x.body)], { type: 'application/json' })) } waits.clear() })
 
@@ -185,7 +196,14 @@ export async function dashboard(root, top) {
     const back = () => leave(root, () => location.replace(`/d/${id}`))
     designer(root, { start: board(d.layout), cancel: back, done: async (layout) => { const r = await call('PATCH', `/api/dashboards/${id}`, { layout, rev, by: ME }); if (r.ok || r.status === 409) back() } })
   }
-  if (blank) designer(root, { done: async (layout) => { const r = await call('PATCH', `/api/dashboards/${id}`, { layout, rev, by: ME }); if (r.ok || r.status === 409) location.reload() } })
+  // a new dashboard can also be one of the ready-made ones that ship with Builder (lib/grids.js): the monitor plants it,
+  // panels, views and settings. For its picture, sizes held in pixels are brought down to the picture's scale.
+  const mini = (n, kind = 'row') => (n.split ? { split: n.split, sizes: n.sizes, parts: n.parts.map((p) => mini(p, n.split)), ...(n.fixed ? { fixed: n.fixed * (kind === 'row' ? 132 / 1600 : 82 / 960) } : null) } : n.fixed ? { fixed: n.fixed * (kind === 'row' ? 132 / 1600 : 82 / 960) } : {})
+  if (blank) designer(root, {
+    presets: GRIDS.map((g) => ({ id: g.id, name: g.title, note: g.about, tree: mini(g.layout) })),
+    preset: async (pid) => { const r = await call('PATCH', `/api/dashboards/${id}`, { preset: pid, rev, by: ME }); if (r.ok || r.status === 409) location.reload() },
+    done: async (layout) => { const r = await call('PATCH', `/api/dashboards/${id}`, { layout, rev, by: ME }); if (r.ok || r.status === 409) location.reload() },
+  })
 
   // ── another page changed this dashboard: take it ──
   records.on(`dashboard:${id}`, (m) => {
@@ -364,23 +382,37 @@ export async function dashboard(root, top) {
     // A view drawn for show in `box`: its frame is the panel's size (no bigger than `most` on its long side, the shape
     // kept), scaled down to fit — so it is laid out as it would be in the panel. Not to be used: it takes no press,
     // wheel or key.
-    const show = (box, viz, config, most, lazy) => {
-      const k0 = Math.min(1, most / Math.max(PW, PH)), vw = Math.round(PW * k0), vh = Math.round(PH * k0)
+    // `as` (the chosen view's own preview): the panel as it will be — { w, h } its size, bar where its title bar is,
+    // title what the bar says — so the bar is drawn too, and the view under it hands it its controls and figures.
+    const show = (box, viz, config, most, lazy, as = null) => {
+      const pw = as?.w ?? PW, ph = as?.h ?? PH
+      const k0 = Math.min(1, most / Math.max(pw, ph)), vw = Math.round(pw * k0), vh = Math.round(ph * k0)
       const bw = box.clientWidth || 236, bh = box.clientHeight || 132, k = Math.min((bw - 2) / vw, (bh - 2) / vh, 1)
       const wrap = document.createElement('i'), frame = document.createElement('iframe')
       wrap.style.cssText = `width:${Math.floor(vw * k)}px;height:${Math.floor(vh * k)}px`
       const set = Object.fromEntries(Object.entries(config ?? {}).filter(([, v]) => v !== '' && v != null))
       frame.title = `${viz.title}, a preview`; frame.tabIndex = -1; frame.inert = true; frame.setAttribute('aria-hidden', 'true')
       if (lazy) frame.loading = 'lazy'
-      frame.style.cssText = `width:${vw}px;height:${vh}px;transform:scale(${k})`
       frame.pin = draft.pin ?? null; frame.memory = { data: null, save() {} }
-      frame.src = `view.html?${new URLSearchParams({ m: viz.id, ...set })}&embed&widget`
-      wrap.append(frame); box.replaceChildren(wrap)
+      const barred = as && as.bar !== 'hidden'
+      frame.src = `view.html?${new URLSearchParams({ m: viz.id, ...set, ...(barred && as.bar === 'above' ? { top: BAR } : null) })}&embed&widget`
+      if (!barred) { frame.style.cssText = `width:${vw}px;height:${vh}px;transform:scale(${k})`; wrap.append(frame) } else {
+        const stage = document.createElement('div'), bar = titlebar({ title: as.title || viz.title })
+        stage.inert = true; stage.style.cssText = `position:absolute;left:0;top:0;width:${vw}px;height:${vh}px;transform:scale(${k});transform-origin:0 0;pointer-events:none`
+        frame.style.cssText = `width:${vw}px;height:${vh}px`; frame.titlebar = bar
+        stage.append(frame, bar.el); wrap.append(stage)
+      }
+      box.replaceChildren(wrap)
+    }
+    /** the size the panel would be with what is typed for its width and height (a size that cannot be read changes nothing) */
+    const wanted = () => {
+      const one = (kind, now) => { const z = SZ[kind], t = (draft.size[kind] ?? '').trim(), v = z?.others && t && t !== z.text ? readSize(t) : null; return v ? Math.max(40, now * ((v.unit === 'px' ? v.value : (z.board * v.value) / 100) / z.px)) : now }
+      return { w: one('row', PW), h: one('col', PH) }
     }
     const field = (label, control, hint) => { const f = document.createElement('label'); f.className = 'f'; f.innerHTML = `<span>${esc(label)}</span>`; f.append(control); if (hint) f.insertAdjacentHTML('beforeend', `<small>${esc(hint)}</small>`); return f }
     const input = (type, value, on, placeholder = '') => { const i = document.createElement('input'); i.type = type; i.value = value ?? ''; i.placeholder = placeholder; i.addEventListener('input', () => on(i.value)); return i }
     let again = 0
-    const preview = (wait = 0) => { clearTimeout(again); again = setTimeout(() => { const v = vizzes.find((x) => x.id === draft.viz); if (v && el.isConnected) show(shot, v, draft.config, 1400, false) }, wait) }
+    const preview = (wait = 0) => { clearTimeout(again); again = setTimeout(() => { const v = vizzes.find((x) => x.id === draft.viz); if (v && el.isConnected) show(shot, v, draft.config, 1400, false, { ...wanted(), bar: draft.bar, title: draft.title.trim() }) }, wait) }
     // the views: searched by name, by what they answer, by id; in the order of how well they suit the panel
     function cards() {
       const want = find.value.trim().toLowerCase(), hits = ranked.filter(({ v }) => !want || `${v.title} ${v.question} ${v.id}`.toLowerCase().includes(want))
@@ -403,12 +435,12 @@ export async function dashboard(root, top) {
       cap.innerHTML = `<b>${esc(v.title)}</b><i></i><span>Preview · not interactive</span>`
       preview()
       if (v.question) body.insertAdjacentHTML('beforeend', `<p class=q style="margin-top:10px">${esc(v.question)}</p>`)
-      body.append(field('Title', input('text', draft.title, (t) => { draft.title = t }, v.title ?? '')))
-      body.append(field('Title bar', select({ mode: 'buttons', title: 'title bar', options: [{ id: 'over', name: 'over the view' }, { id: 'above', name: 'above the view' }, { id: 'hidden', name: 'hidden' }], value: draft.bar, onPick: (to) => { draft.bar = to } }).el, draft.bar === 'hidden' ? 'With no title bar there is no settings button on the panel: double-click the panel to open these settings again.' : 'Above: for a view whose own headings run along its top edge. Hidden: for a thin strip, such as the timeline.'))
+      body.append(field('Title', input('text', draft.title, (t) => { draft.title = t; preview(400) }, v.title ?? '')))
+      body.append(field('Title bar', select({ mode: 'buttons', title: 'title bar', options: [{ id: 'over', name: 'over the view' }, { id: 'above', name: 'above the view' }, { id: 'hidden', name: 'hidden' }], value: draft.bar, onPick: (to) => { draft.bar = to; draw() } }).el, draft.bar === 'hidden' ? 'With no title bar there is no settings button on the panel: double-click the panel to open these settings again.' : 'Above: for a view whose own headings run along its top edge. Hidden: for a thin strip, such as the timeline.'))
       body.insertAdjacentHTML('beforeend', '<h4>Size</h4>')
       for (const [kind, word, group] of [['row', 'Width', 'column'], ['col', 'Height', 'row']]) {
         const z = SZ[kind]
-        if (z?.others) body.append(field(word, input('text', draft.size[kind], (t) => { draft.size[kind] = t }, z.text), `${z.shared ? `The ${word.toLowerCase()} of the ${group} this panel is in. ` : ''}Pixels (500 or 500px) hold it to that size; a share of the dashboard (50% or 0.5) lets it stretch.`))
+        if (z?.others) body.append(field(word, input('text', draft.size[kind], (t) => { draft.size[kind] = t; preview(600) }, z.text), `${z.shared ? `The ${word.toLowerCase()} of the ${group} this panel is in. ` : ''}Pixels (500 or 500px) hold it to that size; a share of the dashboard (50% or 0.5) lets it stretch.`))
         else { const still = document.createElement('span'); still.style.color = '#6d778a'; still.textContent = z ? `${z.text} · takes what the others leave` : `100% · the whole dashboard's`; body.append(field(word, still)) }
       }
       if (v.options.length) body.insertAdjacentHTML('beforeend', '<h4>Options</h4>')

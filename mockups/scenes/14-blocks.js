@@ -111,7 +111,7 @@ st.onFrame((t, dt, wall) => {
   if (key === shown) return
   shown = key
   const laid = cubes.filter((c) => c.state === 'built' && (c.t < 1 ? c.t <= p : live)), n = (k) => laid.filter((c) => c.kind === k).length
-  st.panel(`truesheet · month ${month} of 14`, [
+  st.panel(`shop · month ${month} of 14`, [
     ['cubes laid (tasks landed)', laid.length], ['features', new Set(laid.map((c) => c.f)).size],
     ['net-new', n('new'), KIND.new.c], ['deepened', n('deepen'), KIND.deepen.c], ['modified', n('modify'), KIND.modify.c], ['fixes', n('fix'), KIND.fix.c],
     ['framed, not built', live ? cubes.filter((c) => c.state === 'planned').length : '—', '#9fb4d8'], ['being built now', live ? building.length : '—'],

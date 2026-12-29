@@ -35,9 +35,9 @@ test('text that only mentions a tool call is not counted, and a line with no tim
 })
 
 test('a session is filed under the project it ran in, and under its feature in a worktree', () => {
-  assert.deepEqual(projectOf('/Users/x/www/makeready'), { project: 'makeready', feature: null })
-  assert.deepEqual(projectOf('/Users/x/www/makeready.fleet/group-genders'), { project: 'makeready', feature: 'group-genders' })
-  assert.deepEqual(projectOf('/Users/x/www/js-ui/.worktrees/chat/src'), { project: 'js-ui', feature: 'chat' })
-  assert.deepEqual(projectOf('/Users/x/www/fai-cd/.claude/worktrees/platform-admins'), { project: 'fai-cd', feature: 'platform-admins' })
+  assert.deepEqual(projectOf('/Users/x/www/shop'), { project: 'shop', feature: null })
+  assert.deepEqual(projectOf('/Users/x/www/shop.fleet/cart-totals'), { project: 'shop', feature: 'cart-totals' })
+  assert.deepEqual(projectOf('/Users/x/www/blog/.worktrees/chat/src'), { project: 'blog', feature: 'chat' })
+  assert.deepEqual(projectOf('/Users/x/www/docs-site/.claude/worktrees/admin-roles'), { project: 'docs-site', feature: 'admin-roles' })
   assert.deepEqual(projectOf(null), { project: 'unknown', feature: null })
 })

@@ -2,12 +2,13 @@
 // every page and tells it of each file saved under mockups/ (monitor/serve.mjs, --dev):
 //   · a view (scenes/<id>.js): only the panels showing that view load again — the rest of the page stays as it is
 //   · anything else (lib/, a page, a stylesheet): the page loads again
-// When the monitor itself starts again (a change under monitor/), the page loads again once it is back.
+// When the monitor itself starts again with newer code (a change under monitor/), the page loads again once it is back;
+// a monitor that only started again — the same code — is met with no reload.
 // Only the outermost page listens; the views in its panels are its to reload.
 if (window.top === window) {
-  let was = false
+  let boot = null
   const es = new EventSource('/dev/changes')
-  es.onopen = () => { if (was) location.reload(); was = true } // it went away and came back: the monitor is a new one
+  es.addEventListener('boot', (e) => { if (boot != null && e.data !== boot) location.reload(); boot = e.data }) // it went away and came back with other code
   es.onmessage = (e) => {
     let path = ''
     try { path = JSON.parse(e.data).path } catch { return }

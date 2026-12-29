@@ -118,6 +118,30 @@ test('a feature in flight is given as open, its run ending now, with the progres
   } finally { s.close() }
 })
 
+test('dashboards: a ready-made one is planted whole on a blank dashboard, by its id', async () => {
+  const ready = { id: 'watch', title: 'Fleet watch', layout: { split: 'row', sizes: [0, 100], parts: [{ m: '21-worklist', params: { limit: '30d' }, title: 'Work', fixed: 320, clear: true }, { m: '18-timeline', params: { overview: '30d' }, bare: true }] } }
+  const db = seeded(), handle = api(db, { presets: [ready] })
+  const server = createServer((req, res) => handle(req, res, new URL(req.url, 'http://x'))).listen(0)
+  const at = `http://127.0.0.1:${server.address().port}`, send = async (m, p, b) => { const r = await fetch(at + p, { method: m, headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) }); return { status: r.status, body: await r.json() } }
+  try {
+    const made = (await send('POST', '/api/dashboards', { blank: true })).body
+    assert.deepEqual(made.layout, {})
+    assert.equal((await send('PATCH', `/api/dashboards/${made.id}`, { preset: 'nope', rev: made.rev })).status, 404)
+    // a tree of the caller's own is not taken: only a ready-made one, by its id
+    await send('PATCH', `/api/dashboards/${made.id}`, { tree: ready.layout, rev: made.rev })
+    assert.deepEqual(D.get(db, made.id).panels, {})
+    const rev = D.get(db, made.id).rev
+    assert.equal((await send('PATCH', `/api/dashboards/${made.id}`, { preset: 'watch', rev })).status, 200)
+    const d = D.get(db, made.id), panels = Object.values(d.panels)
+    assert.equal(d.title, 'Fleet watch')
+    assert.deepEqual(panels.map((p) => p.viz).sort(), ['18-timeline', '21-worklist'])
+    assert.deepEqual(d.layout.parts.map((p) => typeof p.panel), ['string', 'string'])
+    const work = panels.find((p) => p.viz === '21-worklist')
+    assert.deepEqual([work.title, work.fixed, work.clear, work.config], ['Work', 320, true, { limit: '30d' }])
+    assert.equal(panels.find((p) => p.viz === '18-timeline').bare, true)
+  } finally { server.close(); db.close?.() }
+})
+
 test('dashboards: made, copied, changed with a revision, and the last one is kept', async () => {
   const s = await served()
   try {

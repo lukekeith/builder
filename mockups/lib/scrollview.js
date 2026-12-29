@@ -1,4 +1,4 @@
-// A scroll area with the browser's own scrolling and our own scrollbar — after the ScrollView of js-ui.
+// A scroll area with the browser's own scrolling and our own scrollbar.
 //
 // The native bar is hidden and never takes room. Over the content, 2px in from the edge, is a 6px rail with a pill
 // for a thumb: it shows while the pointer is over the view, while it scrolls (and for a moment after), and while it

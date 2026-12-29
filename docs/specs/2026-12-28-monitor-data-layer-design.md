@@ -10,7 +10,7 @@ work, but its data path is a set of export scripts writing four git-ignored JSON
 views fetch and poll:
 
 - `work.json` covers every project; `fleet.json`, `activity.json` and `spend.json` cover **one**
-  project (the last one exported, makeready). Five views therefore cannot show another project's
+  project (the last one exported). Five views therefore cannot show another project's
   fleet run.
 - Views learn of a change by polling a file every 20–30 seconds and reloading themselves.
 - Nothing records how a value changed over time: a feature's progress is read as it is now, so the

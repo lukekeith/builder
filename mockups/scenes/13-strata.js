@@ -83,7 +83,7 @@ st.onFrame((t, dt, wall) => {
   shown = month
   const live = slabs.filter((s) => s.f.t <= p), by = (fn) => AREAS.map((a) => [a, live.filter((s) => s.a === a).reduce(fn, 0)]).sort((x, y) => y[1] - x[1])[0]
   const top = by((n, s) => n + s.lines), hot = by((n, s) => n + (s.f.t > p - 0.2 ? s.lines : 0))
-  st.panel(`truesheet · month ${month} of ${MONTHS}`, [
+  st.panel(`shop · month ${month} of ${MONTHS}`, [
     ['features shipped', new Set(live.map((s) => s.f)).size], ['lines built', (live.reduce((n, s) => n + s.lines, 0) / 1000).toFixed(1) + 'k'],
     ['largest area', `${top[0].app}/${top[0].name}`], ['growing fastest', `${hot[0].app}/${hot[0].name}`, C.seq[3]], ['being built now', p >= 1 ? '3 features' : '—', C.st.running],
   ])
