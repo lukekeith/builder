@@ -4,6 +4,8 @@
 // A view that is loaded again for other data says start() before it goes; view.html says done() once the view has
 // drawn. Nothing is said for new records of the same data, for the clock moving, or by a view that does not depend on
 // what was chosen.
+//
+// What shows meanwhile is the same for every panel: a dark overlay and a white ring in its middle.
 
 const frame = (() => { try { return window.frameElement?.waiting ?? null } catch { return null } })() // a frame from elsewhere: no reaching out
 export const loading = { start: () => frame?.start(), done: () => frame?.done() }

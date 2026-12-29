@@ -9,6 +9,7 @@
 import { store } from '../lib/store.js'
 import { records, data } from '../lib/api.js'
 import { scrollView, SV_CSS } from '../lib/scrollview.js'
+import { loading, painted } from '../lib/loading.js'
 
 const q = new URLSearchParams(location.search)
 const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
@@ -268,6 +269,6 @@ list.content.addEventListener('click', (e) => {
   if (open.has(k)) open.delete(k); else open.add(k)
   stick = false; flatten(); rows(true)
 })
-if (store.shared && !q.get('ids') && !q.get('fleet')) { const stop = store.mobx.reaction(() => JSON.stringify(store.focus?.run ?? null), () => load(true)); addEventListener('pagehide', stop) }
+if (store.shared && !q.get('ids') && !q.get('fleet')) { const stop = store.mobx.reaction(() => JSON.stringify(store.focus?.run ?? null), () => { loading.start(); load(true).finally(() => painted().then(loading.done)) }); addEventListener('pagehide', stop) }
 addEventListener('resize', figures)
 load(true)

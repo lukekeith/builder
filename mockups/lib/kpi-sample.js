@@ -1,0 +1,102 @@
+// Made-up KPIs for the mockups (scenes/25-kpis.js, scenes/26-focus.js): the catalog as the design has it
+// (docs/specs/2026-12-29-kpi-panels-design.md) and a figure for every day of the last half year, the same each time.
+// Nothing here is read from this machine; the monitor's own catalog and daily summaries replace it when they exist.
+//
+//   CATALOG            every KPI: { id, group, title, about, unit, good, how, comparable?, alert?, sub? }
+//   SETS               ready-made lists for a panel: { overview, usage, quality, focus, compare, states }
+//   figure(id, days)   { cur, prev, series } for the last `days` days against the `days` before — series: one value a day
+//   focus(days, by)    [{ name, value, prev, parts: [{ name, value, prev }] }] — where the time (or spend, or commits) went
+const rng = (seed) => { let s = [...String(seed)].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619), 2166136261) >>> 0; return () => ((s = Math.imul(s ^ (s >>> 15), 2246822507) ^ Math.imul(s ^ (s >>> 13), 3266489909), (s ^= s >>> 16) >>> 0) / 4294967296) }
+const DAYS = 200
+
+// how: 'sum' — a count added up over the days; 'rate' — a share or a ratio, numerator over denominator, each added up;
+// 'mid' — a median of the days' own; 'max' — the most on any day; 'last' — as it is now
+// base: a usual day; drift: how much the usual day has changed over the half year (+0.4: 40% more now than then)
+const K = (id, group, title, unit, good, how, base, drift, about, more = {}) => ({ id, group, title, unit, good, how, base, drift, about, ...more })
+export const CATALOG = [
+  K('active-time', 'usage', 'Active time', 'hours', 'up', 'sum', 5.8, 0.35, 'Hours agents and sessions were at work.', { sub: (f) => `${(f.cur / f.days).toFixed(1)} h a day` }),
+  K('sessions', 'usage', 'Sessions', 'count', 'none', 'sum', 3.2, 0.1, 'Sessions started by hand.'),
+  K('agent-runs', 'usage', 'Agent runs', 'count', 'up', 'sum', 24, 0.6, 'Headless runs, and agents sent out by a session or a run.'),
+  K('fleet-runs', 'usage', 'Fleet runs', 'count', 'up', 'sum', 0.7, 0.5, 'Fleet runs started.'),
+  K('tool-calls', 'usage', 'Tool calls', 'count', 'none', 'sum', 1450, 0.4, 'Every tool call made.'),
+  K('spend', 'usage', 'Spend', 'money', 'down', 'sum', 46, 0.45, 'What the work cost.', { sub: (f) => `$${(f.cur / f.days).toFixed(0)} a day` }),
+  K('active-days', 'usage', 'Active days', 'count', 'up', 'days', 0.86, 0, 'Days with any work on record.', { sub: (f) => `of ${f.days}` }),
+  K('peak-agents', 'usage', 'Peak concurrency', 'count', 'none', 'max', 5, 0.5, 'The most agents at work at once.'),
+  K('commits', 'output', 'Commits', 'count', 'up', 'sum', 14, 0.4, 'Commits made.'),
+  K('files-changed', 'output', 'Files changed', 'count', 'none', 'sum', 38, 0.3, 'Files edited or created.'),
+  K('lines-added', 'output', 'Lines added', 'count', 'none', 'sum', 1180, 0.3, 'Lines written. Lines changed by shell commands are often not on record, so this runs low.'),
+  K('features-landed', 'output', 'Features landed', 'count', 'up', 'sum', 0.9, 0.7, 'Fleet features merged.'),
+  K('tasks-done', 'output', 'Tasks completed', 'count', 'up', 'sum', 9.5, 0.6, 'Plan tasks built and closed.'),
+  K('test-runs', 'output', 'Test runs', 'count', 'none', 'sum', 41, 0.4, 'Times a test suite was run.'),
+  K('first-pass', 'quality', 'First-pass rate', 'percent', 'up', 'rate', 0.78, 0.08, 'Tasks that landed with no fix round, out of all tasks landed.', { comparable: true, alert: { under: 70, as: 'warn' } }),
+  K('fix-rounds', 'quality', 'Fix rounds per task', 'ratio', 'down', 'rate', 0.34, -0.2, 'Fix rounds, for each task landed.', { comparable: true, plain: true }),
+  K('failed-steps', 'quality', 'Failed steps', 'percent', 'down', 'rate', 0.046, 0.3, 'Steps that failed, out of all steps.', { comparable: true }),
+  K('waiting', 'flow', 'Waiting on you', 'duration', 'down', 'sum', 38, -0.3, 'Time features sat parked for a person.'),
+  K('open-waits', 'flow', 'Open waits', 'count', 'down', 'last', 1, 0, 'Features waiting on a person right now.', { alert: { over: 0, as: 'bad' }, sub: () => 'needs you now' }),
+  K('lead-time', 'flow', 'Lead time', 'duration', 'down', 'mid', 262, -0.25, 'From a feature being queued to its merge: the median.', { comparable: true }),
+  K('forecast', 'flow', 'Forecast accuracy', 'percent', 'up', 'rate', 0.81, 0.1, 'How close the estimated merge time came to the real one.'),
+  K('cost-per-feature', 'flow', 'Cost per feature', 'money', 'down', 'rate', 31, -0.15, 'Spend, for each feature landed.', { ratioOf: 'money' }),
+  K('focus-share', 'focus', 'Focus', 'percent', 'none', 'rate', 0.44, 0.1, 'The share of active time that went to the one project with the most.'),
+  K('projects', 'focus', 'Projects touched', 'count', 'none', 'max', 3, 0.2, 'Projects with any work on record.'),
+  K('switches', 'focus', 'Context switches', 'ratio', 'down', 'mid', 4.2, 0.2, 'Times a day the work moved from one project to another.', { plain: true, sub: () => 'a day' }),
+  K('tasks-per-hour', 'compare', 'Tasks per active hour', 'ratio', 'up', 'rate', 1.64, 0.2, 'Tasks landed, for each hour of active time.', { comparable: true, plain: true }),
+  K('cost-per-task', 'compare', 'Cost per task', 'money', 'down', 'rate', 4.8, -0.1, 'Spend, for each task landed.', { comparable: true }),
+  K('response', 'compare', 'Response time', 'duration', 'down', 'mid', 14, -0.3, 'How long work waited on you before you answered: the median.', { comparable: true }),
+  K('leverage', 'compare', 'Leverage', 'ratio', 'up', 'rate', 3.4, 0.5, 'Agent hours, for each hour of your own session time.', { comparable: true }),
+  K('autonomy', 'compare', 'Autonomy', 'percent', 'up', 'rate', 0.71, 0.12, 'Tasks finished with no stop for a person, out of all tasks.', { comparable: true }),
+  K('parallelism', 'compare', 'Parallelism', 'ratio', 'up', 'mid', 2.3, 0.4, 'Agents at work at once, on average, while anything is.', { comparable: true }),
+  K('consistency', 'compare', 'Consistency', 'percent', 'up', 'rate', 0.86, 0.02, 'Active days, out of the days in the period.', { comparable: true }),
+  K('score', 'score', 'Developer score', 'score', 'up', 'score', 100, 0.18, 'This period against your own usual one: 100 is a typical period. Half output, three tenths quality, two tenths flow.', { sub: () => '100 is your usual' }),
+  K('score-output', 'score', 'Output', 'score', 'up', 'score', 100, 0.26, 'Features landed, tasks completed and commits, against your usual.'),
+  K('score-quality', 'score', 'Quality', 'score', 'up', 'score', 100, 0.07, 'First-pass rate and failed steps, against your usual.'),
+  K('score-flow', 'score', 'Flow', 'score', 'up', 'score', 100, 0.12, 'Lead time and response time, against your usual.'),
+]
+export const byId = Object.fromEntries(CATALOG.map((k) => [k.id, k]))
+export const GROUPS = { usage: 'Usage', output: 'Output', quality: 'Quality', flow: 'Flow', focus: 'Focus', compare: 'Comparable', score: 'Score' }
+
+// a list for a panel: each { id, as?: 'hero' | 'standard' | 'compact' } — a bare id is a standard tile
+export const SETS = {
+  overview: [{ id: 'score', as: 'hero' }, { id: 'active-time', as: 'hero' }, { id: 'spend', as: 'hero' }, 'commits', 'features-landed', 'tasks-done', 'first-pass', 'open-waits', 'lead-time', 'leverage'],
+  usage: [{ id: 'active-time', as: 'hero' }, { id: 'spend', as: 'hero' }, 'sessions', 'agent-runs', 'fleet-runs', 'tool-calls', 'active-days', 'peak-agents'],
+  quality: [{ id: 'first-pass', as: 'hero' }, { id: 'lead-time', as: 'hero' }, 'fix-rounds', 'failed-steps', 'waiting', 'open-waits', 'forecast', 'cost-per-feature'],
+  compare: [{ id: 'tasks-per-hour', as: 'hero' }, { id: 'leverage', as: 'hero' }, 'cost-per-task', 'first-pass', 'autonomy', 'parallelism', 'response', 'consistency'],
+  score: [{ id: 'score', as: 'hero' }, 'score-output', 'score-quality', 'score-flow'],
+  compact: ['active-time', 'spend', 'commits', 'tasks-done', 'first-pass', 'open-waits'].map((id) => ({ id, as: 'compact' })),
+}
+
+// one usual day after another: quieter at the weekend, a little noise, drifting to where it is now
+const daily = (k) => {
+  const r = rng(k.id), out = []
+  for (let d = 0; d < DAYS; d++) {
+    const age = (DAYS - 1 - d) / (DAYS - 1), level = k.base * (1 + k.drift * (0.5 - age)), dow = (d + 3) % 7, off = dow >= 5
+    const wave = 1 + 0.18 * Math.sin(d / 9 + k.base), noise = 0.65 + r() * 0.7
+    const quiet = k.how === 'sum' || k.how === 'days' ? (off ? 0.25 + r() * 0.3 : 1) : 1
+    out.push(k.how === 'days' ? (r() < (off ? 0.55 : 0.97) ? 1 : 0) : k.how === 'rate' || k.how === 'mid' || k.how === 'score' ? level * (0.9 + r() * 0.2) * (1 + 0.05 * Math.sin(d / 7)) : level * wave * noise * quiet)
+  }
+  return out
+}
+const SERIES = Object.fromEntries(CATALOG.map((k) => [k.id, daily(k)]))
+const mid = (xs) => { const s = [...xs].sort((a, b) => a - b); return s.length ? (s[(s.length - 1) >> 1] + s[s.length >> 1]) / 2 : null }
+const over = (k, xs) => {
+  const sum = xs.reduce((a, b) => a + b, 0)
+  const v = k.how === 'sum' || k.how === 'days' ? sum : k.how === 'max' ? Math.max(...xs) : k.how === 'mid' ? mid(xs) : k.how === 'last' ? xs.at(-1) : sum / xs.length
+  return k.unit === 'percent' ? v * 100 : k.unit === 'count' ? Math.round(v) : v
+}
+export function figure(id, days) {
+  const k = byId[id], all = SERIES[id], cur = all.slice(-days), prev = all.slice(-2 * days, -days)
+  const series = cur.map((v) => (k.unit === 'percent' ? v * 100 : v))
+  const f = { days, cur: over(k, cur), prev: over(k, prev), series }
+  if (id === 'open-waits') { f.cur = 1; f.prev = 0; f.series = series.map((_, i) => (i > series.length - 3 ? 1 : (i * 7) % 11 === 0 ? 1 : 0)) } // one waiting now: the tile that calls for attention
+  return f
+}
+
+// where the attention went: five made-up projects, each with a few features
+const WHERE = [['shop', 0.36, ['checkout', 'catalog search', 'returns', 'gift cards']], ['billing', 0.24, ['invoices', 'tax rules', 'refunds']], ['mobile', 0.18, ['offline mode', 'push notices', 'sign-in']], ['docs', 0.13, ['api reference', 'guides']], ['blog', 0.09, ['editor', 'comments']]]
+export function focus(days, by = 'time') {
+  const total = figure(by === 'spend' ? 'spend' : by === 'commits' ? 'commits' : 'active-time', days), r = rng(`focus:${days}:${by}`)
+  return WHERE.map(([name, share, feats]) => {
+    const now = share * (0.85 + r() * 0.3), was = share * (0.7 + r() * 0.6), w = feats.map(() => 0.4 + r())
+    const ws = w.reduce((a, b) => a + b, 0)
+    return { name, value: total.cur * now, prev: total.prev * was, parts: feats.map((f, i) => ({ name: f, value: (total.cur * now * w[i]) / ws, prev: (total.prev * was * (0.4 + r())) / feats.length / 0.9 })) }
+  }).sort((a, b) => b.value - a.value)
+}

@@ -14,6 +14,7 @@
 // the one socket of the page that holds them (as they share its clock, lib/store.js). A view that follows the
 // dashboard's focus is loaded again when the focus moves to another project.
 import { store } from './store.js'
+import { loading } from './loading.js'
 
 const EVERY = { work: 5000, project: 2000 } // how often a listener is told, at most: a fleet at work changes all the time
 
@@ -109,7 +110,7 @@ let following = false
 function follow() {
   if (following || PIN || !store.shared) return
   following = true
-  const off = store.mobx.reaction(() => store.focus?.project, () => location.reload())
+  const off = store.mobx.reaction(() => store.focus?.project, () => { loading.start(); location.reload() }) // another project's records: other data
   addEventListener('pagehide', off)
 }
 const scoped = (kind) => () => { follow(); return records.json(`/api/view/${kind}?project=${encodeURIComponent(project())}`) }

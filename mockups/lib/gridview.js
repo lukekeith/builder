@@ -41,10 +41,10 @@ const CSS = `
   .cell { position: relative; overflow: hidden; }
   .cell iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: var(--bg); }
   .dragging iframe { pointer-events: none; }
-  /* a panel whose view is being loaded with other data (lib/loading.js): covered at once, and the ring only when it takes a moment */
-  .cell > .wait { position: absolute; inset: 0; z-index: 1; display: grid; place-content: center; background: var(--bg); opacity: 0; visibility: hidden; transition: opacity .16s, visibility 0s .16s; }
+  /* a panel whose view is being loaded with other data (lib/loading.js): a dark overlay over it at once, and a white ring in its middle when it takes a moment */
+  .cell > .wait { position: absolute; inset: 0; z-index: 1; display: grid; place-content: center; background: rgba(4, 6, 10, .82); opacity: 0; visibility: hidden; transition: opacity .16s, visibility 0s .16s; }
   .cell > .wait.on { opacity: 1; visibility: visible; transition: opacity .06s; }
-  .cell > .wait i { width: 22px; height: 22px; box-sizing: border-box; border: 2px solid rgba(255, 255, 255, .14); border-top-color: #aebcd6; border-radius: 50%; opacity: 0; }
+  .cell > .wait i { width: 22px; height: 22px; box-sizing: border-box; border: 2px solid rgba(255, 255, 255, .22); border-top-color: #fff; border-radius: 50%; opacity: 0; }
   .cell > .wait.on i { animation: gv-turn .8s linear infinite, gv-show .15s .15s forwards; }
   @keyframes gv-turn { to { transform: rotate(1turn); } }
   @keyframes gv-show { to { opacity: 1; } }

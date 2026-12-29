@@ -1,0 +1,43 @@
+// The arithmetic of a KPI tile, apart from how it is drawn (scenes/25-kpis.js): how a figure is written for its unit,
+// how it changed against the period before, and what that change says — good, neutral, warning or bad.
+//
+//   fmt(unit, v)                      the figure as it is shown: '1,204' · '41.2 h' · '$318' · '87%' · '3.4×' · '2 h 10 m'
+//   change(cur, prev, unit)           { amount, pct, dir: 'up' | 'down' | 'flat', text, pctText } — or null with nothing to compare
+//   status(ch, good, alert, cur)      'good' | 'neutral' | 'warn' | 'bad' — good: which way is better ('up' | 'down' | 'none');
+//                                     alert: { over?: n, under?: n, as?: 'warn' | 'bad' } — a line the figure must not cross
+//   alerted(alert, cur)               is the figure across its line: the tile calls for attention
+const N = (v, d = 0) => v.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d })
+const short = (v) => (Math.abs(v) >= 1e6 ? `${N(v / 1e6, 1)}M` : Math.abs(v) >= 1e4 ? `${N(v / 1e3, 1)}k` : N(v, Math.abs(v) < 10 && v % 1 ? 1 : 0))
+const span = (m) => { m = Math.round(Math.abs(m)); return m >= 1440 ? `${Math.floor(m / 1440)} d ${Math.round((m % 1440) / 60)} h` : m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} m` : `${m} min` }
+
+export function fmt(unit, v) {
+  if (v == null || Number.isNaN(v)) return '—'
+  if (unit === 'text') return String(v)
+  if (unit === 'hours') return `${N(v, v < 100 ? 1 : 0)} h`
+  if (unit === 'money') return `$${v < 100 ? N(v, 2) : short(Math.round(v))}`
+  if (unit === 'percent') return `${N(v, v < 10 && v % 1 ? 1 : 0)}%`
+  if (unit === 'ratio') return `${N(v, 1)}×`
+  if (unit === 'duration') return span(v) // minutes
+  if (unit === 'score') return N(Math.round(v))
+  return short(v)
+}
+
+const FLAT = 0.5 // percent: a change smaller than this is none
+export function change(cur, prev, unit) {
+  if (cur == null || prev == null || unit === 'text') return null
+  const amount = cur - prev, pct = prev ? (amount / Math.abs(prev)) * 100 : cur ? Infinity : 0
+  const dir = Math.abs(pct) < FLAT ? 'flat' : amount > 0 ? 'up' : 'down', sign = amount > 0 ? '+' : amount < 0 ? '−' : ''
+  // a share changes by points, never by "percent of a percent" alone; everything else by its own unit
+  const text = unit === 'percent' ? `${sign}${N(Math.abs(amount), 1)} pts` : `${sign}${fmt(unit, Math.abs(amount))}`
+  return { amount, pct, dir, text, pctText: Number.isFinite(pct) ? `${N(Math.abs(pct), Math.abs(pct) < 10 ? 1 : 0)}%` : 'new' }
+}
+
+export const alerted = (alert, cur) => !!alert && cur != null && ((alert.over != null && cur > alert.over) || (alert.under != null && cur < alert.under))
+
+const BAD = 15 // percent: the wrong way by more than this is bad, by less a warning
+export function status(ch, good = 'none', alert = null, cur = null) {
+  if (alerted(alert, cur)) return alert.as ?? 'bad'
+  if (!ch || ch.dir === 'flat' || good === 'none') return 'neutral'
+  if (ch.dir === good) return 'good'
+  return Math.abs(ch.pct) >= BAD ? 'bad' : 'warn'
+}
