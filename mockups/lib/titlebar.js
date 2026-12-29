@@ -8,8 +8,9 @@
 //   const bar = titlebar({ title, tags, gear })   bar.el goes in the cell; the cell's frame is given bar (frame.titlebar);
 //                                            gear: what the settings button does (without it there is no button)
 //   bar.set({ controls, actions, stats })    controls: [{ label?, title, options: [name…], on: index or -1, pick(i) }]
-//                                            actions: [{ icon (svg), title, off?, run() }…] — icon buttons, after the choices
-//                                            stats: [[name, value, colour?]…]
+//                                            actions: [{ icon (svg), title, text?, off?, run() }…] — icon buttons, after the choices
+//                                            (text: words before the icon, for one that must say what it does)
+//                                            stats: [[name, value, colour?, hint?]…] — hint: said in full in a tooltip on hover or focus, for a name cut short
 import { select } from './select.js'
 
 // The bar is a row of cells, as drawn in Figma (Builder · "Title bar"): 32px tall, no gaps — each cell is 8px in from
@@ -38,6 +39,11 @@ const CSS = `
 /* icon buttons: a square cell each */
 .tbar .ta button, .tbar .gear { all: unset; box-sizing: border-box; width: ${BAR}px; display: grid; place-content: center; color: ${DIM}; cursor: pointer; }
 .tbar .ta button { border-right: 1px solid ${LINE}; }
+.tbar .ts div[data-hint] { cursor: default; outline: none; }
+.tbar .ts div[data-hint]:hover, .tbar .ts div[data-hint]:focus-visible { background: rgba(255, 255, 255, .1); }
+#tbar-tip { position: fixed; z-index: 1000; max-width: 320px; padding: 4px 8px; border: 1px solid ${LINE}; border-radius: 4px; font: 12px/16px ui-sans-serif, -apple-system, "SF Pro Text", "Inter", system-ui, sans-serif; color: ${TEXT}; background: #11151c; pointer-events: none; white-space: normal; }
+#tbar-tip[hidden] { display: none; }
+.tbar .ta button.wide { width: auto; display: flex; align-items: center; gap: 6px; padding: 0 8px; color: ${TEXT}; white-space: nowrap; } /* a button that says what it does (text), then its icon */
 .tbar .ta button:hover, .tbar .gear:hover { color: ${TEXT}; background: rgba(255, 255, 255, .06); }
 .tbar .ta button:disabled { opacity: .3; pointer-events: none; }
 .tbar .ta svg { width: 18px; height: 18px; fill: currentColor; display: block; }
@@ -55,6 +61,11 @@ const CSS = `
 export const GEAR = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7"/><path d="M12 2.500v2.500M12 19v2.500M2.500 12H5M19 12h2.500M5.300 5.300l1.800 1.800M16.900 16.900l1.800 1.800M5.300 18.700l1.800-1.800M16.900 7.100l1.800-1.800"/></svg>'
 const esc = (t) => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;')
 
+const tipEl = () => {
+  let t = document.getElementById('tbar-tip')
+  if (!t) { t = document.createElement('div'); t.id = 'tbar-tip'; t.setAttribute('role', 'tooltip'); t.hidden = true; document.body.append(t) }
+  return t
+}
 export function titlebar({ title, tags = [], picks = null, picked = null, gear = null }) {
   if (!document.getElementById('tbar-css')) document.head.insertAdjacentHTML('beforeend', `<style id="tbar-css">${CSS}</style>`)
   const el = document.createElement('div')
@@ -63,6 +74,19 @@ export function titlebar({ title, tags = [], picks = null, picked = null, gear =
   const cog = el.querySelector('.gear')
   if (gear) cog.addEventListener('click', () => { gear(); cog.blur() }); else cog.hidden = true // no settings to open: no button
   const tc = el.querySelector('.tc'), ta = el.querySelector('.ta'), ts = el.querySelector('.ts'), tg = el.querySelector('.tg')
+  // A figure with a hint says it in a tooltip under itself. The tooltip is one element on the page's body, above every
+  // cell and never clipped by one; it is not interactive, and it goes when the pointer or the focus does.
+  const tipOn = (d) => {
+    const t = tipEl(), r = d.getBoundingClientRect()
+    t.textContent = d.dataset.hint; t.hidden = false
+    const w = t.offsetWidth, x = Math.max(4, Math.min(innerWidth - w - 4, r.left + r.width / 2 - w / 2)), below = r.bottom + 6
+    t.style.left = `${Math.round(x)}px`; t.style.top = `${Math.round(below + t.offsetHeight > innerHeight - 4 ? r.top - t.offsetHeight - 6 : below)}px`
+  }
+  const tipOff = () => { const t = document.getElementById('tbar-tip'); if (t) t.hidden = true }
+  ts.addEventListener('pointerover', (e) => { const d = e.target.closest('[data-hint]'); if (d) tipOn(d); else tipOff() })
+  ts.addEventListener('pointerleave', tipOff)
+  ts.addEventListener('focusin', (e) => { const d = e.target.closest('[data-hint]'); if (d) tipOn(d) })
+  ts.addEventListener('focusout', tipOff)
   let controls = [], actions = [], sels = [], shown = { c: null, s: null, a: null }
   // What was chosen in the dropdowns is kept by each control's name, as the option's name (picks), and put back when
   // the view under the bar comes up showing something else — once for each time the view loads (fresh), and not again
@@ -94,12 +118,12 @@ export function titlebar({ title, tags = [], picks = null, picked = null, gear =
       tg.textContent = controls.length ? '' : (tags ?? []).join(' · ')
     }
     actions = v.actions ?? []
-    const a = JSON.stringify(actions.map((x) => [x.icon, x.title]))
-    if (a !== shown.a) { shown.a = a; ta.innerHTML = actions.map((x, i) => `<button tabindex=-1 data-i=${i} title="${esc(x.title)}">${x.icon}</button>`).join('') }
+    const a = JSON.stringify(actions.map((x) => [x.icon, x.title, x.text]))
+    if (a !== shown.a) { shown.a = a; ta.innerHTML = actions.map((x, i) => `<button tabindex=-1 data-i=${i}${x.text ? ' class=wide' : ''} title="${esc(x.title)}">${x.text ? `<span>${esc(x.text)}</span>` : ''}${x.icon}</button>`).join('') }
     actions.forEach((x, i) => { const b = ta.children[i]; if (b.disabled !== !!x.off) b.disabled = !!x.off }) // in place: a button is not swapped for another under the pointer
     controls.forEach((x, i) => sels[i].set({ options: x.options.map((name, id) => ({ id, name })), value: x.on }))
     restore()
-    if (s !== shown.s) { shown.s = s; ts.innerHTML = (v.stats ?? []).map(([k, val, col]) => `<div><span>${k}</span><b${col ? ` style="color:${col}"` : ''}>${val}</b></div>`).join('') }
+    if (s !== shown.s) { shown.s = s; ts.innerHTML = (v.stats ?? []).map(([k, val, col, hint]) => `<div${hint ? ` data-hint="${esc(hint)}" tabindex=0` : ''}><span>${k}</span><b${col ? ` style="color:${col}"` : ''}>${val}</b></div>`).join('') }
   }
   set()
   return { el, set, fresh: () => put.clear() }

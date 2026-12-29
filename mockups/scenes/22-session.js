@@ -27,7 +27,7 @@ const SIT = 20 // minutes: stretches of work closer together than this are one s
 
 const picked = () => { const r = store.focus?.run; return r && r.kind !== 'fleet' && r.ids?.length ? r.ids : null }
 let ids = q.get('ids')?.split(',').filter(Boolean) ?? picked()
-if (!ids?.length) { const w = await data.work(), last = (w?.units ?? []).filter((u) => u.k === 'session').sort((x, y) => y.b - x.b)[0]; ids = last ? [last.id] : null }
+if (!ids?.length) { const w = await data.work(), want = q.get('kind') === 'run' ? 'run' : 'session', last = (w?.units ?? []).filter((u) => u.k === want && u.id && (want === 'session' || !u.feature)).sort((x, y) => y.b - x.b)[0]; ids = last ? [last.id] : null } // ?kind=run: the newest agent run instead (the Run view's switch, on a page of its own)
 if (!ids?.length) throw new Error('No session on record yet — or the monitor is not running (npm run dev:all).')
 // on a dashboard, another session or agent run picked in the work list is loaded in this one's place
 if (store.shared && !q.get('ids')) { const was = ids.join(), off = store.mobx.reaction(() => picked()?.join() ?? was, (now) => { if (now !== was) { loading.start(); location.reload() } }); addEventListener('pagehide', off) }
@@ -76,7 +76,7 @@ const pg = page({
   n: '22', title: 'Session run', question: 'Inside one session: what was it asked, what did it do for each, when, and how long did it all take?',
   source: 'Claude transcripts (stretches of work, tool calls, agents sent out)', real: `real records · ${D.project}`,
   encoding: 'scroll zooms time · drag pans · top = the agents it sent out · then its work, a row for each kind · then its commits, higher = more lines changed · a line down = a new request',
-  time: { end: END() + 1440, rate: 1 / 60, speeds: [1, 60, 600], speed: 1, ms: (ms) => Math.max(0, MIN(ms)), label: (m) => `${date(m)} · ${clock(m)} · ${dur(Math.max(0, m))} in` },
+  time: { start: END(), end: END() + 1440, rate: 1 / 60, speeds: [1, 60, 600], speed: 1, ms: (ms) => Math.max(0, MIN(ms)), label: (m) => `${date(m)} · ${clock(m)} · ${dur(Math.max(0, m))} in` },
   legend: [...Object.values(ACTS).map(([, c, label]) => ({ c, label, shape: 'bar' })), { c: GREY, label: 'an agent it sent out', shape: 'bar' }, { c: GREEN, label: 'a commit', shape: 'bar' }],
 })
 document.head.insertAdjacentHTML('beforeend', `<style>
