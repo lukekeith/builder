@@ -10,6 +10,8 @@ import { store } from './store.js'
 import { records } from './api.js'
 import { gridView } from './gridview.js'
 import { select } from './select.js'
+import { designer, floatbar, leave, arrive, LAYOUT_ICON } from './designer.js'
+import { SCENES } from './scenes.js'
 
 const ME = Math.random().toString(36).slice(2, 10) // this page, so it can tell its own changes from another's
 const esc = (t) => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;')
@@ -32,7 +34,8 @@ const CSS = `
   #top .tab .more::before { content: ''; width: 5px; height: 5px; margin-top: -3px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
   #top .tab .more:hover, #top .tab .more.open { opacity: 1; background: rgba(255, 255, 255, .1); }
   #top .tab.add { padding: 0 13px; border-right: 0; font-size: 17px; font-weight: 400; line-height: 1; }
-  #top input { height: 24px; padding: 0 7px; border: 1px solid rgba(255, 255, 255, .55); border-radius: 6px; outline: none; background: transparent; color: var(--text); font: 600 12.5px/1 inherit; font-family: inherit; }
+  /* renaming: the name itself becomes editable, in place — same letters, same width, nothing drawn round it */
+  #top input { all: unset; box-sizing: content-box; field-sizing: content; min-width: 1ch; max-width: 100%; font: inherit; color: inherit; cursor: text; }
   #top .sp { flex: 1; }
   #top .link { display: flex; align-items: center; gap: 6px; color: var(--dim); }
   #top .link i { width: 6px; height: 6px; border-radius: 50%; background: #5a6475; }
@@ -85,10 +88,12 @@ export async function dashboard(root, top) {
 
   // the layout as the grid draws it: each leaf carries its panel
   const leaf = (p) => (p ? { id: p.id, m: p.viz, params: p.config ?? {}, title: p.title, tags: p.tags, picks: p.picks, memory: p.memory, pin: p.pin, fixed: p.fixed, clear: p.clear, bare: p.bare } : { m: '?' })
-  const grow = (n) => (n.split ? { split: n.split, sizes: n.sizes, parts: n.parts.map(grow) } : leaf(d.panels[n.panel]))
-  const shrink = (n) => (n.split ? { split: n.split, sizes: n.sizes, parts: n.parts.map(shrink) } : { panel: n.id })
+  const grow = (n) => (n.split ? { split: n.split, sizes: n.sizes, parts: n.parts.map(grow), ...(n.fixed ? { fixed: n.fixed } : null) } : leaf(d.panels[n.panel]))
+  const shrink = (n) => (n.split ? { split: n.split, sizes: n.sizes, parts: n.parts.map(shrink), ...(n.fixed ? { fixed: n.fixed } : null) } : { panel: n.id })
   const leaves = (n, out = []) => { if (n.split) n.parts.forEach((p) => leaves(p, out)); else out.push(n); return out }
-  const tree = grow(d.layout)
+  const blank = !d.layout?.split && !d.layout?.panel // no layout yet: a dashboard just added, still to be designed
+  const designing = !blank && new URLSearchParams(location.search).has('design') // ?design: this dashboard's layout back on the drawing board
+  const tree = blank ? { split: 'row', sizes: [], parts: [] } : grow(d.layout)
   let known = JSON.stringify(d.layout)
 
   // one clock for every panel, the real one; and one thing looked at: the project kept with the dashboard, or — with
@@ -117,7 +122,20 @@ export async function dashboard(root, top) {
   // leaving with a change not yet written: it is sent on the way out
   addEventListener('pagehide', () => { for (const [, w] of waits) { clearTimeout(w.timer); const x = w.make(); navigator.sendBeacon?.(x.path, new Blob([JSON.stringify(x.path.includes('/dashboards/') ? { ...x.body, rev } : x.body)], { type: 'application/json' })) } waits.clear() })
 
-  const grid = gridView(root, tree, { changed, settings: (c) => panelSettings(c) })
+  const grid = blank || designing ? null : gridView(root, tree, { changed, settings: (c) => panelSettings(c) })
+  // a dashboard with no layout opens on the designer (lib/designer.js): a layout is picked or drawn, and it becomes
+  // the dashboard's — every panel empty until a view is chosen for it
+  // a dashboard still being put together — a panel of it has no view yet — keeps the tools at hand: the same floating
+  // bar the designer has, its layout editor off; pressing it goes back to the drawing board
+  if (grid && leaves(tree).some((c) => c.m === 'empty')) floatbar(root, `<button data-do=design title="the layout editor: move, add or join panels">${LAYOUT_ICON}Layout</button>`, 'builder.designer.bar').addEventListener('click', (e) => { if (e.target.closest('[data-do=design]')) leave(root, () => { location.href = `/d/${id}?design` }) })
+  else if (grid) arrive(root) // out of the layout editor with every panel filled: no bar, the views still come in
+  if (designing) {
+    const name = (p) => (p?.viz && p.viz !== 'empty' ? p.title || SCENES.find((x) => x.id === p.viz)?.title || p.viz : null)
+    const board = (n) => (n.split ? { split: n.split, sizes: [...n.sizes], parts: n.parts.map(board), ...(n.fixed ? { fixed: n.fixed } : null) } : { panel: n.panel, name: name(d.panels[n.panel]), ...(d.panels[n.panel]?.fixed ? { fixed: d.panels[n.panel].fixed } : null) })
+    const back = () => leave(root, () => location.replace(`/d/${id}`))
+    designer(root, { start: board(d.layout), cancel: back, done: async (layout) => { const r = await call('PATCH', `/api/dashboards/${id}`, { layout, rev, by: ME }); if (r.ok || r.status === 409) back() } })
+  }
+  if (blank) designer(root, { done: async (layout) => { const r = await call('PATCH', `/api/dashboards/${id}`, { layout, rev, by: ME }); if (r.ok || r.status === 409) location.reload() } })
 
   // ── another page changed this dashboard: take it ──
   records.on(`dashboard:${id}`, (m) => {
@@ -157,12 +175,13 @@ export async function dashboard(root, top) {
   function open(tab) {
     menu = document.createElement('div'); menu.className = 'dmenu'
     menu.style.left = `${Math.max(4, Math.min(tab.getBoundingClientRect().left, innerWidth - 250))}px`
-    const main = () => { menu.innerHTML = `<button data-do=rename>Rename</button><button data-do=copy>Duplicate</button><hr><button data-do=ask ${all.length < 2 ? 'disabled title="the last dashboard is kept"' : ''}>Delete…</button>` }
+    const main = () => { menu.innerHTML = `<button data-do=rename>Rename</button><button data-do=copy>Duplicate</button><button data-do=design ${blank || designing ? 'disabled' : ''}>Edit layout</button><hr><button data-do=ask ${all.length < 2 ? 'disabled title="the last dashboard is kept"' : ''}>Delete…</button>` }
     main()
     menu.addEventListener('click', async (e) => {
       const what = e.target.closest('button')?.dataset.do; if (!what) return
       if (what === 'copy') { const r = await call('POST', '/api/dashboards', { from: id, by: ME }); if (r.ok) goTo(r.body.id) }
       else if (what === 'rename') { shut(); rename() }
+      else if (what === 'design') { shut(); leave(root, () => { location.href = `/d/${id}?design` }) }
       else if (what === 'ask') menu.innerHTML = `<div class=ask>Delete “${esc(title)}”? Its panels and their settings go with it.</div><div class=row><button data-do=keep>Keep</button><button class=del data-do=del>Delete</button></div>`
       else if (what === 'keep') main()
       else if (what === 'del') { const r = await call('DELETE', `/api/dashboards/${id}`); if (r.ok) location.replace('/'); else main() }
@@ -172,7 +191,7 @@ export async function dashboard(root, top) {
   }
   tabs.addEventListener('click', async (e) => {
     const b = e.target.closest('button'); if (!b || editing) return
-    if (b.dataset.do === 'new') { const r = await call('POST', '/api/dashboards', { title: 'New dashboard', by: ME }); if (r.ok) goTo(r.body.id); return }
+    if (b.dataset.do === 'new') { const r = await call('POST', '/api/dashboards', { title: 'New dashboard', blank: true, by: ME }); if (r.ok) goTo(r.body.id); return } // it opens on the designer
     if (b.dataset.go !== id) return goTo(b.dataset.go)
     if (e.target.closest('.more')) menu ? shut() : open(b)
   })
@@ -180,7 +199,7 @@ export async function dashboard(root, top) {
   function rename() {
     const label = tabs.querySelector('.tab.on span'); if (!label) return
     const box = document.createElement('input'); box.type = 'text'; box.value = title; box.maxLength = 80; box.setAttribute('aria-label', 'dashboard name')
-    box.style.width = `${Math.max(90, label.offsetWidth + 24)}px`
+    if (!globalThis.CSS.supports('field-sizing', 'content')) { const fit = () => { box.style.width = `${Math.max(1, box.value.length)}ch` }; box.style.width = `${label.getBoundingClientRect().width}px`; box.addEventListener('input', fit) } // a browser that cannot size a field to its text
     editing = true; label.replaceWith(box); box.focus(); box.select()
     let done = false
     const end = (keep) => {
@@ -214,7 +233,7 @@ export async function dashboard(root, top) {
       const v = vizzes.find((x) => x.id === draft.viz)
       body.replaceChildren()
       body.insertAdjacentHTML('beforeend', '<h4>View</h4>')
-      body.append(field('Shows', select({ mode: 'dropdown', title: 'view', options: vizzes.map((x) => ({ id: x.id, name: x.title })), value: draft.viz, onPick: (to) => { if (to === draft.viz) return; draft.viz = to; draft.config = {}; draw() } }).el))
+      body.append(field('Shows', select({ mode: 'dropdown', title: 'view', options: [...(draft.viz === 'empty' ? [{ id: 'empty', name: 'Choose a view…' }] : []), ...vizzes.map((x) => ({ id: x.id, name: x.title }))], value: draft.viz, onPick: (to) => { if (to === draft.viz) return; draft.viz = to; draft.config = {}; draw() } }).el))
       if (v?.question) body.insertAdjacentHTML('beforeend', `<p class=q>${esc(v.question)}</p>`)
       body.append(field('Title', input('text', draft.title, (t) => { draft.title = t }, v?.title ?? '')))
       if (v?.options.length) body.insertAdjacentHTML('beforeend', '<h4>Options</h4>')

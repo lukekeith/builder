@@ -18,6 +18,11 @@ import { titlebar, BAR } from './titlebar.js'
 
 const CSS = `
   .gv { position: absolute; inset: 0; display: flex; }
+  .cell.empty { display: grid; place-content: center; background-image: radial-gradient(rgba(255, 255, 255, .13) 1px, transparent 1.5px); background-size: 28px 28px; background-position: center; }
+  .cell.empty > div { display: grid; justify-items: center; gap: 10px; color: var(--dim); }
+  .cell.empty b { font-weight: 600; }
+  .cell.empty button { all: unset; cursor: pointer; height: 28px; padding: 0 12px; border: 1px solid rgba(255, 255, 255, .3); border-radius: 7px; color: var(--text); font-weight: 600; }
+  .cell.empty button:hover { border-color: #fff; background: rgba(255, 255, 255, .06); }
   .split { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; }
   .split.col { flex-direction: column; }
   .split > .split, .split > .cell { flex-basis: 0; min-width: 12px; min-height: 12px; }
@@ -46,6 +51,12 @@ export function gridView(root, layout, { changed = () => {}, settings = null } =
     els.set(c, el)
     if (c.bare) q.set('bare', '')
     el.className = 'cell'
+    if (c.m === 'empty') { // a panel with nothing in it yet: it says so, and offers the choice
+      el.classList.add('empty')
+      el.innerHTML = `<div><b>Empty panel</b>${settings ? '<button>Choose a view</button>' : ''}</div>`
+      el.querySelector('button')?.addEventListener('click', () => settings(c))
+      return el
+    }
     if (!s) { el.textContent = `no view called ${c.m}`; return el }
     // The view is its chart alone; the title bar over it is the cell's, the same one on every cell (lib/titlebar.js).
     // The frame is given its bar before the view loads, and the view hands the bar its controls and figures.
@@ -101,6 +112,6 @@ export function gridView(root, layout, { changed = () => {}, settings = null } =
   holder.append(build(layout.split ? layout : { split: 'row', sizes: [1], parts: [layout] })) // a dashboard of one panel: that panel fills it
   root.replaceChildren(holder)
   /** a cell drawn again in place, the size it was */
-  const refresh = (c) => { const old = els.get(c); if (!old) return; const fresh = cell(c); els.set(c, old); old.replaceChildren(...fresh.childNodes) } // the cell itself stays: the lines either side hold on to it
+  const refresh = (c) => { const old = els.get(c); if (!old) return; const fresh = cell(c); els.set(c, old); old.className = fresh.className; old.replaceChildren(...fresh.childNodes) } // the cell itself stays: the lines either side hold on to it
   return { refresh }
 }

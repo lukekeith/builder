@@ -149,6 +149,34 @@ test('dashboards: made, copied, changed with a revision, and the last one is kep
   } finally { s.close() }
 })
 
+test('a dashboard added blank has no layout until one is designed; each panel of that layout starts empty', async () => {
+  const s = await served()
+  try {
+    const made = (await s.send('POST', '/api/dashboards', { title: 'New dashboard', blank: true })).body
+    assert.deepEqual([made.layout, made.panels, made.rev], [{}, {}, 1])
+    // the layout the designer hands over: leaves with no panel yet
+    const drawn = { split: 'row', sizes: [0, 75], parts: [{ fixed: 320 }, { split: 'col', sizes: [80, 20], parts: [{}, {}] }] } // the first held to 320 px
+    assert.equal((await s.send('PATCH', `/api/dashboards/${made.id}`, { rev: made.rev, layout: drawn })).status, 200)
+    const now = (await s.send('GET', `/api/dashboards/${made.id}`)).body
+    assert.deepEqual([now.layout.split, now.layout.sizes, now.layout.parts[1].sizes, now.panels[now.layout.parts[0].panel].fixed], ['row', [0, 75], [80, 20], 320])
+    const ids = [now.layout.parts[0].panel, ...now.layout.parts[1].parts.map((p) => p.panel)]
+    assert.equal(new Set(ids).size, 3)
+    assert.deepEqual(ids.map((id) => now.panels[id].viz), ['empty', 'empty', 'empty'])
+    // one panel alone is a layout too; and a layout written again keeps the panels it has
+    const one = (await s.send('POST', '/api/dashboards', { blank: true })).body
+    await s.send('PATCH', `/api/dashboards/${one.id}`, { rev: one.rev, layout: {} })
+    assert.equal(Object.keys((await s.send('GET', `/api/dashboards/${one.id}`)).body.panels).length, 1)
+    await s.send('PATCH', `/api/dashboards/${made.id}`, { layout: { ...now.layout, sizes: [30, 70] } })
+    assert.deepEqual(Object.keys((await s.send('GET', `/api/dashboards/${made.id}`)).body.panels).sort(), [...ids].sort())
+    // the layout edited again: one panel joined away, one cut in two, one freed from its fixed size — a panel still
+    // there keeps its view, and the one the layout no longer holds is gone
+    await s.send('PATCH', `/api/panels/${ids[1]}`, { viz: '16-run' })
+    const again = { split: 'row', sizes: [30, 70], parts: [{ panel: ids[0], fixed: null }, { split: 'col', sizes: [50, 50], parts: [{ panel: ids[1] }, {}] }] }
+    assert.equal((await s.send('PATCH', `/api/dashboards/${made.id}`, { layout: again })).status, 200)
+    const last = (await s.send('GET', `/api/dashboards/${made.id}`)).body
+    assert.deepEqual([Object.keys(last.panels).length, ids[2] in last.panels, last.panels[ids[0]].fixed, last.panels[ids[1]].viz, last.panels[last.layout.parts[1].parts[1].panel].viz], [3, false, null, '16-run', 'empty'])
+  } finally { await s.close() }
+})
 test('the first dashboard is the one this machine had, and only when there is none', () => {
   const db = open(':memory:')
   const first = D.ensureFirst(db, { kept: { layout: { m: '16-run', params: {}, picks: { a: 'b' } } }, start: { m: '02-river' } })

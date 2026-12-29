@@ -37,7 +37,7 @@ export function api(db, { vizzes = [] } = {}) {
       let x
       if (path === '/api/dashboards') {
         if (read) return send(res, 200, D.list(db))
-        if (m === 'POST') { const b = await body(req), made = D.create(db, { title: b.title, from: b.from, tree: b.layout, by: b.by }); return made ? send(res, 201, made) : no(res, 404, 'no dashboard to copy') }
+        if (m === 'POST') { const b = await body(req), made = D.create(db, { title: b.title, from: b.from, tree: b.layout, blank: b.blank === true, by: b.by }); return made ? send(res, 201, made) : no(res, 404, 'no dashboard to copy') }
         return no(res, 405, 'GET or POST')
       }
       if ((x = /^\/api\/dashboards\/([\w-]+)$/.exec(path))) {

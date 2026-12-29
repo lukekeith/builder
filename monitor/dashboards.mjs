@@ -15,20 +15,20 @@ export function get(db, did) {
 }
 /** a tree as lib/grids.js writes one (leaves are { m, params, title, … }) → the dashboard's own, its leaves made panels */
 function plant(db, did, node, by) {
-  if (node.split) return { split: node.split, sizes: node.sizes ?? node.parts.map(() => 1), parts: node.parts.map((p) => plant(db, did, p, by)) }
+  if (node.split) return { split: node.split, sizes: node.sizes ?? node.parts.map(() => 1), parts: node.parts.map((p) => plant(db, did, p, by)), ...(node.fixed > 0 ? { fixed: Math.round(node.fixed) } : null) }
   const pid = id()
   db.put('panel', { id: pid, dashboard_id: did, viz: node.m ?? node.viz, title: node.title ?? null, config: node.params ?? node.config ?? {}, picks: node.picks ?? null, memory: node.memory ?? null, tags: node.tags ?? null, pin_project_id: node.pin ?? null, fixed: node.fixed ?? null, clear: !!node.clear, bare: !!node.bare, by })
   return { panel: pid }
 }
 /** a new dashboard: from a tree, as a copy of another (from), or with one empty-handed panel to start on */
-export function create(db, { title, tree = null, from = null, by = null } = {}, now = Date.now()) {
+export function create(db, { title, tree = null, from = null, blank = false, by = null } = {}, now = Date.now()) {
   return db.tx(() => {
     const did = id(), src = from ? get(db, from) : null
     if (from && !src) return null
     const grow = (n) => (n.split ? { ...n, parts: n.parts.map(grow) } : { ...src.panels[n.panel], m: src.panels[n.panel].viz, params: src.panels[n.panel].config })
     const start = src ? grow(src.layout) : tree ?? { m: '21-worklist', params: {}, clear: true }
     db.put('dashboard', { id: did, title: title || (src ? `${src.title} copy` : 'New dashboard'), position: (db.get('select coalesce(max(position), -1) n from dashboard').n ?? -1) + 1, layout: '{}', focus: src?.focus ?? null, created: now, updated: now, rev: 1, by }, { log: false })
-    db.put('dashboard', { id: did, layout: plant(db, did, start, by) })
+    if (!blank || src) db.put('dashboard', { id: did, layout: plant(db, did, start, by) }) // blank: no layout yet — the page opens the designer on it
     return get(db, did)
   })
 }
@@ -40,7 +40,17 @@ export function patch(db, did, { title, layout, focus, rev, by = null }, now = D
     if (rev != null && rev !== d.rev) return 'stale'
     const row = { id: did, rev: d.rev + 1, updated: now, by }
     if (typeof title === 'string' && title.trim()) row.title = title.trim().slice(0, 80)
-    if (layout) row.layout = layout
+    // a leaf with no panel yet — a layout just chosen or drawn in the designer — is given an empty one
+    const px = (n) => (Number.isFinite(n?.fixed) && n.fixed > 0 ? { fixed: Math.round(n.fixed) } : null) // a part held to a number of pixels along its split
+    // a panel already there keeps its place; a size it is now held to (or freed from) is written when the layout says so
+    const keepPanel = (n) => { if ('fixed' in n && db.get('select 1 x from panel where id = ? and dashboard_id = ?', n.panel, did)) db.put('panel', { id: n.panel, dashboard_id: did, fixed: px(n)?.fixed ?? null }); return { panel: n.panel } }
+    const settle = (n) => (n?.split ? { split: n.split, sizes: n.sizes, parts: (n.parts ?? []).map(settle), ...px(n) } : n?.panel ? keepPanel(n) : plant(db, did, { m: 'empty', ...px(n) }, by))
+    if (layout) {
+      row.layout = settle(layout)
+      // a panel the layout no longer holds — joined away in the designer — goes, with its settings
+      const held = new Set(); (function walk(n) { if (n.split) n.parts.forEach(walk); else held.add(n.panel) })(row.layout)
+      for (const p of db.all('select id from panel where dashboard_id = ?', did)) if (!held.has(p.id)) db.del('panel', { id: p.id, dashboard_id: did })
+    }
     if (focus !== undefined) row.focus = focus
     db.put('dashboard', row)
     return { id: did, rev: row.rev }
