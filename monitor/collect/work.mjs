@@ -59,17 +59,20 @@ export function projectOf(cwd) {
   return m ? { project: basename(m[1]), feature: m[2] ?? m[3] ?? m[4] } : { project: basename(cwd), feature: null }
 }
 
+/** the project's own folder: where a session was started, less any worktree it was started in */
+export const rootOf = (cwd) => cwd?.match(/^(.*?)(?:\.fleet\/[^/]+|\/\.claude\/worktrees\/[^/]+|\/\.worktrees\/[^/]+)/)?.[1] ?? cwd ?? null
+
 const json = (file) => { try { return JSON.parse(readFileSync(file, 'utf8')) } catch { return undefined } }
 
 /**
  * Every unit of work since `since` (ms): one per stretch of every transcript. cache maps a file to what was read
  * from it, keyed by its size and time of change, so a second call only reads the transcripts that grew.
- * Returns { projects, units }: a unit is { p (index into projects), k ('session' you ran, 'run' headless, 'agent'
+ * Returns { projects, units, roots }: roots maps a project's name to its folder, and a unit is { p (index into projects), k ('session' you ran, 'run' headless, 'agent'
  * sent out by either), role, what, feature, model, a, b, n, bins }.
  */
 export function collectWork(configDir, since, cache = new Map()) {
-  const root = join(configDir, 'projects'), units = [], projects = [], live = new Set()
-  if (!existsSync(root)) return { projects, units }
+  const root = join(configDir, 'projects'), units = [], projects = [], live = new Set(), roots = new Map()
+  if (!existsSync(root)) return { projects, units, roots }
   const read = (file) => {
     let st
     try { st = statSync(file) } catch { return null }
@@ -82,7 +85,7 @@ export function collectWork(configDir, since, cache = new Map()) {
     cache.set(file, { m: st.mtimeMs, z: st.size, r })
     return r
   }
-  const pi = (name) => { let i = projects.indexOf(name); if (i < 0) i = projects.push(name) - 1; return i }
+  const pi = (name, cwd) => { let i = projects.indexOf(name); if (i < 0) i = projects.push(name) - 1; if (cwd && !roots.has(name)) roots.set(name, rootOf(cwd)); return i }
   const add = (t, base) => { for (const s of t.stretches) if (s.b >= since) units.push({ ...base, model: base.model ?? t.model, a: s.a, b: s.b, n: s.n, bins: s.bins }) }
   for (const dir of readdirSync(root)) {
     let files
@@ -90,17 +93,17 @@ export function collectWork(configDir, since, cache = new Map()) {
     for (const file of files.filter((f) => f.endsWith('.jsonl'))) {
       const t = read(join(root, dir, file)), sub = join(root, dir, file.slice(0, -6), 'subagents')
       const { project, feature } = projectOf(t?.cwd ?? null), headless = t?.entry === 'sdk-cli' || /-fleet-/.test(dir)
-      if (t) add(t, { p: pi(project), k: headless ? 'run' : 'session', role: null, what: null, feature })
+      if (t) add(t, { p: pi(project, t.cwd), k: headless ? 'run' : 'session', role: null, what: null, feature })
       if (!existsSync(sub)) continue
       for (const f of readdirSync(sub).filter((f) => f.endsWith('.jsonl'))) {
         const s = read(join(sub, f))
         if (!s) continue
         const meta = json(join(sub, f.slice(0, -6) + '.meta.json')), own = projectOf(s.cwd ?? t?.cwd ?? null)
-        add(s, { p: pi(own.project), k: 'agent', role: roleOf(meta).role, what: (meta?.description ?? '').slice(0, 60) || null, feature: own.feature, model: (meta?.pickedEffortModel ?? '').replace('claude-', '') || null })
+        add(s, { p: pi(own.project, s.cwd ?? t?.cwd), k: 'agent', role: roleOf(meta).role, what: (meta?.description ?? '').slice(0, 60) || null, feature: own.feature, model: (meta?.pickedEffortModel ?? '').replace('claude-', '') || null })
       }
     }
   }
   for (const file of cache.keys()) if (!live.has(file)) cache.delete(file) // transcripts that aged out or were removed
   units.sort((p, q) => p.a - q.a)
-  return { projects, units }
+  return { projects, units, roots }
 }

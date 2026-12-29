@@ -1,0 +1,11 @@
+{
+  "name": "builder-dev",
+  "private": true,
+  "description": "Dev commands for this repo. Not part of the plugin: builder has no dependencies and nothing here is installed.",
+  "scripts": {
+    "dev:all": "node monitor/serve.mjs",
+    "dev:stop": "node monitor/serve.mjs --stop",
+    "monitor": "node monitor/cli.mjs",
+    "test:monitor": "node --test \"monitor/**/*.test.mjs\""
+  }
+}

@@ -17,6 +17,12 @@ const CSS = `
 .flat .views button { all: unset; cursor: pointer; padding: 5px 12px; font-size: 12px; color: var(--dim); white-space: nowrap; }
 .flat .views button + button { border-left: 1px solid var(--rule); }
 .flat .views button.on { color: var(--text); background: rgba(255, 255, 255, .09); }
+/* things to do, as icons — the look of the master timeline's transport: a view puts <div class=acts><button title=…><svg>…</button>…</div> in its bar */
+.flat .acts { display: flex; align-items: center; gap: 4px; }
+.flat .acts button { all: unset; cursor: pointer; width: 32px; height: 32px; border-radius: 6px; display: grid; place-content: center; color: var(--dim); }
+.flat .acts button:hover { color: var(--text); background: rgba(255, 255, 255, .07); }
+.flat .acts button:disabled { opacity: .3; pointer-events: none; }
+.flat .acts svg { width: 20px; height: 20px; fill: currentColor; display: block; }
 .flat .stats { display: flex; gap: 6px 22px; flex-wrap: wrap; }
 .flat .stats div { display: flex; flex-direction: column; }
 .flat .stats span { color: var(--dim); font-size: 11px; }
@@ -52,6 +58,33 @@ const CSS = `
 }
 `
 
+/**
+ * Where the hover tip is drawn. On a page of its own: in the page. In a grid cell the page is a frame, and a frame cuts
+ * off whatever reaches its edge — so there the tip is put in the page that holds the grid, over every cell, and placed
+ * by where the frame sits in it. It takes the view's styles with it (in a shadow root, so they touch nothing else there).
+ * Returns { el, place(e) }: the tip's element, and a call that puts it beside the pointer of event e, inside the window.
+ */
+function tipLayer(own) {
+  const beside = (el, x, y, W, H) => { el.style.transform = `translate(${x + 16 + el.offsetWidth > W - 8 ? Math.max(8, x - 16 - el.offsetWidth) : x + 16}px,${Math.max(8, Math.min(y + 16, H - el.offsetHeight - 8))}px)` }
+  let frame = null
+  try { frame = new URLSearchParams(location.search).has('widget') && window.frameElement?.ownerDocument?.body ? window.frameElement : null } catch { /* a frame from elsewhere: no reaching out */ }
+  if (!frame) return { el: own, place: (e) => beside(own, e.clientX, e.clientY, innerWidth, innerHeight) }
+  const doc = frame.ownerDocument, host = doc.createElement('div'), root = host.attachShadow({ mode: 'open' }), body = getComputedStyle(document.body)
+  host.className = 'tip-layer'; host.style.cssText = `position:fixed;inset:0;z-index:900;pointer-events:none;font:${body.font};color:${body.color}`
+  root.innerHTML = '<style></style><div id=app><div class=tip></div></div>'
+  doc.body.append(host); own.remove()
+  addEventListener('pagehide', () => host.remove())
+  const css = root.querySelector('style'), el = root.querySelector('.tip')
+  let seen = -1
+  const styles = () => { // the view's own styles, taken again when it has added to them
+    const n = [...document.styleSheets].reduce((k, s) => k + s.cssRules.length, 0)
+    if (n === seen) return
+    seen = n
+    css.textContent = [...document.styleSheets].flatMap((s) => [...s.cssRules].map((r) => r.cssText)).join('\n').replaceAll(':root', ':host') + '\n#app { position: fixed; inset: 0; background: none; pointer-events: none; }'
+  }
+  return { el, place: (e) => { styles(); const r = frame.getBoundingClientRect(), w = doc.defaultView; beside(el, r.left + e.clientX, r.top + e.clientY, w.innerWidth, w.innerHeight) } }
+}
+
 export function page(o) {
   const app = document.getElementById('app'), embed = new URLSearchParams(location.search).has('embed')
   const i = SCENES.findIndex((s) => s.n === o.n), prev = SCENES[(i + SCENES.length - 1) % SCENES.length], next = SCENES[(i + 1) % SCENES.length]
@@ -66,7 +99,7 @@ export function page(o) {
     <div class=src>${o.encoding ? `<span>${o.encoding}</span>` : ''}<span>reads <code>${o.source}</code> · ${o.real ?? 'sample data'}</span></div></footer>
     <div class=scrub><button tabindex=-1 title="play or pause (space) · R restarts"></button><button tabindex=-1 class=spd title="playback speed"></button><div class=spds title="playback speed"></div><input tabindex=-1 type=range min=0 max=1000 value=0 aria-label="time"><output></output></div>
   </div><div class=tip></div>`
-  const $ = (q) => app.querySelector(q), chart = $('.chart'), tipEl = $('.tip'), btn = $('.scrub button'), spd = $('.spd'), bar = $('.scrub input'), out = $('.scrub output')
+  const $ = (q) => app.querySelector(q), chart = $('.chart'), layer = tipLayer($('.tip')), tipEl = layer.el, btn = $('.scrub button'), spd = $('.spd'), bar = $('.scrub input'), out = $('.scrub output')
 
   // time: the same contract as the 3D stage — t is owned by the scrubber
   const tm = { end: 60, rate: 1, loop: false, start: 0, label: String, ...o.time }
@@ -123,7 +156,7 @@ export function page(o) {
     tipAt = e
     const el = grab ? null : e.target.closest?.('[data-tip]'), own = el && tips.get(el.dataset.tip)?.(), html = grab ? null : api.tip ? api.tip(e, own) : own // a chart may build the whole tip itself (api.tip)
     tipEl.style.opacity = html ? 1 : 0
-    if (html) { tipEl.innerHTML = html; tipEl.style.transform = `translate(${e.clientX + 16 + tipEl.offsetWidth > innerWidth - 8 ? e.clientX - 16 - tipEl.offsetWidth : e.clientX + 16}px,${Math.max(8, Math.min(e.clientY + 16, innerHeight - tipEl.offsetHeight - 8))}px)` }
+    if (html) { tipEl.innerHTML = html; layer.place(e) }
   }
   chart.addEventListener('pointermove', showTip)
   api.retip = () => tipAt && showTip(tipAt) // the tip can change under a still pointer, as time plays
@@ -132,14 +165,16 @@ export function page(o) {
   // As a widget (?widget) the page is its chart alone: no title, no bar of its own. Its controls and figures are still
   // made, in the bar that is not shown, and from there they are handed to the title bar of the grid cell the page sits
   // in (lib/titlebar.js), which draws them — each group of buttons (.views) as one choice; picking there clicks the button here.
+  // Its icon buttons (.acts) go the same way, and are drawn there as icon buttons.
   const host = (() => { try { return new URLSearchParams(location.search).has('widget') ? (window.frameElement?.titlebar ?? null) : null } catch { return null } })()
   let figures = []
   if (host) {
     const tell = () => host.set({
       controls: [...$('.bar').querySelectorAll('.views')].map((g) => { const btns = [...g.querySelectorAll('button')]; return { label: g.dataset.label, title: g.title, options: btns.map((x) => x.textContent), on: btns.findIndex((x) => x.classList.contains('on')), pick: (n) => btns[n]?.click() } }),
+      actions: [...$('.bar').querySelectorAll('.acts button')].map((b) => ({ icon: b.innerHTML, title: b.title, off: b.disabled, run: () => b.click() })),
       stats: figures,
     })
-    new MutationObserver(tell).observe($('.bar'), { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] })
+    new MutationObserver(tell).observe($('.bar'), { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'disabled'] })
   }
 
   return Object.assign(api, {

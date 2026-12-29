@@ -21,6 +21,8 @@ jobs:
           git config --global init.defaultBranch main
       - name: unit tests
         run: node --test 'scripts/test/*.test.mjs'
+      - name: monitor tests
+        run: node --test 'monitor/**/*.test.mjs'
       - name: workspace self-test
         run: scripts/workspace --self-test
       - name: response preview matches the skills

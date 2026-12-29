@@ -1,0 +1,256 @@
+// A dashboard, as the monitor keeps it (monitor/dashboards.mjs): a layout of panels, each a view with its options.
+// This draws one — the grid (lib/gridview.js) under a thin bar — and writes back whatever is set on it:
+//   · the bar: a tab for each dashboard and a "+" after the last that makes a new one; the open tab's mark renames,
+//     duplicates or deletes it
+//   · a panel's settings button: which view it shows, that view's options, its title, and whether it follows the
+//     dashboard's focus or is pinned to one project
+//   · sizes dragged to, choices made in a title bar, what a view asked to have kept: saved a moment after they change
+// Another page showing the same dashboard is told of each change over the monitor's socket and takes it.
+import { store } from './store.js'
+import { records } from './api.js'
+import { gridView } from './gridview.js'
+import { select } from './select.js'
+
+const ME = Math.random().toString(36).slice(2, 10) // this page, so it can tell its own changes from another's
+const esc = (t) => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;')
+const call = async (method, path, body) => { try { const r = await fetch(path, { method, cache: 'no-store', headers: { 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }); return { ok: r.ok, status: r.status, body: await r.json().catch(() => null) } } catch { return { ok: false, status: 0, body: null } } }
+const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
+const parse = (t) => { try { return typeof t === 'string' ? JSON.parse(t) : t } catch { return null } }
+
+export const TOP = 36 // px: the bar over the grid
+const CSS = `
+  #top { position: fixed; inset: 0 0 auto 0; height: ${TOP}px; z-index: 5; display: flex; align-items: center; gap: 8px; padding: 0 12px 0 0; border-bottom: 1px solid var(--rule); background: #080b11; user-select: none; -webkit-user-select: none; }
+  #top button { all: unset; cursor: pointer; box-sizing: border-box; }
+  #top .tabs { display: flex; align-items: stretch; height: 100%; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+  #top .tabs::-webkit-scrollbar { display: none; }
+  #top .tab { position: relative; display: flex; align-items: center; gap: 7px; flex: none; max-width: 220px; height: 100%; padding: 0 14px; border-right: 1px solid var(--rule); color: var(--dim); font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+  #top .tab > span { overflow: hidden; text-overflow: ellipsis; }
+  #top .tab:hover { color: var(--text); background: rgba(255, 255, 255, .04); }
+  #top .tab.on { color: var(--text); background: var(--bg, #0a0d13); cursor: default; }
+  #top .tab.on::after { content: ''; position: absolute; inset: auto 0 -1px 0; height: 2px; background: #e8ecf2; }
+  #top .tab .more { display: grid; place-items: center; width: 18px; height: 18px; margin-right: -6px; border-radius: 5px; cursor: pointer; opacity: .6; }
+  #top .tab .more::before { content: ''; width: 5px; height: 5px; margin-top: -3px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+  #top .tab .more:hover, #top .tab .more.open { opacity: 1; background: rgba(255, 255, 255, .1); }
+  #top .tab.add { padding: 0 13px; border-right: 0; font-size: 17px; font-weight: 400; line-height: 1; }
+  #top input { height: 24px; padding: 0 7px; border: 1px solid rgba(255, 255, 255, .55); border-radius: 6px; outline: none; background: transparent; color: var(--text); font: 600 12.5px/1 inherit; font-family: inherit; }
+  #top .sp { flex: 1; }
+  #top .link { display: flex; align-items: center; gap: 6px; color: var(--dim); }
+  #top .link i { width: 6px; height: 6px; border-radius: 50%; background: #5a6475; }
+  #top .link.live i { background: #00a888; }
+  #top .link.polling i { background: #d28e05; }
+  .dmenu { position: fixed; z-index: 60; top: ${TOP - 2}px; left: 12px; min-width: 240px; max-width: 360px; padding: 5px; border: 1px solid rgba(255, 255, 255, .16); border-radius: 10px; background: #0b0f17; box-shadow: 0 18px 60px rgba(0, 0, 0, .6); display: flex; flex-direction: column; gap: 1px; }
+  .dmenu button { all: unset; cursor: pointer; box-sizing: border-box; display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 10px; border-radius: 6px; color: #aab3c2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dmenu button:hover { color: #fff; background: rgba(255, 255, 255, .06); }
+  .dmenu button.on { color: #fff; background: rgba(255, 255, 255, .1); }
+  .dmenu button[disabled] { opacity: .4; pointer-events: none; }
+  .dmenu hr { border: 0; border-top: 1px solid rgba(255, 255, 255, .1); margin: 4px 0; width: 100%; }
+  .dmenu .ask { padding: 8px 10px 6px; color: #e8ecf2; line-height: 1.4; white-space: normal; }
+  .dmenu .row { display: flex; gap: 6px; padding: 4px 6px 6px; }
+  .dmenu .row button { flex: 1; justify-content: center; border: 1px solid rgba(255, 255, 255, .14); font-weight: 600; }
+  .dmenu .row button.del { border-color: #e24d5b; color: #ff8a94; }
+  .dmenu .row button.del:hover { background: #e24d5b; color: #fff; }
+  .scrim { position: fixed; inset: 0; z-index: 70; background: rgba(4, 6, 10, .55); opacity: 0; transition: opacity .16s ease-out; }
+  .pm { position: fixed; z-index: 71; left: 50%; top: 12vh; width: min(480px, calc(100vw - 24px)); max-height: 76vh; display: flex; flex-direction: column; margin-left: max(-240px, calc(-50vw + 12px)); border: 1px solid rgba(255, 255, 255, .16); border-radius: 10px; background: #0b0f17; box-shadow: 0 18px 60px rgba(0, 0, 0, .6); opacity: 0; transform: translateY(-6px) scale(.985); transition: opacity .16s ease-out, transform .18s cubic-bezier(.2, .8, .2, 1); font-size: 12px; }
+  .scrim.in { opacity: 1; } .pm.in { opacity: 1; transform: none; }
+  @media (prefers-reduced-motion: reduce) { .scrim, .pm { transition: none; } }
+  .pm button { all: unset; cursor: pointer; box-sizing: border-box; }
+  .pm .bar { display: flex; align-items: center; gap: 8px; padding: 14px; border-bottom: 1px solid rgba(255, 255, 255, .1); }
+  .pm .bar b { flex: 1; font-size: 14px; }
+  .pm .btn { height: 30px; padding: 0 12px; border: 1px solid rgba(255, 255, 255, .14); border-radius: 8px; font-weight: 600; line-height: 28px; white-space: nowrap; }
+  .pm .btn:hover { border-color: rgba(255, 255, 255, .3); }
+  .pm .btn.go { border-color: #e8ecf2; background: #e8ecf2; color: #06080c; }
+  .pm .btn.go:hover { background: #fff; }
+  .pm .body { overflow-y: auto; padding: 6px 14px 14px; }
+  .pm h4 { margin: 14px 0 8px; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: #6d778a; }
+  .pm .f { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 10px; align-items: center; min-height: 34px; }
+  .pm .f > span { color: #aab3c2; }
+  .pm .f > .sel { justify-self: start; }
+  .pm .f small { grid-column: 2; margin-top: -4px; color: #6d778a; }
+  .pm input[type=text], .pm input[type=number] { box-sizing: border-box; width: 100%; height: 28px; padding: 0 8px; border: 1px solid rgba(255, 255, 255, .14); border-radius: 8px; outline: none; background: transparent; color: #e8ecf2; font: inherit; }
+  .pm input:hover { border-color: rgba(255, 255, 255, .26); } .pm input:focus { border-color: rgba(255, 255, 255, .55); }
+  .pm input::placeholder { color: #6d778a; }
+  .pm .q { margin: 2px 0 0; color: #6d778a; line-height: 1.4; }
+  .pm .err { color: #ff8a94; padding: 0 14px 12px; }
+`
+
+export async function dashboard(root, top) {
+  document.head.insertAdjacentHTML('beforeend', `<style>${CSS}</style>`)
+  const list = (await call('GET', '/api/dashboards')).body
+  if (!list?.length) { root.innerHTML = '<p style="padding:24px;line-height:1.6;color:#8d97a8">The monitor is not answering. Start it with <b style="color:#e8ecf2">npm run dev:all</b>, then load this page again.</p>'; return }
+  const want = /^\/d\/([\w-]+)/.exec(location.pathname)?.[1], id = list.some((d) => d.id === want) ? want : list[0].id
+  if (want && want !== id) history.replaceState(null, '', '/')
+  const d = (await call('GET', `/api/dashboards/${id}`)).body
+  let rev = d.rev, title = d.title
+  document.title = `${title} · Builder`
+
+  // the layout as the grid draws it: each leaf carries its panel
+  const leaf = (p) => (p ? { id: p.id, m: p.viz, params: p.config ?? {}, title: p.title, tags: p.tags, picks: p.picks, memory: p.memory, pin: p.pin, fixed: p.fixed, clear: p.clear, bare: p.bare } : { m: '?' })
+  const grow = (n) => (n.split ? { split: n.split, sizes: n.sizes, parts: n.parts.map(grow) } : leaf(d.panels[n.panel]))
+  const shrink = (n) => (n.split ? { split: n.split, sizes: n.sizes, parts: n.parts.map(shrink) } : { panel: n.id })
+  const leaves = (n, out = []) => { if (n.split) n.parts.forEach((p) => leaves(p, out)); else out.push(n); return out }
+  const tree = grow(d.layout)
+  let known = JSON.stringify(d.layout)
+
+  // one clock for every panel, the real one; and one thing looked at: the project kept with the dashboard, or — with
+  // none kept — the one whose fleet is running now
+  store.setTime(Date.now(), 1)
+  const projects = (await call('GET', '/api/projects')).body ?? []
+  let focus = d.focus?.project && projects.some((p) => p.id === d.focus.project) ? d.focus : null
+  focus ??= { project: (await call('GET', '/api/focus')).body?.project ?? null, fleetRun: null }
+  store.setFocus({ project: focus.project, fleetRun: focus.fleetRun ?? null })
+
+  // ── saving: a moment after the last change, so a drag or a run of choices is one write ──
+  const waits = new Map()
+  const later = (key, make) => { clearTimeout(waits.get(key)?.timer); waits.set(key, { make, timer: setTimeout(() => { waits.delete(key); const w = make(); send(w.path, w.body) }, 400) }) }
+  let chain = Promise.resolve()
+  const send = (path, body) => (chain = chain.then(async () => {
+    const mine = path.includes('/dashboards/'), r = await call('PATCH', path, mine ? { ...body, rev } : body)
+    if (mine && r.ok) rev = r.body.rev
+    else if (mine && r.status === 409) location.reload() // changed elsewhere since this page read it: take that
+  }))
+  const dash = (body) => ({ path: `/api/dashboards/${id}`, body: { ...body, by: ME } })
+  const changed = (what, node) => {
+    if (what === 'sizes') later('layout', () => { const layout = shrink(tree); known = JSON.stringify(layout); return dash({ layout }) })
+    else if (node.id) later(`${what}:${node.id}`, () => ({ path: `/api/panels/${node.id}`, body: { [what]: node[what] ?? null, by: ME } }))
+  }
+  store.mobx.reaction(() => store.focus, (f) => later('focus', () => dash({ focus: { project: f.project, fleetRun: f.fleetRun ?? null } })))
+  // leaving with a change not yet written: it is sent on the way out
+  addEventListener('pagehide', () => { for (const [, w] of waits) { clearTimeout(w.timer); const x = w.make(); navigator.sendBeacon?.(x.path, new Blob([JSON.stringify(x.path.includes('/dashboards/') ? { ...x.body, rev } : x.body)], { type: 'application/json' })) } waits.clear() })
+
+  const grid = gridView(root, tree, { changed, settings: (c) => panelSettings(c) })
+
+  // ── another page changed this dashboard: take it ──
+  records.on(`dashboard:${id}`, (m) => {
+    if (!m || m.data?.by === ME) return
+    if (m.entity === 'dashboard') {
+      if (m.op === 'del') return location.replace('/')
+      rev = m.data.rev
+      if (m.data.title !== title || JSON.stringify(parse(m.data.layout)) !== known) location.reload()
+    } else if (m.entity === 'panel' && m.op === 'put') {
+      const c = leaves(tree).find((x) => x.id === m.id)
+      if (!c) return
+      if (m.data.viz !== c.m || !same(parse(m.data.config), c.params) || (m.data.title ?? null) !== (c.title ?? null) || (m.data.pin_project_id ?? null) !== (c.pin ?? null)) return location.reload()
+      c.picks = parse(m.data.picks); c.memory = parse(m.data.memory) // what was chosen there is what is kept: a later write from here does not undo it
+    }
+  })
+
+  // ── the bar: a tab for each dashboard, and a "+" after the last one that makes another ──
+  // The tab of the dashboard on show carries a small mark that opens what can be done with it (rename, duplicate,
+  // delete); double-clicking its name renames it too.
+  top.innerHTML = `<nav class=tabs role=tablist></nav><i class=sp></i><span class=link title="how this page hears of changes"><i></i><span></span></span>`
+  const tabs = top.querySelector('.tabs'), link = top.querySelector('.link')
+  const said = { live: 'live', polling: 'checking every 5 s', idle: 'connecting…' }
+  setInterval(() => { link.className = `link ${records.state}`; link.lastChild.textContent = said[records.state] ?? '' }, 1000)
+  let all = list, menu = null, editing = false
+  const draw = () => {
+    tabs.innerHTML = all.map((x) => `<button role=tab class="tab${x.id === id ? ' on' : ''}" aria-selected="${x.id === id}" data-go="${esc(x.id)}" title="${esc(x.id === id ? title : x.title)}"><span>${esc(x.id === id ? title : x.title)}</span>${x.id === id ? '<i class=more title="rename, duplicate or delete"></i>' : ''}</button>`).join('') + `<button class="tab add" data-do=new title="new dashboard" aria-label="new dashboard">+</button>`
+    tabs.querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }
+  draw()
+  // dashboards made, renamed or removed in another window show up when this one is looked at again
+  const fresh = async () => { const r = await call('GET', '/api/dashboards'); if (r.ok && r.body?.length && !editing && !menu) { all = r.body; draw() } }
+  addEventListener('focus', fresh); document.addEventListener('visibilitychange', () => { if (!document.hidden) fresh() })
+  const shut = () => { menu?.remove(); menu = null; tabs.querySelector('.more')?.classList.remove('open'); removeEventListener('pointerdown', away, true); removeEventListener('blur', shut); removeEventListener('keydown', key, true) }
+  const away = (e) => { if (!menu?.contains(e.target) && !e.target.closest?.('.more')) shut() }
+  const key = (e) => { if (e.key === 'Escape') { e.stopPropagation(); shut() } }
+  const goTo = (to) => { location.href = `/d/${to}` }
+  function open(tab) {
+    menu = document.createElement('div'); menu.className = 'dmenu'
+    menu.style.left = `${Math.max(4, Math.min(tab.getBoundingClientRect().left, innerWidth - 250))}px`
+    const main = () => { menu.innerHTML = `<button data-do=rename>Rename</button><button data-do=copy>Duplicate</button><hr><button data-do=ask ${all.length < 2 ? 'disabled title="the last dashboard is kept"' : ''}>Delete…</button>` }
+    main()
+    menu.addEventListener('click', async (e) => {
+      const what = e.target.closest('button')?.dataset.do; if (!what) return
+      if (what === 'copy') { const r = await call('POST', '/api/dashboards', { from: id, by: ME }); if (r.ok) goTo(r.body.id) }
+      else if (what === 'rename') { shut(); rename() }
+      else if (what === 'ask') menu.innerHTML = `<div class=ask>Delete “${esc(title)}”? Its panels and their settings go with it.</div><div class=row><button data-do=keep>Keep</button><button class=del data-do=del>Delete</button></div>`
+      else if (what === 'keep') main()
+      else if (what === 'del') { const r = await call('DELETE', `/api/dashboards/${id}`); if (r.ok) location.replace('/'); else main() }
+    })
+    document.body.append(menu); tabs.querySelector('.more')?.classList.add('open')
+    addEventListener('pointerdown', away, true); addEventListener('blur', shut); addEventListener('keydown', key, true) // a press in a panel takes the focus away: that closes it too
+  }
+  tabs.addEventListener('click', async (e) => {
+    const b = e.target.closest('button'); if (!b || editing) return
+    if (b.dataset.do === 'new') { const r = await call('POST', '/api/dashboards', { title: 'New dashboard', by: ME }); if (r.ok) goTo(r.body.id); return }
+    if (b.dataset.go !== id) return goTo(b.dataset.go)
+    if (e.target.closest('.more')) menu ? shut() : open(b)
+  })
+  tabs.addEventListener('dblclick', (e) => { if (e.target.closest('.tab.on') && !e.target.closest('.more') && !editing) { shut(); rename() } })
+  function rename() {
+    const label = tabs.querySelector('.tab.on span'); if (!label) return
+    const box = document.createElement('input'); box.type = 'text'; box.value = title; box.maxLength = 80; box.setAttribute('aria-label', 'dashboard name')
+    box.style.width = `${Math.max(90, label.offsetWidth + 24)}px`
+    editing = true; label.replaceWith(box); box.focus(); box.select()
+    let done = false
+    const end = (keep) => {
+      if (done) return; done = true; editing = false
+      const next = box.value.trim()
+      if (keep && next && next !== title) {
+        title = next; document.title = `${title} · Builder`
+        all = all.map((x) => (x.id === id ? { ...x, title } : x))
+        send(`/api/dashboards/${id}`, { title, by: ME })
+      }
+      draw()
+    }
+    box.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') end(true); else if (e.key === 'Escape') end(false) })
+    box.addEventListener('click', (e) => e.stopPropagation())
+    box.addEventListener('blur', () => end(true))
+  }
+
+  // ── a panel's settings: the view, its options, its title, what it looks at ──
+  let vizzes = null, modal = null
+  async function panelSettings(c) {
+    vizzes ??= (await call('GET', '/api/vizzes')).body ?? []
+    closeModal(true)
+    const draft = { viz: c.m, title: c.title ?? '', config: { ...(c.params ?? {}) }, pin: c.pin ?? null }
+    const scrim = document.createElement('div'), el = document.createElement('div')
+    scrim.className = 'scrim'; el.className = 'pm'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'panel settings')
+    el.innerHTML = `<div class=bar><b>Panel settings</b><button class=btn data-do=cancel>Cancel</button><button class="btn go" data-do=apply>Apply</button></div><div class=body></div><div class=err hidden></div>`
+    const body = el.querySelector('.body'), err = el.querySelector('.err')
+    const field = (label, control, hint) => { const f = document.createElement('label'); f.className = 'f'; f.innerHTML = `<span>${esc(label)}</span>`; f.append(control); if (hint) f.insertAdjacentHTML('beforeend', `<small>${esc(hint)}</small>`); return f }
+    const input = (type, value, on, placeholder = '') => { const i = document.createElement('input'); i.type = type; i.value = value ?? ''; i.placeholder = placeholder; i.addEventListener('input', () => on(i.value)); return i }
+    function draw() {
+      const v = vizzes.find((x) => x.id === draft.viz)
+      body.replaceChildren()
+      body.insertAdjacentHTML('beforeend', '<h4>View</h4>')
+      body.append(field('Shows', select({ mode: 'dropdown', title: 'view', options: vizzes.map((x) => ({ id: x.id, name: x.title })), value: draft.viz, onPick: (to) => { if (to === draft.viz) return; draft.viz = to; draft.config = {}; draw() } }).el))
+      if (v?.question) body.insertAdjacentHTML('beforeend', `<p class=q>${esc(v.question)}</p>`)
+      body.append(field('Title', input('text', draft.title, (t) => { draft.title = t }, v?.title ?? '')))
+      if (v?.options.length) body.insertAdjacentHTML('beforeend', '<h4>Options</h4>')
+      for (const o of v?.options ?? []) {
+        const now = draft.config[o.key] ?? o.default ?? ''
+        if (o.type === 'choice') body.append(field(o.title, select({ mode: o.values.length > 3 ? 'dropdown' : 'buttons', title: o.title, options: o.values.map((id, i) => ({ id, name: o.names?.[i] ?? id })), value: String(now), onPick: (to) => { draft.config[o.key] = to } }).el))
+        else body.append(field(o.title, input(o.type === 'number' ? 'number' : 'text', now, (t) => { draft.config[o.key] = t.trim() }, o.type === 'number' ? String(o.default ?? '') : ''), o.hint))
+      }
+      body.insertAdjacentHTML('beforeend', '<h4>Looks at</h4>')
+      const withFleets = projects.filter((p) => p.fleet_runs)
+      body.append(field('Project', select({ mode: 'dropdown', title: 'project', options: [{ id: '', name: 'Follows the dashboard' }, ...withFleets.map((p) => ({ id: p.id, name: `Pinned to ${p.name}` }))], value: draft.pin ?? '', onPick: (to) => { draft.pin = to || null } }).el, 'A pinned panel keeps to its project whatever is clicked in the work list. Only the views of one project’s fleet use this.'))
+    }
+    draw()
+    const apply = async () => {
+      const v = vizzes.find((x) => x.id === draft.viz), config = {}
+      for (const [k, val] of Object.entries(draft.config)) { const o = v?.options.find((x) => x.key === k); if (val !== '' && val != null && String(val) !== String(o?.default ?? '')) config[k] = String(val) } // only what differs from the view's own defaults is kept
+      const swapped = draft.viz !== c.m, next = { viz: draft.viz, config, title: draft.title.trim() || null, pin: draft.pin, ...(swapped ? { picks: null, tags: null, memory: null } : null), by: ME }
+      const r = await call('PATCH', `/api/panels/${c.id}`, next)
+      if (!r.ok) { err.hidden = false; err.textContent = r.body?.error ?? 'Not saved: the monitor did not answer.'; return }
+      Object.assign(c, { m: next.viz, params: config, title: next.title, pin: next.pin }, swapped ? { picks: null, tags: null, memory: null } : null)
+      closeModal(); grid.refresh(c)
+    }
+    el.addEventListener('click', (e) => { const what = e.target.closest('[data-do]')?.dataset.do; if (what === 'cancel') closeModal(); else if (what === 'apply') apply() })
+    scrim.addEventListener('pointerdown', () => closeModal())
+    const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); closeModal() } else if (e.key === 'Enter' && e.target.tagName === 'INPUT') apply() }
+    addEventListener('keydown', onKey, true)
+    document.body.append(scrim, el)
+    el.getBoundingClientRect() // the start of the transition is drawn before its end is asked for
+    scrim.classList.add('in'); el.classList.add('in')
+    modal = { scrim, el, onKey }
+  }
+  function closeModal(now = false) {
+    if (!modal) return
+    const { scrim, el, onKey } = modal; modal = null
+    removeEventListener('keydown', onKey, true)
+    scrim.classList.remove('in'); el.classList.remove('in'); scrim.style.pointerEvents = el.style.pointerEvents = 'none'
+    setTimeout(() => { scrim.remove(); el.remove() }, now ? 0 : 200)
+  }
+}

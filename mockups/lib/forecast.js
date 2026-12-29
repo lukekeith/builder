@@ -15,6 +15,10 @@ export const label = (f) => {
     r.label = r.lane === 'walk' ? 'walk' : r.disp.some((d) => d.k === 'implement') ? 'build' : r.disp.some((d) => d.k === 'audit') ? 'audit'
       : first < 0 || i < first ? 'plan' : i === f.runs.length - 1 && lastWalk >= 0 ? 'ship' : 'fixes'
   })
+  // the run going now has no dispatches on record yet (they are written when it ends): what stage it is in is what the
+  // fleet's own progress reading says, where there is one ('build 2/9' → build)
+  const now = f.runs.find((r) => r.open), said = /^(audit|plan|build|walk)\b/.exec(f.progress?.label ?? '')?.[1]
+  if (now && said) now.label = said
 }
 
 const med = (a) => { const s = a.filter((x) => x > 0).sort((p, n) => p - n); return s.length ? s[Math.floor(s.length / 2)] : 0 }

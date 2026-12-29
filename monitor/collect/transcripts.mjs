@@ -1,0 +1,88 @@
+// Reader: every Claude transcript under <config>/projects → the agents that ran and when they worked.
+//   · every transcript: its stretches of work and tool calls per half minute (work.mjs) — bytes, never parsed
+//   · a fleet worktree's transcripts as well: each tool call with its kind (activity.mjs) and what the session
+//     cost, split by kind of agent (spend.mjs)
+// A session and the agents it sent out are read together, and only when one of their files has changed size or time.
+// Nothing here is ever removed because a file is gone: the database is the copy that lasts.
+import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs'
+import { join } from 'node:path'
+import { readWork, projectOf, rootOf } from './work.mjs'
+import { readTranscript, roleOf } from './activity.mjs'
+import { readUsage, split } from './spend.mjs'
+import { projectFor } from './projects.mjs'
+
+export const BANDS = ['read', 'edit', 'shell', 'tests', 'agents', 'think'] // as the database names them, in the order activity.mjs numbers them
+const STEP = 600000
+const json = (file) => { try { return JSON.parse(readFileSync(file, 'utf8')) } catch { return undefined } }
+const stat = (file) => { try { return statSync(file) } catch { return null } }
+
+/**
+ * Read what has changed since last time. since: a transcript untouched since then that the database has never seen is
+ * left out (a first read takes the last weeks, not years); a fleet's are always read. Returns { read, roots }.
+ */
+export function readTranscripts(db, configDir, { since = 0, now = Date.now() } = {}) {
+  const root = join(configDir, 'projects'), roots = new Map()
+  let read = 0
+  if (!existsSync(root)) return { read, roots }
+  for (const dir of readdirSync(root)) {
+    let files
+    try { files = readdirSync(join(root, dir)).filter((f) => f.endsWith('.jsonl')) } catch { continue }
+    const at = dir.lastIndexOf('-fleet-'), fleet = at >= 0, named = fleet ? dir.slice(at + 7) : null
+    for (const file of files) {
+      const top = join(root, dir, file), st = stat(top), sub = join(root, dir, file.slice(0, -6), 'subagents')
+      if (!st) continue
+      let subs = []
+      try { subs = readdirSync(sub).filter((f) => f.endsWith('.jsonl')).sort() } catch { /* it sent none out */ }
+      const stats = subs.map((f) => stat(join(sub, f))), newest = Math.max(st.mtimeMs, ...stats.map((s) => s?.mtimeMs ?? 0))
+      const sig = [st, ...stats].map((s) => (s ? `${s.size}:${Math.round(s.mtimeMs)}` : '-')).join(',')
+      const had = db.get('select sig from source_pos where path = ?', top)?.sig
+      if (had === sig || (!had && !fleet && newest < since)) continue
+      try { db.tx(() => { session(db, { dir, top, sub, subs, fleet, named, roots, now }); db.run('insert or replace into source_pos (path, sig) values (?, ?)', top, sig) }); read++ } catch (e) { if (process.env.MONITOR_DEBUG) console.error(top, e) /* unreadable this time: tried again when it changes */ }
+    }
+  }
+  return { read, roots }
+}
+
+function one(db, file, { fleet }) {
+  let buf
+  try { buf = readFileSync(file) } catch { return null } // gone, or too big to hold
+  const w = readWork(buf)
+  if (!w.stretches.length) return null
+  let t = null, usage = null
+  if (fleet) { const text = buf.toString('utf8'); t = readTranscript(text); usage = readUsage(text) }
+  return { w, t, usage, a: t?.a ?? Math.min(...w.stretches.map((s) => s.a)), b: t?.b ?? Math.max(...w.stretches.map((s) => s.b)), calls: w.stretches.reduce((n, s) => n + s.n, 0) }
+}
+function store(db, id, row, r) {
+  db.put('agent', { id, ...row, a: r.a, b: r.b, calls: r.calls })
+  db.run('delete from stretch where agent_id = ?', id)
+  r.w.stretches.forEach((s, i) => db.run('insert into stretch (agent_id, idx, a, b, n, bins) values (?, ?, ?, ?, ?, ?)', id, i, s.a, s.b, s.n, JSON.stringify(s.bins)))
+  if (r.t) {
+    db.run('delete from call where agent_id = ?', id); db.run('delete from call_minute where agent_id = ?', id)
+    for (let i = 0; i < r.t.ev.length; i += 3) db.run('insert into call (agent_id, at, band, ms) values (?, ?, ?, ?)', id, r.t.a + Math.round(r.t.ev[i] * 1000), BANDS[r.t.ev[i + 1]], Math.round(r.t.ev[i + 2] * 1000))
+  }
+}
+
+function session(db, { dir, top, sub, subs, fleet, named, roots, now }) {
+  const sid = top.slice(top.lastIndexOf('/') + 1, -6), r = one(db, top, { fleet })
+  const cwd = r?.w.cwd ?? null, { project, feature } = projectOf(cwd), headless = r?.w.entry === 'sdk-cli' || fleet
+  const pid = (c, name) => { const at = rootOf(c); if (at && !roots.has(at)) roots.set(at, name); return projectFor(db, at, name, now) }
+  const mine = r ? pid(cwd, project) : null
+  if (r) store(db, sid, { project_id: mine, feature, kind: headless ? 'run' : 'session', role: fleet ? 'orchestrator' : null, model: r.t?.model ?? r.w.model, fleet, named, conf: 'recorded' }, r)
+  const priced = [{ role: 'orchestrator', rows: r?.usage?.rows ?? [] }]
+  for (const f of subs) {
+    const s = one(db, join(sub, f), { fleet })
+    if (!s) continue
+    const meta = json(join(sub, f.slice(0, -6) + '.meta.json')), { role, task } = roleOf(meta), c = s.w.cwd ?? cwd, own = projectOf(c)
+    const picked = (meta?.pickedEffortModel ?? '').replace('claude-', '') || null
+    store(db, `${sid}/${f.slice(0, -6)}`, { project_id: pid(c, own.project), feature: own.feature, parent_id: r ? sid : null, kind: 'agent', role, task, what: (meta?.description ?? '').slice(0, 60) || null, model: picked ?? s.t?.model ?? s.w.model, fleet, named, conf: 'recorded' }, s)
+    if (s.usage?.rows.length) priced.push({ role, rows: s.usage.rows })
+  }
+  // what the session cost, by ten minutes, kind of agent and model: the total is the recorded one, only the split is arithmetic
+  if (!fleet || !r?.usage?.rows.length) return
+  db.run('delete from spend where agent_id = ?', sid)
+  if (!r.usage.cost) { db.put('agent', { id: sid, priced: 0 }); return } // a session that recorded no cost is not priced by guess
+  const cell = new Map()
+  for (const [ts, role, model, usd] of split(priced, r.usage.cost)) { const k = `${Math.floor(ts / STEP)}|${role}|${model.replace('claude-', '')}`; cell.set(k, (cell.get(k) ?? 0) + usd) }
+  for (const [k, usd] of cell) { const [step, role, model] = k.split('|'); db.run('insert into spend (agent_id, step, role, model, usd) values (?, ?, ?, ?, ?)', sid, +step, role, model, usd) }
+  db.put('agent', { id: sid, priced: 1 })
+}

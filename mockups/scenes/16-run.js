@@ -1,5 +1,5 @@
 // One real fleet session on an even timescale, from the project's own fleet records
-// (mockups/data/real/fleet.json — write it with `node mockups/tools/export-fleet.mjs <project>`).
+// (from the monitor: lib/api.js).
 //
 // Left of the playhead is what had happened by then, drawn exactly: each feature leaves main when the
 // fleet picked it up, each headless run branches off the feature, each dispatched agent off its run.
@@ -16,24 +16,37 @@
 import { C } from '../lib/kit.js'
 import { page } from '../lib/flat.js'
 import { store } from '../lib/store.js'
+import { projectColors } from '../lib/projects.js'
 import { KIND, LANE, esc, card } from '../lib/fleet.js'
+import { data } from '../lib/api.js'
 import { label, estimates, place, predict as forecast } from '../lib/forecast.js'
 
-const DATA = await store.json('./data/real/fleet.json')
-if (!DATA) throw new Error('No fleet records exported yet.\nRun: node mockups/tools/export-fleet.mjs <project folder>')
+const DATA = await data.fleet()
+if (!DATA?.sessions.length) throw new Error('No fleet has run in this project yet — or the monitor is not running (npm run dev:all).')
 const q = new URLSearchParams(location.search)
-const SES = DATA.sessions[Number(q.get('s') ?? DATA.default)] ?? DATA.sessions[DATA.default], FEATS = SES.features
+// which fleet run: the one asked for (?s); on a grid, the one the grid's clock is in; else the one the export marked
+const START = (() => { let k = -1; if (store.shared) DATA.sessions.forEach((x, i) => { if (x.a <= store.now()) k = i }); return k < 0 ? DATA.default : k })()
+const SES = DATA.sessions[Number(q.get('s') ?? START)] ?? DATA.sessions[DATA.default], FEATS = SES.features, SI = DATA.sessions.indexOf(SES)
 const GREY = '#aebcd6'
+// the project these fleet records are of, in its colour — the one it has on the fleet timeline and in the work list
+const PCOL = projectColors(await data.work()).of(DATA.project)
 
 DATA.sessions.forEach((s) => s.features.forEach(label)) // what each run was for (lib/forecast.js)
 
 // estimates: medians over the features that had already landed when this session began
-const all = DATA.sessions.flatMap((s) => s.features), before = all.filter((f) => f.b <= SES.a), HIST = before.length >= 5 ? before : all.filter((f) => !FEATS.includes(f))
+const all = DATA.sessions.flatMap((s) => s.features).filter((f) => !f.open), before = all.filter((f) => f.b <= SES.a), HIST = before.length >= 5 ? before : all.filter((f) => !FEATS.includes(f))
 const EST = estimates(HIST, 60000)
+// A feature still in flight (open) has not merged: where its record ends is only when it was read. The run going now
+// is given a little past that, so it is still the run going until the next read; and the axis is given the room the
+// rest of the feature usually takes, since that is what will be drawn there.
+const FLYING = FEATS.some((f) => f.open)
+for (const f of FEATS) for (const r of f.runs) if (r.open) r.b += 3 * 60000
+if (FLYING) SES.b = Math.max(SES.b, Date.parse(DATA.exported)) + (EST.plan + EST.build + EST.toWalk + EST.walk + EST.afterWalk) * 60000
 
 // minutes from the left edge; dispatch starts are not recorded, so each is placed in order inside its run
 const PAD = (SES.b - SES.a) * 0.02, A = SES.a - PAD, END = (SES.b + PAD * 6 - A) / 60000, MIN = (ms) => (ms - A) / 60000
 for (const f of FEATS) place(f, A, 60000)
+for (const f of FEATS) if (f.open) f.b = END * 20 // not merged: no moment on this chart is after its merge
 // How full a feature is, 0 to 1, over time. It only ever climbs or holds: an implement step climbs, a review
 // or a fix round holds level, waiting holds level. The share each stage gets is a drawing choice, not a record.
 const WT = { audit: 0.06, plan: 0.1, build: 0.62, walk: 0.14, fixes: 0.03, ship: 0.05 }
@@ -41,7 +54,7 @@ const implMin = (r) => r.disp.filter((d) => d.k === 'implement').reduce((n, d) =
 for (const f of FEATS) {
   const size = (r) => (r.label === 'build' ? implMin(r) : r.b - r.a) || 1e-6, sum = {}
   f.runs.forEach((r) => (sum[r.label] = (sum[r.label] ?? 0) + size(r)))
-  const total = Object.keys(sum).reduce((n, l) => n + WT[l], 0)
+  const total = f.open ? WT.audit + WT.plan + WT.build + WT.walk + WT.ship : Object.keys(sum).reduce((n, l) => n + WT[l], 0) // in flight: the stages still to come keep their share
   let lv = 0, t = f.a
   f.segs = []
   const seg = (a, b, rise, o) => { if (b > a) f.segs.push({ a, b, p0: lv, p1: (lv += rise), ...o }) }
@@ -57,7 +70,35 @@ for (const f of FEATS) {
     t = Math.max(t, r.b)
   })
   seg(t, f.b, 0, { c: null })
-  f.segs.forEach((g) => { g.p0 /= lv || 1; g.p1 /= lv || 1 })
+  // in flight: how full it is now is what the fleet itself says (its own percentage, read with the records), and the
+  // climb to there keeps the shape the runs gave it; with no such reading, the stages' shares stand
+  const full = f.open ? (f.progress && lv > 0 ? lv / (f.progress.pct / 100 || 0.01) : 1) : lv || 1
+  f.segs.forEach((g) => { g.p0 /= full; g.p1 /= full })
+  // And where the monitor has kept the fleet's own readings of it (each time the percentage moved while the monitor was
+  // running), the climb from the first reading on is the recorded one: level until a reading, then up to it. Before
+  // the first reading the shape the runs gave stands, brought to meet it. A stretch the monitor was not running for
+  // is not known, and is drawn without a colour.
+  const R = f.open ? (f.readings ?? []).map(([ms, pct]) => [(ms - A) / 60000, Math.min(1, pct / 100)]).filter(([t]) => t > f.a && t < f.b) : []
+  if (R.length) {
+    const [t1, p1] = R[0], cut = f.segs.findIndex((g) => g.b > t1), was = (() => { const g = f.segs[cut]; return g ? g.p0 + ((g.p1 - g.p0) * (t1 - g.a)) / (g.b - g.a) : f.segs.at(-1)?.p1 ?? 0 })()
+    const kept = (cut < 0 ? f.segs : f.segs.slice(0, cut + 1)).map((g) => ({ ...g }))
+    if (cut >= 0) { kept[cut].b = t1; kept[cut].p1 = was; if (kept[cut].b <= kept[cut].a) kept.pop() }
+    const k = was > 0 ? p1 / was : 0
+    kept.forEach((g) => { g.p0 *= k; g.p1 *= k })
+    // From the first reading on, the level is the recorded one; who was working — and so the colour, and each task's
+    // title — still comes from the runs, so the line is cut wherever an agent started or stopped.
+    const RISE = 0.25, off = (a, b) => (DATA.off ?? []).some(([x, y]) => (x - A) / 60000 < b && (y - A) / 60000 > a) // a reading is a step: drawn as a rise over its last quarter minute
+    const ups = R.map(([t], i) => (R[i + 1] ? Math.max(t, R[i + 1][0] - RISE) : Infinity))
+    const levR = (t) => { let i = R.findLastIndex(([a]) => a <= t); if (i < 0) i = 0; const nx = R[i + 1]; return !nx || t <= ups[i] ? R[i][1] : R[i][1] + ((nx[1] - R[i][1]) * (t - ups[i])) / (nx[0] - ups[i] || 1) }
+    const inside = (v) => v > t1 && v < f.b
+    const cuts = [...new Set([t1, ...R.map(([t]) => t), ...ups, ...f.runs.flatMap((r) => [r.a, r.b, ...(r.disp.some((d) => d.row > 0) ? [] : r.disp.flatMap((d) => [d.a, d.b]))]), f.b].filter((v) => v === t1 || v === f.b || inside(v)))].sort((p, n) => p - n)
+    for (let i = 0; i < cuts.length - 1; i++) {
+      const u = cuts[i], v = cuts[i + 1], mid = Math.min((u + v) / 2, u + 1e6), j = f.runs.findIndex((r) => mid >= r.a && mid < r.b), r = f.runs[j], side = r?.disp.some((d) => d.row > 0)
+      const n = !r || side ? -1 : r.disp.findIndex((d) => mid >= d.a && mid < d.b), d = r?.disp[n]
+      kept.push({ a: u, b: v, p0: levR(u), p1: levR(v), c: off(u, v) || !r ? null : d ? KIND[d.k] ?? '#8d97a8' : side ? KIND.audit : LANE[r.lane] ?? LANE.build, soft: !d && !side, j, n, d, recorded: true })
+    }
+    f.segs = kept
+  }
 }
 const lev = (f, T) => { if (T >= f.b) return 1; const g = f.segs.find((g) => T >= g.a && T < g.b); return g ? g.p0 + ((g.p1 - g.p0) * (T - g.a)) / (g.b - g.a) : 0 }
 const at = (m) => new Date(A + m * 60000)
@@ -70,7 +111,7 @@ const predict = (f, T, t0 = T) => forecast(f, T, EST, t0)
 
 // The session is over when its last feature has merged: playback and the scrubber stop there. The axis keeps a little
 // room past it (END), because an estimate made mid-run can land later than the real merge did.
-const STOP = Math.max(...FEATS.map((f) => f.b))
+const STOP = FLYING ? END : Math.max(...FEATS.map((f) => f.b))
 
 // the estimate made when the plan was written, to hold against how long the feature really took
 for (const f of FEATS) f.est0 = Number.isFinite(f.planned) && f.planned < f.b ? predict(f, f.planned).end - f.a : null
@@ -149,11 +190,11 @@ function layout() {
   FEATS.forEach((f, i) => {
     const y = rowY(i), hit = (d, key, fn) => { pg.tips.set(key, fn); return `<path class=hit data-tip="${key}" data-f="${i}" d="${d}"/>` }
     const sz = f.size ? `${f.size.tasks} tasks · ${f.size.phases} phases · ${f.size.apps} apps` : ''
-    pg.tips.set(`f${i}`, () => card(f.name, 'feature', [['Size', sz], ['Picked up', `${date(f.a)} · ${clock(f.a)}`], ['Merged', `${date(f.b)} · ${clock(f.b)}`], ['Time out', dur(f.b - f.a)], ['Fleet runs', f.runs.length], ['Fix rounds', f.fix], ['Parks', f.parks], ['Cost', '$' + f.cost.toFixed(2)], ['Walks', f.walk.join(', ')]]))
+    pg.tips.set(`f${i}`, () => card(f.name, 'feature', [['Size', sz], ['Picked up', `${date(f.a)} · ${clock(f.a)}`], ...(f.open ? [['Merged', 'not yet · in flight']] : [['Merged', `${date(f.b)} · ${clock(f.b)}`], ['Time out', dur(f.b - f.a)]]), ['Fleet runs', f.runs.length], ['Fix rounds', f.fix], ['Parks', f.parks], ['Cost', '$' + (f.cost ?? 0).toFixed(2)], ['Walks', (f.walk ?? []).join(', ')]]))
     // the fill: everything under the line, from pickup to merge
     s += `<g class=feat data-f="${i}"><path id="area${i}" class=area data-tip="f${i}" data-f="${i}" fill="url(#fill)" d="M${x(f.a)} ${y.yb}${f.segs.map((g) => `L${x(g.a)} ${y.at(g.p0)}L${x(g.b)} ${y.at(g.p1)}`).join('')}L${x(f.b)} ${y.yb}Z"/>`
     s += `<path d="M${x(f.a)} ${mainY}V${y.yb}M${x(f.b)} ${y.yt}V${mainY}" stroke="${GREY}" stroke-opacity=".28" stroke-width="2"/>`
-    dots += `<circle cx="${x(f.b)}" cy="${mainY}" r="5" fill="${C.st.done}"/>` // the merge stays on main, wherever the window is
+    if (!f.open) dots += `<circle cx="${x(f.b)}" cy="${mainY}" r="5" fill="${C.st.done}"/>` // the merge stays on main, wherever the window is
     f.runs.forEach((r, j) => { // the floor shows which lane was running; a gap in it is time spent waiting
       if (!seen(r.a, r.b)) return
       const d = `M${x(r.a)} ${y.yb}H${Math.max(x(r.b), x(r.a) + 1)}`
@@ -184,7 +225,7 @@ function layout() {
       nx = { x0, y: yy }
     }
   })
-  s += `</g></g>${dots}</g><g clip-path="url(#above)"><g class=rows>` + labels + FEATS.map((f, i) => `<g class="feat future" data-f="${i}" id="fut${i}"></g><g class=feat data-f="${i}"><text class=b id="name${i}" x="${Math.max(x(f.a), PADL) + 7}" y="${rowY(i).yt + 16}">${f.name}</text><text id="meta${i}" x="${Math.max(x(f.a), PADL) + 7}" y="${rowY(i).yt + 31}"${rowY(i).yb - rowY(i).yt < 64 ? ' style="display:none"' : ''}><tspan></tspan><tspan x="${Math.max(x(f.a), PADL) + 7}" dy="14"></tspan></text><circle id="head${i}" r="3.2" fill="#fff"/><text id="who${i}"></text></g>`).join('') + `</g></g>` + FEATS.map((f, i) => `<g id="mark${i}" style="pointer-events:none"></g>`).join('')
+  s += `</g></g>${dots}</g><g clip-path="url(#above)"><g class=rows>` + labels + FEATS.map((f, i) => `<g class="feat future" data-f="${i}" id="fut${i}"></g><g class=feat data-f="${i}"><rect x="${Math.max(x(f.a), PADL) + 7}" y="${rowY(i).yt + 7}" id="sw${i}" width="9" height="9" rx="2" fill="${PCOL}"><title>${esc(DATA.project)}</title></rect><text class=b id="name${i}" x="${Math.max(x(f.a), PADL) + 21}" y="${rowY(i).yt + 16}">${f.name}</text><text id="meta${i}" x="${Math.max(x(f.a), PADL) + 7}" y="${rowY(i).yt + 31}"${rowY(i).yb - rowY(i).yt < 64 ? ' style="display:none"' : ''}><tspan></tspan><tspan x="${Math.max(x(f.a), PADL) + 7}" dy="14"></tspan></text><circle id="head${i}" r="3.2" fill="#fff"/><text id="who${i}"></text></g>`).join('') + `</g></g>` + FEATS.map((f, i) => `<g id="mark${i}" style="pointer-events:none"></g>`).join('')
   if (VYMAX > 0) { // where the window sits in the stack of features: no scrollbar, just a marker
     const y0 = 8, len = mainY - 22 - y0, th = Math.max(18, (len * Math.min(ROWS, FEATS.length)) / FEATS.length)
     s += `<rect x="${W - 5}" y="${y0}" width="3" height="${len}" rx="1.5" fill="#fff" fill-opacity=".07"/><rect id=vthumb data-y0="${y0 + len - th}" data-run="${len - th}" x="${W - 5}" y="${y0 + len - th}" width="3" height="${th}" rx="1.5" fill="${GREY}" fill-opacity=".5"/>`
@@ -192,7 +233,7 @@ function layout() {
   s += `<path id=hover d="M0 6V${H - AXIS}" stroke="#e8ecf2" stroke-opacity=".4" style="display:none;pointer-events:none"/><path id=playhead d="M0 0V${H - AXIS + 4}" stroke="#e8ecf2" stroke-opacity=".9"/></g></svg>`
   pg.chart.innerHTML = s
   taskEls = [...pg.chart.querySelectorAll('text.task, path.seg')].map((el) => ({ el, a: +el.dataset.a, k: el.dataset.k }))
-  futures = FEATS.map((f, i) => ({ area: pg.chart.querySelector('#area' + i), g: pg.chart.querySelector('#fut' + i), mark: pg.chart.querySelector('#mark' + i), head: pg.chart.querySelector('#head' + i), who: pg.chart.querySelector('#who' + i), name: pg.chart.querySelector('#name' + i), meta: pg.chart.querySelector('#meta' + i).children }))
+  futures = FEATS.map((f, i) => ({ area: pg.chart.querySelector('#area' + i), g: pg.chart.querySelector('#fut' + i), mark: pg.chart.querySelector('#mark' + i), head: pg.chart.querySelector('#head' + i), who: pg.chart.querySelector('#who' + i), name: pg.chart.querySelector('#name' + i), sw: pg.chart.querySelector('#sw' + i), meta: pg.chart.querySelector('#meta' + i).children }))
   drawn = -1; placeRows()
 }
 const svg = () => pg.chart.firstElementChild
@@ -243,40 +284,63 @@ new ResizeObserver(() => (dirty = true)).observe(pg.chart)
 const runs = FEATS.flatMap((f) => f.runs), disp = runs.flatMap((r) => r.disp)
 // The hover line: a vertical line under the pointer, and what every feature was doing at that minute. Right of
 // the playhead it says only what was expected then, never what later turned out to happen.
-let NOW = 0, hoverX = null
+let NOW = 0, EDGE = 0, hoverX = null // EDGE: how far what is on record runs — the playhead, or the present when the playhead is behind it
 const placeHover = () => { const l = svg()?.querySelector('#hover'); if (l) { l.style.display = hoverX == null ? 'none' : ''; l.setAttribute('transform', `translate(${hoverX ?? 0} 0)`) } }
 pg.tip = (e, own) => {
   const px = e ? e.clientX - pg.chart.getBoundingClientRect().left : -1
   hoverX = px >= PADL && px <= W - 8 ? px : null; placeHover()
   // the title of whichever task each feature was on at that minute — implementing it, reviewing it or fixing it
   const mh = hoverX == null ? null : V0 + (px - PADL) / PX, on = new Set()
-  if (mh != null && mh <= NOW) FEATS.forEach((f, i) => { const r = f.runs.find((r) => mh >= r.a && mh < r.b), t = r?.lane === 'walk' ? null : r?.disp.findLast((p) => p.t && p.a <= mh)?.t; if (t) on.add(`${i}.${t}`) }) // between two agents, the task stays the one last picked up
+  if (mh != null && mh <= EDGE) FEATS.forEach((f, i) => { const r = f.runs.find((r) => mh >= r.a && mh < r.b), t = r?.lane === 'walk' ? null : r?.disp.findLast((p) => p.t && p.a <= mh)?.t; if (t) on.add(`${i}.${t}`) }) // between two agents, the task stays the one last picked up
   for (const t of taskEls) t.el.classList.toggle('on', on.has(t.k))
   if (hoverX == null) return own
-  const m = V0 + (px - PADL) / PX, ahead = m > NOW
+  const m = V0 + (px - PADL) / PX, ahead = m > EDGE
   const row = (f, c, state, val = '') => `<i style="background:${c}"></i><div class=fn>${esc(f.name)}</div><div class=fs>${state}</div><div class=fv>${val}</div>`
-  let h = `<div class=tt>${clock(m)} <em>${date(m)}</em></div><div class=ts>${ahead ? `${dur(m - NOW)} ahead of the playhead — expected, not known` : `${dur(Math.max(0, m - MIN(SES.a)))} into the session`}</div><div class=feats>`
+  let h = `<div class=tt>${clock(m)} <em>${date(m)}</em></div><div class=ts>${ahead ? `${dur(m - EDGE)} ahead of ${EDGE > NOW ? 'what is on record' : 'the playhead'} — expected, not known` : `${dur(Math.max(0, m - MIN(SES.a)))} into the session`}</div><div class=feats>`
   for (const f of FEATS) {
-    if (f.b <= Math.min(m, NOW)) { h += row(f, C.st.done, 'merged', clock(f.b)); continue }
-    if (f.a > NOW) { h += row(f, GREY, 'in the queue'); continue }
+    if (f.b <= Math.min(m, EDGE)) { h += row(f, C.st.done, 'merged', clock(f.b)); continue }
+    if (f.a > EDGE) { h += row(f, GREY, 'in the queue'); continue }
     if (f.a > m) continue // not picked up yet at that minute
     if (!ahead) {
       const r = f.runs.find((r) => m >= r.a && m < r.b), d = r?.disp.find((p) => m >= p.a && m < p.b)
       h += row(f, d ? KIND[d.k] ?? GREY : r ? LANE[r.lane] ?? LANE.build : GREY, d ? `${d.k}${d.t ? ' · task ' + d.t : ''}` : r ? `${r.label} run` : 'waiting', Math.round(lev(f, m) * 100) + '%')
     } else {
-      const p = predict(f, NOW), g = p.segs.find((g) => m >= g.a && m < g.b)
+      const p = predict(f, EDGE), g = p.segs.find((g) => m >= g.a && m < g.b)
       h += m >= p.end ? row(f, C.st.done, 'expected merged', `est. ${clock(p.end)}`) : row(f, g ? LANE[g.lane] : GREY, g ? `expected ${g.label}` : 'expected waiting')
     }
   }
   return h + '</div>' + (own ? `<div class=own>${own}</div>` : '')
 }
-let drawn = -1, shown = -1
+let drawn = -1, drawnE = -1, shown = -1
+// On a grid the clock can be taken anywhere in the fleet's history — a click on a run in the Fleet runs strip takes
+// it there. The chart is one fleet run, so when the moment on the shared clock belongs to another the page moves to
+// that run: the one going at that moment, or else the last that had started by then. It waits for the clock to
+// settle first, so scrubbing across a month does not reload at every run it passes. (As 11-equalizer does.)
+const runAt = (ms) => { let k = -1; DATA.sessions.forEach((x, i) => { if (x.a <= ms) k = i }); return k < 0 ? 0 : k }
+let wantRun = SI, wantSince = 0
+// The monitor says when this project's records have changed (lib/api.js). When what is on
+// record for this run has changed — a run ended, another began, a feature joined or merged — the page takes the new.
+const stamp = (d) => { const s = d?.sessions?.[SI]; return s ? `${d.sessions.length}:` + s.features.map((f) => `${f.name}:${f.open ? 1 : 0}:${f.progress?.pct ?? ''}:${f.size?.tasks ?? ''}:${f.runs.length}:${f.runs.reduce((n, r) => n + r.disp.length, 0)}`).join(',') : '' }
+const STAMP = stamp(DATA)
+if (store.shared) data.on('project', async () => { const d = await data.fleet(); if (d && stamp(d) !== STAMP) location.reload() })
+function followRun() {
+  const k = runAt(store.now())
+  if (k !== wantRun) { wantRun = k; wantSince = performance.now() }
+  if (wantRun === SI || performance.now() - wantSince < 350) return
+  q.set('s', wantRun); wantSince = Infinity
+  location.replace('?' + q.toString().replace(/=(&|$)/g, '$1'))
+}
 pg.onFrame((T, moving) => {
+  if (store.shared) followRun()
   // keep the playhead on screen while it plays — when it walks off by itself. A window the viewer has just moved, or
   // moved away from the playhead, is left where they put it.
   if (moving && wasIn && performance.now() - touched > 1500 && (T < V0 || T > V0 + SPANM * 0.92) && SPANM < END) look(T - SPANM * 0.3)
   wasIn = T >= V0 && T <= V0 + SPANM
-  if (T !== NOW) { NOW = T; if (hoverX != null) pg.retip() }
+  // What is on record is drawn as the record, on both sides of the playhead: a playhead taken back over a fleet run
+  // takes nothing away from the chart. Only what lies past the record — past the present, on a fleet still going — is
+  // an estimate, and it starts where the record ends (E), not at the playhead.
+  const E = Math.max(T, MIN(store.live()))
+  if (T !== NOW || E !== EDGE) { NOW = T; EDGE = E; if (hoverX != null) pg.retip() }
   const nowMs = performance.now(), dt = Math.min(nowMs - (pg.lastMs ?? nowMs), 100), back = 1 - Math.exp(-dt / 110)
   pg.lastMs = nowMs
   if (!held) { // spring back from any edge the window was dragged past (not one a zoom left it past)
@@ -291,38 +355,41 @@ pg.onFrame((T, moving) => {
   const w0 = Math.max(0, V0), w1 = Math.min(END, V0 + SPANM)
   win.style.left = (w0 / END) * 100 + '%'; win.style.width = (Math.max(w1 - w0, 0) / END) * 100 + '%' // stretched past an edge, the marker squeezes against it; nowTick.style.left = (T / END) * 100 + '%'
   let px = x(T)
-  if (Math.abs(px - drawn) >= 0.4) {
-    drawn = px
-    svg().querySelector('#pastRect').setAttribute('width', Math.max(0, px - PADL))
+  const ex = x(E)
+  if (Math.abs(px - drawn) >= 0.4 || Math.abs(ex - drawnE) >= 0.4) {
+    drawn = px; drawnE = ex
+    svg().querySelector('#pastRect').setAttribute('width', Math.max(0, ex - PADL))
     svg().querySelector('#playhead').setAttribute('transform', `translate(${px} 0)`)
-    for (const t of taskEls) if (t.a === t.a) t.el.style.display = T >= t.a ? '' : 'none' // a title appears whole when its task starts
+    for (const t of taskEls) if (t.a === t.a) t.el.style.display = E >= t.a ? '' : 'none' // a title appears whole when its task starts
     // A feature still in the queue is drawn too, as far as it can be known: it is next in line, so it should start
     // when the build lane frees up (free), and its stages take what they usually take. No task count, no real start.
-    let free = T
-    const buildEnd = (p) => p.segs.findLast((g) => g.label === 'build')?.b ?? T
+    let free = E
+    const buildEnd = (p) => p.segs.findLast((g) => g.label === 'build')?.b ?? E
     FEATS.forEach((f, i) => {
-      const y = rowY(i), u = futures[i], open = T >= f.a && T < f.b, queued = T < f.a
-      const p = T >= f.b ? null : queued ? predict(f, T, free) : predict(f, T), sa = queued ? free : f.a, xa = Math.max(x(sa), PADL) + 7
+      const y = rowY(i), u = futures[i], open = T >= f.a && T < f.b, queued = E < f.a
+      const p = E >= f.b ? null : queued ? predict(f, E, free) : predict(f, E), sa = queued ? free : f.a, xa = Math.max(x(sa), PADL) + 7
       if (p) free = Math.max(free, buildEnd(p))
-      u.name.setAttribute('fill-opacity', queued ? 0.6 : 1); u.name.setAttribute('x', xa); u.meta[0].parentNode.setAttribute('x', xa); u.meta[1].setAttribute('x', xa) // the name sits where the feature starts, or is expected to
+      u.name.setAttribute('fill-opacity', queued ? 0.6 : 1); u.sw.setAttribute('x', xa); u.sw.setAttribute('fill-opacity', queued ? 0.6 : 1); u.name.setAttribute('x', xa + 14); u.meta[0].parentNode.setAttribute('x', xa); u.meta[1].setAttribute('x', xa) // the name sits where the feature starts, or is expected to
       u.head.style.display = u.who.style.display = open ? '' : 'none'
-      u.area.classList.toggle('done', T >= f.b)
+      u.area.classList.toggle('done', E >= f.b)
       // under the name: size once the plan exists, then the estimate against the clock
-      u.meta[0].textContent = queued ? 'in the queue · not planned yet' : T >= f.planned && f.size ? `${f.size.tasks} tasks · ${f.size.phases} phases · ${f.size.apps} app${f.size.apps > 1 ? 's' : ''}` : 'not planned yet'
-      u.meta[1].textContent = queued ? `est. start ${clock(sa)} · est. ${dur(p.end - sa)}` : T >= f.b ? `${f.est0 ? `est. ${dur(f.est0)} · ` : ''}took ${dur(f.b - f.a)}` : `est. ${dur(p.end - f.a)} · ${dur(T - f.a)} so far` // a merged feature is a finished one
+      u.meta[0].textContent = (queued ? 'in the queue · not planned yet' : E >= f.planned && f.size ? `${f.size.tasks} tasks · ${f.size.phases} phases · ${f.size.apps} app${f.size.apps > 1 ? 's' : ''}` : 'not planned yet') + (f.open && f.progress && !queued ? ` · ${f.progress.pct}% · ${f.progress.label}` : '')
+      u.meta[1].textContent = queued ? `est. start ${clock(sa)} · est. ${dur(p.end - sa)}` : E >= f.b ? `${f.est0 ? `est. ${dur(f.est0)} · ` : ''}took ${dur(f.b - f.a)}` + (open ? ` · ${dur(T - f.a)} in at the playhead` : '') : `est. ${dur(p.end - f.a)} · ${dur(Math.max(0, T - f.a))} so far` // a merged feature is a finished one
       const frame = (xr) => `<path d="M${x(sa)} ${y.yb}V${y.yt}H${xr}V${y.yb}" stroke="${GREY}" stroke-opacity=".3" stroke-width="2" stroke-linecap="butt" stroke-linejoin="miter"/>`
-      if (!p) { u.g.innerHTML = frame(x(f.b)); u.mark.innerHTML = ''; return }
-      const run = f.runs.find((r) => T >= r.a && T < r.b), d = run?.disp.find((p) => T >= p.a && T < p.b), L0 = queued ? 0 : lev(f, T), hy = y.at(L0), px0 = px
-      px = queued ? x(sa) : px0 // a queued feature's path starts at its expected pickup, not at the playhead
+      // the head: where the playhead meets this feature's line, and what was going on there
+      const run = f.runs.find((r) => T >= r.a && T < r.b), d = run?.disp.find((p) => T >= p.a && T < p.b), LT = lev(f, T), hy = y.at(LT)
       u.head.setAttribute('cx', px); u.head.setAttribute('cy', hy); u.head.setAttribute('fill-opacity', run ? 1 : 0.45)
       u.who.setAttribute('x', px + 8); u.who.setAttribute('y', hy - 7)
-      u.who.textContent = (d ? `${d.k}${d.t ? ' · T' + d.t : ''}` : run ? run.label : 'waiting') + ` · ${Math.round(L0 * 100)}%`
+      u.who.textContent = (d ? `${d.k}${d.t ? ' · T' + d.t : ''}` : run ? run.label : 'waiting') + ` · ${Math.round(LT * 100)}%`
+      if (!p) { u.g.innerHTML = frame(x(f.b)); u.mark.innerHTML = ''; return } // all of it is on record: nothing to estimate
+      // the estimate starts where the record ends — or, for a feature still in the queue, at its expected pickup
+      const L0 = queued ? 0 : lev(f, E), fy = y.at(L0), fx = queued ? x(sa) : ex
       // The rest, at the resolution it could be known: the frame out to the estimated merge, and a square-cornered
       // path to full — one step per task once the plan exists, a plain ramp before that.
       const xe = x(p.end), wsum = p.segs.reduce((n, g) => n + WT[g.label], 0) || 1
-      let s = frame(xe), L = L0, path = `M${px} ${hy}`
+      let s = frame(xe), L = L0, path = `M${fx} ${fy}`
       for (const g of p.segs) {
-        const a = Math.max(x(g.a), px), b = Math.max(x(g.b), a + 2), rise = ((1 - L0) * WT[g.label]) / wsum, n = g.tasks > 0 ? Math.ceil(g.tasks) : 0
+        const a = Math.max(x(g.a), fx), b = Math.max(x(g.b), a + 2), rise = ((1 - L0) * WT[g.label]) / wsum, n = g.tasks > 0 ? Math.ceil(g.tasks) : 0
         path += `H${a}`
         if (n) for (let k = 1; k <= n; k++) path += `H${a + ((b - a) * k) / n}V${y.at(L + (rise * k) / n)}`
         else path += `L${b} ${y.at(L + rise)}`
@@ -332,11 +399,10 @@ pg.onFrame((T, moving) => {
       }
       s += `<path d="${path}H${xe}" stroke="${GREY}" stroke-opacity=".5" stroke-width="2" stroke-linecap="butt" stroke-linejoin="miter"/>`
       const sd = p.sd * PX
-      s += `<path d="M${xe} ${y.yb}V${mainY}" stroke="${GREY}" stroke-opacity=".25" stroke-width="2" stroke-linecap="butt"/><path d="M${Math.max(xe - sd, px)} ${y.yt}H${xe + sd}" stroke="${C.st.done}" stroke-opacity=".45" stroke-width="2" stroke-linecap="butt"/><text x="${xe + 7}" y="${y.yt + 15}" fill-opacity=".8">est. merge ${clock(p.end)} ± ${dur(p.sd)}</text>`
-      if (queued) s += `<path d="M${px} ${mainY}V${y.yb}" stroke="${GREY}" stroke-opacity=".28" stroke-width="2" stroke-linecap="butt"/>`
+      s += `<path d="M${xe} ${y.yb}V${mainY}" stroke="${GREY}" stroke-opacity=".25" stroke-width="2" stroke-linecap="butt"/><path d="M${Math.max(xe - sd, fx)} ${y.yt}H${xe + sd}" stroke="${C.st.done}" stroke-opacity=".45" stroke-width="2" stroke-linecap="butt"/><text x="${xe + 7}" y="${y.yt + 15}" fill-opacity=".8">est. merge ${clock(p.end)} ± ${dur(p.sd)}</text>`
+      if (queued) s += `<path d="M${fx} ${mainY}V${y.yb}" stroke="${GREY}" stroke-opacity=".28" stroke-width="2" stroke-linecap="butt"/>`
       u.g.innerHTML = s; u.g.setAttribute('opacity', queued ? 0.55 : 1)
       u.mark.innerHTML = `<circle cx="${xe}" cy="${mainY}" r="4.5" fill="#06080c" stroke="${C.st.done}" stroke-opacity="${queued ? 0.4 : 0.8}" stroke-width="1.5"/>`
-      px = px0
     })
   }
   const key = T >= STOP ? Infinity : Math.floor(T) // the last minute is cut short by the stop: count the final merge too

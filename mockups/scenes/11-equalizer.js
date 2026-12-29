@@ -15,19 +15,45 @@
 // per row under six shared columns, the bars lying on their side.
 //
 // Same session, colours, hover card and transport as 16 · Fleet run. Features are stacked in the
-// order the fleet picked them up; inside a feature its agents sit side by side in the order they started. Reads mockups/data/real/activity.json, written beside fleet.json by
-// `node mockups/tools/export-fleet.mjs <project>` from the fleet worktrees' Claude transcripts.
+// order the fleet picked them up; inside a feature its agents sit side by side in the order they started. Reads each agent's tool calls from the monitor (lib/api.js), which reads them
+// from the fleet worktrees' Claude transcripts.
 import { C } from '../lib/kit.js'
 import { page } from '../lib/flat.js'
 import { store } from '../lib/store.js'
 import { KIND, LANE, card } from '../lib/fleet.js'
+import { data } from '../lib/api.js'
 import { levels, rate, quiet, counts, inCall, spent } from '../lib/eq.js'
 
-const [DATA, ACT] = await Promise.all([store.json('./data/real/fleet.json'), store.json('./data/real/activity.json')])
-if (!DATA || !ACT) throw new Error('No fleet records exported yet.\nRun: node mockups/tools/export-fleet.mjs <project folder>')
+const [DATA, ACT] = await Promise.all([data.fleet(), data.activity()])
+if (!DATA?.sessions.length || !ACT) throw new Error('No fleet has run in this project yet — or the monitor is not running (npm run dev:all).')
 const q = new URLSearchParams(location.search)
-const SI = q.has('s') && DATA.sessions[Number(q.get('s'))] ? Number(q.get('s')) : DATA.default, SES = DATA.sessions[SI], FEATS = SES.features
+// which fleet run: the one asked for (?s); on a grid, the one the grid's clock is in; else the one the export marked
+const START = (() => { let k = -1; if (store.shared) DATA.sessions.forEach((x, i) => { if (x.a <= store.now()) k = i }); return k < 0 ? DATA.default : k })()
+const SI = q.has('s') && DATA.sessions[Number(q.get('s'))] ? Number(q.get('s')) : START, SES = DATA.sessions[SI], FEATS = SES.features
+for (const f of FEATS) if (f.open) f.b = Infinity // still in flight: not merged at any moment
 const AGENTS = ACT.sessions[SI] ?? [], A = SES.a, END = (SES.b - SES.a) / 60000
+// A feature still in flight has agents working now and agents still to come, and both have a cell.
+//   · working now: the fleet run that is going, and any agent whose transcript was still being written when the
+//     records were read. When it will end is not known, so it has no end here.
+//   · still to come: the agents the plan says there will be — an implementer and a reviewer for each task not begun,
+//     a review for each phase, the final review, the walk. They are expected, not on record: empty cells, in the order
+//     they should come. Fix rounds and repeat walks cannot be known ahead, so none are drawn until they happen.
+const READ = Date.parse(ACT.exported), LATER = 1e15
+for (const f of FEATS) {
+  if (!f.open) continue
+  const mine = AGENTS.filter((a) => a.feature === f.name), has = (re) => mine.some((a) => re.test(a.what)), going = f.runs.some((r) => r.open)
+  const run = f.runs.find((r) => r.open) // the fleet run going now: its own agent is working for as long as it is, however long since its last call
+  for (const a of mine) if (going && (READ - a.b < 150000 || (a.role === 'orchestrator' && a.a >= run.a - 60000))) { a.live = true; a.b = Infinity }
+  const next = [], add = (role, what) => next.push({ id: `next-${f.name}-${next.length}`, feature: f.name, role, what, model: '', a: LATER + AGENTS.length + next.length, b: Infinity, ev: [], future: true })
+  for (let t = 1; t <= (f.size?.tasks ?? 0); t++) {
+    if (!has(new RegExp(`^implement · T${t}$`))) add('implement', `implement · T${t}`)
+    if (!has(new RegExp(`^review · T${t}$`))) add('review', `review · T${t}`)
+  }
+  for (let k = mine.filter((a) => /^review phase/i.test(a.what)).length + 1; k <= (f.size?.phases ?? 0); k++) add('review', `Review phase ${k}`)
+  if (!has(/final review/i)) add('review', 'Final review')
+  if (!mine.some((a) => a.role === 'walk')) add('walk', 'Agent walk')
+  AGENTS.push(...next)
+}
 const BANDS = ['read', 'edit', 'shell', 'tests', 'agents', 'think'], SHORT = ['rd', 'ed', 'sh', 'ts', 'ag', 'th'],
   MEANS = ['reading and searching files', 'editing files', 'shell commands', 'test runs', 'agents it sent out', 'thinking'], QUIET = 120, GREY = '#aebcd6'
 const color = (a) => (a.role === 'orchestrator' ? LANE[a.lane] ?? LANE.build : a.role === 'review' ? KIND['task-review'] : KIND[a.role] ?? GREY)
@@ -130,7 +156,7 @@ for (const s of ACT.stops ?? []) {
 }
 const stopped = (x, ms) => x.stops?.find((p) => ms >= p.from && ms < p.until) ?? null
 const RED = C.st.failed
-const CELLS = BY.flatMap((g) => g.list), PAD = 12, GAP = 0, NAME = 20, MINW = 104, MINH = 62, MINROW = 16, ROWGAP = 2, DOT = 14, ALL = 52 // MINW × MINH: the smallest cell that still shows its title and its six column labels ·  ALL: the strip above the grid for the whole fleet
+const CELLS = BY.flatMap((g) => g.list), PAD = 12, GAP = 0, NAME = 20, MINW = 104, MINH = 62, MINROW = 16, ROWGAP = 2, DOT = 14, STRIP = 52 // MINW × MINH: the smallest cell that still shows its title and its six column labels ·  STRIP: the strip above the grid for the whole fleet
 let FBEAT = 0, W = 0, H = 0, dirty = true, G = null, TOTALS = null, KEY = null
 // The heatmap look uses one colour for every agent, not a rainbow of roles. In the grid a
 // finished agent's cell keeps that colour, stronger the more calls it made (against the session's busiest agent).
@@ -189,7 +215,7 @@ pg.chart.addEventListener('mouseover', (e) => {
 pg.chart.addEventListener('mouseleave', () => pg.chart.querySelector('#hov')?.setAttribute('visibility', 'hidden'))
 
 function grid() {
-  const GRAD = LOOK === 'heatmap'
+  const GRAD = LOOK === 'heatmap', ALL = GRAD ? 0 : STRIP // the heatmap is the cells alone: the whole fleet's six meters are the equalizer's (and a panel of their own on a grid)
   const room = H - 2 * PAD - ALL - BY.length * NAME - (BY.length - 1) * 8
   let cols = 1, best = -1 // the column count that gives the biggest cell of a sensible shape
   for (let c = 1; c <= 60; c++) {
@@ -209,7 +235,7 @@ function grid() {
   const gw = (W - 2 * PAD) / 6, gl = Math.floor((gw - 14) / 5) * 5
   s = s.replace('</defs>', `<pattern id=gsteps x=${PAD} width=5 height=8 patternUnits=userSpaceOnUse><rect width=4 height=8 fill="#fff"/></pattern><mask id=gmeter maskUnits=userSpaceOnUse x=0 y=0 width=${W} height=${tall}><rect width=${W} height=${tall} fill="url(#gsteps)"/></mask></defs>`)
   let all = ''
-  for (let k = 0; k < 6; k++) {
+  for (let k = 0; k < 6 && !GRAD; k++) {
     const x = PAD + Math.round(k * gw / 5) * 5
     s += `<text x=${x} y=${PAD + 11}><tspan fill="#e8ecf2" font-weight=600>${gw >= 110 ? BANDS[k] : SHORT[k]}</tspan>${gw >= 340 ? `<tspan dx=8>${SHORT[k]} · ${MEANS[k]}</tspan>` : gw >= 110 ? `<tspan dx=8>${SHORT[k]}</tspan>` : ''}</text><text class=r id=gv${k} x=${x + gl} y=${PAD + 11}></text>`
     all += `<rect class=track x=${x} y=${PAD + 19} width=${gl} height=16 /><rect id=gb${k} x=${x} y=${PAD + 19} width=0 height=16 fill="${GREY}" />`
@@ -246,9 +272,9 @@ function grid() {
 
 // Only the whole fleet's equalizer — the strip that tops the grid — filling the chart: six meters, one per kind of
 // work, added up over every agent running now. For a grid cell of its own (?v=fleet). The agents are still followed,
-// to add them up; they just have nothing of their own on screen.
+// to add them up; they just have nothing of their own on screen. ?size=sm draws the meters 4px high.
 function fleet() {
-  const gw = (W - 2 * PAD) / 6, gl = Math.max(5, Math.floor((gw - 14) / 5) * 5), top = PAD + 19, bh = Math.max(8, Math.min(40, H - top - PAD))
+  const gw = (W - 2 * PAD) / 6, gl = Math.max(5, Math.floor((gw - 14) / 5) * 5), SM = q.get('size') === 'sm', top = PAD + (SM ? 17 : 19), bh = SM ? 4 : Math.max(8, Math.min(40, H - top - PAD)) // ?size=sm: meters 4px high, for a strip that should take little room
   let s = `<svg width=${W} height=${H} viewBox="0 0 ${W} ${H}"><defs><pattern id=gsteps x=${PAD} width=5 height=8 patternUnits=userSpaceOnUse><rect width=4 height=8 fill="#fff"/></pattern><mask id=gmeter maskUnits=userSpaceOnUse x=0 y=0 width=${W} height=${H}><rect width=${W} height=${H} fill="url(#gsteps)"/></mask></defs>`, all = ''
   pg.tips.clear()
   for (let k = 0; k < 6; k++) {
@@ -360,7 +386,7 @@ function featTip(g) {
 }
 function tip(a) {
   const halt = stopped(a, A + NOW * 60000), ms = A + NOW * 60000, on = a.a <= ms && ms < a.b, t = Math.min(sec(a), (a.b - a.a) / 1000), n = t > 0 ? counts(a.ev, t) : [], call = on && inCall(a.ev, t), still = on ? quiet(a.ev, t) : 0
-  return card(a.what, `${a.feature} · ${a.role === 'orchestrator' ? 'fleet run' : 'agent'} · ${ms < a.a ? 'not started yet' : on ? 'running' : halt ? `${halt.status} after this run` : 'finished'}`, [...why(halt), ['Model', a.model], [ms < a.a ? 'Starts' : 'Started', clock((a.a - A) / 60000)], [on ? 'Running' : 'Ran', ms < a.a ? '' : dur(t / 60)],
+  return card(a.what, `${a.feature} · ${a.role === 'orchestrator' ? 'fleet run' : 'agent'} · ${a.future ? 'expected · not started' : ms < a.a ? 'not started yet' : on ? 'running' : halt ? `${halt.status} after this run` : 'finished'}`, [...why(halt), ['Model', a.model], [ms < a.a ? 'Starts' : 'Started', clock((a.a - A) / 60000)], [on ? 'Running' : 'Ran', ms < a.a ? '' : dur(t / 60)],
     ['Last minute', on ? `${rate(a.ev, t)} calls` : ''], ['In a call', call ? `${BANDS[call.band]} · ${dur(call.for / 60)}` : ''], ['Quiet for', still >= 30 ? dur(still / 60) : ''], ...BANDS.map((b, k) => [b[0].toUpperCase() + b.slice(1), n[k] || ''])])
 }
 
@@ -372,6 +398,13 @@ let lastT = 0, lastMs = performance.now(), pace = 60, win = 72
 // done). It waits for the clock to settle first, so scrubbing across a month does not reload at every run it passes.
 const runAt = (ms) => { let k = -1; DATA.sessions.forEach((x, i) => { if (x.a <= ms) k = i }); return k < 0 ? 0 : k }
 let wantRun = SI, wantSince = 0
+// The monitor says when this project's records have changed (lib/api.js). When this run has other agents on record than the page was drawn
+// with — an agent began, a run ended, the plan was written — the page takes the new.
+const stamp = (act, fleet) => (act?.sessions?.[SI] ?? []).filter((a) => !a.future).map((a) => `${a.id}:${a.role !== 'orchestrator' && Date.parse(act.exported) - a.b < 150000 ? 1 : 0}`).join(',') + '|' + (fleet?.sessions?.[SI]?.features ?? []).map((f) => `${f.name}:${f.open ? 1 : 0}:${f.size?.tasks ?? ''}:${f.runs.length}`).join(',')
+if (store.shared && FEATS.some((f) => f.open)) {
+  const STAMP = stamp(ACT, DATA)
+  data.on('project', async () => { const [f, a] = await Promise.all([data.fleet(), data.activity()]); if (f && a && stamp(a, f) !== STAMP) location.reload() })
+}
 function followRun() {
   const k = runAt(store.now())
   if (k !== wantRun) { wantRun = k; wantSince = performance.now() }
@@ -414,7 +447,7 @@ pg.onFrame((T, moving) => {
     // Heatmap: a working cell's colour pulses, and how fast is the agent's own tempo — about 5 s a beat on one long call,
     // under 1 s at a dozen calls a minute. In the grid it also fills like a progress bar: the share of the agent's run that has passed.
     if (grad && moving) r.beat = (r.beat ?? 0) + real * (1.2 + 6 * busy)
-    const beat = 0.62 - 0.38 * Math.cos(r.beat ?? 0), part = (ms - a.a) / Math.max(1, a.b - a.a)
+    const beat = 0.62 - 0.38 * Math.cos(r.beat ?? 0), part = a.live ? 1 : (ms - a.a) / Math.max(1, a.b - a.a) // still working: when it ends is not known, so the whole cell
     if (r.wash) { // grid: the whole cell, from the bottom up
       r.wash.setAttribute('fill-opacity', beat.toFixed(3))
       // and it fills from the bottom like a progress bar: how far through its run the agent is (known here because the run is over)
@@ -444,7 +477,12 @@ pg.onFrame((T, moving) => {
     g.meta?.classList.toggle('parked', !!halt)
     if (g.meta) g.meta.textContent = `${halt ? halt.status : ms < g.f.a ? 'Scheduled' : ms >= g.f.b ? 'merged ' + clock((g.f.b - A) / 60000) : on ? on + ' running' : 'between runs'} · ${done} of ${g.list.length} agents done`
   }
-  pg.stats([['agents running', `${live} of ${CELLS.length}`], ['agents done', CELLS.filter((r) => r.state === 'done' || r.state === 'parked').length], ['calls / min', calls], ['busiest', top ? `${top.a.feature} · ${top.a.what} · ${top.n}/min` : '—'], ['gone quiet', still, still ? C.st.waiting : undefined],
+  const finished = CELLS.filter((r) => r.state === 'done' || r.state === 'parked').length
+  // In a grid cell's title bar, a few short figures: how many are running, done and still to come — and "quiet" only
+  // when some have gone quiet. On a page of its own, the longer set.
+  if (q.has('widget')) pg.stats(VIEW === 'fleet' ? [['calls/min', calls]] // the meters are about tempo; the counts are the agents view's, beside it
+    : [['running', live, live ? C.st.running : undefined], ['done', finished], ['to come', CELLS.length - finished - live], ...(still ? [['quiet', still, C.st.waiting]] : [])])
+  else pg.stats([['agents running', `${live} of ${CELLS.length}`], ['agents done', finished], ['calls / min', calls], ['busiest', top ? `${top.a.feature} · ${top.a.what} · ${top.n}/min` : '—'], ['gone quiet', still, still ? C.st.waiting : undefined],
     ['features in flight', FEATS.filter((f) => f.a <= ms && ms < f.b).length + ' of ' + FEATS.length]])
   if (TOTALS?.[0] && TOTALS[0].isConnected) { // time gone into each kind of work, over every agent, up to the playhead
     const all = [0, 0, 0, 0, 0, 0]

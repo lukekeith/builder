@@ -11,6 +11,9 @@
 //   store.live()              the live edge: "now" for the dashboard. It starts where setTime put the clock and moves on
 //                             in real time whatever the scrubber does; the clock can sit on it or behind it, never past it
 //   store.viewEnd             where the timelines' window of time ends, if it has been dragged back from now (else null)
+//   store.viewSpan            how long that window is (ms), as the master timeline has it — for a view that marks the window on its own axis
+//   store.focus               what the dashboard is looking at: { project (its id), fleetRun } — set from the work list;
+//                             the views that draw one project show that one (lib/api.js)
 //   store.shared              is there a shared clock? (false: each view keeps its own time)
 //   store.json(url)           a file's records — fetched once for the whole page; each caller gets its own copy
 //
@@ -27,12 +30,14 @@ class Store {
   liveAt = null // the live edge when it was set (epoch ms), and the wall-clock moment that was: see live()
   liveSetAt = 0
   viewEnd = null // where a timeline's window of time ends (epoch ms), when it has been dragged back from now; null: it ends at now (not observed)
+  viewSpan = null // how long that window is (ms): set by the master timeline; null while there is none (not observed)
+  focus = { project: null, fleetRun: null } // what the dashboard is looking at (observed: a view of one project follows it)
   loaded = {} // url → when it was fetched (epoch ms); the records themselves are kept outside MobX, untouched
   mobx = mobx
   #files = new Map()
 
   constructor() {
-    mobx.makeAutoObservable(this, { mobx: false, now: false, live: false, json: false, viewEnd: false })
+    mobx.makeAutoObservable(this, { mobx: false, now: false, live: false, json: false, viewEnd: false, viewSpan: false })
   }
   get shared() { return this.anchor != null }
   /** the moment it is on the shared clock: where it was set, plus the time since, at its pace */
@@ -48,6 +53,8 @@ class Store {
   setPace(pace) { this.anchor = this.now(); this.setAt = Date.now(); this.pace = pace }
   pause() { this.anchor = this.now(); this.playing = false }
   play() { this.setAt = Date.now(); this.playing = true }
+  /** look at another project, or another fleet run of it */
+  setFocus(f) { this.focus = { ...this.focus, ...f } }
   /** back to no shared clock: every view on its own time */
   release() { this.anchor = this.liveAt = this.viewEnd = null }
 

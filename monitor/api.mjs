@@ -1,0 +1,83 @@
+// The monitor's API: everything a page reads, under /api, as JSON, on this machine only.
+//   /api/projects                                  every project, busiest first
+//   /api/focus                                     the project a dashboard looks at when none has been picked
+//   /api/work?from&to&project&kind                 fleet runs and the agents that worked, in a stretch of time
+//   /api/fleet-runs?project · /api/fleet-runs/:id · /api/fleet-runs/:id/agents
+//   /api/activity?from&to&bin&project              agents working per bin, by project and kind
+//   /api/spend?project · /api/estimates?project&before
+//   /api/changes?since=<seq>&topics=a,b            the change log after a number
+//   /api/view/work · /api/view/fleet|activity|spend?project=   the shapes the views draw from (views.mjs)
+//   /api/dashboards (GET, POST) · /api/dashboards/:id (GET, PATCH, DELETE) · /api/panels/:id (PATCH) · /api/vizzes
+import * as V from './views.mjs'
+import * as D from './dashboards.mjs'
+
+const body = (req, max = 2e6) => new Promise((done, fail) => { let s = ''; req.on('data', (c) => { s += c; if (s.length > max) { fail(new Error('too large')); req.destroy() } }).on('end', () => { try { done(s ? JSON.parse(s) : {}) } catch { fail(new Error('not JSON')) } }).on('error', fail) })
+const num = (v) => (v == null || v === '' ? undefined : Number.isFinite(+v) ? +v : NaN)
+
+export function api(db, { vizzes = [] } = {}) {
+  const cache = new Map()
+  /** a view's JSON, built once for as long as nothing has changed (and never older than five seconds: a run going now has no end written) */
+  const view = (key, make) => {
+    const seq = db.lastSeq(), hit = cache.get(key)
+    if (hit && hit.seq === seq && Date.now() - hit.at < 5000) return hit.text
+    const text = JSON.stringify(make())
+    cache.set(key, { seq, at: Date.now(), text })
+    if (cache.size > 60) cache.delete(cache.keys().next().value)
+    return text
+  }
+  const send = (res, code, data) => { const text = typeof data === 'string' ? data : JSON.stringify(data ?? null); res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(text) }
+  const no = (res, code, why) => send(res, code, { error: why })
+
+  /** answer a request under /api; false if the path is not one of ours */
+  return async function handle(req, res, url) {
+    const path = url.pathname.replace(/\/+$/, ''), q = url.searchParams, m = req.method, read = m === 'GET' || m === 'HEAD'
+    const project = () => V.projectOf(db, q.get('project'))
+    const range = () => { const from = num(q.get('from')), to = num(q.get('to')); return Number.isNaN(from) || Number.isNaN(to) || (from != null && to != null && from > to) ? null : { from: from ?? 0, to: to ?? Date.now() } }
+    try {
+      let x
+      if (path === '/api/dashboards') {
+        if (read) return send(res, 200, D.list(db))
+        if (m === 'POST') { const b = await body(req), made = D.create(db, { title: b.title, from: b.from, tree: b.layout, by: b.by }); return made ? send(res, 201, made) : no(res, 404, 'no dashboard to copy') }
+        return no(res, 405, 'GET or POST')
+      }
+      if ((x = /^\/api\/dashboards\/([\w-]+)$/.exec(path))) {
+        if (read) { const d = D.get(db, x[1]); return d ? send(res, 200, d) : no(res, 404, 'no such dashboard') }
+        if (m === 'PATCH' || m === 'POST') { const r = D.patch( // POST: a page on its way out can only send that
+          db, x[1], await body(req)); return r === 'stale' ? no(res, 409, 'the dashboard was changed elsewhere') : r ? send(res, 200, r) : no(res, 404, 'no such dashboard') }
+        if (m === 'DELETE') { const r = D.remove(db, x[1]); return r === 'last' ? no(res, 409, 'the last dashboard is kept') : r ? send(res, 200, { ok: true }) : no(res, 404, 'no such dashboard') }
+        return no(res, 405, 'GET, PATCH or DELETE')
+      }
+      if ((x = /^\/api\/panels\/([\w-]+)$/.exec(path))) {
+        if (m !== 'PATCH' && m !== 'POST') return no(res, 405, 'PATCH') // POST: a page on its way out can only send that
+        const r = D.patchPanel(db, x[1], await body(req))
+        return r === 'bad' ? no(res, 400, 'no such kind of view') : r ? send(res, 200, r) : no(res, 404, 'no such panel')
+      }
+      if (!path.startsWith('/api/')) return false
+      if (!read) return no(res, 405, 'read only')
+      if (path === '/api/vizzes') return send(res, 200, vizzes)
+      if (path === '/api/projects') return send(res, 200, V.projects(db))
+      if (path === '/api/focus') { const p = V.projectOf(db, null); return send(res, 200, { project: p?.id ?? null, name: p?.name ?? null }) } // where a dashboard looks when nothing has been picked: the fleet running now, else the last
+      if (path === '/api/changes') { const since = num(q.get('since')); if (since == null || Number.isNaN(since)) return no(res, 400, 'since=<seq>'); return send(res, 200, { seq: db.lastSeq(), changes: db.changesSince(since, q.get('topics')?.split(',') ?? null) }) }
+      if (path === '/api/view/work') { const days = num(q.get('days')); if (Number.isNaN(days)) return no(res, 400, 'days'); return send(res, 200, view(`work:${days ?? 35}`, () => V.workView(db, { days: days ?? 35 }))) }
+      if ((x = /^\/api\/view\/(fleet|activity|spend)$/.exec(path))) {
+        const p = project()
+        if (!p) return no(res, 404, q.get('project') ? 'no such project' : 'no fleet on record yet')
+        return send(res, 200, view(`${x[1]}:${p.id}`, () => V[`${x[1]}View`](db, p)))
+      }
+      if (path === '/api/work') {
+        const r = range(); if (!r) return no(res, 400, 'from and to are times in ms, from before to')
+        const p = q.get('project') ? project() : null, kind = q.get('kind')
+        if (q.get('project') && !p) return no(res, 404, 'no such project')
+        if (kind && !['session', 'run', 'agent'].includes(kind)) return no(res, 400, 'kind is session, run or agent')
+        const where = (t) => `${t}.a <= ? and coalesce(${t}.b, ?) >= ?` + (p ? ` and ${t}.project_id = ?` : ''), args = [r.to, Date.now(), r.from, ...(p ? [p.id] : [])]
+        return send(res, 200, { ...r, fleet_runs: db.all(`select * from fleet_run r where ${where('r')} order by a`, ...args).map((f) => ({ ...f, feats: JSON.parse(f.feats ?? '[]'), open: !!f.open })), agents: db.all(`select * from agent a where ${where('a')}` + (kind ? ' and a.kind = ?' : '') + ' order by a limit 5000', ...args, ...(kind ? [kind] : [])) })
+      }
+      if (path === '/api/fleet-runs') { const p = q.get('project') ? project() : null; if (q.get('project') && !p) return no(res, 404, 'no such project'); return send(res, 200, db.all('select * from fleet_run' + (p ? ' where project_id = ?' : '') + ' order by a', ...(p ? [p.id] : [])).map((f) => ({ ...f, feats: JSON.parse(f.feats ?? '[]'), open: !!f.open }))) }
+      if ((x = /^\/api\/fleet-runs\/([^/]+)(\/agents)?$/.exec(path))) { const r = x[2] ? V.fleetRunAgents(db, decodeURIComponent(x[1])) : V.fleetRun(db, decodeURIComponent(x[1])); return r ? send(res, 200, r) : no(res, 404, 'no such fleet run') }
+      if (path === '/api/activity') { const r = range(), bin = num(q.get('bin')) ?? 3600000; if (!r || Number.isNaN(bin) || bin < 60000) return no(res, 400, 'from, to and bin (at least a minute) in ms'); if ((r.to - r.from) / bin > 20000) return no(res, 400, 'too many bins'); const p = q.get('project') ? project() : null; if (q.get('project') && !p) return no(res, 404, 'no such project'); return send(res, 200, V.activity(db, { ...r, bin, project: p?.id })) }
+      if (path === '/api/spend') { const p = project(); return p ? send(res, 200, V.spendView(db, p)) : no(res, 404, 'no such project') }
+      if (path === '/api/estimates') { const p = project(), before = num(q.get('before')); if (Number.isNaN(before)) return no(res, 400, 'before'); return p ? send(res, 200, V.estimates(db, p, before)) : no(res, 404, 'no such project') }
+      return no(res, 404, 'no such route')
+    } catch (e) { return no(res, /JSON|large/.test(e.message) ? 400 : 500, e.message) }
+  }
+}

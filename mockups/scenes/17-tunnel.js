@@ -4,8 +4,8 @@
 // top. The centre is the latest moment on screen and the outer edge the earliest, so as time passes the coil leaves
 // the centre and travels outward past the viewer — flying down a tunnel that is being built at its far end.
 //
-// What is drawn is all the agent work on this machine (mockups/data/real/work.json, from every Claude transcript
-// under ~/.claude/projects — tools/work.mjs): the sessions you ran yourself, headless builder runs, and every agent
+// What is drawn is all the agent work on this machine (from the monitor, lib/api.js: every Claude transcript
+// under ~/.claude/projects — monitor/collect/work.mjs): the sessions you ran yourself, headless builder runs, and every agent
 // either of them sent out, in every project. Every unit of work is an arc of its own, as long as it ran, in a band
 // of its own across the coil's thickness — so there is one band while one agent is working and ten while ten are,
 // and the arcs sit apart like the sessions on that helix instead of end to end like a bar. A band is a chart of its
@@ -19,7 +19,7 @@
 //
 // It is watched live or after the fact:
 //   · live — the hand is the clock on the wall; the server re-reads the transcripts that have grown and the view
-//     takes them in every half minute (serve.mjs, /live/work.json). The view opens live.
+//     takes them in as the monitor reads them. The view opens live.
 //   · replay — press replay to watch the stretch on screen from its start to now: a month in half a minute. The
 //     tunnel is held still at the present while the hand plays through it, so the stretch builds from the outer edge
 //     in to the centre; a replay that catches up with the clock goes back to live. Dragging the scrubber instead
@@ -33,23 +33,22 @@
 //
 // Past now only what a running fleet could have known is drawn, in grey and thinner (lib/forecast.js, as in 16 and
 // 06): the stages a feature has left, the build cut into one piece per task once the plan is written, and a ring
-// where the merge is expected. That part comes from one project's fleet records (data/real/fleet.json), which are
+// where the merge is expected. That part comes from one project's fleet records (the one the dashboard is looking at), which are
 // only as fresh as their last export.
 // Flat canvas that always exactly fills its container: the outer edge of the tunnel is at the container's corners,
 // so the coil runs off its sides and the clock face sits along its edge.
 import { C } from '../lib/kit.js'
 import { page } from '../lib/flat.js'
 import { store } from '../lib/store.js'
+import { data } from '../lib/api.js'
 import { select } from '../lib/select.js'
 import { KIND, LANE, card, esc } from '../lib/fleet.js'
 import { label, estimates, place, predict } from '../lib/forecast.js'
 import { TAU, scale, under, lane, bands } from '../lib/tunnel.js'
 
 const q = new URLSearchParams(location.search), HOUR = 3600000, GREY = '#aebcd6', BG = C.bg
-const get = async (url) => { try { const r = await fetch(url); return r.ok ? await r.json() : null } catch { return null } } // for the live read, which must be fresh each time
-// the export on disk opens the view at once; without one, the server is asked to read the transcripts, which takes a while the first time
-const [FLEET, WORK] = await Promise.all([store.json('./data/real/fleet.json'), store.json('./data/real/work.json').then((w) => w ?? get('./live/work.json'))])
-if (!WORK) throw new Error('No work exported yet.\nRun: node mockups/tools/export-work.mjs')
+const [FLEET, WORK] = await Promise.all([data.fleet(), data.work()])
+if (!WORK) throw new Error('The monitor has no work on record yet.\nIs it running? npm run dev:all')
 
 // Time is hours from a local midnight, counted back from the coming midnight, so today sits exactly on the clock face
 // (a clock change earlier in the record shifts those days by an hour). The axis ends at that midnight.
@@ -694,17 +693,17 @@ pg.tip = (e) => {
   return card(PROJECTS[hit.p], hit.k === 'agent' ? `${kind === 'other agent' ? 'agent' : kind + ' agent'}` : kind, [['what', hit.what], ['feature', hit.feature], ['when', `${date(hit.a)} · ${clock(hit.a)} → ${clock(end)}`], ['ran', dur(end - hit.a)], ['model', hit.model], ['tool calls', hit.n], ['here', `${r >= 10 ? Math.round(r) : r.toFixed(1)} calls a minute`]], hit.b > NOW ? 'Still working at this moment.' : '')
 }
 
-// While the view is live the server is asked again every half minute: it re-reads only the transcripts that have grown.
-let asked = performance.now(), asking = false
+// The records are read again when the monitor says they have changed (lib/api.js).
+let asking = false
 async function refresh() {
   if (asking || document.hidden) return
   asking = true
-  const w = await get('./live/work.json')
+  const w = await data.work()
   if (w && w.exported !== exported) take(w)
-  asking = false; asked = performance.now()
+  asking = false
 }
 // the first answer is whatever was on disk; asking sets the server reading, so the second, a few seconds on, is current
-refresh().then(() => setTimeout(refresh, 4000))
+data.on('work', refresh)
 
 let shown = ''
 pg.onFrame((t) => {
@@ -714,7 +713,7 @@ pg.onFrame((t) => {
   if (!LIVE && t >= now) setLive(true) // a replay that has caught up with the clock
   const T = LIVE ? now : t
   if (LIVE) {
-    pg.seek(T); if (performance.now() - asked > 30000) refresh()
+    pg.seek(T)
     // Live is never paused. The page's own clock stops itself when a step carries it past the end of the day — a fast
     // speed does that in one frame late in the evening — and left stopped, the next speed picked would do nothing.
     if (playBtn.textContent === '▶') press(playBtn)
@@ -730,7 +729,7 @@ pg.onFrame((t) => {
     ['doing', kinds.slice(0, 4).join(', ') || '—'],
     ['fleet expected done', FC ? `${date(FC.end)} · ${clock(FC.end)}` : '—'],
     ['one turn', cur.turn === 1 ? 'an hour' : cur.turn === 24 ? 'a day' : cur.turn === 168 ? 'a week' : cur.turn + ' hours'],
-  ].slice(q.has('widget') ? 3 : 0), key = JSON.stringify(rows) // in a grid cell's title bar only the last two are shown
+  ].slice(q.has('widget') ? 5 : 0), key = JSON.stringify(rows) // in a grid cell's title bar none are shown: the bar has the view's choices, and that is enough there
   if (key !== shown) { shown = key; pg.stats(rows) }
   if (pointer) pg.retip()
 })

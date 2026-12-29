@@ -1,0 +1,106 @@
+// A grid of views: a tree of splits drawn as resizable cells, each cell a view in a frame under the shared title bar.
+// The catalog's example grids (grid.html) and the dashboard (index.html) are both drawn by it.
+//
+//   const grid = gridView(root, layout, { changed, settings })
+//   grid.refresh(cell)   draw one cell again, after its view or its options were changed
+//
+// layout is the tree lib/grids.js describes — and it is also where everything the viewer sets is kept, so saving the
+// tree saves the grid as it stands:
+//   · a split's `sizes`: its parts' shares, written when a line between them is let go
+//   · a cell's `picks`: what was chosen in its title bar's dropdowns, by each control's name ({ range: 'last 6 h' })
+//   · a cell's `memory`: whatever else the view asked to have kept (the work list's filters)
+// changed(what, node) is called after any of these is written: what is 'sizes', 'picks' or 'memory', node the split
+// or the cell it was written on. A view finds its memory on its frame: frameElement.memory is { data, save(data) };
+// and frameElement.pin is the project the cell is pinned to, if it is (`pin` on the cell: lib/api.js).
+// settings(cell): what a cell's settings button does; without it the title bars have none.
+import { SCENES } from './scenes.js'
+import { titlebar, BAR } from './titlebar.js'
+
+const CSS = `
+  .gv { position: absolute; inset: 0; display: flex; }
+  .split { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; }
+  .split.col { flex-direction: column; }
+  .split > .split, .split > .cell { flex-basis: 0; min-width: 12px; min-height: 12px; }
+  /* the line between two cells: 1px to look at, wider to take hold of */
+  .line { flex: none; position: relative; background: var(--rule); z-index: 3; }
+  .row > .line { width: 1px; cursor: col-resize; }
+  .col > .line { height: 1px; cursor: row-resize; }
+  .line::after { content: ''; position: absolute; }
+  .row > .line::after { inset: 0 -4px; }
+  .col > .line::after { inset: -4px 0; }
+  .line:not(.still):hover, .line.drag { background: rgba(92, 200, 255, .6); }
+  .line.still { cursor: default; }
+  .cell { position: relative; overflow: hidden; }
+  .cell iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: var(--bg); }
+  .dragging iframe { pointer-events: none; }
+`
+
+export function gridView(root, layout, { changed = () => {}, settings = null } = {}) {
+  if (!document.getElementById('gv-css')) document.head.insertAdjacentHTML('beforeend', `<style id="gv-css">${CSS}</style>`)
+  const holder = document.createElement('div'), els = new Map()
+  holder.className = 'gv'
+
+  function cell(c) {
+    const s = SCENES.find((x) => x.id === c.m), el = document.createElement('div'), set = Object.fromEntries(Object.entries(c.params ?? {}).filter(([, v]) => v !== '' && v != null))
+    const q = new URLSearchParams({ m: c.m, ...set, ...(c.clear ? { top: BAR } : {}) })
+    els.set(c, el)
+    if (c.bare) q.set('bare', '')
+    el.className = 'cell'
+    if (!s) { el.textContent = `no view called ${c.m}`; return el }
+    // The view is its chart alone; the title bar over it is the cell's, the same one on every cell (lib/titlebar.js).
+    // The frame is given its bar before the view loads, and the view hands the bar its controls and figures.
+    const frame = document.createElement('iframe')
+    frame.title = s.title; frame.src = `view.html?${q}&embed&widget`
+    frame.memory = { data: c.memory ?? null, save(data) { c.memory = data; this.data = data; changed('memory', c) } }
+    frame.pin = c.pin ?? null
+    el.append(frame)
+    if (!c.bare) { // bare: a strip too thin to carry a bar
+      const bar = titlebar({ title: c.title || s.title, tags: c.tags, picks: c.picks, picked: (picks) => { c.picks = picks; changed('picks', c) }, gear: settings && (() => settings(c)) })
+      frame.titlebar = bar; el.append(bar.el)
+      frame.addEventListener('load', () => bar.fresh()) // a view that loads again starts from its own defaults: what was chosen is put back
+    }
+    return el
+  }
+  function build(node) {
+    if (!node.split) return cell(node)
+    const el = document.createElement('div'), sizes = node.sizes?.length === node.parts.length ? node.sizes : node.parts.map(() => 1)
+    el.className = `split ${node.split}`
+    const kids = node.parts.map((p, i) => { const k = build(p); if (p.fixed) k.style.flex = `0 0 ${p.fixed}px`; else k.style.flexGrow = sizes[i]; return k })
+    kids.forEach((k, i) => {
+      if (i) {
+        const line = document.createElement('div')
+        line.className = 'line'
+        // the line moves the nearest cells either side that can change size: a fixed strip between them keeps its own
+        const free = (k) => !node.parts[k].fixed, ia = [...Array(i).keys()].reverse().find(free), ib = [...Array(kids.length).keys()].slice(i).find(free)
+        if (ia == null || ib == null) line.classList.add('still')
+        else line.addEventListener('pointerdown', (e) => drag(e, line, node, kids, kids[ia], kids[ib], node.split === 'row'))
+        el.append(line)
+      }
+      el.append(k)
+    })
+    return el
+  }
+  /** the line follows the pointer; the cells a and b either side of it share what they had between them */
+  function drag(e, line, node, kids, a, b, across) {
+    e.preventDefault()
+    const box = (k) => (across ? k.getBoundingClientRect().width : k.getBoundingClientRect().height)
+    const start = across ? e.clientX : e.clientY, pa = box(a), pb = box(b), ga = +a.style.flexGrow, gb = +b.style.flexGrow, MIN = 60
+    line.setPointerCapture(e.pointerId); line.classList.add('drag'); holder.classList.add('dragging')
+    const move = (ev) => {
+      const d = Math.max(MIN - pa, Math.min(pb - MIN, (across ? ev.clientX : ev.clientY) - start))
+      a.style.flexGrow = ((ga + gb) * (pa + d)) / (pa + pb); b.style.flexGrow = ((ga + gb) * (pb - d)) / (pa + pb)
+    }
+    const up = () => {
+      line.removeEventListener('pointermove', move); line.classList.remove('drag'); holder.classList.remove('dragging')
+      node.sizes = kids.map((k, i) => (node.parts[i].fixed ? 0 : +(+k.style.flexGrow).toFixed(3)))
+      changed('sizes', node)
+    }
+    line.addEventListener('pointermove', move)
+    line.addEventListener('pointerup', up, { once: true }); line.addEventListener('pointercancel', up, { once: true })
+  }
+  holder.append(build(layout.split ? layout : { split: 'row', sizes: [1], parts: [layout] })) // a dashboard of one panel: that panel fills it
+  root.replaceChildren(holder)
+  /** a cell drawn again in place, the size it was */
+  const refresh = (c) => { const old = els.get(c); if (!old) return; const fresh = cell(c); els.set(c, old); old.replaceChildren(...fresh.childNodes) } // the cell itself stays: the lines either side hold on to it
+  return { refresh }
+}

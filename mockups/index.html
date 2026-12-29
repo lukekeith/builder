@@ -2,26 +2,24 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<base href="/">
 <title>Builder dashboard</title>
-<link rel="stylesheet" href="lib/kit.css">
 <style>
-  main { position: fixed; inset: 0; display: grid; place-content: center; gap: 6px; text-align: center; }
-  h1 { margin: 0; font-size: 20px; font-weight: 600; }
-  p { margin: 0; color: var(--dim); max-width: 460px; }
-  a { color: var(--text); }
-  ul { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 4px; }
-  li a { text-decoration: none; color: var(--dim); }
-  li a:hover { color: var(--text); }
+  :root { color-scheme: dark; --bg: #06080c; --text: #e8ecf2; --dim: #8d97a8; --rule: rgba(255, 255, 255, .12); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 12px/1 ui-sans-serif, -apple-system, "SF Pro Text", "Inter", system-ui, sans-serif; overflow: hidden; }
+  #grid { position: fixed; inset: 36px 0 0 0; }
 </style>
-<!-- The monitoring dashboard will load here: a grid of the approved visualizations, each a widget at whatever
-     size it is given, with its own options. Until it is built, this page only points at the catalog. -->
-<main>
-  <h1>Builder dashboard</h1>
-  <p>Not built yet. The visualizations it will be made of are being built and polished in the <a href="catalog">catalog</a>. Approved for the dashboard so far:</p>
-  <ul id="ok"></ul>
-</main>
+<!-- The live monitoring dashboard: `npm run dev:all` serves it here (monitor/serve.mjs). A grid of views on the real
+     clock — now is now — reading the monitor's database through its API and hearing of changes over its socket.
+     There can be several: / is the first, /d/<id> any of them; the name in the bar switches, adds, copies, renames
+     and deletes. A dashboard is a layout of panels, each a view with its options (the settings button on a panel's
+     title bar), and all of it is kept in the database — <Claude config dir>/builder/monitor.db — with what was
+     dragged, chosen and filtered. /catalog is the workshop the views are made in. See lib/dashboard.js. -->
+<header id="top"></header>
+<div id="grid"></div>
 <script type="module">
-  import { SCENES } from './lib/scenes.js'
-  document.getElementById('ok').innerHTML = SCENES.filter((s) => s.approved).map((s) => `<li><a href="catalog#${s.id}">${s.n} · ${s.title}</a></li>`).join('')
+  import { dashboard } from './lib/dashboard.js'
+  dashboard(document.getElementById('grid'), document.getElementById('top'))
 </script>
 </html>

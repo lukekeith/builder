@@ -1,0 +1,118 @@
+// The monitor's records, for every view on a page — read from the monitor's API (monitor/api.mjs) and kept current
+// over its socket (monitor/live.mjs). A view never fetches a file and never polls: it asks here, and is told when
+// what it asked for has changed.
+//
+//   data.work()        all the agent work on this machine, and every fleet run of every project
+//   data.fleet()       one project's fleet sessions → features → runs      ┐ the project the page is looking at:
+//   data.activity()    its agents' tool calls, and its parks and failures  │ the dashboard's focus (store.focus),
+//   data.spend()       what each kind of its agents cost                   ┘ or the one this panel is pinned to
+//   data.projects()    every project
+//   data.on('work' | 'project', fn)    fn() when those records have changed (at most every few seconds)
+//
+// Each caller gets a copy of its own to reshape. On a grid the cells are separate frames; they share the records and
+// the one socket of the page that holds them (as they share its clock, lib/store.js). A view that follows the
+// dashboard's focus is loaded again when the focus moves to another project.
+import { store } from './store.js'
+
+const EVERY = { work: 5000, project: 2000 } // how often a listener is told, at most: a fleet at work changes all the time
+
+class Records {
+  #kept = new Map() // path → the JSON, being fetched or fetched
+  #subs = new Map() // topic → Set of listeners
+  #due = new Map() // topic → the timer that will tell its listeners
+  #told = new Map() // topic → when its listeners were last told
+  #ws = null; #seq = null; #tries = 0; #poll = 0; #wait = 0
+  state = 'idle' // idle · live (the socket is open) · polling (no socket: the change log is asked for instead)
+
+  /** what a path of the API returns; one request however many views ask, until what it shows has changed */
+  async json(path) {
+    if (!this.#kept.has(path)) this.#kept.set(path, fetch(path, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((d) => { if (!d) this.#kept.delete(path); return d }))
+    const d = await this.#kept.get(path)
+    return d && structuredClone(d)
+  }
+  /** hear a topic ('work', 'project:<id>', 'dashboard:<id>'); returns the way to stop hearing it */
+  on(topic, fn) {
+    const set = this.#subs.get(topic) ?? this.#subs.set(topic, new Set()).get(topic), fresh = !set.size
+    set.add(fn)
+    if (fresh) this.#say({ sub: [topic], ...(this.#seq == null ? null : { since: this.#seq }) })
+    this.#open()
+    return () => { set.delete(fn); if (!set.size) { this.#subs.delete(topic); this.#say({ unsub: [topic] }) } }
+  }
+  #say(msg) { if (this.#ws?.readyState === 1) this.#ws.send(JSON.stringify(msg)) }
+  #open() {
+    if (this.#ws || this.#poll) return
+    let ws
+    try { ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/live`) } catch { return this.#fallback() }
+    this.#ws = ws
+    ws.onopen = () => { this.#tries = 0; this.state = 'live'; if (this.#subs.size) this.#say({ sub: [...this.#subs.keys()], ...(this.#seq == null ? null : { since: this.#seq }) }) }
+    ws.onmessage = (e) => { let m; try { m = JSON.parse(e.data) } catch { return } this.#heard(m) }
+    ws.onclose = () => {
+      this.#ws = null; this.state = 'idle'
+      if (!this.#subs.size) return
+      if (++this.#tries >= 3 && this.#seq == null) return this.#fallback() // it has never opened: this server has no socket
+      clearTimeout(this.#wait); this.#wait = setTimeout(() => this.#open(), Math.min(10000, 500 * 2 ** this.#tries))
+    }
+    ws.onerror = () => {}
+  }
+  /** no socket to be had: the change log is asked for every five seconds instead */
+  #fallback() {
+    this.state = 'polling'
+    this.#poll = setInterval(async () => {
+      try {
+        const r = await fetch(`/api/changes?since=${this.#seq ?? 0}`, { cache: 'no-store' }); if (!r.ok) return
+        const { seq, changes } = await r.json(), first = this.#seq == null
+        this.#seq = seq
+        if (!first) for (const c of changes) this.#heard(c)
+      } catch { /* next time */ }
+    }, 5000)
+  }
+  #heard(m) {
+    if (m.hello) { if (this.#seq == null) this.#seq = m.seq; return }
+    if (m.reset) { this.#seq = m.seq; this.#kept.clear(); for (const t of this.#subs.keys()) this.#tell(t, null); return } // too far behind: everything is read again
+    if (m.seq == null) return
+    this.#seq = Math.max(this.#seq ?? 0, m.seq)
+    if (m.topic.startsWith('project:')) { const id = m.topic.slice(8); for (const k of [...this.#kept.keys()]) if (k.startsWith('/api/view/work') || k === '/api/projects' || k.includes(`project=${id}`) || k.endsWith('project=')) this.#kept.delete(k) }
+    this.#tell(m.topic, m)
+    if (m.topic.startsWith('project:')) this.#tell('work', m)
+  }
+  /** tell a topic's listeners, soon and not too often; a dashboard's are told at once, change by change */
+  #tell(topic, m) {
+    const set = this.#subs.get(topic)
+    if (!set?.size) return
+    if (topic.startsWith('dashboard:')) { for (const fn of [...set]) { try { fn(m) } catch { /* a view that has gone */ } } return }
+    if (this.#due.has(topic)) return
+    const every = EVERY[topic === 'work' ? 'work' : 'project'], wait = Math.max(300, every - (Date.now() - (this.#told.get(topic) ?? 0)))
+    this.#due.set(topic, setTimeout(() => { this.#due.delete(topic); this.#told.set(topic, Date.now()); for (const fn of [...(this.#subs.get(topic) ?? [])]) { try { fn() } catch { /* a view that has gone */ } } }, wait))
+  }
+}
+
+/** the page's records: those of the grid this view sits in, if it sits in one, else its own */
+export const records = (() => {
+  try { if (window.parent !== window && window.parent.BUILDER_RECORDS) return window.parent.BUILDER_RECORDS } catch {} // a frame from elsewhere: no reaching in
+  return (window.BUILDER_RECORDS = new Records())
+})()
+
+const PIN = (() => { try { return window.frameElement?.pin ?? null } catch { return null } })() // the project this panel is pinned to, if it is (lib/gridview.js)
+/** the project this view is looking at: '' when nothing says, and the server then gives the one whose fleet is running, or ran last */
+export const project = () => PIN ?? store.focus?.project ?? ''
+let following = false
+/** a view that draws one project is loaded again when the dashboard's focus moves to another */
+function follow() {
+  if (following || PIN || !store.shared) return
+  following = true
+  const off = store.mobx.reaction(() => store.focus?.project, () => location.reload())
+  addEventListener('pagehide', off)
+}
+const scoped = (kind) => () => { follow(); return records.json(`/api/view/${kind}?project=${encodeURIComponent(project())}`) }
+export const data = {
+  work: () => records.json('/api/view/work'),
+  fleet: scoped('fleet'), activity: scoped('activity'), spend: scoped('spend'),
+  projects: () => records.json('/api/projects'),
+  /** fn() when the records have changed: 'work' (any project's) or 'project' (the one this view is looking at) */
+  on(what, fn) {
+    const topic = what === 'project' && project() ? `project:${project()}` : what === 'project' ? 'work' : what
+    const off = records.on(topic, fn)
+    addEventListener('pagehide', off) // a frame that is loaded again leaves nothing listening behind it
+    return off
+  },
+}

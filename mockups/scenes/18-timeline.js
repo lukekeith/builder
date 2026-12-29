@@ -17,9 +17,12 @@
 import { C } from '../lib/kit.js'
 import { page } from '../lib/flat.js'
 import { store } from '../lib/store.js'
+import { data } from '../lib/api.js'
+import { projectColors } from '../lib/projects.js'
+import { place } from '../lib/forecast.js'
 
-const [DATA, ACT, WORK] = await Promise.all([store.json('./data/real/fleet.json'), store.json('./data/real/activity.json'), store.json('./data/real/work.json')])
-if (!DATA) throw new Error('No fleet records exported yet.\nRun: node mockups/tools/export-fleet.mjs <project folder>')
+const [DATA, ACT, WORK] = await Promise.all([data.fleet(), data.activity(), data.work()])
+if (!DATA?.sessions.length) throw new Error('No fleet has run in this project yet — or the monitor is not running (npm run dev:all).')
 const q = new URLSearchParams(location.search), SI = DATA.sessions[DATA.default] ? DATA.default : DATA.sessions.length - 1
 const SES = DATA.sessions[SI], AGENTS = ACT?.sessions?.[SI] ?? [], MIN = 60000
 const PAD = (SES.b - SES.a) * 0.02, A = SES.a - PAD, B = SES.b + PAD, SPAN = B - A // a little room either side of the run
@@ -28,11 +31,12 @@ const PAD = (SES.b - SES.a) * 0.02, A = SES.a - PAD, B = SES.b + PAD, SPAN = B -
 // How many agents were working in each minute — every agent on the machine (work.json), so this strip and the
 // overview under it count the same thing; the fleet session's own agents alone if that file is not there.
 const WIN = (+/^(\d+(?:\.\d+)?)h$/.exec(q.get('span') ?? '')?.[1] || 12) * 3600000 // ?span=12h: how much time the strip shows, ending at now
+if (!q.has('overview')) store.viewSpan = WIN // told to the store, so another view can mark this window on an axis of its own (19-agent-timeline)
 const RUNS = (WORK?.units ?? []).filter((u) => u.n > 0 || u.b - u.a >= 120000), WHO = RUNS.length ? RUNS : AGENTS
 const M0 = Math.floor(Math.min(A, ...WHO.map((u) => u.a)) / MIN), BINS = Math.ceil(Math.max(B, ...WHO.map((u) => u.b)) / MIN) - M0 + 1, BUSY = new Float32Array(BINS)
 for (const g of WHO) for (let i = Math.floor(g.a / MIN) - M0, e = Math.floor(g.b / MIN) - M0; i <= e; i++) BUSY[i]++
 const busyAt = (ms) => BUSY[Math.floor(ms / MIN) - M0] ?? 0
-const MERGES = DATA.sessions.flatMap((x) => x.features.map((f) => f.b))
+const MERGES = DATA.sessions.flatMap((x) => x.features.filter((f) => !f.open).map((f) => f.b)) // a feature still in flight has not merged
 
 // on its own page nothing has set the clock yet: it opens part-way into the run, at real-time pace, as the grid does
 if (!store.shared) store.setTime(Math.round(SES.a + (SES.b - SES.a) * 0.45), 1)
@@ -48,9 +52,9 @@ const SKIP = Math.max(1, +q.get('skip') || 30) // ?skip=30: minutes the skip but
 const pg = page({
   n: '18', title: 'Master timeline', question: 'What moment is every view showing — and where in the run is that?',
   source: 'lib/store.js (the shared clock) · .builder/fleet/archive.json · agent transcripts', real: 'real records',
-  encoding: 'the strip is the last 12 hours and ends at now, its right edge: agents working, minute by minute (brighter = more) · green tick = a merge · the playhead rests at now · drag to move every view',
+  encoding: 'the strip is the last 12 hours and ends at now, its right edge: every agent run a rectangle in its project’s colour, in rows that keep apart what ran together · green tick = a merge · the playhead rests at now · drag to move every view',
   time: { end: SPAN / MIN, rate: 1 / 60, ms: (ms) => (ms - A) / MIN, label: (m) => `${day(A + m * MIN)} · ${hm(A + m * MIN)}` },
-  legend: [{ c: '#6aabf1', label: 'agents working', shape: 'bar' }, { c: C.st.done, label: 'merged', shape: 'bar' }, { c: '#e8ecf2', label: 'the moment on show', shape: 'bar' }],
+  legend: [{ c: '#6aabf1', label: 'an agent run, in its project’s colour', shape: 'bar' }, { c: C.st.done, label: 'merged', shape: 'bar' }, { c: '#e8ecf2', label: 'the moment on show', shape: 'bar' }],
 })
 document.head.insertAdjacentHTML('beforeend', `<style>
   .flat > .scrub, .flat > .span { display: none; } /* this page is the scrubber */
@@ -76,6 +80,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
   .tl .mid > button { width: 28px; height: 28px; border-radius: 6px; }
   .tl .mid > button:hover { background: rgba(255, 255, 255, .07); }
   .tl .ctl svg.jump { width: 22px; height: 22px; }
+  .tl .ctl svg.step { width: 16px; height: 16px; }
   .tl .ctl svg { width: 14px; height: 14px; fill: currentColor; display: block; }
   .tl .play { color: var(--text); }
   .tl .code b { font-weight: 500; color: var(--text); }
@@ -92,9 +97,44 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 const jump = (dir) => `<svg class=jump viewBox="0 0 24 24"><g${dir > 0 ? ' transform="translate(24 0) scale(-1 1)"' : ''}><path d="M4 13.5a8 8 0 1 0 8-8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M12.6 2v7L8 5.5z"/></g><text x="12" y="16.2" text-anchor="middle" font-size="7.5" font-weight="600">${SKIP}</text></svg>`
 /** jump back or forward; forward past now lands on now */
 const skip = (dir) => store.seek(Math.max(M0 * MIN, store.now() + dir * SKIP * MIN) >= store.live() - 1000 ? Infinity : Math.max(M0 * MIN, store.now() + dir * SKIP * MIN))
-const last = () => Math.min(B, store.live()) // now, as far as the strips go
+/** the step icon: a chevron with a dot on its outer side — to the task before, or the next one */
+const step = (dir) => `<svg class=step viewBox="0 0 16 16"><g${dir > 0 ? ' transform="translate(16 0) scale(-1 1)"' : ''}><circle cx="3" cy="8" r="1.3"/><path d="M11.5 3.5L7 8l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></g></svg>`
+// When each task of this project's fleet runs was first picked up, in order. A task's start is not on record: it is
+// placed inside its run the way the Fleet run view places it (lib/forecast.js), so a step lands where its title appears.
+const taskStarts = (d) => {
+  const out = []
+  for (const ses of d?.sessions ?? []) for (const f0 of ses.features) {
+    const f = structuredClone(f0), seen = new Set(); place(f, 0, 1)
+    for (const r of f.runs) for (const x of r.disp) if (x.k === 'implement' && x.t != null && !seen.has(x.t)) { seen.add(x.t); out.push(x.a) }
+  }
+  return out.sort((a, b) => a - b)
+}
+let TASKS = taskStarts(DATA)
+data.on('project', async () => { const d = await data.fleet(); if (d) TASKS = taskStarts(d) })
+/** to the start of the task before the playhead, or of the next one; past the last task, to now */
+const toTask = (dir) => {
+  const t = store.now(), to = dir < 0 ? TASKS.findLast((a) => a < t - 2000) : TASKS.find((a) => a > t + 1000)
+  if (to != null && to < store.live() - 1000) store.seek(to); else if (dir > 0) store.seek(Infinity)
+}
+const last = () => (store.shared ? store.live() : Math.min(B, store.live())) // now, as far as the strips go: the grid's now, or on a page of its own the end of its run
 const edge = () => Math.min(last(), store.viewEnd ?? Infinity) // the strip's right edge: now, unless its window has been dragged back on the overview
 const from = () => edge() - WIN // and its left edge: that long before
+
+// The agent runs, for the strip: oldest first, each in the first row that is free when it starts (up to `cap` rows;
+// past that it shares the row that frees soonest) — packed once per cap, so a run keeps its row as the window moves.
+const UNITS = RUNS.map((u) => ({ a: u.a, b: Math.max(u.b, u.a + 30000), p: u.p })).sort((p, n) => p.a - n.a), PCOL = projectColors(WORK).color
+const packs = new Map()
+function pack(cap) {
+  if (packs.has(cap)) return packs.get(cap)
+  const ends = [], row = new Uint16Array(UNITS.length)
+  UNITS.forEach((u, i) => {
+    let r = ends.findIndex((e) => e <= u.a)
+    if (r < 0) { if (ends.length < cap) r = ends.length; else { r = 0; for (let j = 1; j < ends.length; j++) if (ends[j] < ends[r]) r = j } }
+    ends[r] = Math.max(ends[r] ?? 0, u.b); row[i] = r
+  })
+  packs.set(cap, row); return row
+}
+let rowH = 0, rowHO = 0 // the rows' height on screen — the strip's, the overview's — eased so it does not jump as the window moves
 
 /** one scrubber in el, as tall as el is */
 function mount(el) {
@@ -104,7 +144,9 @@ function mount(el) {
       <div class=side><button class=live tabindex=-1 title="follow the clock: what is happening now">● live</button><span class=code title="the moment on show"></span></div>
       <div class=mid>
         <button class=prev tabindex=-1 title="back ${SKIP} minutes (←)">${jump(-1)}</button>
+        <button class=ptask tabindex=-1 title="to the start of the task before (shift ←)">${step(-1)}</button>
         <button class=play tabindex=-1 title="play or pause (space)"></button>
+        <button class=ntask tabindex=-1 title="to the start of the next task (shift →)">${step(1)}</button>
         <button class=next tabindex=-1 title="forward ${SKIP} minutes (→)">${jump(1)}</button>
       </div>
       <div class="side right"><div class=speeds title="replay speed">${SPEEDS.map((v) => `<button tabindex=-1 data-p=${v}>${v}×</button>`).join('')}</div><span class=nowis title="now"></span></div>
@@ -114,11 +156,13 @@ function mount(el) {
   el.querySelector('.ctl').addEventListener('pointerdown', (e) => e.stopPropagation())
   el.querySelector('.prev').addEventListener('click', (e) => { skip(-1); e.currentTarget.blur() })
   el.querySelector('.next').addEventListener('click', (e) => { skip(1); e.currentTarget.blur() })
+  el.querySelector('.ptask').addEventListener('click', (e) => { toTask(-1); e.currentTarget.blur() })
+  el.querySelector('.ntask').addEventListener('click', (e) => { toTask(1); e.currentTarget.blur() })
   let W = 0, H = 0, hover = null, drag = false, resume = false
   const fit = () => { const r = track.getBoundingClientRect(), d = devicePixelRatio || 1; W = r.width; H = r.height; cv.width = Math.round(W * d); cv.height = Math.round(H * d); ctx.setTransform(d, 0, 0, d, 0, 0) }
   new ResizeObserver(fit).observe(track); fit()
 
-  play.addEventListener('click', () => { if (store.playing) store.pause(); else { if (store.now() >= B) store.seek(from()); store.play() } play.blur() })
+  play.addEventListener('click', () => { if (store.playing) store.pause(); else { if (!store.shared && store.now() >= B) store.seek(from()); store.play() } play.blur() })
   live.addEventListener('click', () => { store.viewEnd = null; store.seek(Infinity); store.play(); live.blur() }) // back to now, and running — the window too
   // the buttons follow the clock's state, whoever changed it
   speeds.addEventListener('click', (e) => { if (e.target.dataset?.p) { store.setPace(+e.target.dataset.p); e.target.blur() } })
@@ -151,19 +195,39 @@ function mount(el) {
     if (atNow && store.pace !== 1) store.setPace(1) // a fast replay that catches up with now carries on at real time
     ctx.clearRect(0, 0, W, H)
     ctx.fillStyle = 'rgba(255,255,255,.05)'; ctx.fillRect(0, 0, W, H)
-    // everything up to now: agents working, a column a pixel. Going back moves the playhead, not this.
-    const col = new Float32Array(Math.ceil(W)), b0 = t0 / MIN - M0, per = WIN / MIN / W // b0: the bin at the left edge · per: bins a pixel
-    let peak = 1
-    for (let px = 0; px < W; px++) {
-      let n = 0
-      for (let i = Math.max(0, Math.floor(b0 + px * per)), e = Math.max(i + 1, Math.floor(b0 + (px + 1) * per)); i < e && i < BINS; i++) n = Math.max(n, BUSY[i])
-      col[px] = n; if (n > peak) peak = n
-    }
-    for (let px = 0; px < W; px++) {
-      const n = col[px]; if (!n) continue
-      const s = n / peak // against the busiest minute on show
-      if (tall) { ctx.fillStyle = 'rgba(106,171,241,.75)'; const h = Math.max(1.5, s * (H - 12)); ctx.fillRect(px, H - h, 1, h) } // room to spare: a chart
-      else { ctx.fillStyle = `rgba(106,171,241,${(0.22 + 0.7 * s).toFixed(3)})`; ctx.fillRect(px, 0, 1, H) } // a single line: shades
+    // Everything up to now. With room, every agent run is a rectangle in its project's colour, in rows that only keep
+    // apart what ran at the same time and share the height there is — the Agent timeline's drawing (19), set to agents.
+    // Without room (a single line) it is shades: agents working, a column a pixel. Going back moves the playhead, not this.
+    if (tall && UNITS.length) {
+      const room = H - 13, cap = Math.max(1, Math.floor(room / 3)), row = pack(cap)
+      let used = 0
+      for (let i = 0; i < UNITS.length && UNITS[i].a < end; i++) if (UNITS[i].b > t0) used = Math.max(used, row[i] + 1)
+      const want = Math.min(14, room / Math.max(1, used))
+      rowH = rowH ? rowH + (want - rowH) * 0.25 : want
+      const gap = rowH >= 5 ? 1 : 0
+      ctx.globalAlpha = used >= cap ? 0.6 : 0.85
+      for (let i = 0; i < UNITS.length && UNITS[i].a < end; i++) {
+        const u = UNITS[i]
+        if (u.b <= t0) continue
+        const xa = Math.max(-2, x(u.a)), xb = Math.min(W + 2, x(Math.min(u.b, end))), y = H - (row[i] + 1) * rowH
+        if (y < 11) continue
+        ctx.fillStyle = PCOL[u.p]; ctx.fillRect(xa, y, Math.max(1, xb - xa), Math.max(1, rowH - gap))
+      }
+      ctx.globalAlpha = 1
+    } else {
+      const col = new Float32Array(Math.ceil(W)), b0 = t0 / MIN - M0, per = WIN / MIN / W // b0: the bin at the left edge · per: bins a pixel
+      let peak = 1
+      for (let px = 0; px < W; px++) {
+        let n = 0
+        for (let i = Math.max(0, Math.floor(b0 + px * per)), e = Math.max(i + 1, Math.floor(b0 + (px + 1) * per)); i < e && i < BINS; i++) n = Math.max(n, BUSY[i])
+        col[px] = n; if (n > peak) peak = n
+      }
+      for (let px = 0; px < W; px++) {
+        const n = col[px]; if (!n) continue
+        const s = n / peak // against the busiest minute on show
+        if (tall) { ctx.fillStyle = 'rgba(106,171,241,.75)'; const h = Math.max(1.5, s * (H - 12)); ctx.fillRect(px, H - h, 1, h) } // room to spare: a chart
+        else { ctx.fillStyle = `rgba(106,171,241,${(0.22 + 0.7 * s).toFixed(3)})`; ctx.fillRect(px, 0, 1, H) } // a single line: shades
+      }
     }
     // the hours, all the way across; named when there is room
     ctx.font = '9px ui-sans-serif, system-ui, sans-serif'; ctx.textBaseline = 'top'
@@ -182,7 +246,7 @@ function mount(el) {
       ctx.fillStyle = '#e8ecf2'; ctx.textBaseline = 'middle'; ctx.fillText(label, hx + 5 + w > W ? hx - 5 - w : hx + 5, H / 2 + 0.5)
     }
     if (at >= t0 && at <= end + 1500) { ctx.fillStyle = '#e8ecf2'; ctx.fillRect(Math.min(W - 2, Math.round(xn) - 1), 0, 2, H) } // the moment on show — if it is in this window
-    if (store.playing && store.now() >= B) store.pause() // the run is over
+    if (!store.shared && store.playing && store.now() >= B) store.pause() // on a page of its own, the run is over; a grid's clock runs on, live
   }
 }
 
@@ -219,19 +283,37 @@ function overview(el, days) {
     const end = last(), t0 = end - days * DAY, x = (ms) => ((ms - t0) / (end - t0)) * W, tall = H >= 30
     ctx.clearRect(0, 0, W, H)
     ctx.fillStyle = 'rgba(255,255,255,.05)'; ctx.fillRect(0, 0, W, H)
-    let peak = 1
-    const col = new Float32Array(Math.ceil(W))
-    for (let px = 0; px < W; px++) {
-      const i0 = Math.floor((t0 + (px / W) * (end - t0)) / OBIN) - O0, i1 = Math.max(i0 + 1, Math.floor((t0 + ((px + 1) / W) * (end - t0)) / OBIN) - O0)
-      let n = 0
-      for (let i = Math.max(0, i0); i < i1 && i < OBUSY.length; i++) if (O0 + i < end / OBIN) n = Math.max(n, OBUSY[i]) // nothing after now
-      col[px] = n; if (n > peak) peak = n
-    }
-    for (let px = 0; px < W; px++) {
-      const n = col[px]; if (!n) continue
-      const k = Math.sqrt(n / peak) // a month has a few very busy hours: the root keeps the ordinary ones visible
-      if (tall) { ctx.fillStyle = 'rgba(106,171,241,.75)'; const h = Math.max(1.5, k * (H - 12)); ctx.fillRect(px, H - h, 1, h) }
-      else { ctx.fillStyle = `rgba(106,171,241,${(0.22 + 0.7 * k).toFixed(3)})`; ctx.fillRect(px, 0, 1, H) }
+    // with room, the agent runs in their projects' colours, as on the strip above; on a single line, shades
+    if (tall && UNITS.length) {
+      const room = H - 13, cap = Math.max(1, Math.floor(room / 3)), row = pack(cap)
+      let used = 0
+      for (let i = 0; i < UNITS.length && UNITS[i].a < end; i++) if (UNITS[i].b > t0) used = Math.max(used, row[i] + 1)
+      const want = Math.min(14, room / Math.max(1, used))
+      rowHO = rowHO ? rowHO + (want - rowHO) * 0.25 : want
+      ctx.globalAlpha = used >= cap ? 0.6 : 0.85
+      for (let i = 0; i < UNITS.length && UNITS[i].a < end; i++) {
+        const u = UNITS[i]
+        if (u.b <= t0) continue
+        const xa = Math.max(-2, x(u.a)), xb = Math.min(W + 2, x(Math.min(u.b, end))), y = H - (row[i] + 1) * rowHO
+        if (y < 11) continue
+        ctx.fillStyle = PCOL[u.p]; ctx.fillRect(xa, y, Math.max(1, xb - xa), Math.max(1, rowHO - (rowHO >= 5 ? 1 : 0)))
+      }
+      ctx.globalAlpha = 1
+    } else {
+      let peak = 1
+      const col = new Float32Array(Math.ceil(W))
+      for (let px = 0; px < W; px++) {
+        const i0 = Math.floor((t0 + (px / W) * (end - t0)) / OBIN) - O0, i1 = Math.max(i0 + 1, Math.floor((t0 + ((px + 1) / W) * (end - t0)) / OBIN) - O0)
+        let n = 0
+        for (let i = Math.max(0, i0); i < i1 && i < OBUSY.length; i++) if (O0 + i < end / OBIN) n = Math.max(n, OBUSY[i]) // nothing after now
+        col[px] = n; if (n > peak) peak = n
+      }
+      for (let px = 0; px < W; px++) {
+        const n = col[px]; if (!n) continue
+        const k = Math.sqrt(n / peak) // a month has a few very busy hours: the root keeps the ordinary ones visible
+        if (tall) { ctx.fillStyle = 'rgba(106,171,241,.75)'; const h = Math.max(1.5, k * (H - 12)); ctx.fillRect(px, H - h, 1, h) }
+        else { ctx.fillStyle = `rgba(106,171,241,${(0.22 + 0.7 * k).toFixed(3)})`; ctx.fillRect(px, 0, 1, H) }
+      }
     }
     // the days; named as often as there is room
     ctx.font = '9px ui-sans-serif, system-ui, sans-serif'; ctx.textBaseline = 'top'
@@ -264,7 +346,7 @@ if (!q.has('widget')) { // and the overview that goes under it
   box.innerHTML = '<p class=tl-cap>overview · 40 px — the last 30 days, with a window on the stretch the timeline above shows (?overview=30d)</p>'; el.style.height = '40px'
   box.append(el); pg.chart.append(box); draws.push(overview(el, +OVER || 30))
 }
-addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); e.stopImmediatePropagation(); skip(e.key === 'ArrowLeft' ? -1 : 1) } else if (e.key === ' ' && e.target.tagName !== 'INPUT') { e.preventDefault(); e.stopImmediatePropagation(); store.playing ? store.pause() : store.play() } }, true)
+addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); e.stopImmediatePropagation(); (e.shiftKey ? toTask : skip)(e.key === 'ArrowLeft' ? -1 : 1) } else if (e.key === ' ' && e.target.tagName !== 'INPUT') { e.preventDefault(); e.stopImmediatePropagation(); store.playing ? store.pause() : store.play() } }, true)
 pg.onFrame(() => {
   for (const d of draws) d()
   const now = store.now(), busy = busyAt(now)

@@ -1,5 +1,5 @@
 // What each kind of fleet agent cost over time, from every fleet session whose transcripts are still on this
-// machine (mockups/data/real/spend.json — write it with `node mockups/tools/export-fleet.mjs <project>`).
+// machine (from the monitor: lib/api.js).
 //
 // One ridge per kind of agent, all on one height scale, so a tall orchestrator ridge over a low review ridge
 // is a real difference. A ridge is drawn in steps because a step is what was added up: ten minutes when a day
@@ -7,7 +7,7 @@
 //
 // What is recorded and what is worked out: each session's cost per model is recorded, subagents included.
 // Which agent the money went to is not, so a model's cost is split by the tokens each agent used
-// (tools/spend.mjs). Totals are the recorded ones.
+// (monitor/collect/spend.mjs). Totals are the recorded ones.
 //
 // This is a live view replayed: the playhead is "now". The views, switched at the top, are the live ones:
 //   · last 24 h / 3 d / 7 d — that much behind now, and a chosen amount ahead of it (+1 h, +6 h, +24 h)
@@ -25,13 +25,14 @@
 //   · so the forecast tightens as it goes: the plan pins the build, finished tasks shorten it, and the past replaces it
 // Flat SVG that always exactly fills its container, like 16 · Fleet run.
 import { page } from '../lib/flat.js'
+import { data } from '../lib/api.js'
 import { KIND, LANE, esc, card } from '../lib/fleet.js'
 import { label, estimates, place, predict, walk1 } from '../lib/forecast.js'
 
-const [sr, fr] = await Promise.all([fetch('./data/real/spend.json'), fetch('./data/real/fleet.json')])
-if (!sr.ok || !fr.ok) throw new Error('No spend records exported yet.\nRun: node mockups/tools/export-fleet.mjs <project folder>')
-const DATA = await sr.json(), FLEET = await fr.json(), q = new URLSearchParams(location.search)
-if (!DATA.cells?.length) throw new Error('No spend in the export (or it is an older one).\nRun: node mockups/tools/export-fleet.mjs <project folder>')
+const [SPEND_IN, FLEET_IN] = await Promise.all([data.spend(), data.fleet()])
+if (!SPEND_IN || !FLEET_IN) throw new Error('No fleet has run in this project yet — or the monitor is not running (npm run dev:all).')
+const DATA = SPEND_IN, FLEET = FLEET_IN, q = new URLSearchParams(location.search)
+if (!DATA.cells?.length) throw new Error('No fleet session of this project recorded what it cost.')
 const GREY = '#aebcd6', HOUR = 3600000
 const COLOR = { orchestrator: LANE.build, audit: KIND.audit, implement: KIND.implement, review: KIND['task-review'], fix: KIND.fix, walk: KIND.walk, other: '#8d97a8' }
 const MEANS = { orchestrator: 'the run’s own session: reads the plan, sends the others out', audit: 'checks the spec against the code', implement: 'builds one task', review: 'reviews a task, a fix or the whole branch', fix: 'works a review’s findings', walk: 'walks the finished feature', other: 'anything else a run sent out' }

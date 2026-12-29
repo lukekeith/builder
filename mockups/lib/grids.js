@@ -8,19 +8,22 @@
 // title bar — together, a thin strip such as the master timeline. `clear` starts the view below it instead, for one whose own headings sit along its top edge.
 export const GRIDS = [
   {
-    id: 'fleet-watch', title: 'Fleet watch', moment: 'mid-run', about: 'One fleet run large, time and activity beside it, the pipeline underneath.',
-    layout: { split: 'col', sizes: [76, 0, 0, 24], parts: [
+    id: 'fleet-watch', title: 'Fleet watch', moment: 'mid-run', about: 'A list of all the work down the side; one fleet run large, time and activity beside it, the pipeline underneath.',
+    layout: { split: 'row', sizes: [0, 100], parts: [
+     { m: '21-worklist', params: { limit: '30d' }, title: 'Work', tags: ['every project', 'last 30 days'], fixed: 320, clear: true }, // every fleet run and agent run, as a list to search: a click takes every view there
+     { split: 'col', sizes: [76, 0, 0, 24], parts: [
       { split: 'row', sizes: [66, 34], parts: [
         { m: '16-run', params: { rows: 'auto' }, tags: ['latest session', 'auto height', 'real time'] },
         { split: 'col', sizes: [50, 0, 50], parts: [
-          { m: '17-tunnel', params: { p: '6h', mode: 'fill' }, tags: ['last 6 h', 'fill', 'real time'] },
-          { m: '11-equalizer', params: { v: 'fleet', look: 'equalizer' }, title: 'Fleet equalizer', fixed: 88, clear: true }, // the six meters: the whole fleet, by kind of work
-          { m: '11-equalizer', params: { v: 'grid', look: 'heatmap' }, tags: ['heatmap', 'grid', 'real time'] },
+          { m: '17-tunnel', params: { p: '3h', mode: 'fill' }, tags: ['last 3 h', 'fill', 'real time'] }, // 3 h: as far in as the wheel goes
+          { m: '11-equalizer', params: { v: 'fleet', look: 'equalizer', size: 'sm' }, title: 'Fleet equalizer', fixed: 82, clear: true }, // the six meters: the whole fleet, by kind of work
+          { m: '11-equalizer', params: { v: 'grid', look: 'heatmap' }, clear: true }, // the cells alone, so they start under the title bar
         ] },
       ] },
       { m: '18-timeline', params: { controls: 'below' }, fixed: 80, bare: true }, // the scrubber every cell follows, in a row of its own
       { m: '18-timeline', params: { overview: '30d' }, fixed: 40, bare: true }, // the 30 days around it, with a window on the stretch the scrubber shows
       { m: '02-river', params: { rows: 4 }, tags: ['up to 4 features', 'real time'], clear: true },
+     ] },
     ] },
   },
 ]

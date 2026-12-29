@@ -1,5 +1,5 @@
 // The pipeline, live: every feature the fleet has in hand, and where in the pipeline it is right now, from the
-// project's own fleet records (mockups/data/real/fleet.json — `node mockups/tools/export-fleet.mjs <project>`).
+// project's own fleet records (from the monitor: lib/api.js).
 //
 // One row per feature, one column per stage. A stage's cell holds a bar for the time the feature has spent
 // there, drawn against what that stage usually takes (the tick in the middle of the cell):
@@ -20,11 +20,12 @@
 import { C } from '../lib/kit.js'
 import { page } from '../lib/flat.js'
 import { store } from '../lib/store.js'
+import { data } from '../lib/api.js'
 import { LANE, esc, card } from '../lib/fleet.js'
 import { label, estimates, place, predict, walk1 } from '../lib/forecast.js'
 
-const DATA = await store.json('./data/real/fleet.json')
-if (!DATA) throw new Error('No fleet records exported yet.\nRun: node mockups/tools/export-fleet.mjs <project folder>')
+const DATA = await data.fleet()
+if (!DATA?.sessions.length) throw new Error('No fleet has run in this project yet — or the monitor is not running (npm run dev:all).')
 const q = new URLSearchParams(location.search), RECENT = +q.get('recent') || 24, ROWS = +q.get('rows') || Infinity // ?rows=4: no more than this many features, however much room there is
 const GREY = '#aebcd6', AMBER = C.st.waiting, HOUR = 3600000
 const STAGES = [['queued', 'queued'], ['audit', 'audit'], ['plan', 'plan'], ['build', 'build'], ['towalk', 'waiting for walk'], ['walk', 'walk'], ['after', 'after walk']].map(([id, name]) => ({ id, name }))
@@ -48,6 +49,8 @@ const SESS = DATA.sessions.map((s) => {
 for (const f of FEATS) place(f, A, HOUR)
 for (const s of SESS) { s.a = (s.ms[0] - A) / HOUR; s.b = (s.ms[1] - A) / HOUR; for (const f of s.feats) f.ses = s }
 const N = Math.max(...SESS.map((s) => s.b))
+for (const s of SESS) if (s.feats.some((f) => f.open)) s.b = N * 20 + 1e6 // a fleet with a feature in flight has not ended
+for (const f of FEATS) if (f.open) f.b = N * 20 + 1e6 // still in flight: not merged at any moment there is
 
 /** a feature's life as stretches of one stage each: { id, a, b, working } — working while a run is going, waiting otherwise */
 for (const f of FEATS) {

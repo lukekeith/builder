@@ -1,0 +1,74 @@
+#!/usr/bin/env node
+// The Builder monitor: one process that reads every source into the database (collect/), serves the dashboard and
+// the catalog (the pages under mockups/), the API (api.mjs) and the socket that pushes changes (live.mjs).
+//   /            the dashboard · /d/<id> one of several · /catalog  the workshop the views are made in
+//   /api/…       what the pages read · /api/live  the socket
+//   npm run dev:all   (or: node monitor/serve.mjs [port])   start it, or say it is already running
+//   npm run dev:stop  (or: node monitor/serve.mjs --stop)   stop the one that is running
+// It listens on this machine only, and writes nowhere but its database (monitor/cli.mjs status says where that is).
+import { createServer } from 'node:http'
+import { readFile } from 'node:fs/promises'
+import { readFileSync } from 'node:fs'
+import { join, normalize, extname } from 'node:path'
+import { execFileSync } from 'node:child_process'
+import { open, configDir } from './store.mjs'
+import { pass, watch } from './collect/index.mjs'
+import { machineId } from './collect/projects.mjs'
+import { api } from './api.mjs'
+import { live } from './live.mjs'
+import { ensureFirst } from './dashboards.mjs'
+
+const pages = join(import.meta.dirname, '..', 'mockups'), args = process.argv.slice(2), port = +args.find((a) => /^\d+$/.test(a)) || 4517, url = `http://localhost:${port}/`
+const holder = () => { try { return execFileSync('lsof', ['-ti', `tcp:${port}`, '-sTCP:LISTEN'], { encoding: 'utf8' }).trim().split('\n').filter(Boolean).map(Number) } catch { return [] } }
+if (args.includes('--stop')) {
+  const pids = holder()
+  for (const pid of pids) process.kill(pid)
+  console.log(pids.length ? `stopped the builder monitor on port ${port}` : `nothing is running on port ${port}`)
+  process.exit(0)
+}
+if (holder().length) { console.log(`the builder dashboard is already running → ${url}   (catalog: ${url}catalog · npm run dev:stop stops it)`); process.exit(0) }
+
+let db
+try { db = open() } catch (e) { console.error(e.message); process.exit(1) }
+db.machine = machineId(db)
+const { SCENES } = await import('../mockups/lib/scenes.js'), { GRIDS } = await import('../mockups/lib/grids.js')
+let kept = null
+try { kept = JSON.parse(readFileSync(join(pages, 'data', 'dashboard.json'), 'utf8')) } catch { /* this machine kept none */ }
+if (ensureFirst(db, { kept, start: GRIDS[0].layout })) console.log(kept ? 'the dashboard this machine had (mockups/data/dashboard.json) is now in the database' : 'made the first dashboard')
+const handle = api(db, { vizzes: SCENES.filter((s) => s.options).map(({ id, title, scope, question, options }) => ({ id, title, scope, question, options })) }), sockets = live(db)
+
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml' }
+const serve = async (req, res) => {
+  const at = new URL(req.url, 'http://x'), path = normalize(decodeURIComponent(at.pathname)).replace(/^(\.\.[/\\])+/, '')
+  if (path.startsWith('/api')) { if ((await handle(req, res, at)) !== false) return; return res.writeHead(404).end('not found') }
+  if (req.method !== 'GET' && req.method !== 'HEAD') return res.writeHead(405).end()
+  const file = join(pages, path === '/' || /^\/d\/[\w-]+\/?$/.test(path) ? 'index.html' : /^\/catalog\/?$/.test(path) ? 'catalog.html' : path)
+  if (!file.startsWith(pages) || /[/\\]data[/\\]/.test(file.slice(pages.length))) return res.writeHead(403).end()
+  let body
+  try { body = await readFile(file) } catch { return res.writeHead(404).end('not found') } // read first: a missing file must not answer twice
+  res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-store' }).end(body)
+}
+// One request going wrong is that request's problem: it is answered 500 and written down, and the monitor keeps serving.
+const safely = (req, res) => serve(req, res).catch((e) => { console.error(`${req.method} ${req.url}: ${e.stack ?? e}`); try { if (!res.headersSent) res.writeHead(500); res.end() } catch { /* the connection is gone */ } })
+
+// Both loopback addresses, so localhost works whichever one the browser tries first — and nothing off this machine.
+let up = 0
+for (const host of ['127.0.0.1', '::1']) {
+  const server = createServer(safely)
+  server.on('upgrade', (req, socket) => { if (new URL(req.url, 'http://x').pathname === '/api/live') sockets.upgrade(req, socket); else socket.end('HTTP/1.1 404 Not Found\r\n\r\n') })
+  server.on('error', (e) => { if (e.code !== 'EADDRNOTAVAIL' && e.code !== 'EADDRINUSE') throw e }) // a machine without IPv6 still serves on the other
+  server.listen(port, host, () => { if (!up++) start() })
+}
+function start() {
+  console.log(`builder dashboard → ${url}   (catalog: ${url}catalog · ctrl-c stops)\ndatabase: ${db.path}`)
+  const first = !db.meta('last_pass'), last = +db.meta('last_pass')
+  // a stretch it was not running for is written down, so a view can show what it does not know (a reading it never took)
+  if (last && Date.now() - last > 90000) { let off = []; try { off = JSON.parse(db.meta('off') ?? '[]') } catch {} off.push([last, Date.now()]); db.meta('off', JSON.stringify(off.slice(-200))) }
+  if (first) console.log('reading every transcript and fleet record for the first time: about a minute…')
+  setTimeout(() => {
+    const r = pass(db, { configDir: configDir() })
+    if (first || r.changes) console.log(`read ${r.read} sessions and ${r.fleets} projects' fleet records: ${r.changes} changes in ${(r.ms / 1000).toFixed(1)} s`)
+    watch(db, { configDir: configDir() })
+  }, 50)
+}
+for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { try { sockets.close(); db.close() } catch {} process.exit(0) })
