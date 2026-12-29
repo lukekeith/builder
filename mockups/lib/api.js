@@ -18,6 +18,7 @@ import { store } from './store.js'
 const EVERY = { work: 5000, project: 2000 } // how often a listener is told, at most: a fleet at work changes all the time
 
 class Records {
+  #asked = new Map() // path → when fresh() last asked for it
   #kept = new Map() // path → the JSON, being fetched or fetched
   #subs = new Map() // topic → Set of listeners
   #due = new Map() // topic → the timer that will tell its listeners
@@ -31,6 +32,11 @@ class Records {
     if (!this.#kept.has(path)) this.#kept.set(path, fetch(this.base + path, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((d) => { if (!d) this.#kept.delete(path); return d }))
     const d = await this.#kept.get(path)
     return d && structuredClone(d)
+  }
+  /** the same, for what no change of the records tells of: asked for again once it is a second old */
+  fresh(path) {
+    if (!(Date.now() - (this.#asked.get(path) ?? 0) < 1000)) { this.#asked.set(path, Date.now()); this.#kept.delete(path) }
+    return this.json(path)
   }
   /** hear a topic ('work', 'project:<id>', 'dashboard:<id>'); returns the way to stop hearing it */
   on(topic, fn) {
@@ -111,6 +117,7 @@ export const data = {
   work: () => records.json('/api/view/work'),
   fleet: scoped('fleet'), activity: scoped('activity'), spend: scoped('spend'),
   projects: () => records.json('/api/projects'),
+  sessions: () => records.fresh('/api/sessions'), // the Claude sessions open now, and which are at work
   /** fn() when the records have changed: 'work' (any project's) or 'project' (the one this view is looking at) */
   on(what, fn) {
     const topic = what === 'project' && project() ? `project:${project()}` : what === 'project' ? 'work' : what

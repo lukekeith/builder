@@ -11,11 +11,12 @@
   if (params.has('widget')) document.getElementById('app').classList.add('widget') // the view alone, for a grid cell
   if (+params.get('top') > 0) document.getElementById('app').style.setProperty('--widget-top', +params.get('top') + 'px')
   if (!/^[\w-]+$/.test(m)) throw new Error('bad mockup id')
-  import(`./scenes/${m}.js`).catch((e) => {
+  import { loading, painted } from './lib/loading.js'
+  import(`./scenes/${m}.js`).then(painted).catch((e) => {
     console.error(e)
     const pre = document.createElement('pre')
     pre.className = 'err'; pre.textContent = e.stack || String(e)
     document.body.appendChild(pre)
-  })
+  }).then(loading.done) // drawn, or it says why not: the panel it is in stops saying it is loading
 </script>
 </html>

@@ -56,11 +56,34 @@ export function sessionView(db, ids, now = Date.now()) {
     for (const r of rows) (out[r.band] ??= []).push(r.m, r.n)
     return out
   }
+  // what it was asked, and each thing it did, with when it began and ended: from its steps — or, where only its tool calls
+  // are on record (its transcript was gone before its steps were read), from those, which have a kind and no words
+  const asks = [], did = [], line = (t) => { t = (t ?? '').split('\n').find((l) => l.trim())?.trim() ?? ''; return t.length > 160 ? t.slice(0, 159) + '…' : t }
+  for (const a of own) {
+    const steps = db.all('select at, ms, kind, text, data from step where agent_id = ? order by idx', a.id), calls = db.all(`select at, max(ms, 0) ms, band from call where agent_id = ? ${steps.length ? "and band = 'think'" : ''} order by at`, a.id)
+    let ask = null, end = 0, since = { files: new Set(), added: 0, removed: 0 }
+    const over = (to) => { if (ask) ask.b = min(Math.min(Math.max(end, ask.at), to)); ask = null } // a request was being worked on until the last thing done before the next one
+    const all = [...steps, ...calls.map((c) => ({ at: c.at, ms: c.ms, kind: c.band === 'agents' ? 'agent' : c.band }))].sort((x, y) => x.at - y.at)
+    for (const s of all) {
+      if (s.kind === 'ask') { over(s.at); ask = { at: s.at, a: min(s.at), b: 0, text: line(s.text) }; end = s.at; asks.push(ask); continue }
+      end = Math.max(end, s.at + s.ms)
+      if (s.kind === 'say') continue
+      const d = parse(s.data, {}), n = d.files?.length ?? 0
+      const edits = d.failed || s.kind === 'read' ? [] : d.file ? [d] : (d.files ?? []).filter((f) => f?.file)
+      for (const e of edits) { since.files.add(e.file); since.added += e.added ?? 0; since.removed += e.removed ?? 0 }
+      const names = (l) => l.slice(0, 12).map((f) => f.slice(f.lastIndexOf('/') + 1)), it = [min(s.at), min(s.at + s.ms), s.kind, line(s.text ?? d.file ?? (n ? d.files[0] + (n > 1 ? ` and ${n - 1} more` : '') : '')), d.failed ? 'failed' : d.running ? 'running' : '']
+      if (s.kind === 'commit' && !d.failed) { it.push(names([...since.files]), [since.files.size, since.added, since.removed]); since = { files: new Set(), added: 0, removed: 0 } } // what it changed since the commit before: about what is in this one
+      else if (edits.length) it.push(names(edits.map((e) => e.file))) // the files it changed, by name
+      did.push(it)
+    }
+    over(Infinity)
+  }
+  did.sort((x, y) => x[0] - y[0])
   const all = [...mine, ...sent.map((s) => s.id)]
   const spend = db.all(`select step, sum(usd) usd from spend where agent_id in (${marks(all)}) group by 1 order by 1`, ...all).flatMap((r) => [min(r.step * 600000), +r.usd.toFixed(4)])
   const b = Math.max(...own.map((a) => a.b ?? a.a), ...sent.map((s) => s.b ?? s.a))
-  return { exported: new Date(now).toISOString(), project: project?.name ?? '', projectId: project?.id ?? null, kind: own[0].kind, feature: own[0].feature ?? null, named: own[0].named ?? null, model: own.at(-1).model ?? null, a: A, b,
-    parts, agents: sent.map((s) => ({ role: s.role, task: s.task, what: s.what, model: s.model, a: min(s.a), b: min(s.b ?? s.a), calls: s.calls })), bands: { own: count(mine), sent: count(sent.map((s) => s.id)) }, spend }
+  return { exported: new Date(now).toISOString(), project: project?.name ?? '', projectId: project?.id ?? null, kind: own[0].kind, feature: own[0].feature ?? null, title: own[0].title ?? null, named: own[0].named ?? null, model: own.at(-1).model ?? null, a: A, b,
+    parts, agents: sent.map((s) => ({ role: s.role, task: s.task, what: s.what, model: s.model, a: min(s.a), b: min(s.b ?? s.a), calls: s.calls })), bands: { own: count(mine), sent: count(sent.map((s) => s.id)) }, asks: asks.map(({ a, b, text }) => ({ a, b, text })), did, spend }
 }
 
 /** a project's features with their runs, grouped into sessions: stretches where the fleet always had something in flight */

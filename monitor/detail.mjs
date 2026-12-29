@@ -26,9 +26,14 @@ const patched = (hunks) => { let added = 0, removed = 0; for (const h of hunks ?
 const lines = (t) => (t ? String(t).split('\n').length : 0)
 /** the subject of a commit made in a shell command, if it can be read out of it */
 function commitOf(cmd) {
-  if (!/\bgit\b[^|;&]*\bcommit\b/.test(cmd)) return null
-  const here = /<<-?\s*['"]?(\w+)['"]?\s*\n([\s\S]*?)\n\s*\1/.exec(cmd), said = /-m\s+(?:"((?:[^"\\]|\\.)*)"|'([^']*)')/.exec(cmd)
-  return cut((here?.[2] ?? said?.[1] ?? said?.[2] ?? '').split('\n')[0], 160) || 'a commit'
+  // only where git is what runs: not in a script or a file written out by the command (blanked, so that places stay the same)
+  const run = cmd.replace(/(<<-?\s*['"]?(\w+)['"]?[^\n]*\n)([\s\S]*?)(\n\s*\2(?=\s|\)|$))/g, (_, head, tag, body, foot) => head + ' '.repeat(body.length) + foot)
+  const from = /(?:^|[\n;&|(])\s*(?:(?:then|do|else|if|!)\s+)?(?:\w+=\S*\s+)*git(?:\s+-\S+(?:\s+(?!commit\b)[^-\s]\S*)?)*\s+commit(?![-\w])/.exec(run)
+  if (!from) return null
+  const own = cmd.slice(from.index) // what came before it in the command — a script, say — is not its message
+  const said = /\s-[a-zA-Z]*m\s+(?:"((?:[^"\\]|\\.)*)"|'([^']*)')/.exec(own), t = said?.[1] ?? said?.[2]
+  const here = t == null || t.startsWith('$(') ? /<<-?\s*['"]?(\w+)['"]?\s*\n([\s\S]*?)\n\s*\1/.exec(own)?.[2] : null
+  return cut((here ?? t ?? '').trim().split('\n')[0], 160) || 'a commit'
 }
 
 /** a shell command with no description, as the programs it ran ("git diff · grep · sed") — their names, never their arguments */
@@ -55,6 +60,7 @@ export function readDetail(text) {
     const at = Date.parse(o.timestamp), m = o.message
     if (!Number.isFinite(at) || !m) continue
     a ??= at; b = at; cwd ??= o.cwd ?? null
+    if (o.isCompactSummary) continue // Claude Code's own summary of an earlier part, not something that was asked
     if (o.type === 'user') {
       if (typeof m.content === 'string') { if (!o.isMeta) asked(m.content, at); continue }
       if (!Array.isArray(m.content)) continue
@@ -88,7 +94,9 @@ export function readDetail(text) {
     t = String(t ?? '')
     const cmd = /<command-name>\s*(\/[^<\s]+)/.exec(t), args = /<command-args>([\s\S]*?)<\/command-args>/.exec(t)?.[1]?.trim()
     if (cmd) return items.push({ at, kind: 'ask', text: cut(`${cmd[1]}${args ? ' ' + args : ''}`, ASK) })
-    t = t.replace(/<(system-reminder|local-command-stdout|local-command-stderr|local-command-caveat|task-notification|pasted_content)[^>]*>[\s\S]*?<\/\1>/g, ' ').trim()
+    const paste = /<pasted_content[^>]*>([\s\S]*?)<\/pasted_content[^>]*>/.exec(t)?.[1].split('\n').map((l) => l.replace(/^[#\s]+/, '').trim()).find(Boolean)
+    t = t.replace(/<(system-reminder|local-command-stdout|local-command-stderr|local-command-caveat|task-notification|pasted_content)[^>]*>[\s\S]*?<\/\1[^>]*>/g, ' ').trim()
+    if (!t && paste) t = `Pasted: ${cut(paste, 120)}` // nothing but a paste: its first line stands for it
     if (!t || t[0] === '<' || /^(\[Request interrupted|Caveat:)/.test(t)) return
     items.push({ at, kind: 'ask', text: cut(prose(t), ASK) })
   }
