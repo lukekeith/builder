@@ -60,6 +60,16 @@ export function patch(db, did, { title, layout, tree = null, focus, rev, by = nu
     return { id: did, rev: row.rev }
   })
 }
+/** the order the dashboards' tabs are in: ids, first to last. One not named keeps its place after those that are. */
+export function order(db, ids) {
+  if (!Array.isArray(ids) || ids.some((x) => typeof x !== 'string')) return null
+  return db.tx(() => {
+    const have = db.all('select id from dashboard order by position, created').map((d) => d.id)
+    const want = [...new Set(ids)].filter((x) => have.includes(x))
+    ;[...want, ...have.filter((x) => !want.includes(x))].forEach((id, position) => db.put('dashboard', { id, position }))
+    return list(db)
+  })
+}
 export function remove(db, did) {
   return db.tx(() => {
     if (!db.get('select 1 x from dashboard where id = ?', did)) return null

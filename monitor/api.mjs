@@ -43,7 +43,8 @@ export function api(db, { vizzes = [], presets = [], sessions = () => null } = {
       if (path === '/api/dashboards') {
         if (read) return send(res, 200, D.list(db))
         if (m === 'POST') { const b = await body(req), made = D.create(db, { title: b.title, from: b.from, tree: b.layout, blank: b.blank === true, by: b.by }); return made ? send(res, 201, made) : no(res, 404, 'no dashboard to copy') }
-        return no(res, 405, 'GET or POST')
+        if (m === 'PATCH') { const r = D.order(db, (await body(req)).order); return r ? send(res, 200, r) : no(res, 400, 'order: the ids of the dashboards, first to last') } // the order of the tabs
+        return no(res, 405, 'GET, POST or PATCH')
       }
       if ((x = /^\/api\/dashboards\/([\w-]+)$/.exec(path))) {
         if (read) { const d = D.get(db, x[1]); return d ? send(res, 200, d) : no(res, 404, 'no such dashboard') }

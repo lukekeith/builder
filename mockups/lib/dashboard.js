@@ -33,6 +33,12 @@ const CSS = `
   #top .tabs::-webkit-scrollbar { display: none; }
   #top .tab { position: relative; display: flex; align-items: center; gap: 7px; flex: none; max-width: 220px; height: 100%; padding: 0 14px; border-right: 1px solid var(--rule); color: var(--dim); font-size: 12.5px; font-weight: 600; white-space: nowrap; }
   #top .tab > span { overflow: hidden; text-overflow: ellipsis; }
+  #top .tabs.sorting, #top .tabs.sorting .tab { cursor: grabbing; user-select: none; }
+  #top .tab.moving { opacity: .35; }
+  #top .tab.ghost { position: fixed; z-index: 50; box-sizing: border-box; pointer-events: none; background: #1a1f29; color: var(--text); border: 1px solid #454d5c; cursor: grabbing; opacity: .9; }
+  #top .tab.ghost .more { display: none; }
+  #top .tabmark { position: fixed; z-index: 51; width: 2px; background: #338ced; pointer-events: none; }
+  #top .tabmark[hidden] { display: none; }
   #top .tab:hover { color: var(--text); background: rgba(255, 255, 255, .04); }
   #top .tab.on { color: var(--text); background: var(--bg, #0a0d13); cursor: default; }
   #top .tab.on::after { content: ''; position: absolute; inset: auto 0 -1px 0; height: 2px; background: #e8ecf2; }
@@ -200,8 +206,18 @@ export async function dashboard(root, top) {
   // the dashboard's — every panel empty until a view is chosen for it
   // a dashboard still being put together — a panel of it has no view yet — keeps the tools at hand: the same floating
   // bar the designer has, its layout editor off; pressing it goes back to the drawing board
-  if (grid && leaves(tree).some((c) => c.m === 'empty')) floatbar(root, `<button data-do=design title="the layout editor: move, add or join panels">${LAYOUT_ICON}Layout</button>`, 'builder.designer.bar').addEventListener('click', (e) => { if (e.target.closest('[data-do=design]')) leave(root, () => { location.href = `/d/${id}?design` }) })
-  else if (grid) arrive(root) // out of the layout editor with every panel filled: no bar, the views still come in
+  // Hide puts the bar away for this dashboard — a panel may be left empty on purpose — until its layout is edited
+  // again; the way back to the editor is then the dashboard's own menu (Edit layout).
+  const DONE = `builder.designer.done:${id}`, put = (v) => { try { v ? localStorage.setItem(DONE, '1') : localStorage.removeItem(DONE) } catch { /* not kept */ } }
+  const putAway = (() => { try { return !!localStorage.getItem(DONE) } catch { return false } })()
+  if (designing) put(false)
+  if (grid && !putAway && leaves(tree).some((c) => c.m === 'empty')) {
+    const fb = floatbar(root, `<button data-do=design title="the layout editor: move, add or join panels">${LAYOUT_ICON}Layout</button><i class=sep></i><button data-do=away title="put this bar away — Edit layout in the dashboard's menu brings the editor back">Hide</button>`, 'builder.designer.bar')
+    fb.addEventListener('click', (e) => {
+      if (e.target.closest('[data-do=design]')) leave(root, () => { location.href = `/d/${id}?design` })
+      else if (e.target.closest('[data-do=away]')) { put(true); fb.remove() }
+    })
+  } else if (grid) arrive(root) // out of the layout editor with every panel filled: no bar, the views still come in
   if (designing) {
     const name = (p) => (p?.viz && p.viz !== 'empty' ? p.title || SCENES.find((x) => x.id === p.viz)?.title || p.viz : null)
     const board = (n) => (n.split ? { split: n.split, sizes: [...n.sizes], parts: n.parts.map(board), ...(n.fixed ? { fixed: n.fixed } : null) } : { panel: n.panel, name: name(d.panels[n.panel]), ...(d.panels[n.panel]?.fixed ? { fixed: d.panels[n.panel].fixed } : null) })
@@ -246,7 +262,7 @@ export async function dashboard(root, top) {
   }
   draw()
   // dashboards made, renamed or removed in another window show up when this one is looked at again
-  const fresh = async () => { const r = await call('GET', '/api/dashboards'); if (r.ok && r.body?.length && !editing && !menu) { all = r.body; draw() } }
+  const fresh = async () => { const r = await call('GET', '/api/dashboards'); if (r.ok && r.body?.length && !editing && !menu && !pull) { all = r.body; draw() } }
   addEventListener('focus', fresh); document.addEventListener('visibilitychange', () => { if (!document.hidden) fresh() })
   const shut = () => { menu?.remove(); menu = null; tabs.querySelector('.more')?.classList.remove('open'); removeEventListener('pointerdown', away, true); removeEventListener('blur', shut); removeEventListener('keydown', key, true) }
   const away = (e) => { if (!menu?.contains(e.target) && !e.target.closest?.('.more')) shut() }
@@ -270,8 +286,58 @@ export async function dashboard(root, top) {
     document.body.append(menu); tabs.querySelector('.more')?.classList.add('open')
     addEventListener('pointerdown', away, true); addEventListener('blur', shut); addEventListener('keydown', key, true) // a press in a panel takes the focus away: that closes it too
   }
+  // A tab is dragged along the bar to another place among the tabs, and the order is kept (PATCH /api/dashboards).
+  let pull = null, pulled = false
+  const tabOf = (did) => [...tabs.querySelectorAll('.tab[data-go]')].find((t) => t.dataset.go === did)
+  tabs.addEventListener('pointerdown', (e) => {
+    const b = e.target.closest('.tab[data-go]')
+    if (!b || editing || e.button !== 0 || e.target.closest('.more') || all.length < 2) return
+    pull = { id: b.dataset.go, x: e.clientX, moved: false, from: all.map((d) => d.id).join() }
+  })
+  // The tab picked up follows the pointer exactly — a copy of it, lifted off the bar — while the tab itself stays, dimmed,
+  // where it was; a blue line between two tabs says where it will go. Nothing moves until it is let go.
+  const slot = (x) => { // the place among the tabs the pointer is at: before the first tab whose middle is right of it
+    const els = [...tabs.querySelectorAll('.tab[data-go]')]
+    let k = els.findIndex((el) => { const r = el.getBoundingClientRect(); return x < r.left + r.width / 2 })
+    if (k < 0) k = els.length
+    return { k, els }
+  }
+  addEventListener('pointermove', (e) => {
+    if (!pull) return
+    if (!pull.moved && Math.abs(e.clientX - pull.x) < 6) return
+    const mine = tabOf(pull.id)
+    if (!mine) return
+    if (!pull.moved) {
+      pull.moved = true; shut(); tabs.classList.add('sorting'); mine.classList.add('moving')
+      const r = mine.getBoundingClientRect()
+      pull.dx = pull.x - r.left; pull.top = r.top
+      pull.ghost = mine.cloneNode(true); pull.ghost.classList.remove('moving'); pull.ghost.classList.add('ghost')
+      Object.assign(pull.ghost.style, { width: `${r.width}px`, height: `${r.height}px`, top: `${r.top}px` })
+      pull.mark = Object.assign(document.createElement('i'), { className: 'tabmark' })
+      top.append(pull.ghost, pull.mark)
+    }
+    pull.ghost.style.left = `${e.clientX - pull.dx}px`
+    const { k, els } = slot(e.clientX), i = all.findIndex((d) => d.id === pull.id)
+    pull.to = k > i ? k - 1 : k // where it lands once it is taken out of where it was
+    const edge = k < els.length ? els[k].getBoundingClientRect().left : els[els.length - 1].getBoundingClientRect().right
+    pull.mark.hidden = pull.to === i // dropped here, it stays where it is: no line
+    Object.assign(pull.mark.style, { left: `${edge - 1}px`, top: `${pull.top}px`, height: `${pull.ghost.offsetHeight}px` })
+  })
+  const letGo = async (e) => {
+    if (!pull) return
+    const p = pull; pull = null
+    tabs.classList.remove('sorting'); tabs.querySelector('.moving')?.classList.remove('moving'); p.ghost?.remove(); p.mark?.remove()
+    if (!p.moved) return
+    pulled = true; setTimeout(() => { pulled = false }) // the click that ends a drag opens nothing
+    const i = all.findIndex((d) => d.id === p.id)
+    if (e.type === 'pointercancel' || p.to == null || p.to === i) return
+    all.splice(p.to, 0, ...all.splice(i, 1)); draw()
+    const r = await call('PATCH', '/api/dashboards', { order: all.map((d) => d.id) })
+    if (r.ok && r.body?.length) { all = r.body; draw() }
+  }
+  addEventListener('pointerup', letGo); addEventListener('pointercancel', letGo)
   tabs.addEventListener('click', async (e) => {
-    const b = e.target.closest('button'); if (!b || editing) return
+    const b = e.target.closest('button'); if (!b || editing || pulled) return
     if (b.dataset.do === 'new') { const r = await call('POST', '/api/dashboards', { title: 'New dashboard', blank: true, by: ME }); if (r.ok) goTo(r.body.id); return } // it opens on the designer
     if (b.dataset.go !== id) return goTo(b.dataset.go)
     if (e.target.closest('.more')) menu ? shut() : open(b)
@@ -458,7 +524,8 @@ export async function dashboard(root, top) {
       if (v.options.length) body.insertAdjacentHTML('beforeend', '<h4>Options</h4>')
       for (const o of v.options ?? []) {
         const now = draft.config[o.key] ?? o.default ?? ''
-        if (o.type === 'choice') body.append(field(o.title, select({ mode: o.values.length > 3 ? 'dropdown' : 'buttons', title: o.title, options: o.values.map((id, i) => ({ id, name: o.names?.[i] ?? id })), value: String(now), onPick: (to) => { draft.config[o.key] = to; preview() } }).el, o.hint))
+        if (o.type === 'note') body.append(field(o.title, Object.assign(document.createElement('span'), { textContent: o.says, style: 'color:#8d97a8' }))) // chosen on the panel itself, not here
+        else if (o.type === 'choice') body.append(field(o.title, select({ mode: o.values.length > 3 ? 'dropdown' : 'buttons', title: o.title, options: o.values.map((id, i) => ({ id, name: o.names?.[i] ?? id })), value: String(now), onPick: (to) => { draft.config[o.key] = to; preview() } }).el, o.hint))
         else body.append(field(o.title, input(o.type === 'number' ? 'number' : 'text', now, (t) => { draft.config[o.key] = t.trim(); preview(500) }, o.type === 'number' ? String(o.default ?? '') : ''), o.hint))
       }
       body.insertAdjacentHTML('beforeend', '<h4>Looks at</h4>')

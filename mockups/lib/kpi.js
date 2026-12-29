@@ -41,3 +41,35 @@ export function status(ch, good = 'none', alert = null, cur = null) {
   if (ch.dir === good) return 'good'
   return Math.abs(ch.pct) >= BAD ? 'bad' : 'warn'
 }
+
+/**
+ * How a panel w × h is cut up for its tiles so that they fill it exactly: columns and rows of equal size.
+ * spans: how many cells wide each tile would like to be (a hero: 2). layout: grid — the cut that leaves tiles nearest
+ * the shape a tile reads best at (WIDE) with no empty cell if it can; row — one line; stack — one column.
+ * → { cols, rows, spans: the width each tile is given, min: true when the tiles would be too small and must scroll }
+ */
+const WIDE = 1.75, LEAST = { w: 96, h: 40 }
+export function fit(spans, w, h, layout = 'grid') {
+  const n = spans.length
+  if (!n) return { cols: 1, rows: 1, spans: [], min: false }
+  const pack = (cols) => { // tiles in order, each on the row it fits; a row's last tile takes what is left of it
+    const out = spans.map((s) => Math.min(s, cols)), rows = []
+    let used = cols, last = -1
+    out.forEach((s, i) => { if (used + s > cols) { if (last >= 0) out[last] += cols - used; rows.push(0); used = 0 } used += s; last = i })
+    if (last >= 0) out[last] += cols - used
+    return { cols, rows: rows.length, spans: out }
+  }
+  let best
+  if (layout === 'row') best = { cols: spans.reduce((a, s) => a + s, 0), rows: 1, spans: [...spans] }
+  else if (layout === 'stack') best = { cols: 1, rows: n, spans: spans.map(() => 1) }
+  else {
+    let score = Infinity
+    for (let cols = 1; cols <= spans.reduce((a, s) => a + s, 0); cols++) {
+      const p = pack(cols), tw = w / cols, th = h / p.rows, grown = p.spans.reduce((a, s, i) => a + (s - Math.min(spans[i], cols)), 0)
+      // far from the best shape, cells a tile had to be stretched over, and tiles too small to read: each counts against a cut
+      const s = Math.abs(Math.log(tw / th / WIDE)) + grown * 0.3 + (tw < LEAST.w ? 4 : 0) + (th < LEAST.h ? 4 : 0)
+      if (s < score) { score = s; best = p }
+    }
+  }
+  return { ...best, min: w / best.cols < (layout === 'row' ? 64 : LEAST.w) || h / best.rows < (layout === 'stack' ? 30 : LEAST.h) }
+}

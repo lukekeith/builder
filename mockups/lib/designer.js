@@ -214,7 +214,7 @@ export function designer(root, { done, start = null, cancel = null, presets = []
   const svg = el.querySelector('svg'), pick = el.querySelector('.pick'), hint = el.querySelector('.hint')
   // the tools float, and can be dragged anywhere on the board: the layout editor (on — pressed again, it is left with
   // the changes kept), then what it offers
-  const tools = floatbar(el, `<button class=on data-do=done title="the layout editor — press to leave it, keeping the changes">${LAYOUT_ICON}Layout</button><i class=sep></i><span class=say></span><button data-do=undo title="take back the last change (⌘Z)">Undo</button>${start ? '<button data-do=cancel title="leave the layout as it was">Cancel</button>' : '<button data-do=back title="back to the layouts">Layouts</button>'}<button class=go data-do=done>Done</button>`, 'builder.designer.bar')
+  const tools = floatbar(el, `<button class=on data-do=done title="the layout editor — press to leave it, keeping the changes">${LAYOUT_ICON}Layout</button><i class=sep></i><span class=say></span><button data-do=undo title="take back the last change (⌘Z)">Undo</button>${start ? '<button data-do=cancel title="leave the layout as it was">Cancel</button>' : '<button data-do=back title="back to the layouts">Layouts</button>'}<button class=go data-do=done title="keep the layout as it is now and leave the editor">Save changes</button>`, 'builder.designer.bar')
   const say = tools.querySelector('.say')
   tools.classList.add('off')
 
@@ -488,6 +488,9 @@ export function designer(root, { done, start = null, cancel = null, presets = []
       hint.innerHTML = sel ? '<b>Line picked</b> · drag an end to shorten it or run it on · drag the line to move it · delete removes it' : n < 2 ? 'Press and drag to draw a line: <b>across</b> for a horizontal one, <b>up or down</b> for a vertical one' : `Drag to draw a line · drag a line to move it · click a red value to type a width or height`
       tools.querySelector('[data-do=undo]').disabled = !past.length
       for (const b of tools.querySelectorAll('[data-do=done]')) b.disabled = sent
+      // Save changes is there to press only when there is something to save: a layout that was edited, or — on a new
+      // dashboard — one that was chosen or drawn at all. Leaving without a change is the Layout button, or Cancel.
+      tools.querySelector('.go').disabled = sent || (start ? !past.length : !drawing)
     }
     svg.style.cursor = cursor
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = s

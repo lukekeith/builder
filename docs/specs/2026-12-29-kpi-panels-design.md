@@ -41,7 +41,7 @@ One module, `monitor/kpis.mjs`, holds every KPI as an entry:
   unit: 'percent',            // count · hours · money · percent · ratio · duration · score · text
   good: 'up',                 // up · down · none — which way is better; decides the colour of a change
   comparable: true,           // a rate or a ratio: fair between developers
-  spark: 'day',               // one value a day, or null
+  spark: true,                // has a line over the period (see below for how fine), or false
   value(db, { a, b, project }) → number | null }
 ```
 
@@ -119,7 +119,11 @@ create table kpi_day (
   table, `kpi_sample (developer, project_id, day, kpi, value)`, and the median is taken over the
   period asked for.
 - The collector writes the rows for a day whenever that day's records change, and always for today.
-- A period's value, its value in the period before, and its sparkline all come from this table.
+- A period's value and its value in the period before come from this table.
+- The sparkline is finer than a day wherever the period is short enough to show it: an hour a step
+  for today, two hours for 7 days, six for 30, half a day for 90. Those steps come from a second
+  table of the same shape by the hour, `kpi_hour (developer, project_id, hour, kpi, num, den)`,
+  kept for the last 90 days; a day's row is the sum of its hours.
 - This table is also the whole of what a comparison between developers would ever need: numbers by
   day. No transcript, file name, project name or feature name is in it — `project_id` is the
   monitor's own id, and a shared copy would drop the column.

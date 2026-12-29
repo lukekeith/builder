@@ -9,6 +9,7 @@
 //                     a change under monitor/ starts it again and the open pages load again
 //   npm run dev:stop  (or: node monitor/serve.mjs --stop)   stop the one that is running
 // It listens on this machine only, and writes nowhere but its database (monitor/cli.mjs status says where that is).
+import { banner } from './banner.mjs'
 import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
 import { readFileSync, statSync, readdirSync, watch as watchFiles } from 'node:fs'
@@ -106,8 +107,8 @@ for (const host of ['127.0.0.1', '::1']) {
   server.on('error', (e) => { if (e.code !== 'EADDRNOTAVAIL' && e.code !== 'EADDRINUSE') throw e }) // a machine without IPv6 still serves on the other
   server.listen(port, host, () => { if (!up++) start() })
 }
-function start() {
-  console.log(`builder dashboard → ${url}   (catalog: ${url}catalog · ctrl-c stops)\ndatabase: ${db.path}`)
+async function start() {
+  await banner({ url, db: db.path }) // the mark and where to open it (monitor/banner.mjs)
   const first = !db.meta('last_pass'), last = +db.meta('last_pass')
   // a stretch it was not running for is written down, so a view can show what it does not know (a reading it never took)
   if (last && Date.now() - last > 90000) { let off = []; try { off = JSON.parse(db.meta('off') ?? '[]') } catch {} off.push([last, Date.now()]); db.meta('off', JSON.stringify(off.slice(-200))) }

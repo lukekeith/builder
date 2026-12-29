@@ -31,3 +31,20 @@ test('what a change says depends on which way is good, and a crossed line overri
   assert.equal(status(change(92, 80, 'percent'), 'up', { under: 95, as: 'warn' }, 92), 'warn') // better, and still under its line
   assert.deepEqual([alerted({ over: 0 }, 0), alerted({ over: 0 }, 1), alerted({ under: 70 }, 60), alerted(null, 9)], [false, true, true, false])
 })
+
+test('a panel is cut into equal cells that its tiles fill exactly', async () => {
+  const { fit } = await import('./kpi.js')
+  const filled = (f) => f.spans.reduce((a, s) => a + s, 0) === f.cols * f.rows
+  const ten = [2, 2, 2, 1, 1, 1, 1, 1, 1, 1] // three heroes and seven others
+  for (const [w, h] of [[1500, 160], [1500, 420], [900, 600], [520, 700], [320, 900], [2400, 300], [700, 240]]) {
+    const f = fit(ten, w, h)
+    assert.ok(filled(f), `${w}×${h}: ${JSON.stringify(f)}`) // no empty cell, whatever the cut
+    assert.ok(f.spans.every((s) => s >= 1 && s <= f.cols))
+  }
+  assert.ok(fit(ten, 1500, 80).rows === 1) // wide and low: one line
+  assert.ok(fit(ten, 320, 900).cols <= 2) // narrow and tall: a column or two
+  assert.deepEqual(fit([1, 1, 1], 900, 300, 'stack'), { cols: 1, rows: 3, spans: [1, 1, 1], min: false })
+  assert.deepEqual(fit([2, 1, 1], 900, 120, 'row'), { cols: 4, rows: 1, spans: [2, 1, 1], min: false })
+  assert.equal(fit(ten, 300, 90).min, true) // too many for the room: they are not squeezed past reading, they scroll
+  assert.deepEqual(fit([], 100, 100), { cols: 1, rows: 1, spans: [], min: false })
+})

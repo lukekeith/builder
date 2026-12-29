@@ -186,6 +186,12 @@ test('dashboards: made, copied, changed with a revision, and the last one is kep
     assert.ok(!Object.keys(copy.panels).some((k) => k in made.panels))
     assert.equal(copy.panels[copy.layout.parts[1].panel].pin, 'p2')
     assert.deepEqual((await s.get('/api/dashboards')).body.map((d) => d.title), ['Watch', 'Watch copy'])
+    // the tabs are put in another order, and stay in it; an id that is no dashboard's is passed over
+    assert.deepEqual((await s.send('PATCH', '/api/dashboards', { order: [copy.id, 'none', made.id] })).body.map((d) => d.title), ['Watch copy', 'Watch'])
+    assert.deepEqual((await s.get('/api/dashboards')).body.map((d) => d.title), ['Watch copy', 'Watch'])
+    assert.equal((await s.send('PATCH', '/api/dashboards', { order: 'x' })).status, 400)
+    await s.send('PATCH', '/api/dashboards', { order: [made.id] })
+    assert.deepEqual((await s.get('/api/dashboards')).body.map((d) => d.title), ['Watch', 'Watch copy'])
     assert.equal((await s.send('DELETE', `/api/dashboards/${copy.id}`)).status, 200)
     assert.equal(s.db.get('select count(*) n from panel').n, 2)
     assert.equal((await s.send('DELETE', `/api/dashboards/${made.id}`)).status, 409) // the last one

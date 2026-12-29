@@ -82,11 +82,32 @@ const over = (k, xs) => {
   const v = k.how === 'sum' || k.how === 'days' ? sum : k.how === 'max' ? Math.max(...xs) : k.how === 'mid' ? mid(xs) : k.how === 'last' ? xs.at(-1) : sum / xs.length
   return k.unit === 'percent' ? v * 100 : k.unit === 'count' ? Math.round(v) : v
 }
+// The line of a tile is finer than a day when the period is short enough to show it: how many steps a day is cut into
+// for each period — an hour for today, two hours for a week, six for a month, half a day for a quarter.
+const STEPS = { 1: 24, 7: 12, 30: 4, 90: 2 }
+/** the days of a period cut finer: what is counted is shared out over the hours people work; a rate or a score wanders about its day's value */
+function fine(k, series, days, steps) {
+  const n = steps ?? STEPS[days] ?? 4, r = rng(`fine:${k.id}:${days}`), counted = k.how === 'sum' || k.how === 'days' || k.how === 'max'
+  const out = []
+  let drift = 0
+  series.forEach((v, d) => {
+    const w = Array.from({ length: n }, (_, h) => { const hour = ((h + 0.5) / n) * 24; return counted ? Math.max(0.02, Math.exp(-((hour - 11) ** 2) / 14) + 0.8 * Math.exp(-((hour - 16) ** 2) / 10) + (r() < 0.12 ? 0.5 : 0)) * (0.45 + r() * 1.1) : 1 })
+    const sum = w.reduce((a, b) => a + b, 0)
+    for (let h = 0; h < n; h++) {
+      if (counted) out.push(k.how === 'max' ? v * Math.min(1, (w[h] / Math.max(...w)) * 1.05) : (v * w[h] * n) / sum)
+      else { drift = drift * 0.7 + (r() - 0.5) * 0.09; const next = series[Math.min(d + 1, series.length - 1)], t = (h + 0.5) / n; out.push((v + (next - v) * t * 0.5) * (1 + drift)) }
+    }
+  })
+  return out
+}
 export function figure(id, days) {
   const k = byId[id], all = SERIES[id], cur = all.slice(-days), prev = all.slice(-2 * days, -days)
   const series = cur.map((v) => (k.unit === 'percent' ? v * 100 : v))
-  const f = { days, cur: over(k, cur), prev: over(k, prev), series }
-  if (id === 'open-waits') { f.cur = 1; f.prev = 0; f.series = series.map((_, i) => (i > series.length - 3 ? 1 : (i * 7) % 11 === 0 ? 1 : 0)) } // one waiting now: the tile that calls for attention
+  const f = { days, cur: over(k, cur), prev: over(k, prev), series, detail: fine(k, series, days) }
+  // for a chart of the one figure (scenes/27-chart.js): how long a step of the line is, and the period before, as fine
+  f.step = (24 / (STEPS[days] ?? 4)) * 3600e3
+  f.before = fine(k, prev.map((v) => (k.unit === 'percent' ? v * 100 : v)), `${days}b`, STEPS[days] ?? 4)
+  if (id === 'open-waits') { f.cur = 1; f.prev = 0; f.series = series.map((_, i) => (i > series.length - 3 ? 1 : (i * 7) % 11 === 0 ? 1 : 0)); const n = STEPS[days] ?? 4; f.detail = f.series.flatMap((v, i) => Array.from({ length: n }, (_, h) => (v && (i > series.length - 3 ? i > series.length - 2 || h >= n / 2 : h >= n / 3 && h < (2 * n) / 3) ? 1 : 0))) } // one waiting now: the tile that calls for attention
   return f
 }
 

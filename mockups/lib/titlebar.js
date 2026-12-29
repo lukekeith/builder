@@ -8,6 +8,7 @@
 //   const bar = titlebar({ title, tags, gear })   bar.el goes in the cell; the cell's frame is given bar (frame.titlebar);
 //                                            gear: what the settings button does (without it there is no button)
 //   bar.set({ controls, actions, stats })    controls: [{ label?, title, options: [name…], on: index or -1, pick(i) }]
+//                                            tools: [{ icon, title, on?, run() }…] — icon buttons at the far right, left of settings (on: pressed)
 //                                            actions: [{ icon (svg), title, text?, off?, run() }…] — icon buttons, after the choices
 //                                            (text: words before the icon, for one that must say what it does)
 //                                            stats: [[name, value, colour?, hint?]…] — hint: said in full in a tooltip on hover or focus, for a name cut short
@@ -56,6 +57,11 @@ const CSS = `
 .tbar > .ts, .tbar > .tg { flex: 0 1 auto; min-width: 0; overflow: hidden; }
 .tbar .ts div { flex: none; }
 .tbar .gear { border-left: 1px solid ${LINE}; }
+.tbar .te { display: flex; align-items: stretch; flex: none; }
+.tbar .te button { all: unset; box-sizing: border-box; width: ${BAR}px; display: grid; place-content: center; color: ${DIM}; cursor: pointer; border-left: 1px solid ${LINE}; }
+.tbar .te button:hover { color: ${TEXT}; background: rgba(255, 255, 255, .06); }
+.tbar .te button.on { color: ${TEXT}; background: rgba(255, 255, 255, .12); }
+.tbar .te svg { display: block; }
 .tbar .gear[hidden] { display: none; }
 `
 export const GEAR = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7"/><path d="M12 2.500v2.500M12 19v2.500M2.500 12H5M19 12h2.500M5.300 5.300l1.800 1.800M16.900 16.900l1.800 1.800M5.300 18.700l1.800-1.800M16.900 7.100l1.800-1.800"/></svg>'
@@ -70,7 +76,7 @@ export function titlebar({ title, tags = [], picks = null, picked = null, gear =
   if (!document.getElementById('tbar-css')) document.head.insertAdjacentHTML('beforeend', `<style id="tbar-css">${CSS}</style>`)
   const el = document.createElement('div')
   el.className = 'tbar'
-  el.innerHTML = `<b class=tt>${esc(title)}</b><div class=tc></div><div class=ta></div><div class=ts></div><span class=tg></span><i class=sp></i><button class=gear tabindex=-1 title="settings for this view" aria-label="settings for ${esc(title)}">${GEAR}</button>`
+  el.innerHTML = `<b class=tt>${esc(title)}</b><div class=tc></div><div class=ta></div><div class=ts></div><span class=tg></span><i class=sp></i><div class=te></div><button class=gear tabindex=-1 title="settings for this view" aria-label="settings for ${esc(title)}">${GEAR}</button>`
   const cog = el.querySelector('.gear')
   if (gear) cog.addEventListener('click', () => { gear(); cog.blur() }); else cog.hidden = true // no settings to open: no button
   const tc = el.querySelector('.tc'), ta = el.querySelector('.ta'), ts = el.querySelector('.ts'), tg = el.querySelector('.tg')
@@ -101,6 +107,9 @@ export function titlebar({ title, tags = [], picks = null, picked = null, gear =
       if (n >= 0 && n !== x.on && (tries[k] = (tries[k] ?? 0) + 1) <= 3) x.pick(n)
     })
   }
+  const te = el.querySelector('.te')
+  let tools = []
+  te.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { tools[+b.dataset.i]?.run(); b.blur() } })
   ta.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { actions[+b.dataset.i]?.run(); b.blur() } })
   /** what the view under this bar has to show in it; drawn again only where it has changed, so an open dropdown is left alone */
   function set(v = {}) {
@@ -117,6 +126,10 @@ export function titlebar({ title, tags = [], picks = null, picked = null, gear =
       }))
       tg.textContent = controls.length ? '' : (tags ?? []).join(' · ')
     }
+    tools = v.tools ?? []
+    const t = JSON.stringify(tools.map((x) => [x.icon, x.title]))
+    if (t !== shown.t) { shown.t = t; te.innerHTML = tools.map((x, i) => `<button tabindex=-1 data-i=${i} title="${esc(x.title)}" aria-label="${esc(x.title)}">${x.icon}</button>`).join('') }
+    tools.forEach((x, i) => te.children[i].classList.toggle('on', !!x.on))
     actions = v.actions ?? []
     const a = JSON.stringify(actions.map((x) => [x.icon, x.title, x.text]))
     if (a !== shown.a) { shown.a = a; ta.innerHTML = actions.map((x, i) => `<button tabindex=-1 data-i=${i}${x.text ? ' class=wide' : ''} title="${esc(x.title)}">${x.text ? `<span>${esc(x.text)}</span>` : ''}${x.icon}</button>`).join('') }
