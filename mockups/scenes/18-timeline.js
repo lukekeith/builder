@@ -20,6 +20,7 @@ import { store } from '../lib/store.js'
 import { data } from '../lib/api.js'
 import { projectColors } from '../lib/projects.js'
 import { place } from '../lib/forecast.js'
+import { GEAR } from '../lib/titlebar.js'
 
 const [DATA, ACT, WORK] = await Promise.all([data.fleet(), data.activity(), data.work()])
 if (!DATA?.sessions.length) throw new Error('No fleet has run in this project yet — or the monitor is not running (npm run dev:all).')
@@ -30,8 +31,10 @@ const PAD = (SES.b - SES.a) * 0.02, A = SES.a - PAD, B = SES.b + PAD, SPAN = B -
 // how many agents were working in each minute of the run
 // How many agents were working in each minute — every agent on the machine (work.json), so this strip and the
 // overview under it count the same thing; the fleet session's own agents alone if that file is not there.
-const WIN = (+/^(\d+(?:\.\d+)?)h$/.exec(q.get('span') ?? '')?.[1] || 12) * 3600000 // ?span=12h: how much time the strip shows, ending at now
-if (!q.has('overview')) store.viewSpan = WIN // told to the store, so another view can mark this window on an axis of its own (19-agent-timeline)
+// ?span=12h: how much time the strip shows, ending at now. In days (?span=30d) it is the long view instead — the same as ?overview=30d
+const SPAN_D = /^(\d+)d$/.exec(q.get('span') ?? '')?.[1]
+const WIN = (+/^(\d+(?:\.\d+)?)h$/.exec(q.get('span') ?? '')?.[1] || 12) * 3600000
+if (!q.has('overview') && !SPAN_D) store.viewSpan = WIN // told to the store, so another view can mark this window on an axis of its own (19-agent-timeline)
 const RUNS = (WORK?.units ?? []).filter((u) => u.n > 0 || u.b - u.a >= 120000), WHO = RUNS.length ? RUNS : AGENTS
 const M0 = Math.floor(Math.min(A, ...WHO.map((u) => u.a)) / MIN), BINS = Math.ceil(Math.max(B, ...WHO.map((u) => u.b)) / MIN) - M0 + 1, BUSY = new Float32Array(BINS)
 for (const g of WHO) for (let i = Math.floor(g.a / MIN) - M0, e = Math.floor(g.b / MIN) - M0; i <= e; i++) BUSY[i]++
@@ -45,7 +48,10 @@ const clock = (ms) => new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit'
 const day = (ms) => new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 const hm = (ms) => new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
 
-const CTL = 40 // px: the controls' row; the strip takes the rest of the height
+// On a dashboard, a timeline with no title bar over it has its row of controls for one: the settings button of the
+// panel sits at the far right of that row (the cell hands it over: frame.settings — lib/gridview.js).
+const OPEN = (() => { try { return window.frameElement?.settings ?? null } catch { return null } })()
+const CTL = 32 // px: the controls' row, as tall as a panel's title bar (lib/titlebar.js); the strip takes the rest of the height
 const ABOVE = q.get('controls') === 'above' // ?controls=above|below: which side of the strip the controls sit on
 const SPEEDS = [1, 10, 60, 300] // replay speeds, × real time: offered only while the playhead is behind now
 const SKIP = Math.max(1, +q.get('skip') || 30) // ?skip=30: minutes the skip buttons jump
@@ -65,11 +71,11 @@ document.head.insertAdjacentHTML('beforeend', `<style>
   .tl.above { flex-direction: column-reverse; } /* ?controls=above */
   .widget .tl { flex: 1 1 0; min-height: 0; }
   /* the controls: a row of their own, as on a film player — transport, timecode, live */
-  .tl .ctl { flex: none; height: ${CTL}px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; padding: 0 12px; box-sizing: border-box; font-size: 12px; }
+  .tl .ctl { flex: none; height: ${CTL}px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; padding: 0 ${OPEN ? 0 : 12}px 0 0; box-sizing: border-box; font-size: 12px; line-height: 16px; }
   .tl button { all: unset; cursor: pointer; color: var(--dim); display: grid; place-content: center; white-space: nowrap; }
   .tl button:hover { color: var(--text); }
   .tl .mid { display: flex; align-items: center; gap: 6px; }
-  .tl .side { display: flex; align-items: center; gap: 10px; min-width: 0; overflow: hidden; white-space: nowrap; color: var(--dim); font-variant-numeric: tabular-nums; }
+  .tl .side { display: flex; align-items: center; align-self: stretch; gap: 8px; min-width: 0; overflow: hidden; white-space: nowrap; color: var(--dim); font-variant-numeric: tabular-nums; }
   .tl .speeds { display: flex; margin-right: auto; height: 24px; box-sizing: border-box; border: 1px solid var(--rule); border-radius: 8px; background: var(--panel); overflow: hidden; }
   .tl .speeds.off { visibility: hidden; }
   .tl .speeds button { padding: 0 9px; }
@@ -84,9 +90,18 @@ document.head.insertAdjacentHTML('beforeend', `<style>
   .tl .ctl svg { width: 14px; height: 14px; fill: currentColor; display: block; }
   .tl .play { color: var(--text); }
   .tl .code b { font-weight: 500; color: var(--text); }
-  /* the same look as the live toggle on the Time tunnel: a panel pill, the running blue while it is on */
-  .tl .live { flex: none; box-sizing: border-box; height: 24px; padding: 0 10px; border: 1px solid var(--rule); border-radius: 8px; background: var(--panel); }
-  .tl .live.on { color: ${C.st.running}; background: rgba(255, 255, 255, .09); }
+  /* Live, as a title bar's cell is (Figma · Builder · "Live"): the full height of the row, flush with its left edge,
+     8px in, a dot and the word. Off: white, half there. Under the pointer: the live blue at 70% on a 5% wash. On — the
+     playhead is at now — the live blue on a 10% wash. */
+  .tl .live { flex: none; align-self: stretch; box-sizing: border-box; display: flex; align-items: center; gap: 8px; padding: 0 8px; font-weight: 600; color: rgba(255, 255, 255, .55); }
+  .tl .live i { width: 8px; height: 8px; border-radius: 50%; background: rgba(255, 255, 255, .5); }
+  .tl .live:hover { color: rgba(129, 201, 250, .7); background: rgba(129, 201, 250, .05); }
+  .tl .live:hover i { background: rgba(129, 201, 250, .7); }
+  .tl .live.on, .tl .live.on:hover { color: #81c9fa; background: rgba(129, 201, 250, .1); }
+  .tl .live.on i, .tl .live.on:hover i { background: #81c9fa; }
+  .tl .cog { flex: none; align-self: stretch; width: ${CTL}px; margin-left: 4px; border-left: 1px solid #333945; color: #8d97a8; }
+  .tl .cog:hover { color: #e8ecf2; background: rgba(255, 255, 255, .06); }
+  .tl .cog svg { width: 15px; height: 15px; fill: none; }
   .tl .track { flex: 1 1 0; min-height: 0; position: relative; cursor: ew-resize; touch-action: none; }
   .tl.over .track { cursor: grab; }
   .tl.over .track.held { cursor: grabbing; }
@@ -118,7 +133,7 @@ const toTask = (dir) => {
 }
 const last = () => (store.shared ? store.live() : Math.min(B, store.live())) // now, as far as the strips go: the grid's now, or on a page of its own the end of its run
 const edge = () => Math.min(last(), store.viewEnd ?? Infinity) // the strip's right edge: now, unless its window has been dragged back on the overview
-const from = () => edge() - WIN // and its left edge: that long before
+const from = () => edge() - (SPAN_D || q.has('overview') ? store.viewSpan ?? WIN : WIN) // and its left edge: that long before — on the long view, as long as the strip it marks says it is
 
 // The agent runs, for the strip: oldest first, each in the first row that is free when it starts (up to `cap` rows;
 // past that it shares the row that frees soonest) — packed once per cap, so a run keeps its row as the window moves.
@@ -141,7 +156,7 @@ function mount(el) {
   el.className = 'tl' + (ABOVE ? ' above' : '')
   el.innerHTML = `<div class=track title="drag to move every view to that moment"><canvas></canvas></div>
     <div class=ctl>
-      <div class=side><button class=live tabindex=-1 title="follow the clock: what is happening now">● live</button><span class=code title="the moment on show"></span></div>
+      <div class=side><button class=live tabindex=-1 title="follow the clock: what is happening now"><i></i>Live</button><span class=code title="the moment on show"></span></div>
       <div class=mid>
         <button class=prev tabindex=-1 title="back ${SKIP} minutes (←)">${jump(-1)}</button>
         <button class=ptask tabindex=-1 title="to the start of the task before (shift ←)">${step(-1)}</button>
@@ -149,11 +164,12 @@ function mount(el) {
         <button class=ntask tabindex=-1 title="to the start of the next task (shift →)">${step(1)}</button>
         <button class=next tabindex=-1 title="forward ${SKIP} minutes (→)">${jump(1)}</button>
       </div>
-      <div class="side right"><div class=speeds title="replay speed">${SPEEDS.map((v) => `<button tabindex=-1 data-p=${v}>${v}×</button>`).join('')}</div><span class=nowis title="now"></span></div>
+      <div class="side right"><div class=speeds title="replay speed">${SPEEDS.map((v) => `<button tabindex=-1 data-p=${v}>${v}×</button>`).join('')}</div><span class=nowis title="now"></span>${OPEN ? `<button class=cog tabindex=-1 title="settings for this view" aria-label="settings for Master timeline">${GEAR}</button>` : ''}</div>
     </div>`
   const play = el.querySelector('.play'), live = el.querySelector('.live'), when = el.querySelector('.code'), speeds = el.querySelector('.speeds'), nowis = el.querySelector('.nowis'), track = el.querySelector('.track'), cv = el.querySelector('canvas'), ctx = cv.getContext('2d')
   // a press on the controls is kept from the page's own chart handling, which would take the pointer — and the click with it
   el.querySelector('.ctl').addEventListener('pointerdown', (e) => e.stopPropagation())
+  el.querySelector('.cog')?.addEventListener('click', (e) => { OPEN(); e.currentTarget.blur() })
   el.querySelector('.prev').addEventListener('click', (e) => { skip(-1); e.currentTarget.blur() })
   el.querySelector('.next').addEventListener('click', (e) => { skip(1); e.currentTarget.blur() })
   el.querySelector('.ptask').addEventListener('click', (e) => { toTask(-1); e.currentTarget.blur() })
@@ -254,7 +270,7 @@ function mount(el) {
 // A second strip for the long view (?overview=30d): the last 30 days, ending at now, with every agent on the machine
 // added up. It is not a scrubber and has no controls. What it adds is a window: the stretch of those 30 days that the
 // master timeline shows, start to end — so the small strip can be placed in the month around it.
-const OVER = /^(\d+)d$/.exec(q.get('overview') ?? '')?.[1], DAY = 86400000
+const OVER = /^(\d+)d$/.exec(q.get('overview') ?? '')?.[1] ?? SPAN_D, DAY = 86400000
 const OBIN = 15 * MIN, OUNITS = (WORK?.units ?? []).filter((u) => u.n > 0 || u.b - u.a >= 120000)
 const O0 = Math.floor(Math.min(...OUNITS.map((u) => u.a), A) / OBIN), OBUSY = new Float32Array(Math.max(1, Math.ceil(Math.max(...OUNITS.map((u) => u.b), B) / OBIN) - O0 + 1))
 for (const u of OUNITS) for (let i = Math.floor(u.a / OBIN) - O0, e = Math.floor(u.b / OBIN) - O0; i <= e; i++) OBUSY[i]++
@@ -266,12 +282,12 @@ function overview(el, days) {
   // The window drags. Pressed outside it, it comes to the pointer first. Taken back to the right edge it ends at now
   // again, and follows now. (The press is kept from the page's own chart handling, as on the scrubber.)
   const tAt = (e) => { const r = track.getBoundingClientRect(), end = last(); return end - days * DAY + ((e.clientX - r.left) / r.width) * days * DAY }
-  const put = (end) => { const hi = last(), lo = hi - days * DAY + WIN; store.viewEnd = end >= hi - (days * DAY) / Math.max(1, W) ? null : Math.max(lo, end) }
+  const put = (end) => { const hi = last(), lo = hi - days * DAY + (store.viewSpan ?? WIN); store.viewEnd = end >= hi - (days * DAY) / Math.max(1, W) ? null : Math.max(lo, end) }
   track.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return
     e.stopPropagation(); e.preventDefault(); track.setPointerCapture(e.pointerId)
     const t = tAt(e)
-    if (t < from() || t > edge()) put(t + WIN / 2)
+    if (t < from() || t > edge()) put(t + (store.viewSpan ?? WIN) / 2)
     grab = edge() - t; track.classList.add('held')
   })
   track.addEventListener('pointermove', (e) => { if (grab == null) return; if (!(e.buttons & 1)) return drop(); put(tAt(e) + grab) })

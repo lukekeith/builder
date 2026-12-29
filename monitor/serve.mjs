@@ -41,7 +41,7 @@ const { SCENES } = await import('../mockups/lib/scenes.js'), { GRIDS } = await i
 let kept = null
 try { kept = JSON.parse(readFileSync(join(pages, 'data', 'dashboard.json'), 'utf8')) } catch { /* this machine kept none */ }
 if (ensureFirst(db, { kept, start: GRIDS[0].layout })) console.log(kept ? 'the dashboard this machine had (mockups/data/dashboard.json) is now in the database' : 'made the first dashboard')
-const handle = api(db, { vizzes: SCENES.filter((s) => s.options).map(({ id, title, scope, question, options, fit }) => ({ id, title, scope, question, options, fit })) }), sockets = live(db)
+const handle = api(db, { vizzes: SCENES.filter((s) => s.options).map(({ id, title, scope, question, options, fit, bare }) => ({ id, title, scope, question, options, fit, bare: !!bare })) }), sockets = live(db)
 
 // --dev: every page is told of each file saved under mockups/, over one long answer that stays open (/dev/changes)
 const DEV = args.includes('--dev'), told = new Set()

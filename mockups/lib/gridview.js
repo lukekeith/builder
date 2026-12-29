@@ -39,6 +39,7 @@ const CSS = `
   .cell { position: relative; overflow: hidden; }
   .cell iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: var(--bg); }
   .dragging iframe { pointer-events: none; }
+  /* a cell with no title bar still has its settings: a button in its corner, there while the pointer is over the cell */
 `
 
 export function gridView(root, layout, { changed = () => {}, settings = null } = {}) {
@@ -70,6 +71,12 @@ export function gridView(root, layout, { changed = () => {}, settings = null } =
       const bar = titlebar({ title: c.title || s.title, tags: c.tags, picks: c.picks, picked: (picks) => { c.picks = picks; changed('picks', c) }, gear: settings && (() => settings(c)) })
       frame.titlebar = bar; el.append(bar.el)
       frame.addEventListener('load', () => bar.fresh()) // a view that loads again starts from its own defaults: what was chosen is put back
+    } else if (settings) {
+      frame.settings = () => settings(c) // a view that has a row of controls of its own puts the settings button there (scenes/18-timeline.js)
+      // no title bar: no settings button either. So that a bar-less panel can still be changed (its bar brought back,
+      // for one), a double-click on it opens its settings — nothing is drawn for it. The view is a frame of its own,
+      // so the double-click is listened for in there.
+      frame.addEventListener('load', () => { try { frame.contentWindow.addEventListener('dblclick', (e) => { e.preventDefault(); settings(c) }) } catch { /* a frame from elsewhere */ } })
     }
     return el
   }
@@ -116,5 +123,5 @@ export function gridView(root, layout, { changed = () => {}, settings = null } =
   const refresh = (c) => { const old = els.get(c); if (!old) return; const fresh = cell(c); els.set(c, old); old.className = fresh.className; old.replaceChildren(...fresh.childNodes) } // the cell itself stays: the lines either side hold on to it
   /** how big a cell is drawn, in px: { width, height } — null for one that is not on the page */
   const box = (c) => { const r = els.get(c)?.getBoundingClientRect(); return r ? { width: r.width, height: r.height } : null }
-  return { refresh, box }
+  return { refresh, box, el: (c) => els.get(c) ?? null } // el: the cell's own element, for something laid over it (a dashboard's configure mode)
 }

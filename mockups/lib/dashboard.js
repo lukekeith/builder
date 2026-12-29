@@ -10,8 +10,10 @@ import { store } from './store.js'
 import { records } from './api.js'
 import { gridView } from './gridview.js'
 import { select } from './select.js'
-import { designer, floatbar, leave, arrive, matrix, LAYOUT_ICON } from './designer.js'
+import { scrollView } from './scrollview.js'
+import { designer, floatbar, leave, arrive, matrix, lay, readSize, LAYOUT_ICON } from './designer.js'
 import { SCENES } from './scenes.js'
+import { GEAR } from './titlebar.js'
 
 const ME = Math.random().toString(36).slice(2, 10) // this page, so it can tell its own changes from another's
 const esc = (t) => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;')
@@ -41,16 +43,34 @@ const CSS = `
   #top .link i { width: 6px; height: 6px; border-radius: 50%; background: #5a6475; }
   #top .link.live i { background: #00a888; }
   #top .link.polling i { background: #d28e05; }
-  .dmenu { position: fixed; z-index: 60; top: ${TOP - 2}px; left: 12px; min-width: 240px; max-width: 360px; padding: 5px; border: 1px solid rgba(255, 255, 255, .16); border-radius: 10px; background: #0b0f17; box-shadow: 0 18px 60px rgba(0, 0, 0, .6); display: flex; flex-direction: column; gap: 1px; }
-  .dmenu button { all: unset; cursor: pointer; box-sizing: border-box; display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 10px; border-radius: 6px; color: #aab3c2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .dmenu button:hover { color: #fff; background: rgba(255, 255, 255, .06); }
-  .dmenu button.on { color: #fff; background: rgba(255, 255, 255, .1); }
+  /* a tab's menu, drawn as a title bar's dropdown is (lib/select.js, .sel-menu.flat): square, one line round it, each
+     choice a 32px row 8px in, white at 70% and full white under the pointer. Delete stands apart: a line above it, in red. */
+  .dmenu { position: fixed; z-index: 60; top: ${TOP}px; left: 12px; box-sizing: border-box; min-width: 160px; max-width: 360px; padding: 0; border: 1px solid #333945; border-radius: 0; background: #06080c; display: flex; flex-direction: column; gap: 0; font-size: 12px; line-height: 16px; }
+  .dmenu button { all: unset; cursor: pointer; box-sizing: border-box; display: flex; align-items: center; gap: 8px; padding: 8px; color: rgba(255, 255, 255, .7); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dmenu button:hover { color: #fff; background: rgba(255, 255, 255, .1); }
+  .dmenu button.on { color: #06080c; background: #fff; }
   .dmenu button[disabled] { opacity: .4; pointer-events: none; }
-  .dmenu hr { border: 0; border-top: 1px solid rgba(255, 255, 255, .1); margin: 4px 0; width: 100%; }
-  .dmenu .ask { padding: 8px 10px 6px; color: #e8ecf2; line-height: 1.4; white-space: normal; }
-  .dmenu .row { display: flex; gap: 6px; padding: 4px 6px 6px; }
-  .dmenu .row button { flex: 1; justify-content: center; border: 1px solid rgba(255, 255, 255, .14); font-weight: 600; }
-  .dmenu .row button.del { border-color: #e24d5b; color: #ff8a94; }
+  .dmenu hr { border: 0; border-top: 1px solid #333945; margin: 0; width: 100%; }
+  .dmenu button.del, .dmenu button[data-do=ask] { color: #e5484d; }
+  .dmenu button.del:hover, .dmenu button[data-do=ask]:hover { color: #ff6b70; background: rgba(229, 72, 77, .14); }
+  .dmenu .ask { padding: 8px; color: #e8ecf2; line-height: 16px; white-space: normal; }
+  .dmenu .row { display: flex; gap: 0; padding: 0; border-top: 1px solid #333945; }
+  .dmenu .row button { flex: 1; justify-content: center; font-weight: 600; }
+  .dmenu .row button + button { border-left: 1px solid #333945; }
+  /* configure mode: every panel under a dark cover, with its name and a row of tools — cells as a title bar's are */
+  .cfgo { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 4px 12px; box-sizing: border-box; overflow: hidden; background: rgba(6, 8, 12, .8); color: #e8ecf2; font-size: 12px; line-height: 16px; user-select: none; -webkit-user-select: none; }
+  .cfgo b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .cfgo span { color: #8d97a8; white-space: nowrap; margin-top: -12px; }
+  .cfgo.thin { flex-direction: row; gap: 12px; } /* a strip too low for the name over the tools: side by side */
+  .cfgo.thin span { margin-top: 0; }
+  .cfgt { flex: none; display: flex; border: 1px solid #333945; background: #06080c; }
+  .cfgo .cfgt.cfgt button { all: unset; cursor: pointer; box-sizing: border-box; min-width: 32px; height: 32px; padding: 0 8px; display: grid; place-content: center; color: rgba(255, 255, 255, .7); font-weight: 600; white-space: nowrap; }
+  .cfgo .cfgt.cfgt button + button { border-left: 1px solid #333945; }
+  .cfgo .cfgt.cfgt button:hover { color: #fff; background: rgba(255, 255, 255, .1); }
+  .cfgo .cfgt.cfgt button.del { color: #e5484d; }
+  .cfgo .cfgt.cfgt button.del:hover { color: #ff6b70; background: rgba(229, 72, 77, .14); }
+  .cfgo .cfgt.cfgt button[disabled] { opacity: .35; pointer-events: none; }
+  .cfgt svg { width: 16px; height: 16px; display: block; }
   .dmenu .row button.del:hover { background: #e24d5b; color: #fff; }
   .scrim { position: fixed; inset: 0; z-index: 70; background: rgba(4, 6, 10, .55); opacity: 0; transition: opacity .16s ease-out; }
   .pm { position: fixed; z-index: 71; left: 50%; top: 12vh; width: min(480px, calc(100vw - 24px)); max-height: 76vh; display: flex; flex-direction: column; margin-left: max(-240px, calc(-50vw + 12px)); border: 1px solid rgba(255, 255, 255, .16); border-radius: 10px; background: #0b0f17; box-shadow: 0 18px 60px rgba(0, 0, 0, .6); opacity: 0; transform: translateY(-6px) scale(.985); transition: opacity .16s ease-out, transform .18s cubic-bezier(.2, .8, .2, 1); font-size: 12px; }
@@ -63,7 +83,7 @@ const CSS = `
   .pm .btn:hover { border-color: rgba(255, 255, 255, .3); }
   .pm .btn.go { border-color: #e8ecf2; background: #e8ecf2; color: #06080c; }
   .pm .btn.go:hover { background: #fff; }
-  .pm .body { overflow-y: auto; padding: 6px 14px 14px; }
+  .pm .body { padding: 6px 14px 14px; }
   .pm h4 { margin: 14px 0 8px; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: #6d778a; }
   .pm .f { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 10px; align-items: center; min-height: 34px; }
   .pm .f > span { color: #aab3c2; }
@@ -81,7 +101,7 @@ const CSS = `
   .pm .vl .find { padding: 12px 14px 8px; display: grid; gap: 8px; }
   .pm .vl .find input { height: 32px; }
   .pm .vl .find small { color: #6d778a; }
-  .pm .vl .list { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 14px 14px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; align-content: start; overflow-x: hidden; }
+  .pm .vl .list { padding: 4px 14px 14px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; align-content: start; }
   .pm .vl .none { grid-column: 1 / -1; padding: 24px 0; color: #6d778a; text-align: center; }
   .pm .vc { min-width: 0; display: flex; flex-direction: column; gap: 8px; padding: 8px; border: 1px solid rgba(255, 255, 255, .1); border-radius: 9px; }
   .pm .vc:hover { border-color: rgba(255, 255, 255, .3); }
@@ -100,7 +120,6 @@ const CSS = `
   .pm .pv .cap { margin: 8px 14px 0; display: flex; gap: 8px; color: #6d778a; }
   .pm .pv .cap b { color: #e8ecf2; font-size: 13px; }
   .pm .pv .cap i { flex: 1; }
-  .pm .pv .body { flex: 1; min-height: 0; }
   .pm .pv .pickone { margin: auto; color: #6d778a; }
   .pm .btn[disabled] { opacity: .4; pointer-events: none; }
   .pm .err { color: #ff8a94; padding: 0 14px 12px; }
@@ -205,13 +224,14 @@ export async function dashboard(root, top) {
   const goTo = (to) => { location.href = `/d/${to}` }
   function open(tab) {
     menu = document.createElement('div'); menu.className = 'dmenu'
-    menu.style.left = `${Math.max(4, Math.min(tab.getBoundingClientRect().left, innerWidth - 250))}px`
-    const main = () => { menu.innerHTML = `<button data-do=rename>Rename</button><button data-do=copy>Duplicate</button><button data-do=design ${blank || designing ? 'disabled' : ''}>Edit layout</button><hr><button data-do=ask ${all.length < 2 ? 'disabled title="the last dashboard is kept"' : ''}>Delete…</button>` }
+    { const r = tab.getBoundingClientRect(); menu.style.left = `${Math.max(0, Math.min(r.left, innerWidth - 250))}px`; menu.style.minWidth = `${Math.max(160, Math.round(r.width) + 1)}px` } // hung from its tab, flush, at least as wide
+    const main = () => { menu.innerHTML = `<button data-do=rename>Rename</button><button data-do=copy>Duplicate</button><button data-do=design ${blank || designing ? 'disabled' : ''}>Edit layout</button><button data-do=config ${grid ? '' : 'disabled'}>Configure</button><hr><button data-do=ask ${all.length < 2 ? 'disabled title="the last dashboard is kept"' : ''}>Delete…</button>` }
     main()
     menu.addEventListener('click', async (e) => {
       const what = e.target.closest('button')?.dataset.do; if (!what) return
       if (what === 'copy') { const r = await call('POST', '/api/dashboards', { from: id, by: ME }); if (r.ok) goTo(r.body.id) }
       else if (what === 'rename') { shut(); rename() }
+      else if (what === 'config') { shut(); configure() }
       else if (what === 'design') { shut(); leave(root, () => { location.href = `/d/${id}?design` }) }
       else if (what === 'ask') menu.innerHTML = `<div class=ask>Delete “${esc(title)}”? Its panels and their settings go with it.</div><div class=row><button data-do=keep>Keep</button><button class=del data-do=del>Delete</button></div>`
       else if (what === 'keep') main()
@@ -250,22 +270,97 @@ export async function dashboard(root, top) {
 
   // ── a panel's settings: the view, its options, its title, what it looks at ──
   let vizzes = null, modal = null
+  // ── configure mode (the tab's menu → Configure): every panel under a dark cover with its tools on it — settings, and
+  // delete, which asks first. It is how a panel with nothing to press is reached: one with no title bar, a thin strip.
+  // It lasts until it is left (the floating button, or Escape) — over a reload too, which a change of size or a delete brings.
+  const TRASH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-12M9 7V4h6v3"/></svg>'
+  const CFG = 'builder.configure'
+  let configuring = null
+  function configure() {
+    if (!grid || configuring) return
+    try { sessionStorage.setItem(CFG, id) } catch { /* no storage: the mode ends with the page */ }
+    const bar = floatbar(root, `<button class=on data-do=done title="configure mode — press to leave it (Esc)">${GEAR}Configure</button>`, 'builder.configure.bar')
+    const name = (c) => c.title || SCENES.find((x) => x.id === c.m)?.title || (c.m === 'empty' ? 'Empty panel' : c.m)
+    const tools = (o) => { o.innerHTML = `<b>${esc(name(o.c))}</b><div class=cfgt role=toolbar><button data-do=set title="Settings" aria-label="settings for ${esc(name(o.c))}">${GEAR}</button><button class=del data-do=ask title="${leaves(tree).length < 2 ? 'the last panel is kept' : 'Delete this panel'}" aria-label="delete ${esc(name(o.c))}" ${leaves(tree).length < 2 ? 'disabled' : ''}>${TRASH}</button></div>` }
+    const cover = () => { for (const c of leaves(tree)) { const el = grid.el(c); if (!el || el.querySelector(':scope > .cfgo')) continue; const o = document.createElement('div'); o.className = 'cfgo' + (el.clientHeight < 88 ? ' thin' : ''); o.c = c; tools(o); el.append(o) } }
+    const click = (e) => {
+      const o = e.target.closest('.cfgo'), what = e.target.closest('button')?.dataset.do
+      if (o && !e.target.closest('.cfgt')) return done() // a press on the cover itself, off the tools: out of configure mode
+      if (!o || !what) return
+      if (what === 'set') panelSettings(o.c)
+      else if (what === 'ask') o.innerHTML = `<b>Delete “${esc(name(o.c))}”?</b><span>Its settings go with it.</span><div class=cfgt><button data-do=keep>Keep</button><button class=del data-do=del>Delete</button></div>`
+      else if (what === 'keep') tools(o)
+      else if (what === 'del') removePanel(o.c)
+    }
+    const key = (e) => { if (e.key === 'Escape' && !document.querySelector('.pm, .dmenu, .sel-menu')) done() }
+    const seen = new MutationObserver(cover) // a panel drawn again (its settings applied) is covered again
+    const done = () => { try { sessionStorage.removeItem(CFG) } catch { /* nothing kept */ } seen.disconnect(); root.removeEventListener('click', click); removeEventListener('keydown', key); bar.remove(); for (const o of root.querySelectorAll('.cfgo')) o.remove(); configuring = null }
+    root.addEventListener('click', click); addEventListener('keydown', key)
+    bar.addEventListener('click', (e) => { if (e.target.closest('[data-do=done]')) done() })
+    seen.observe(root, { childList: true, subtree: true }); cover()
+    configuring = { done }
+  }
+  /** a panel taken off the dashboard: the others in its row share the room; a row left with one panel is that panel */
+  async function removePanel(c) {
+    const path = (n, trail = []) => (n === c ? trail : n.split ? n.parts.map((k) => path(k, [...trail, n])).find(Boolean) ?? null : null)
+    const trail = path(tree), par = trail?.at(-1), gp = trail?.at(-2); if (!par) return
+    const i = par.parts.indexOf(c); par.parts.splice(i, 1); par.sizes.splice(i, 1)
+    let top = tree
+    if (par.parts.length === 1) { // the one left takes the place of the pair — and the fixed size the pair had, which was along the split they sat in
+      const only = par.parts[0]
+      if (only.split) { if (par.fixed) only.fixed = par.fixed; else delete only.fixed } else only.refix = par.fixed ?? null
+      if (gp) gp.parts[gp.parts.indexOf(par)] = only; else top = only
+    }
+    const out = (n) => (n.split ? { split: n.split, sizes: n.sizes, parts: n.parts.map(out), ...(n.fixed ? { fixed: n.fixed } : null) } : { panel: n.id, ...('refix' in n ? { fixed: n.refix } : null) })
+    const layout = out(top); known = JSON.stringify(layout)
+    await send(`/api/dashboards/${id}`, { layout, by: ME })
+    location.reload()
+  }
+  try { if (grid && sessionStorage.getItem(CFG) === id) queueMicrotask(configure) } catch { /* no storage */ }
+
   async function panelSettings(c) {
     vizzes ??= (await call('GET', '/api/vizzes')).body ?? []
     closeModal(true)
-    const draft = { viz: c.m, title: c.title ?? '', config: { ...(c.params ?? {}) }, pin: c.pin ?? null }
+    const draft = { viz: c.m, title: c.title ?? '', config: { ...(c.params ?? {}) }, pin: c.pin ?? null, bar: c.bare ? 'hidden' : c.clear ? 'above' : 'over' } // bar: where the title bar is — over the view's top edge, above the view, or not there
     const scrim = document.createElement('div'), el = document.createElement('div')
     scrim.className = 'scrim'; el.className = 'pm big'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'panel settings')
     // the panel's own size and shape: every view is shown in it, and the ones that suit it come first
     const size = grid.box(c) ?? { width: 800, height: 450 }, PW = Math.max(40, size.width), PH = Math.max(40, size.height), shape = PW / PH
     const off = (v) => { const [lo, hi] = v.fit ?? [0, Infinity]; return shape < lo ? -Math.log(lo / shape) : shape > hi ? Math.log(shape / hi) : 0 } // 0: it suits; under: the panel is too narrow for it; over: too wide
     const ranked = vizzes.map((v, i) => ({ v, i, off: off(v) })).sort((p, n) => Math.abs(p.off) - Math.abs(n.off) || p.i - n.i)
+    // The panel's width and height, as the layout editor has them: each is the size of a part of the split it sits in —
+    // the panel itself, or the row or column it is in. One can be set when it is not the whole dashboard's and there
+    // is another part beside it to take up or give the room.
+    const BW = root.clientWidth || 1, BH = root.clientHeight || 1, at = new Map(), up = new Map()
+    lay(tree, { x0: 0, y0: 0, x1: BW, y1: BH }, (n, r, par, i) => { at.set(n, r); if (par) up.set(n, [par, i]) })
+    const sized = (kind) => {
+      for (let n = c; ;) {
+        const pr = up.get(n); if (!pr) return null
+        if (pr[0].split === kind) { const [par, i] = pr, hz = kind === 'row', r = at.get(n), rp = at.get(par), px = hz ? r.x1 - r.x0 : r.y1 - r.y0; return { node: n, par, i, px, of: hz ? rp.x1 - rp.x0 : rp.y1 - rp.y0, board: hz ? BW : BH, others: par.parts.filter((x, k) => k !== i && !(x.fixed > 0)).length, shared: n !== c, text: n.fixed > 0 ? `${Math.round(n.fixed)}px` : `${+((px / (hz ? BW : BH)) * 100).toFixed(1)}%` } }
+        n = pr[0]
+      }
+    }
+    const SZ = { row: sized('row'), col: sized('col') }
+    draft.size = { row: SZ.row?.text ?? '', col: SZ.col?.text ?? '' }
+    /** a part given a size: so many px (it is held to them), or a share of the dashboard (the parts beside it that are not held share the rest as they did) */
+    const resize = (z, v) => {
+      const { node, par, i, of, board } = z, LEAST = 60, flex = par.parts.map((_, k) => k).filter((k) => k !== i && !(par.parts[k].fixed > 0))
+      const room = of - par.parts.reduce((a, x, k) => a + (k !== i && x.fixed > 0 ? x.fixed : 0), 0), px = Math.max(LEAST, Math.min(v.unit === 'px' ? v.value : (board * v.value) / 100, room - LEAST * flex.length))
+      if (v.unit === 'px') { node.fixed = Math.round(px); par.sizes[i] = 0; return }
+      node.fixed = null
+      const rest = room - px, had = flex.reduce((a, k) => a + (par.sizes[k] || 0), 0)
+      for (const k of flex) par.sizes[k] = +(((had ? par.sizes[k] / had : 1 / flex.length) * rest * 100) / room).toFixed(3)
+      par.sizes[i] = +((px * 100) / room).toFixed(3)
+    }
     const fitSays = (o) => (o === 0 ? 'Fits this panel' : Math.abs(o) < 0.5 ? 'Close fit' : o < 0 ? 'Better in a wider panel' : 'Better in a taller panel')
     const ratio = shape >= 1 ? `${+shape.toFixed(1)} : 1` : `1 : ${+(1 / shape).toFixed(1)}`
     el.innerHTML = `<div class=bar><b>Panel settings</b><button class=btn data-do=cancel>Cancel</button><button class="btn go" data-do=apply>Apply</button></div>
-      <div class=cols><div class=vl><div class=find><input type=text placeholder="Search views" aria-label="search views" spellcheck=false><small>This panel is ${Math.round(PW)} × ${Math.round(PH)} (${ratio}) · the views that suit that shape come first</small></div><div class=list></div></div>
-      <div class=pv><div class=shot></div><div class=cap></div><div class=body></div></div></div><div class=err hidden></div>`
-    const list = el.querySelector('.list'), find = el.querySelector('.find input'), shot = el.querySelector('.pv .shot'), cap = el.querySelector('.pv .cap'), body = el.querySelector('.pv .body'), err = el.querySelector('.err'), go = el.querySelector('[data-do=apply]')
+      <div class=cols><div class=vl><div class=find><input type=text placeholder="Search views" aria-label="search views" spellcheck=false><small>This panel is ${Math.round(PW)} × ${Math.round(PH)} (${ratio}) · the views that suit that shape come first</small></div></div>
+      <div class=pv><div class=shot></div><div class=cap></div></div></div><div class=err hidden></div>`
+    // both sides scroll in scroll views of our own (lib/scrollview.js): the views on the left, the chosen one's options on the right
+    const lsv = scrollView(), bsv = scrollView(), list = lsv.content, body = bsv.content
+    list.classList.add('list'); body.classList.add('body'); el.querySelector('.vl').append(lsv.el); el.querySelector('.pv').append(bsv.el)
+    const find = el.querySelector('.find input'), shot = el.querySelector('.pv .shot'), cap = el.querySelector('.pv .cap'), err = el.querySelector('.err'), go = el.querySelector('[data-do=apply]')
     // A view drawn for show in `box`: its frame is the panel's size (no bigger than `most` on its long side, the shape
     // kept), scaled down to fit — so it is laid out as it would be in the panel. Not to be used: it takes no press,
     // wheel or key.
@@ -309,26 +404,46 @@ export async function dashboard(root, top) {
       preview()
       if (v.question) body.insertAdjacentHTML('beforeend', `<p class=q style="margin-top:10px">${esc(v.question)}</p>`)
       body.append(field('Title', input('text', draft.title, (t) => { draft.title = t }, v.title ?? '')))
+      body.append(field('Title bar', select({ mode: 'buttons', title: 'title bar', options: [{ id: 'over', name: 'over the view' }, { id: 'above', name: 'above the view' }, { id: 'hidden', name: 'hidden' }], value: draft.bar, onPick: (to) => { draft.bar = to } }).el, draft.bar === 'hidden' ? 'With no title bar there is no settings button on the panel: double-click the panel to open these settings again.' : 'Above: for a view whose own headings run along its top edge. Hidden: for a thin strip, such as the timeline.'))
+      body.insertAdjacentHTML('beforeend', '<h4>Size</h4>')
+      for (const [kind, word, group] of [['row', 'Width', 'column'], ['col', 'Height', 'row']]) {
+        const z = SZ[kind]
+        if (z?.others) body.append(field(word, input('text', draft.size[kind], (t) => { draft.size[kind] = t }, z.text), `${z.shared ? `The ${word.toLowerCase()} of the ${group} this panel is in. ` : ''}Pixels (500 or 500px) hold it to that size; a share of the dashboard (50% or 0.5) lets it stretch.`))
+        else { const still = document.createElement('span'); still.style.color = '#6d778a'; still.textContent = z ? `${z.text} · takes what the others leave` : `100% · the whole dashboard's`; body.append(field(word, still)) }
+      }
       if (v.options.length) body.insertAdjacentHTML('beforeend', '<h4>Options</h4>')
       for (const o of v.options ?? []) {
         const now = draft.config[o.key] ?? o.default ?? ''
-        if (o.type === 'choice') body.append(field(o.title, select({ mode: o.values.length > 3 ? 'dropdown' : 'buttons', title: o.title, options: o.values.map((id, i) => ({ id, name: o.names?.[i] ?? id })), value: String(now), onPick: (to) => { draft.config[o.key] = to; preview() } }).el))
+        if (o.type === 'choice') body.append(field(o.title, select({ mode: o.values.length > 3 ? 'dropdown' : 'buttons', title: o.title, options: o.values.map((id, i) => ({ id, name: o.names?.[i] ?? id })), value: String(now), onPick: (to) => { draft.config[o.key] = to; preview() } }).el, o.hint))
         else body.append(field(o.title, input(o.type === 'number' ? 'number' : 'text', now, (t) => { draft.config[o.key] = t.trim(); preview(500) }, o.type === 'number' ? String(o.default ?? '') : ''), o.hint))
       }
       body.insertAdjacentHTML('beforeend', '<h4>Looks at</h4>')
       const withFleets = projects.filter((p) => p.fleet_runs)
       body.append(field('Project', select({ mode: 'dropdown', title: 'project', options: [{ id: '', name: 'Follows the dashboard' }, ...withFleets.map((p) => ({ id: p.id, name: `Pinned to ${p.name}` }))], value: draft.pin ?? '', onPick: (to) => { draft.pin = to || null; preview() } }).el, 'A pinned panel keeps to its project whatever is selected elsewhere on the dashboard.'))
     }
-    list.addEventListener('click', (e) => { const to = e.target.closest('.vc')?.dataset.viz; if (!to || to === draft.viz) return; draft.viz = to; draft.config = {}; draw() })
+    list.addEventListener('click', (e) => { const to = e.target.closest('.vc')?.dataset.viz; if (!to || to === draft.viz) return; draft.viz = to; draft.config = {}; draft.bar = vizzes.find((x) => x.id === to)?.bare ? 'hidden' : draft.bar === 'hidden' ? 'over' : draft.bar; draw() }) // a strip comes without a title bar
     find.addEventListener('input', cards)
     const apply = async () => {
       const v = vizzes.find((x) => x.id === draft.viz), config = {}
       if (!v) return
       for (const [k, val] of Object.entries(draft.config)) { const o = v?.options.find((x) => x.key === k); if (val !== '' && val != null && String(val) !== String(o?.default ?? '')) config[k] = String(val) } // only what differs from the view's own defaults is kept
-      const swapped = draft.viz !== c.m, next = { viz: draft.viz, config, title: draft.title.trim() || null, pin: draft.pin, ...(swapped ? { picks: null, tags: null, memory: null } : null), by: ME }
+      const swapped = draft.viz !== c.m, next = { viz: draft.viz, config, title: draft.title.trim() || null, pin: draft.pin, bare: draft.bar === 'hidden' ? 1 : 0, clear: draft.bar === 'above' ? 1 : 0, ...(swapped ? { picks: null, tags: null, memory: null } : null), by: ME }
+      // a width or height that was typed over: the layout changes, and with it the page is drawn again
+      const todo = []
+      for (const kind of ['row', 'col']) {
+        const z = SZ[kind], t = draft.size[kind].trim()
+        if (!z?.others || t === z.text || t === '') continue
+        const to = readSize(t)
+        if (!to) { err.hidden = false; err.textContent = `${kind === 'row' ? 'Width' : 'Height'}: a number of pixels (500 or 500px) or a share of the dashboard (50% or 0.5).`; return }
+        todo.push([z, to])
+      }
+      const moved = todo.length > 0
+      for (const [z, to] of todo) resize(z, to) // both read before either is applied: a bad one leaves the layout as it was
+      if (moved) next.fixed = c.fixed > 0 ? c.fixed : null
       const r = await call('PATCH', `/api/panels/${c.id}`, next)
       if (!r.ok) { err.hidden = false; err.textContent = r.body?.error ?? 'Not saved: the monitor did not answer.'; return }
-      Object.assign(c, { m: next.viz, params: config, title: next.title, pin: next.pin }, swapped ? { picks: null, tags: null, memory: null } : null)
+      if (moved) { const layout = shrink(tree); known = JSON.stringify(layout); await send(`/api/dashboards/${id}`, { layout, by: ME }); return location.reload() }
+      Object.assign(c, { m: next.viz, params: config, title: next.title, pin: next.pin, bare: !!next.bare, clear: !!next.clear }, swapped ? { picks: null, tags: null, memory: null } : null)
       closeModal(); grid.refresh(c)
     }
     el.addEventListener('click', (e) => { const what = e.target.closest('[data-do]')?.dataset.do; if (what === 'cancel') closeModal(); else if (what === 'apply') apply() })

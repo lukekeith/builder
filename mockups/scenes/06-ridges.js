@@ -26,6 +26,8 @@
 // Flat SVG that always exactly fills its container, like 16 · Fleet run.
 import { page } from '../lib/flat.js'
 import { data } from '../lib/api.js'
+import { store } from '../lib/store.js'
+import { scrollBar } from '../lib/scrollview.js'
 import { KIND, LANE, esc, card } from '../lib/fleet.js'
 import { label, estimates, place, predict, walk1 } from '../lib/forecast.js'
 
@@ -39,7 +41,7 @@ const MEANS = { orchestrator: 'the run’s own session: reads the plan, sends th
 
 // time is hours from local midnight of the first day with spend, to midnight after the last
 const day0 = new Date(DATA.cells[0] * DATA.step); day0.setHours(0, 0, 0, 0)
-const dayN = new Date(DATA.cells.at(-4) * DATA.step); dayN.setHours(24, 0, 0, 0)
+const dayN = new Date(Math.max(DATA.cells.at(-4) * DATA.step, Date.now())); dayN.setHours(24, 0, 0, 0) // …or after today, whichever is later: now is always on the axis, for a dashboard that is live
 const A = +day0, N = Math.round((dayN - A) / HOUR), PER = Math.round(HOUR / DATA.step), NC = N * PER // PER: recorded steps in an hour
 const END = N + 24 // the axis runs a day past the last record: room to look ahead from the latest moment
 const at = (h) => new Date(A + h * HOUR)
@@ -137,6 +139,7 @@ const pg = page({
   time: {
     end: N, rate: 1 / 3600, speeds: [1, 60, 600, 3600, 21600, 86400], speedNames: ['real time', '1 min/s', '10 min/s', '1 h/s', '6 h/s', '1 day/s'], speed: 2, speedMenu: true,
     start: last ? Math.min(N, last.a + (last.b - last.a) * 0.3) : Math.max(0, N - 24), // the replay opens part-way into the latest fleet session, as a live view would be found
+    ms: (ms) => (ms - A) / HOUR, // on a dashboard: the moment its shared clock is showing — live when the timeline is live
     label: (h) => `${date(Math.min(h, N - 1e-6))} · ${clock(h)}`,
   },
   legend: [...ROWS.map((r) => ({ c: r.c, label: r.name, shape: 'sq' })), { c: GREY, label: 'fleet session', shape: 'bar' }, { c: GREY, label: 'still expected: height at now = dollars to come', shape: 'sq soft' }, { c: '#fff', label: '00:00–06:00', shape: 'sq soft' }],
@@ -173,19 +176,44 @@ let W, H, PX, ROW, BIN, SC, x, base, y, V0 = 0, SPAN = END, dirty = true, held =
 const rub = (d, dim) => Math.sign(d) * (1 - 1 / ((Math.abs(d) * 0.55) / dim + 1)) * dim
 const stretch = (v, lo, hi, dim, k = 1) => (v < lo ? lo + rub((v - lo) * k, dim) / k : v > hi ? hi + rub((v - hi) * k, dim) / k : v)
 
+// Rows never get too thin to read: a row keeps MINROW px — its two lines of label and a gap to the next. When the
+// panel is too short for all of them at that, it shows as many whole rows as fit and the rest scroll, a row at a time
+// (each row then keeps to its own strip, so none is cut by the top edge). The scrolling is a real scroll position —
+// an unseen box over the chart, with the shared scroll bar (lib/scrollview.js) on it — so the bar can be dragged too.
+const MINROW = 38
+const under = () => { try { const f = window.frameElement, b = f?.titlebar?.el; return b ? Math.max(0, b.getBoundingClientRect().bottom - f.getBoundingClientRect().top) : 0 } catch { return 0 } } // how far a dashboard's title bar reaches down over this view (px)
+const scroller = document.createElement('div'), spacer = document.createElement('div')
+scroller.style.cssText = 'position:absolute;overflow-y:auto;overflow-x:hidden;pointer-events:none'
+scroller.append(spacer); pg.chart.after(scroller)
+const rail = scrollBar(scroller)
+let MAXS = 0, S = 0, RIX = 0, settle = 0 // MAXS: how far it can scroll (px) · S: where it is · RIX: the row at the top
+const shift = () => { for (const g of [els.rows, els.labs]) g?.setAttribute('transform', `translate(0 ${-S.toFixed(1)})`) }
+scroller.addEventListener('scroll', () => {
+  S = scroller.scrollTop; shift()
+  clearTimeout(settle)
+  settle = setTimeout(() => { RIX = Math.round(S / ROW); const to = Math.min(MAXS, RIX * ROW); if (Math.abs(to - scroller.scrollTop) > 0.5) scroller.scrollTo({ top: to, behavior: 'smooth' }) }, 140) // it comes to rest on a row
+})
+
 function layout() {
   dirty = false
   W = pg.chart.clientWidth; H = pg.chart.clientHeight
-  const top = 10, bottom = H - AXIS - 12, row = Math.max(12, (bottom - top) / (ROWS.length - 1 + OVER))
-  ROW = row
+  const bottom = H - AXIS - 12, n = ROWS.length
+  const fits = (bottom - 10) / (n - 1 + OVER) >= MINROW, top = fits ? 10 : Math.max(10, under() - 8), room = bottom - top // strips start clear of a title bar lying over the view
+  const over = fits ? OVER : 1, shownRows = fits ? n : Math.max(1, Math.min(n, Math.floor(room / MINROW))), row = Math.max(12, room / (shownRows - 1 + over))
+  ROW = row; MAXS = (n - shownRows) * row
+  RIX = Math.min(RIX, n - shownRows); S = RIX * row
+  scroller.style.top = pg.chart.offsetTop + 'px'; scroller.style.left = pg.chart.offsetLeft + 'px'; scroller.style.width = pg.chart.offsetWidth + 'px'; scroller.style.height = pg.chart.offsetHeight + 'px'
+  spacer.style.height = scroller.clientHeight + MAXS + 'px'
+  if (Math.abs(scroller.scrollTop - S) > 0.5) scroller.scrollTop = S
+  rail.refresh()
   PX = (W - PADL - PADR) / SPAN
   BIN = BINS.find((b) => b * PX >= 5) ?? BINS.at(-1); SC = scale(BIN)
-  const TICK = [0.5, 1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500].findLast((v) => v <= SC.max / OVER) ?? SC.max / OVER // a round rate that fits inside one row
+  const TICK = [0.5, 1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500].findLast((v) => v <= SC.max / over) ?? SC.max / over // a round rate that fits inside one row
   x = (h) => PADL + (h - V0) * PX
-  base = (i) => bottom - (ROWS.length - 1 - i) * row
-  y = (i, v) => base(i) - (v / SC.max) * OVER * row
+  base = (i) => top + (over + i) * row // where it stands before any scrolling
+  y = (i, v) => base(i) - (v / SC.max) * over * row
   const b0 = Math.max(0, Math.floor(V0 / BIN)), b1 = Math.min(Math.round(N / BIN), Math.ceil((V0 + SPAN) / BIN)), X = (h) => x(h).toFixed(1)
-  let s = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><defs><clipPath id=past><rect id=pastRect x="${PADL}" y=0 width=0 height="${H}"/></clipPath><clipPath id=plot><rect x="${PADL}" y=0 width="${W - PADL - PADR}" height="${H}"/></clipPath></defs><g clip-path="url(#plot)">`
+  let s = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><defs><clipPath id=past><rect id=pastRect x="${PADL}" y=0 width=0 height="${H}"/></clipPath><clipPath id=plot><rect x="${PADL}" y=0 width="${W - PADL - PADR}" height="${H}"/></clipPath><clipPath id=rowsClip><rect x=0 y="${fits ? 0 : top + 1}" width="${W}" height="${fits ? H : bottom - top}"/></clipPath></defs><g clip-path="url(#plot)">`
   // nights, once a day is wide enough to tell one from the next
   if (PX * 24 >= 36) for (let d = Math.floor(V0 / 24) * 24; d < V0 + SPAN; d += 24) s += `<rect x="${X(d)}" y="6" width="${(6 * PX).toFixed(1)}" height="${H - AXIS - 6}" fill="#fff" fill-opacity=".03"/>`
   const step = [1 / 6, 0.25, 0.5, 1, 2, 3, 6, 12, 24, 48, 96, 168, 336].find((h) => h * PX >= 64) ?? 336
@@ -203,7 +231,7 @@ function layout() {
     pg.tips.set(`s${k}`, () => card(f.feats.map((t) => t.name).join(', '), 'fleet session', [['Began', `${date(f.a)} · ${clock(f.a)}`], ['Ran', dur(f.b - f.a)], ['Features', f.feats.length], ['Fleet’s own total', usd(f.feats.reduce((n, t) => n + t.cost, 0))]]))
     s += `<rect x="${X(f.a)}" y="${H - AXIS - 5}" width="${w}" height="3" rx="1.5" fill="${GREY}" fill-opacity=".55"/><rect data-tip="s${k}" x="${X(f.a)}" y="${H - AXIS - 11}" width="${w}" height="12" fill="transparent"/>`
   })
-  s += '</g><g id=foot></g>'
+  s += `</g><g id=foot></g><g clip-path="url(#rowsClip)"><g id=rows transform="translate(0 ${-S.toFixed(1)})">`
   let labels = ''
   ROWS.forEach((r, i) => {
     const yb = base(i).toFixed(1), val = (b) => (r.cum[(b + 1) * SC.m] - r.cum[b * SC.m]) / BIN
@@ -224,11 +252,11 @@ function layout() {
       + `<text x="${W - PADR + 6}" y="${y(i, TICK) + 4}" fill-opacity="${i ? 0.45 : 1}">$${TICK}/h</text>`
   })
   const pk = SC.peak
-  s += `</g>${axis}${labels}<text id=peak class="b" text-anchor="middle" x="${Math.max(PADL + 60, Math.min(W - PADR - 60, x(pk.h + BIN / 2)))}" y="${Math.max(14, y(pk.ri, pk.v) - 7)}">${usd(pk.v)} an hour · ${ROWS[pk.ri].name}</text>`
+  s += `</g></g></g>${axis}<g clip-path="url(#rowsClip)"><g id=labs transform="translate(0 ${-S.toFixed(1)})">${labels}<text id=peak class="b" text-anchor="middle" x="${Math.max(PADL + 60, Math.min(W - PADR - 60, x(pk.h + BIN / 2)))}" y="${Math.max(14, y(pk.ri, pk.v) - 7)}">${usd(pk.v)} an hour · ${ROWS[pk.ri].name}</text></g></g>`
   s += `<path id=hover d="M0 6V${H - AXIS}" stroke="#e8ecf2" stroke-opacity=".4" style="display:none;pointer-events:none"/><path id=playhead d="M0 0V${H - AXIS + 4}" stroke="#e8ecf2" stroke-opacity=".9"/></svg>`
   pg.chart.innerHTML = s
   const $ = (id) => pg.chart.querySelector('#' + id)
-  els = { past: $('pastRect'), foot: $('foot'), fc: ROWS.map((_, i) => $('fc' + i)), head: $('playhead'), hover: $('hover'), peak: $('peak'), tot: ROWS.map((_, i) => $('tot' + i)) }
+  els = { rows: $('rows'), labs: $('labs'), past: $('pastRect'), foot: $('foot'), fc: ROWS.map((_, i) => $('fc' + i)), head: $('playhead'), hover: $('hover'), peak: $('peak'), tot: ROWS.map((_, i) => $('tot' + i)) }
   drawn = shown = -1
 }
 
@@ -236,6 +264,7 @@ function layout() {
 const look = (v0, span = SPAN, free = false) => { SPAN = Math.max(Math.min(span, END), MINSPAN); V0 = free ? v0 : Math.max(0, Math.min(END - SPAN, v0)); dirty = true; if (follow) { follow = false; mark() } }
 pg.chart.addEventListener('wheel', (e) => {
   e.preventDefault()
+  if (MAXS > 0 && !e.ctrlKey && Math.abs(e.deltaY) >= Math.abs(e.deltaX)) { scroller.scrollTop += e.deltaY; return } // more rows than fit: up and down goes through them (pinch still zooms)
   if (!e.ctrlKey && Math.abs(e.deltaX) > Math.abs(e.deltaY)) return look(V0 + (e.deltaX / (W - PADL - PADR)) * SPAN)
   const f = (e.clientX - pg.chart.getBoundingClientRect().left - PADL) / (W - PADL - PADR), h = V0 + f * SPAN, span = Math.max(Math.min(SPAN * Math.exp(e.deltaY * (e.ctrlKey ? 0.01 : 0.0018)), END), MINSPAN)
   look(h - f * span, span) // the moment under the pointer stays under it
@@ -288,25 +317,32 @@ pg.tip = (e, own) => {
   return h + (own ? `<div class=own>${own}</div>` : '')
 }
 
-let drawn = -1, shown = -1, NOW = -1, FC = NONE
+let drawn = -1, drawnH = -1, shown = -1, NOW = -1, FC = NONE
 pg.onFrame((T, moving) => {
   const now = performance.now(), dt = Math.min(now - (pg.lastMs ?? now), 100)
   pg.lastMs = now
-  if (T !== NOW) { NOW = T; FC = ahead(T); drawn = -1; if (hoverX != null) pg.retip() }
+  // What is on record is drawn as the record, on both sides of the playhead (as on 16 · Fleet run): a dashboard taken
+  // back in time takes nothing off the chart. Only what lies past the record — past the present — is an estimate, and
+  // it starts where the record ends (E), not at the playhead. On its own the page replays, and the record ends at T.
+  const E = store.shared ? Math.max(T, Math.min(N, (store.live() - A) / HOUR)) : T
+  if (E !== NOW) { NOW = E; FC = ahead(E); drawn = -1; if (hoverX != null) pg.retip() }
   if (follow) { // the window keeps to its view: a period slides with now, the fleet view stretches to the estimated end
     const f = frame(T), k = snap || VIEW.h ? 1 : 1 - Math.exp(-dt / 220) // estimates jump; the window glides after them
     if (W && (Math.abs(f.v0 - V0) * PX >= 0.5 || Math.abs(f.span - SPAN) * PX >= 0.5)) { V0 += (f.v0 - V0) * k; SPAN += (f.span - SPAN) * k; dirty = true }
     snap = false
   } else {
-    if (moving && (T < V0 || T > V0 + SPAN * 0.92) && SPAN < END) { V0 = Math.max(0, Math.min(END - SPAN, T - SPAN * 0.3)); dirty = true } // keep now on screen while it plays
+    // on its own, replaying: now is kept on screen as it plays. Not while the window is held, and not on a dashboard's
+    // clock — there now never stops, so a window moved by hand would be pulled straight back; it stays where it was put
+    // until a range is chosen again
+    if (moving && !held && !store.shared && (T < V0 || T > V0 + SPAN * 0.92) && SPAN < END) { V0 = Math.max(0, Math.min(END - SPAN, T - SPAN * 0.3)); dirty = true }
     if (!held && (V0 < 0 || V0 > END - SPAN)) { const to = V0 < 0 ? 0 : END - SPAN; V0 = Math.abs(to - V0) * PX < 0.5 ? to : V0 + (to - V0) * (1 - Math.exp(-dt / 110)); dirty = true }
   }
   if (dirty) { layout(); placeHover(); if (hoverX != null) pg.retip() }
   const w0 = Math.max(0, V0), w1 = Math.min(END, V0 + SPAN)
   win.style.left = (w0 / END) * 100 + '%'; win.style.width = (Math.max(w1 - w0, 0) / END) * 100 + '%'; nowTick.style.left = (T / END) * 100 + '%'
-  const px = x(T)
-  if (Math.abs(px - drawn) >= 0.4) {
-    drawn = px
+  const px = x(NOW), ph = x(T) // px: where the record ends · ph: the playhead
+  if (Math.abs(px - drawn) >= 0.4 || Math.abs(ph - drawnH) >= 0.4) {
+    drawn = px; drawnH = ph
     els.past.setAttribute('width', Math.max(0, px - PADL))
     // The rest, as simply as it can be said: one wedge per kind of agent, from now to the right edge. Its height at
     // now is the dollars that kind is still expected to cost — one scale for all of them — so the wedges can be
@@ -319,10 +355,10 @@ pg.onFrame((T, moving) => {
     })
     // when the running session should be over: its bar carries on, faint, with a whisker for how far off that could be
     const xe = x(FC.end), yf = H - AXIS - 3.5
-    els.foot.innerHTML = FC.end > T ? `<rect x="${px}" y="${yf - 1.5}" width="${Math.max(xe - px, 0)}" height="3" fill="${GREY}" fill-opacity=".22"/><path d="M${Math.max(xe - FC.sd * PX, px)} ${yf - 6}H${xe + FC.sd * PX}M${xe} ${yf - 10}V${yf + 2}" stroke="${GREY}" stroke-opacity=".6" stroke-width="1.5"/><text x="${xe + 6}" y="${yf - 9}" fill-opacity=".8">est. done ${clock(FC.end)}</text>` : ''
-    els.head.setAttribute('transform', `translate(${px} 0)`); els.head.style.display = px < PADL - 1 || px > W - PADR + 1 ? 'none' : ''
+    els.foot.innerHTML = FC.end > NOW ? `<rect x="${px}" y="${yf - 1.5}" width="${Math.max(xe - px, 0)}" height="3" fill="${GREY}" fill-opacity=".22"/><path d="M${Math.max(xe - FC.sd * PX, px)} ${yf - 6}H${xe + FC.sd * PX}M${xe} ${yf - 10}V${yf + 2}" stroke="${GREY}" stroke-opacity=".6" stroke-width="1.5"/><text x="${xe + 6}" y="${yf - 9}" fill-opacity=".8">est. done ${clock(FC.end)}</text>` : ''
+    els.head.setAttribute('transform', `translate(${ph} 0)`); els.head.style.display = ph < PADL - 1 || ph > W - PADR + 1 ? 'none' : ''
     const xp = x(SC.peak.h + BIN / 2)
-    els.peak.style.display = T >= SC.peak.h + BIN && xp > PADL && xp < W - PADR ? '' : 'none'
+    els.peak.style.display = NOW >= SC.peak.h + BIN && xp > PADL && xp < W - PADR ? '' : 'none'
   }
   const key = T >= N ? Infinity : Math.floor(T * 12) // figures move every five minutes
   if (key === shown) return

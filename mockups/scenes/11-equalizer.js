@@ -23,6 +23,7 @@ import { store } from '../lib/store.js'
 import { KIND, LANE, card } from '../lib/fleet.js'
 import { data } from '../lib/api.js'
 import { levels, rate, quiet, counts, inCall, spent } from '../lib/eq.js'
+import { scrollBar } from '../lib/scrollview.js'
 
 const [DATA, ACT] = await Promise.all([data.fleet(), data.activity()])
 if (!DATA?.sessions.length || !ACT) throw new Error('No fleet has run in this project yet — or the monitor is not running (npm run dev:all).')
@@ -71,6 +72,7 @@ const pg = page({
   legend: [{ c: LANE.build, label: 'build-lane run', shape: 'bar' }, { c: LANE.walk, label: 'walk-lane run', shape: 'bar' }, { c: KIND.audit, label: 'audit', shape: 'bar' }, { c: KIND.implement, label: 'implement', shape: 'bar' },
     { c: KIND['task-review'], label: 'review', shape: 'bar' }, { c: KIND.fix, label: 'fix round', shape: 'bar' }, { c: C.st.waiting, label: 'gone quiet', shape: 'bar' }],
 })
+scrollBar(pg.chart) // when the agents do not fit, the chart scrolls: under our own scrollbar (lib/scrollview.js), as everywhere
 const pick = document.createElement('select')
 pick.innerHTML = DATA.sessions.map((s, i) => `<option value=${i}${i === SI ? ' selected' : ''}>${new Date(s.a).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} · ${((s.b - s.a) / 3600000).toFixed(1)} h · ${s.features.length} feature${s.features.length > 1 ? 's' : ''} · ${ACT.sessions[i] ? s.features.map((f) => f.name).join(', ').slice(0, 50) : 'no transcripts kept'}</option>`).reverse().join('')
 pick.addEventListener('change', () => { location.search = `?m=11-equalizer&s=${pick.value}&v=${VIEW}&look=${LOOK}${q.has('embed') ? '&embed' : ''}` })

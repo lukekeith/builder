@@ -218,6 +218,7 @@ export function designer(root, { done, start = null, cancel = null }) {
   let drawing = false, tree = {}, past = [], sent = false
   let down = null, line = null // a line being drawn: where the press was, and what it would cut
   let mv = null, over = null // a line being moved; the line under the pointer
+  let sl = null, overH = null // a panel being slid between its neighbours by its handle; the handle under the pointer
   let sel = null, ed = null, overEnd = -1 // a line picked out (its end handles show); one of its ends being dragged; the handle under the pointer
   let here = null, chosen = null, dim = null, dimKey = '' // the pointer; the panel whose size is being set, and its box
   let L = null // the layout as laid out now: every node's rectangle and parent, the panels, the lines between them
@@ -238,6 +239,22 @@ export function designer(root, { done, start = null, cancel = null }) {
   const lineAt = (p) => { let best = null; for (const d of L.lines) { const off = Math.abs((d.hz ? p.x : p.y) - d.pos), along = d.hz ? p.y : p.x; if (off <= 5 && along >= d.a0 - 1 && along <= d.a1 + 1 && (!best || off < best.off)) best = { ...d, off } } return best }
   /** the lines that make one straight line with d: on the same course, end to end */
   const run = (d) => { const out = [d]; for (let grew = true; grew;) { grew = false; for (const e of L.lines) if (!out.some((o) => o.n === e.n && o.k === e.k) && e.hz === d.hz && Math.abs(e.pos - d.pos) < E && out.some((o) => Math.abs(o.a1 - e.a0) < E || Math.abs(e.a1 - o.a0) < E)) { out.push(e); grew = true } } return out }
+
+  // A panel with a panel either side of it in its row (or above and below it in its column) has a handle at its
+  // middle: dragged, the panel moves along the row whole — the lines either side of it go together, so it keeps its
+  // size and its neighbours take up and give the room. One move, in place of dragging both lines in turn.
+  // It is the part of the row that has the handle — one panel, or a panel since cut into several: lines drawn inside it
+  // leave it one unit to move.
+  const handles = () => [...L.rect].flatMap(([n, r]) => { const pr = L.parent.get(n); return pr && pr[1] > 0 && pr[1] < pr[0].parts.length - 1 && r.x1 - r.x0 >= 64 && r.y1 - r.y0 >= 48 ? [{ leaf: n, par: pr[0], i: pr[1], hz: pr[0].split === 'row', x: (r.x0 + r.x1) / 2, y: (r.y0 + r.y1) / 2 }] : [] })
+  const handleAt = (p) => handles().find((h) => Math.hypot(p.x - h.x, p.y - h.y) <= 10) ?? null
+  function slide(v) {
+    const { par, i, hz, ext, p0, start, span } = sl, step = hz ? cw : ch, m = MINC * step
+    const lo = -(ext[i - 1] - least(par.parts[i - 1], par.split, m)), hi = ext[i + 1] - least(par.parts[i + 1], par.split, m)
+    const d = clamp(snap(start + (v - p0), step, [[0, hz ? W : H], span]) - start, Math.min(lo, 0), Math.max(hi, 0)) // its leading edge comes to rest as a line would
+    const e = ext.slice(); e[i - 1] += d; e[i + 1] -= d
+    setExt(par, e)
+    if (Math.abs(d) > E) sl.moved = true
+  }
 
   /** where a line at v comes to rest: on the matrix — unless it is near a key level of the page or of a container it
    *  sits in (spans, each [from, to]): the half above all, then the quarters and thirds, which need not be on the matrix */
@@ -441,7 +458,7 @@ export function designer(root, { done, start = null, cancel = null }) {
         for (const d of group) s += `<path d="${stroke(d, d.a0, d.a1)}" stroke="#fff" stroke-width="2"/>`
         cursor = d0.hz ? 'ew-resize' : 'ns-resize'
         if (mv && group[0]) s += `<text x="${mv.hz ? group[0].pos + 8 : here.x + 12}" y="${mv.hz ? here.y - 10 : group[0].pos - 8}" fill="#e8ecf2">${mv.hz ? 'x ' + pct(group[0].pos, W) : 'y ' + pct(group[0].pos, H)}</text>`
-      } else if (here && !down) { // where a line would start: the matrix point nearest the pointer
+      } else if (here && !down && !overH && !sl) { // where a line would start: the matrix point nearest the pointer
         const x = Math.round(here.x / cw) * cw, y = Math.round(here.y / ch) * ch
         s += `<path d="M${x - 7} ${y}H${x + 7}M${x} ${y - 7}V${y + 7}" stroke="#fff" stroke-opacity=".8"/><text x="${x + 11}" y="${y - 9}">x ${pct(x, W)} · y ${pct(y, H)}</text>`
       }
@@ -457,6 +474,11 @@ export function designer(root, { done, start = null, cancel = null }) {
         const m = measures(r)
         s += `<g stroke="#ff4d5a" stroke-opacity=".45" fill="none" pointer-events="none"><path d="M${r.x0} ${m.row.y}H${r.x1}M${m.col.x} ${r.y0}V${r.y1}" stroke-dasharray="4 4"/><path d="M${r.x0 + 0.5} ${m.row.y - 5}v10M${r.x1 - 0.5} ${m.row.y - 5}v10M${m.col.x - 5} ${r.y0 + 0.5}h10M${m.col.x - 5} ${r.y1 - 0.5}h10"/></g>` // the lines dashed, their end ticks whole
       }
+      for (const h of line ? [] : handles()) { // the handle a panel between two others is moved by
+        const on = sl ? sl.leaf === h.leaf : overH === h.leaf
+        s += `<circle cx="${h.x}" cy="${h.y}" r="7.25" fill="#06080c" stroke="#fff" stroke-opacity="${on ? 1 : 0.7}" stroke-width="1.5"/>`
+        if (on) cursor = h.hz ? 'ew-resize' : 'ns-resize'
+      }
       const n = all.length
       say.textContent = `${n} panel${n === 1 ? '' : 's'}`
       hint.innerHTML = sel ? '<b>Line picked</b> · drag an end to shorten it or run it on · drag the line to move it · delete removes it' : n < 2 ? 'Press and drag to draw a line: <b>across</b> for a horizontal one, <b>up or down</b> for a vertical one' : `Drag to draw a line · drag a line to move it · click a red value to type a width or height`
@@ -467,7 +489,7 @@ export function designer(root, { done, start = null, cancel = null }) {
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = s
     if (dim) { dim.style.display = line ? 'none' : ''; placeDims() }
   }
-  const stage = (to) => { drawing = to; el.classList.toggle('draw', to); pick.classList.toggle('off', to); tools.classList.toggle('off', !to); hint.classList.toggle('off', !to); down = line = mv = over = sel = ed = null; closeDim(); if (to) openDim(); draw() }
+  const stage = (to) => { drawing = to; el.classList.toggle('draw', to); pick.classList.toggle('off', to); tools.classList.toggle('off', !to); hint.classList.toggle('off', !to); down = line = mv = over = sel = ed = sl = overH = null; closeDim(); if (to) openDim(); draw() }
   const finish = (layout) => { if (sent) return; sent = true; draw(); Promise.resolve(done(layout)).catch(() => {}).finally(() => { sent = false; draw() }) }
 
   pick.addEventListener('click', (e) => {
@@ -478,7 +500,7 @@ export function designer(root, { done, start = null, cancel = null }) {
     const what = e.target.closest('button')?.dataset.do
     if (what === 'undo') undo(); else if (what === 'back') stage(false); else if (what === 'cancel') cancel?.(); else if (what === 'done') { closeDim(); relay(); finish(tidy(tree)) }
   })
-  const undo = () => { if (past.length) { tree = past.pop(); down = line = mv = over = sel = ed = null; dimKey = ''; draw() } }
+  const undo = () => { if (past.length) { tree = past.pop(); down = line = mv = over = sel = ed = sl = overH = null; dimKey = ''; draw() } }
 
   svg.addEventListener('pointerdown', (e) => {
     if (!drawing || e.button !== 0) return
@@ -487,6 +509,12 @@ export function designer(root, { done, start = null, cancel = null }) {
     try { svg.setPointerCapture(e.pointerId) } catch { /* a pointer that cannot be held: it still works while it stays over the board */ }
     e.preventDefault(); here = p
     if (grip >= 0) { ed = { end: grip, stops: stopsFor(sel, grip) }; ed.at = ed.stops[0]; over = null; return draw() }
+    const hd = handleAt(p)
+    if (hd) { // a panel taken by its handle
+      const r = L.rect.get(hd.leaf), pr = L.rect.get(hd.par)
+      sl = { ...hd, ext: hd.par.parts.map((q) => { const b = L.rect.get(q); return hd.hz ? b.x1 - b.x0 : b.y1 - b.y0 }), p0: hd.hz ? p.x : p.y, start: hd.hz ? r.x0 : r.y0, span: hd.hz ? [pr.x0, pr.x1] : [pr.y0, pr.y1], was: structuredClone(tree), moved: false }
+      sel = over = null; return draw()
+    }
     sel = null
     if (d) { mv = { group: (e.altKey ? [d] : run(d)).map(({ n, k }) => ({ n, k })), hz: d.hz, pos0: d.pos, pos: d.pos, was: structuredClone(tree), moved: false }; over = null; return draw() } // alt: this stretch of the line alone
     const r = L.leaves.find((r) => p.x >= r.x0 && p.x <= r.x1 && p.y >= r.y0 && p.y <= r.y1)
@@ -496,11 +524,14 @@ export function designer(root, { done, start = null, cancel = null }) {
   svg.addEventListener('pointermove', (e) => {
     if (!drawing) return
     here = at(e)
-    if (ed) { const v = sel.hz ? here.y : here.x; ed.at = ed.stops.reduce((b, o) => (Math.abs(o.v - v) < Math.abs(b.v - v) ? o : b)) } else if (mv) moveTo(mv.hz ? here.x : here.y); else if (down) line = plan(here); else { relay(); const d = lineAt(here); over = d ? { ...d, group: e.altKey ? [d] : run(d) } : null; overEnd = sel ? endsOf(sel).findIndex(([x, y]) => Math.hypot(here.x - x, here.y - y) <= 9) : -1 }
+    if (sl) slide(sl.hz ? here.x : here.y); else if (ed) { const v = sel.hz ? here.y : here.x; ed.at = ed.stops.reduce((b, o) => (Math.abs(o.v - v) < Math.abs(b.v - v) ? o : b)) } else if (mv) moveTo(mv.hz ? here.x : here.y); else if (down) line = plan(here); else { relay(); const d = lineAt(here); over = d ? { ...d, group: e.altKey ? [d] : run(d) } : null; overEnd = sel ? endsOf(sel).findIndex(([x, y]) => Math.hypot(here.x - x, here.y - y) <= 9) : -1 }
+    overH = !sl && !ed && !mv && !down ? handleAt(here)?.leaf ?? null : null
+    if (overH) over = null
     draw()
   })
-  svg.addEventListener('pointerleave', () => { if (!down && !mv && !ed) { here = over = null; draw() } })
+  svg.addEventListener('pointerleave', () => { if (!down && !mv && !ed && !sl) { here = over = overH = null; draw() } })
   const up = (ok) => {
+    if (sl) { if (ok && sl.moved) past.push(sl.was); else if (sl.moved) tree = sl.was; sl = null; dimKey = ''; return draw() } // a panel let go where it was slid to
     if (ed) { // an end let go: the board takes the panels of the stop it rests on
       if (ok && ed.at.rects) { const o = ed.end ? sel.a0 : sel.a1, v = ed.at.v; reshape(ed.at.rects); sel = Math.abs(v - o) < E ? null : { ...sel, [ed.end ? 'a1' : 'a0']: v } }
       ed = null; return draw()
@@ -525,7 +556,7 @@ export function designer(root, { done, start = null, cancel = null }) {
     if (!el.isConnected) return removeEventListener('keydown', key, true)
     if (!drawing) return
     if (e.target.tagName === 'INPUT') return
-    if (e.key === 'Escape' && (down || mv || ed)) { e.preventDefault(); up(false) }
+    if (e.key === 'Escape' && (down || mv || ed || sl)) { e.preventDefault(); up(false) }
     else if (e.key === 'Escape' && sel) { sel = null; draw() }
     else if ((e.key === 'Delete' || e.key === 'Backspace') && sel && !ed) { // the whole line taken away, where the panels either side can join
       e.preventDefault(); relay()
