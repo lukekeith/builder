@@ -94,6 +94,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
   .wl-row { position: absolute; left: 0; right: 0; height: ${ROW}px; box-sizing: border-box; display: grid; grid-template-columns: 4px minmax(0, 1fr); column-gap: 10px; align-content: center; padding: 0 12px 0 12px; border-bottom: 1px solid rgba(255, 255, 255, .05); cursor: pointer; }
   .wl-row:hover { background: rgba(255, 255, 255, .045); }
   .wl-row.sel { background: rgba(255, 255, 255, .1); }
+  .wl-row.over b, .wl-row.over > i { opacity: .55; } /* picked while it ran, and now over: kept in the list, muted */
   .wl-row i { width: 4px; height: 28px; border-radius: 2px; grid-row: span 2; align-self: center; } /* the project's colour: a thin bar down the row's two lines */
   .wl-a { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
   .wl-a b { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
@@ -125,49 +126,56 @@ let PROJECTS = [], IDS = [], FLEETS = new Set(), COLOR = [], ITEMS = [], SUM = [
 /** take an export: one item per fleet run and per agent run, newest first, each with the text a search looks in */
 function take(w) {
   exported = w.exported; PROJECTS = w.projects ?? []; IDS = w.ids ?? []; FLEETS = new Set((w.fleets ?? []).map((f) => f.p)); COLOR = projectColors(w).color
-  const fleets = (w.fleets ?? []).map((f) => ({ k: 'fleet', id: f.id, p: f.p, a: f.a, b: f.b, open: !!f.open, title: null, sub: [count(f.feats.length, 'feature')], feats: f.feats, text: `${PROJECTS[f.p]} fleet run ${f.feats.join(' ')} ${f.feats.map(words).join(' ')}`.toLowerCase() }))
+  const fleets = (w.fleets ?? []).map((f) => ({ k: 'fleet', id: f.id, key: `fleet:${f.id}`, p: f.p, a: f.a, b: f.b, open: !!f.open, title: null, sub: [count(f.feats.length, 'feature')], feats: f.feats, text: `${PROJECTS[f.p]} fleet run ${f.feats.join(' ')} ${f.feats.map(words).join(' ')}`.toLowerCase() }))
   // a headless run inside a fleet run of its project, for a feature of that run, is a slice of it: not a row
   const slice = (u) => fleets.some((f) => f.p === u.p && u.a < f.b + GAP && u.b > f.a - GAP && (!u.feature || f.feats.includes(u.feature)))
   const top = (w.units ?? []).filter((u) => isWork(u) && u.k !== 'agent' && !(u.k === 'run' && slice(u))).sort((x, y) => x.a - y.a) // an agent sent out by a run is a task of it: not a row
   // what is left of the headless runs: joined, per feature, into the agent run they were
   const units = [], open = new Map()
   for (const u of top) {
-    const key = u.k === 'run' ? `${u.p}:${u.feature ?? ''}` : null, last = key && open.get(key)
-    if (last && u.a <= last.b + GAP) { last.b = Math.max(last.b, u.b); last.n++; continue }
-    const it = { k: u.k, p: u.p, a: u.a, b: Math.max(u.b, u.a + 30000), n: 1, title: u.feature ? words(u.feature) : u.k === 'run' ? 'Agent run' : 'Session', sub: [kindName[u.k]], feats: null, text: `${PROJECTS[u.p]} ${kindName[u.k]} ${u.feature ?? ''} ${u.feature ? words(u.feature) : ''}`.toLowerCase() }
+    const key = u.k === 'run' ? `${u.p}:${u.feature ?? ''}` : u.id ? `s:${u.id}` : null, last = key && open.get(key) // a session's stretches of work close together are one row too
+    if (last && u.a <= last.b + GAP) { last.b = Math.max(last.b, u.b); last.n++; if (u.id && !last.ids.includes(u.id)) last.ids.push(u.id); continue }
+    const it = { k: u.k, ids: u.id ? [u.id] : [], key: `${u.k}:${u.id ?? ''}:${u.a}`, p: u.p, a: u.a, b: Math.max(u.b, u.a + 30000), n: 1, title: u.feature ? words(u.feature) : u.k === 'run' ? 'Agent run' : 'Session', sub: [kindName[u.k]], feats: null, text: `${PROJECTS[u.p]} ${kindName[u.k]} ${u.feature ?? ''} ${u.feature ? words(u.feature) : ''}`.toLowerCase() }
     units.push(it); if (key) open.set(key, it)
   }
   ITEMS = units.concat(fleets).sort((x, y) => y.a - x.a)
+  SEL = (SELKEY && ITEMS.find((it) => it.key === SELKEY)) ?? chosenRun() // the same one, in the records as they now are
+  // opened from a link to one run (?run= in the dashboard's address): go to it, once the records are in
+  if (LINK) { const it = ITEMS.find((x) => x.key === LINK); LINK = null; if (it) { SEL = it; SELKEY = it.key; apply(); go(it); return requestAnimationFrame(() => reveal(SHOWN.indexOf(it))) } }
   apply()
 }
 
 // ── what is on show ───────────────────────────────────────────────────────────────────────────────────────────────
-let Q = '', SHOWN = [], SEL = null, WINDOW = [] // WINDOW: the items there are to choose from (before now, inside the limit) · SHOWN: those the search and filters leave
-const blank = () => ({ kinds: new Set(), projects: new Set(), when: 0 }) // nothing chosen in a group: all of it · when: 0 any time, else the last so many days
-const copy = (f) => ({ kinds: new Set(f.kinds), projects: new Set(f.projects), when: f.when })
-const chosen = (f) => f.kinds.size + f.projects.size + (f.when ? 1 : 0)
-let PICK = { ...blank(), kinds: new Set(['fleet']) } // the list opens on fleet runs; its tag, or Clear, shows the rest
+let LINK = (() => { try { return store.shared && window.parent !== window ? new URLSearchParams(window.parent.location.search).get('run') : null } catch { return null } })()
+let Q = '', SHOWN = [], SEL = null, SELKEY = null, WINDOW = [] // WINDOW: the items there are to choose from (before now, inside the limit) · SHOWN: those the search and filters leave
+const blank = () => ({ kinds: new Set(), projects: new Set(), when: new Set() }) // nothing chosen in a group: all of it · when: NOW what is running, or the last so many days — several: what all of them take
+const NOW = -1, QUIET = 5 * 60000
+const WHEN = [[NOW, 'Running now'], [0, 'Any time'], [1, 'Last 24 hours'], [7, 'Last 7 days']]
+/** is it running? A fleet run says so itself; an agent run or a session is, while its last work is no older than five minutes */
+const going = (it, T) => it.open || it.b > T || (it.k !== 'fleet' && T - it.b < QUIET)
+const copy = (f) => ({ kinds: new Set(f.kinds), projects: new Set(f.projects), when: new Set(f.when) })
+const chosen = (f) => f.kinds.size + f.projects.size + f.when.size
+const whens = (v) => new Set((Array.isArray(v) ? v : v ? [v] : []).filter((d) => WHEN.some(([x]) => x === d && x))) // as kept: a list — or, from before there could be several, one number
+let PICK = { ...blank(), when: new Set([NOW, 1]) } // the list opens on what is running now, of the last day — fleet runs, agent runs, sessions; its tags, or Clear, show the rest
 // On a grid that keeps things (lib/gridview.js) the filters are kept, and the list opens as it was left. Projects are
 // kept by name: their numbers change from one reading of the records to the next.
 const MEMORY = (() => { try { return window.frameElement?.memory ?? null } catch { return null } })()
 let wanted = MEMORY?.data?.projects ?? null // the names kept, until the records are in and they can be found
-if (MEMORY?.data) PICK = { kinds: new Set(MEMORY.data.kinds ?? []), projects: new Set(), when: MEMORY.data.when ?? 0 }
+if (MEMORY?.data) PICK = { kinds: new Set(MEMORY.data.kinds ?? []), projects: new Set(), when: whens(MEMORY.data.when) }
 let remembered = MEMORY?.data ? JSON.stringify(MEMORY.data) : ''
 function remember() {
   if (!MEMORY) return
-  const data = { kinds: [...PICK.kinds], projects: [...PICK.projects].map((p) => PROJECTS[p]).filter(Boolean), when: PICK.when }
+  const data = { kinds: [...PICK.kinds], projects: [...PICK.projects].map((p) => PROJECTS[p]).filter(Boolean), when: [...PICK.when] }
   if (JSON.stringify(data) !== remembered) { remembered = JSON.stringify(data); MEMORY.save(data) }
 }
-const WHEN = [[0, 'Any time'], [1, 'Last 24 hours'], [7, 'Last 7 days']]
 /** the items of the window a set of filters and the search leave */
-const pass = (f) => { const T = now(), since = f.when ? T - f.when * DAY : -Infinity, words = Q.toLowerCase().split(/\s+/).filter(Boolean); return WINDOW.filter((it) => (!f.kinds.size || f.kinds.has(it.k)) && (!f.projects.size || f.projects.has(it.p)) && it.b >= since && words.every((wd) => it.text.includes(wd))) }
+const pass = (f) => { const T = now(), days = Math.max(0, ...f.when), since = T - days * DAY, live = f.when.has(NOW), words = Q.toLowerCase().split(/\s+/).filter(Boolean); return WINDOW.filter((it) => (!f.kinds.size || f.kinds.has(it.k)) && (!f.projects.size || f.projects.has(it.p)) && (it === SEL || ((!days || it.b >= since) && (!live || going(it, T)))) && words.every((wd) => it.text.includes(wd))) }
 function apply() {
   if (wanted && PROJECTS.length) { PICK.projects = new Set(wanted.map((n) => PROJECTS.indexOf(n)).filter((p) => p >= 0)); wanted = null }
   if (!wanted) remember()
   const T = now(), lo = LIMIT ? T - LIMIT : -Infinity
-  const going = (it) => it.open || it.b > T
   WINDOW = ITEMS.filter((it) => it.a < T && it.b >= lo)
-  WINDOW = WINDOW.filter(going).concat(WINDOW.filter((it) => !going(it))) // what is still going leads, whenever it began
+  WINDOW = WINDOW.filter((it) => going(it, T)).concat(WINDOW.filter((it) => !going(it, T))) // what is still going leads, whenever it began
   SHOWN = pass(PICK)
   // what there is of each project, for the filter: fleet runs and their time, agent runs and theirs
   SUM = PROJECTS.map((name, p) => ({ p, name, fleets: 0, fleetMs: 0, runs: 0, sessions: 0, ms: 0 }))
@@ -178,7 +186,7 @@ function apply() {
   clearBtn.hidden = !Q
   tags.innerHTML = [...PICK.kinds].map((k) => `<span class=wl-tag><span>${kindName[k]}</span><button data-kind="${k}" tabindex=-1 title="remove">${ICON.x}</button></span>`).join('')
     + [...PICK.projects].map((p) => `<span class=wl-tag><i style="background:${COLOR[p]}"></i><span>${esc(PROJECTS[p])}</span><button data-project="${p}" tabindex=-1 title="remove">${ICON.x}</button></span>`).join('')
-    + (PICK.when ? `<span class=wl-tag><span>${WHEN.find(([d]) => d === PICK.when)[1].toLowerCase()}</span><button data-when tabindex=-1 title="remove">${ICON.x}</button></span>` : '')
+    + WHEN.filter(([d]) => PICK.when.has(d)).map(([d, name]) => `<span class=wl-tag><span>${name.toLowerCase()}</span><button data-when="${d}" tabindex=-1 title="remove">${ICON.x}</button></span>`).join('')
     + (n ? '<button class=wl-link data-do=clear tabindex=-1>Clear</button>' : '')
   list.content.style.height = SHOWN.length * ROW + 'px'
   drawn = ''; rows(); if (modal.open) modal.update()
@@ -204,23 +212,31 @@ function rows() {
   const top = list.viewport.scrollTop, h = list.viewport.clientHeight, i0 = Math.max(0, Math.floor(top / ROW) - 4), i1 = Math.min(SHOWN.length, Math.ceil((top + h) / ROW) + 4), key = `${i0}:${i1}:${SHOWN.length}`
   if (key === drawn) return
   drawn = key
-  if (!SHOWN.length) { list.content.innerHTML = `<div class=wl-none>${WINDOW.length ? 'Nothing matches.' : 'No work on record here.'}</div>`; return }
+  if (!SHOWN.length) { list.content.innerHTML = `<div class=wl-none>${!WINDOW.length ? 'No work on record here.' : PICK.when.size && !Q && chosen(PICK) === PICK.when.size ? (PICK.when.has(NOW) && PICK.when.size === 1 ? 'Nothing is running now.' : 'Nothing running, and no work in that time.') + '<br>Remove the tags above to see past work.' : 'Nothing matches.'}</div>`; return }
   const T = now()
   let s = ''
   for (let i = i0; i < i1; i++) {
     // two lines: what it is and whose on the left; on the right, when — a run still going its clock over what it is
     // (1 feature), a past one its day over how long it took
-    const it = SHOWN[i], going = it.open || it.b > T, what = it.sub.join(' · '), full = `${what} · started ${when(it)} · ${going ? 'still going' : `took ${dur(it.b - it.a)}`}`
-    s += `<div class="wl-row${it.k === 'fleet' ? ' fleet' : ''}${it === SEL ? ' sel' : ''}" data-i=${i} style="top:${i * ROW}px" title="${esc(full)}"><i style="background:${COLOR[it.p]}"></i><div class=wl-a><b>${esc(title(it))}</b>${going ? `<span class=wl-up data-a=${it.a}>${since(T - it.a)}</span>` : `<span>${day(it)}</span>`}</div><div class=wl-b><em>${esc(PROJECTS[it.p])}</em><span>${going ? esc(what) : took(it.b - it.a)}</span></div></div>`
+    const it = SHOWN[i], on = going(it, T), over = it === SEL && !on && PICK.when.has(NOW), what = it.sub.join(' · '), full = `${what} · started ${when(it)} · ${on ? 'still going' : `took ${dur(it.b - it.a)}`}`
+    s += `<div class="wl-row${it.k === 'fleet' ? ' fleet' : ''}${it === SEL ? ' sel' : ''}${over ? ' over' : ''}" data-i=${i} style="top:${i * ROW}px" title="${esc(full)}"><i style="background:${COLOR[it.p]}"></i><div class=wl-a><b>${esc(title(it))}</b>${on ? `<span class=wl-up data-a=${it.a}>${since(T - it.a)}</span>` : `<span>${over ? 'done · ' : ''}${day(it)}</span>`}</div><div class=wl-b><em>${esc(PROJECTS[it.p])}</em><span>${on ? esc(what) : took(it.b - it.a)}</span></div></div>`
   }
   list.content.innerHTML = s
 }
 list.viewport.addEventListener('scroll', rows, { passive: true })
 new ResizeObserver(() => { drawn = ''; rows() }).observe(list.viewport)
 
+/** the item the dashboard says is picked (store.focus.run), if it is in the records */
+function chosenRun() {
+  const r = store.shared ? store.focus?.run : null
+  if (!r) return null
+  const it = r.kind === 'fleet' ? ITEMS.find((x) => x.k === 'fleet' && x.id === r.id) : ITEMS.find((x) => x.k !== 'fleet' && x.a === r.at && x.ids.some((id) => r.ids?.includes(id))) ?? ITEMS.find((x) => x.k !== 'fleet' && x.ids.some((id) => r.ids?.includes(id)))
+  if (it) SELKEY = it.key
+  return it ?? null
+}
 /** to a run: the grid's clock goes to its middle, the timelines' window round it — and every view follows the clock */
 function go(it) {
-  SEL = it; drawn = ''; rows()
+  SEL = it; SELKEY = it.key; drawn = ''; rows()
   if (!store.shared) return
   if (it.open) { store.viewEnd = null; store.seek(store.live()) } else { // still going: to now, where it is
     const m = it.a + (Math.min(it.b, now()) - it.a) / 2, end = Math.min(it.b + HOUR / 2, m + 6 * HOUR)
@@ -228,9 +244,14 @@ function go(it) {
     store.seek(m)
   }
   // and the dashboard looks at that run's project: the views of one project's fleet load it (a project no fleet has run in has nothing for them to show)
-  if (FLEETS.has(it.p) && IDS[it.p]) store.setFocus({ project: IDS[it.p], fleetRun: it.id ?? null })
+  // and what was picked, by kind: a panel that shows a run draws a fleet run or a session as that kind is drawn (scenes/23-run.js)
+  const run = it.k === 'fleet' ? { kind: 'fleet', id: it.id } : { kind: it.k, ids: it.ids, at: it.a }
+  if (FLEETS.has(it.p) && IDS[it.p]) store.setFocus({ project: IDS[it.p], fleetRun: it.k === 'fleet' ? it.id ?? null : store.focus?.fleetRun ?? null, run })
+  else store.setFocus({ run })
 }
 list.content.addEventListener('click', (e) => { const r = e.target.closest('.wl-row'); if (r) go(SHOWN[+r.dataset.i]) })
+// what was running and has stopped leaves the list of what is running, with no news from the records needed
+setInterval(() => { if (PICK.when.size && ITEMS.length && !document.querySelector('.wl-modal, .fm')) apply() }, 30000)
 /** bring a row on screen */
 const reveal = (i) => { const top = i * ROW, v = list.viewport; if (top < v.scrollTop) v.scrollTop = top; else if (top + ROW > v.scrollTop + v.clientHeight) v.scrollTop = top + ROW - v.clientHeight }
 
@@ -347,7 +368,7 @@ const modal = (() => {
       else if (d.fold) { if (!find) folds[d.fold] = b.getAttribute('aria-expanded') !== 'true' }
       else if (d.kind) flip(DRAFT.kinds, d.kind)
       else if (d.project) flip(DRAFT.projects, +d.project)
-      else if (d.when) DRAFT.when = +d.when
+      else if (d.when) { if (+d.when === 0) DRAFT.when.clear(); else { flip(DRAFT.when, +d.when); if (+d.when > 0) for (const x of [...DRAFT.when]) if (x > 0 && x !== +d.when) DRAFT.when.delete(x) } } // any time: none of them · one length of time at once, with or without what is running
       else if (d.tab) { ptab = d.tab; inner.viewport.scrollTop = 0 }
       update()
     })
@@ -360,7 +381,7 @@ const modal = (() => {
       const el = outer.content.querySelector(`[data-s="${s.key}"]`), hit = !find || [s.title, ...s.words()].some((t) => t.toLowerCase().includes(find))
       el.hidden = !hit
       el.querySelector('.fold').setAttribute('aria-expanded', find ? true : folds[s.key] ?? s.open) // a match shows open while there is text; its own fold is left as it was
-      el.querySelector('.fold em').textContent = (s.key === 'kind' ? DRAFT.kinds.size : s.key === 'projects' ? DRAFT.projects.size : DRAFT.when ? 1 : 0) || ''
+      el.querySelector('.fold em').textContent = (s.key === 'kind' ? DRAFT.kinds.size : s.key === 'projects' ? DRAFT.projects.size : DRAFT.when.size) || ''
     }
     outer.content.querySelector('.none').hidden = SECTIONS.some((s) => !outer.content.querySelector(`[data-s="${s.key}"]`).hidden)
     $m('.chips').innerHTML = KINDS.map(([k, name]) => `<button class="chip${DRAFT.kinds.has(k) ? ' on' : ''}" data-kind="${k}">${name}<em>${n[k].toLocaleString('en-US')}</em></button>`).join('')
@@ -372,7 +393,7 @@ const modal = (() => {
       const sub = [s.fleets ? `${count(s.fleets, 'fleet run')} · ${hours(s.fleetMs)}` : null, s.runs ? count(s.runs, 'agent run') : null, s.sessions ? count(s.sessions, 'session') : null, `${hours(s.ms)} in all`].filter(Boolean).join(' · ')
       return `<button class="proj${DRAFT.projects.has(s.p) ? ' on' : ''}" data-project="${s.p}" title="${esc(s.name)}: ${sub}"><i style="background:${COLOR[s.p]}">${esc(code(s.name))}</i><span><b>${esc(s.name)}</b><small>${sub}</small></span><u>${ICON.check}</u></button>`
     }).join('') || '<div class=none>No project by that name.</div>'
-    $m('.seg').innerHTML = WHEN.map(([d, name]) => `<button class="${DRAFT.when === d ? 'on' : ''}" data-when="${d}">${name}</button>`).join('')
+    $m('.seg').innerHTML = WHEN.map(([d, name]) => `<button class="${(d === 0 ? !DRAFT.when.size : DRAFT.when.has(d)) ? 'on' : ''}" data-when="${d}">${name}</button>`).join('')
     $m('.go').textContent = `Show ${count(pass(DRAFT).length, 'run')}`
     place(); inner.refresh(); outer.refresh()
   }
@@ -415,7 +436,7 @@ tags.addEventListener('click', (e) => {
   if (b.dataset.do === 'clear') PICK = blank()
   else if (b.dataset.kind) PICK.kinds.delete(b.dataset.kind)
   else if (b.dataset.project) PICK.projects.delete(+b.dataset.project)
-  else if ('when' in b.dataset) PICK.when = 0
+  else if ('when' in b.dataset) PICK.when.delete(+b.dataset.when)
   list.viewport.scrollTop = 0; apply()
 })
 

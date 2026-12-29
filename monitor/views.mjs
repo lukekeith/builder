@@ -26,10 +26,41 @@ export function workView(db, { days = 35, now = Date.now() } = {}) {
   const since = now - days * 86400000, names = [], ids = [], at = new Map()
   const p = (id, name) => { let i = at.get(id); if (i == null) { i = names.indexOf(name); if (i < 0) { i = names.push(name) - 1; ids.push(id) } at.set(id, i) } return i }
   const name = new Map(db.all('select id, name from project').map((r) => [r.id, r.name]))
-  const units = db.all(`select s.a, s.b, s.n, s.bins, a.project_id, a.kind, a.role, a.what, a.feature, a.model from stretch s join agent a on a.id = s.agent_id where s.b >= ? order by s.a`, since)
-    .map((u) => ({ p: p(u.project_id, name.get(u.project_id)), k: u.kind, role: u.kind === 'agent' ? u.role : null, what: u.what, feature: u.feature, model: u.model, a: u.a, b: u.b, n: u.n, bins: parse(u.bins, []) }))
+  const units = db.all(`select s.a, s.b, s.n, s.bins, a.id, a.project_id, a.kind, a.role, a.what, a.feature, a.model from stretch s join agent a on a.id = s.agent_id where s.b >= ? order by s.a`, since)
+    .map((u) => ({ id: u.id, p: p(u.project_id, name.get(u.project_id)), k: u.kind, role: u.kind === 'agent' ? u.role : null, what: u.what, feature: u.feature, model: u.model, a: u.a, b: u.b, n: u.n, bins: parse(u.bins, []) }))
   const fleets = db.all('select id, project_id, a, b, open, feats from fleet_run order by a').map((r) => ({ p: p(r.project_id, name.get(r.project_id)), id: r.id, a: r.a, b: r.b ?? now, feats: parse(r.feats, []), ...(r.open ? { open: true } : null) }))
   return { exported: new Date(now).toISOString(), days, bin: 30000, projects: names, ids, units, fleets, untimed: db.get('select coalesce(sum(untimed), 0) n from project').n }
+}
+
+/**
+ * One session, or one agent run (the headless runs that built a feature, end to end): what it did over time.
+ * ids: the agents it is — a session's own id, or each headless run's. Minutes count from the first one's start (a).
+ *   parts   each of them: when it began and ended, and its stretches of work [{ a, b, n }] (minutes; n tool calls)
+ *   agents  those it sent out: { role, task, what, model, a, b (minutes), calls }
+ *   bands   tool calls per minute by kind of work: { read: [minute, calls, …], … } — `own` its own, `sent` its agents'
+ *   spend   [minute, dollars, …] in ten-minute steps, its agents' included
+ */
+export function sessionView(db, ids, now = Date.now()) {
+  const own = ids.map((id) => db.get('select * from agent where id = ?', id)).filter((a) => a?.a != null).sort((x, y) => x.a - y.a)
+  if (!own.length) return null
+  const A = own[0].a, min = (ms) => +((ms - A) / 60000).toFixed(3), marks = (l) => l.map(() => '?').join(', '), mine = own.map((a) => a.id)
+  const project = db.get('select id, name from project where id = ?', own[0].project_id)
+  const parts = own.map((a) => ({ id: a.id, kind: a.kind, feature: a.feature, model: a.model, a: min(a.a), b: min(a.b ?? a.a), calls: a.calls,
+    stretches: db.all('select a, b, n from stretch where agent_id = ? order by idx', a.id).map((s) => ({ a: min(s.a), b: min(s.b), n: s.n })) }))
+  const sent = db.all(`select id, role, task, what, model, a, b, calls from agent where parent_id in (${marks(mine)}) and a is not null order by a`, ...mine)
+  const count = (who) => {
+    const out = {}
+    if (!who.length) return out
+    const rows = db.all(`select m, band, sum(n) n from (select (at - ${A}) / 60000 m, band, 1 n from call where agent_id in (${marks(who)})
+      union all select minute - ${Math.floor(A / 60000)} m, band, n from call_minute where agent_id in (${marks(who)})) group by 1, 2 order by 1`, ...who, ...who)
+    for (const r of rows) (out[r.band] ??= []).push(r.m, r.n)
+    return out
+  }
+  const all = [...mine, ...sent.map((s) => s.id)]
+  const spend = db.all(`select step, sum(usd) usd from spend where agent_id in (${marks(all)}) group by 1 order by 1`, ...all).flatMap((r) => [min(r.step * 600000), +r.usd.toFixed(4)])
+  const b = Math.max(...own.map((a) => a.b ?? a.a), ...sent.map((s) => s.b ?? s.a))
+  return { exported: new Date(now).toISOString(), project: project?.name ?? '', projectId: project?.id ?? null, kind: own[0].kind, feature: own[0].feature ?? null, named: own[0].named ?? null, model: own.at(-1).model ?? null, a: A, b,
+    parts, agents: sent.map((s) => ({ role: s.role, task: s.task, what: s.what, model: s.model, a: min(s.a), b: min(s.b ?? s.a), calls: s.calls })), bands: { own: count(mine), sent: count(sent.map((s) => s.id)) }, spend }
 }
 
 /** a project's features with their runs, grouped into sessions: stretches where the fleet always had something in flight */

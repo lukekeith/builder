@@ -12,10 +12,10 @@ export const GRIDS = [
   {
     id: 'fleet-watch', title: 'Fleet watch', moment: 'mid-run', about: 'A list of all the work down the side; one fleet run large, time and activity beside it, the pipeline underneath.',
     layout: { split: 'row', sizes: [0, 100], parts: [
-     { m: '21-worklist', params: { limit: '30d' }, title: 'Work', tags: ['every project', 'last 30 days'], memory: { kinds: ['fleet'], projects: [], when: 0 }, fixed: 320, clear: true }, // every fleet run and agent run, as a list to search: a click takes every view there
+     { m: '21-worklist', params: { limit: '30d' }, title: 'Work', tags: ['every project', 'last 30 days'], memory: { kinds: [], projects: [], when: [-1, 1] }, fixed: 320, clear: true }, // every fleet run and agent run, as a list to search: a click takes every view there
      { split: 'col', sizes: [76.355, 0, 0, 23.645], parts: [
       { split: 'row', sizes: [66, 34], parts: [
-        { m: '16-run', params: { rows: 'auto' }, tags: ['latest session', 'auto height', 'real time'] },
+        { m: '23-run', params: { rows: 'auto' }, tags: ['what is picked', 'real time'] }, // a fleet run or a session, whichever is picked in the list
         { split: 'col', sizes: [50, 0, 50], parts: [
           { m: '17-tunnel', params: { p: '3h', mode: 'fill' }, tags: ['last 3 h', 'fill', 'real time'] }, // 3 h: as far in as the wheel goes
           { m: '11-equalizer', params: { v: 'fleet', look: 'equalizer', size: 'sm' }, title: 'Fleet equalizer', fixed: 82, clear: true }, // the six meters: the whole fleet, by kind of work

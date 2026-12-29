@@ -14,7 +14,8 @@ if (window.top === window) {
     try { path = JSON.parse(e.data).path } catch { return }
     const view = /^scenes\/(.+)\.js$/.exec(path)?.[1]
     if (!view) return location.reload()
-    const shows = (w) => { try { return new URLSearchParams(w.location.search).get('m') === view } catch { return false } }
+    const inside = { '16-run': '23-run', '22-session': '23-run' } // a view another view loads: the panels showing that one load again too
+    const shows = (w) => { try { const m = new URLSearchParams(w.location.search).get('m'); return m === view || m === inside[view] } catch { return false } }
     if (shows(window) && /view\.html$/.test(location.pathname)) return location.reload() // the view on its own page
     const again = (doc) => { for (const f of doc.querySelectorAll('iframe')) { try { if (shows(f.contentWindow)) f.contentWindow.location.reload(); else again(f.contentDocument) } catch { /* a frame from elsewhere */ } } }
     again(document)

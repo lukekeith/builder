@@ -12,6 +12,7 @@ import { live, accept } from './live.mjs'
 import { derive, link } from './collect/fleet.mjs'
 import { exportTo, importFrom, status } from './cli.mjs'
 import * as D from './dashboards.mjs'
+import * as V from './views.mjs'
 
 const T0 = Date.parse('2026-12-01T10:00:00.000Z'), MIN = 60000
 /** a database with one project: a landed feature with two runs, a fleet session with an agent, its calls and its cost */
@@ -83,7 +84,7 @@ test('the views are given the shapes they draw from', async () => {
     const work = (await s.get('/api/view/work?days=100000')).body
     assert.deepEqual(work.projects.sort(), ['blog', 'shop']); assert.equal(work.bin, 30000)
     const mine = work.units.find((u) => u.k === 'agent')
-    assert.deepEqual({ ...mine, p: work.projects[mine.p] }, { p: 'shop', k: 'agent', role: 'implement', what: 'Task 2: the basket', feature: 'cart', model: 'haiku-5-5', a: T0 + 11 * MIN, b: T0 + 12 * MIN, n: 2, bins: [0, 1, 2, 1] })
+    assert.deepEqual({ ...mine, p: work.projects[mine.p] }, { id: 'ffff0000-1/agent-b1', p: 'shop', k: 'agent', role: 'implement', what: 'Task 2: the basket', feature: 'cart', model: 'haiku-5-5', a: T0 + 11 * MIN, b: T0 + 12 * MIN, n: 2, bins: [0, 1, 2, 1] })
     assert.equal(work.units.find((u) => u.k === 'run').role, null) // a run of its own has no role in the list: only the agents it sent out do
     assert.deepEqual(work.fleets.map((f) => [work.projects[f.p], f.a, f.b, f.feats]), [['shop', T0 + 5 * MIN, T0 + 50 * MIN, ['cart']]])
     assert.equal(work.ids[work.projects.indexOf('shop')], 'p1')
@@ -116,6 +117,19 @@ test('a feature in flight is given as open, its run ending now, with the progres
     assert.ok(f.runs[0].open && Math.abs(f.runs[0].b - Date.now()) < 5000)
     assert.ok((await s.get('/api/view/work?days=1')).body.fleets.at(-1).open)
   } finally { s.close() }
+})
+
+test('a session over time: its stretches, the agents it sent, calls by kind per minute, spend', () => {
+  const db = seeded()
+  const v = V.sessionView(db, ['ffff0000-1'])
+  assert.equal(v.a, T0 + 10 * MIN)
+  assert.deepEqual(v.parts.map((p) => [p.a, p.b, p.stretches.length]), [[0, 10, 1]])
+  assert.deepEqual(v.agents.map((a) => [a.role, a.task, a.what]), [['implement', 'T2', 'Task 2: the basket']])
+  assert.deepEqual(v.bands.own, { agents: [0, 1], read: [10, 1] })
+  assert.deepEqual(Object.keys(v.bands.sent), ['edit'])
+  assert.equal(v.spend.filter((_, i) => i % 2).reduce((a, x) => a + x, 0), 3)
+  assert.equal(V.sessionView(db, ['nope']), null)
+  assert.equal(V.workView(db, { now: T0 + 60 * MIN }).units.every((u) => typeof u.id === 'string'), true)
 })
 
 test('dashboards: a ready-made one is planted whole on a blank dashboard, by its id', async () => {

@@ -35,4 +35,7 @@ export const SCENES = [
     options: [{ key: 'p', title: 'Range', type: 'text', default: '', hint: 'a length, such as week or 25h' }, { key: 'by', title: 'A line is', type: 'choice', values: ['kind', 'project'], names: ['a kind of work', 'a project'], default: 'kind' }, { key: 'labels', title: 'Names', type: 'choice', values: ['', 'off'], names: ['shown', 'hidden'], default: '' }] },
   { n: '21', id: '21-worklist', title: 'Work list', fit: [0.1, 1.1], question: 'Which fleet run or agent built that — and where is it in time?', scope: 'machine',
     options: [{ key: 'limit', title: 'No further back than', type: 'text', default: '', hint: 'such as 30d' }] },
+  { n: '22', id: '22-session', title: 'Session run', fit: [1.3, 4], question: 'Inside one session: when did it work, on what kind of work, and which agents did it send out?', scope: 'machine', options: [] },
+  { n: '23', id: '23-run', title: 'Run', fit: [1.3, 4], question: 'The run picked in the work list — a fleet run, a session or an agent run — drawn as its kind is.', scope: 'machine',
+    options: [{ key: 'rows', title: 'Row height (fleet runs)', type: 'choice', values: ['', 'auto'], names: ['fixed', 'fills the panel'], default: '' }] },
 ]

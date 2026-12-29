@@ -31,7 +31,7 @@ class Store {
   liveSetAt = 0
   viewEnd = null // where a timeline's window of time ends (epoch ms), when it has been dragged back from now; null: it ends at now (not observed)
   viewSpan = null // how long that window is (ms): set by the master timeline; null while there is none (not observed)
-  focus = { project: null, fleetRun: null } // what the dashboard is looking at (observed: a view of one project follows it)
+  focus = { project: null, fleetRun: null, run: null } // run: what was picked in the work list, by kind — { kind: 'fleet', id } or { kind: 'session' | 'run', ids, at } · what the dashboard is looking at (observed: a view of one project follows it)
   loaded = {} // url → when it was fetched (epoch ms); the records themselves are kept outside MobX, untouched
   mobx = mobx
   #files = new Map()

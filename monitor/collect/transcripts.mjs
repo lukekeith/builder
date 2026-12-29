@@ -1,7 +1,8 @@
 // Reader: every Claude transcript under <config>/projects → the agents that ran and when they worked.
 //   · every transcript: its stretches of work and tool calls per half minute (work.mjs) — bytes, never parsed
-//   · a fleet worktree's transcripts as well: each tool call with its kind (activity.mjs) and what the session
-//     cost, split by kind of agent (spend.mjs)
+//   · in detail — each tool call with its kind (activity.mjs) and what the session cost, split by kind of agent
+//     (spend.mjs): a fleet worktree's transcripts always; any other when it has changed within the last day (a session
+//     going now), or when it is asked for (detailOf: a session somebody opens)
 // A session and the agents it sent out are read together, and only when one of their files has changed size or time.
 // Nothing here is ever removed because a file is gone: the database is the copy that lasts.
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs'
@@ -12,7 +13,7 @@ import { readUsage, split } from './spend.mjs'
 import { projectFor } from './projects.mjs'
 
 export const BANDS = ['read', 'edit', 'shell', 'tests', 'agents', 'think'] // as the database names them, in the order activity.mjs numbers them
-const STEP = 600000
+const STEP = 600000, RECENT = 86400000
 const json = (file) => { try { return JSON.parse(readFileSync(file, 'utf8')) } catch { return undefined } }
 const stat = (file) => { try { return statSync(file) } catch { return null } }
 
@@ -37,19 +38,19 @@ export function readTranscripts(db, configDir, { since = 0, now = Date.now() } =
       const sig = [st, ...stats].map((s) => (s ? `${s.size}:${Math.round(s.mtimeMs)}` : '-')).join(',')
       const had = db.get('select sig from source_pos where path = ?', top)?.sig
       if (had === sig || (!had && !fleet && newest < since)) continue
-      try { db.tx(() => { session(db, { dir, top, sub, subs, fleet, named, roots, now }); db.run('insert or replace into source_pos (path, sig) values (?, ?)', top, sig) }); read++ } catch (e) { if (process.env.MONITOR_DEBUG) console.error(top, e) /* unreadable this time: tried again when it changes */ }
+      try { db.tx(() => { session(db, { dir, top, sub, subs, fleet, named, roots, now, detail: fleet || newest > now - RECENT }); db.run('insert or replace into source_pos (path, sig) values (?, ?)', top, sig) }); read++ } catch (e) { if (process.env.MONITOR_DEBUG) console.error(top, e) /* unreadable this time: tried again when it changes */ }
     }
   }
   return { read, roots }
 }
 
-function one(db, file, { fleet }) {
+function one(db, file, { detail }) {
   let buf
   try { buf = readFileSync(file) } catch { return null } // gone, or too big to hold
   const w = readWork(buf)
   if (!w.stretches.length) return null
   let t = null, usage = null
-  if (fleet) { const text = buf.toString('utf8'); t = readTranscript(text); usage = readUsage(text) }
+  if (detail) { const text = buf.toString('utf8'); t = readTranscript(text); usage = readUsage(text) }
   return { w, t, usage, a: t?.a ?? Math.min(...w.stretches.map((s) => s.a)), b: t?.b ?? Math.max(...w.stretches.map((s) => s.b)), calls: w.stretches.reduce((n, s) => n + s.n, 0) }
 }
 function store(db, id, row, r) {
@@ -62,15 +63,29 @@ function store(db, id, row, r) {
   }
 }
 
-function session(db, { dir, top, sub, subs, fleet, named, roots, now }) {
-  const sid = top.slice(top.lastIndexOf('/') + 1, -6), r = one(db, top, { fleet })
+/**
+ * Read one session in detail now — it and the agents it sent out: its tool calls by kind, and what it cost if it says.
+ * For a session read before only for its stretches of work. False if its transcript is no longer there.
+ */
+export function detailOf(db, sid, now = Date.now()) {
+  const top = db.get("select path from source_pos where path like ? escape '\\'", `%/${sid.replace(/[\\%_]/g, '\\$&')}.jsonl`)?.path
+  if (!top || !existsSync(top)) return false
+  const dir = top.slice(0, top.lastIndexOf('/')), name = dir.slice(dir.lastIndexOf('/') + 1), at = name.lastIndexOf('-fleet-'), sub = join(top.slice(0, -6), 'subagents')
+  let subs = []
+  try { subs = readdirSync(sub).filter((f) => f.endsWith('.jsonl')).sort() } catch { /* it sent none out */ }
+  db.tx(() => session(db, { dir: name, top, sub, subs, fleet: at >= 0, named: at >= 0 ? name.slice(at + 7) : null, roots: new Map(), now, detail: true }))
+  return true
+}
+
+function session(db, { dir, top, sub, subs, fleet, named, roots, now, detail = fleet }) {
+  const sid = top.slice(top.lastIndexOf('/') + 1, -6), r = one(db, top, { detail })
   const cwd = r?.w.cwd ?? null, { project, feature } = projectOf(cwd), headless = r?.w.entry === 'sdk-cli' || fleet
   const pid = (c, name) => { const at = rootOf(c); if (at && !roots.has(at)) roots.set(at, name); return projectFor(db, at, name, now) }
   const mine = r ? pid(cwd, project) : null
   if (r) store(db, sid, { project_id: mine, feature, kind: headless ? 'run' : 'session', role: fleet ? 'orchestrator' : null, model: r.t?.model ?? r.w.model, fleet, named, conf: 'recorded' }, r)
   const priced = [{ role: 'orchestrator', rows: r?.usage?.rows ?? [] }]
   for (const f of subs) {
-    const s = one(db, join(sub, f), { fleet })
+    const s = one(db, join(sub, f), { detail })
     if (!s) continue
     const meta = json(join(sub, f.slice(0, -6) + '.meta.json')), { role, task } = roleOf(meta), c = s.w.cwd ?? cwd, own = projectOf(c)
     const picked = (meta?.pickedEffortModel ?? '').replace('claude-', '') || null
@@ -78,7 +93,7 @@ function session(db, { dir, top, sub, subs, fleet, named, roots, now }) {
     if (s.usage?.rows.length) priced.push({ role, rows: s.usage.rows })
   }
   // what the session cost, by ten minutes, kind of agent and model: the total is the recorded one, only the split is arithmetic
-  if (!fleet || !r?.usage?.rows.length) return
+  if (!detail || !r?.usage?.rows.length) return
   db.run('delete from spend where agent_id = ?', sid)
   if (!r.usage.cost) { db.put('agent', { id: sid, priced: 0 }); return } // a session that recorded no cost is not priced by guess
   const cell = new Map()

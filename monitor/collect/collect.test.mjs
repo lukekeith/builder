@@ -41,7 +41,7 @@ test('a pass reads sessions, agents, fleet records and spend into rows', () => {
   assert.equal(db.get("select count(*) n from stretch where agent_id = 'aaaa0000-1'").n, 2) // the forty-minute gap splits it
   // a fleet transcript's calls are kept one by one, with their kind and how long each ran
   assert.deepEqual(db.all("select at, band, ms from call where agent_id = 'ffff0000-1' order by at"), [{ at: T0 + 600000, band: 'agents', ms: 120000 }, { at: T0 + 1200000, band: 'read', ms: 0 }])
-  assert.equal(db.get("select count(*) n from call where agent_id = 'aaaa0000-1'").n, 0) // a session of your own: counts only
+  assert.equal(db.get("select count(*) n from call where agent_id = 'aaaa0000-1'").n, 3) // a session of your own, changed within the day: its calls too (an older one: counts only, until it is opened)
   // features, runs, what a run sent out, the park
   assert.deepEqual(db.all('select name, open, status, parks from feature order by name').map((f) => [f.name, f.open, f.status, f.parks]), [['cart', 0, 'landed', 1], ['old-one', 0, 'landed', 0]])
   assert.deepEqual(db.all('select lane, stage, a, b, open from run order by a'), [{ lane: 'build', stage: 'build', a: T0 + 300000, b: T0 + 1800000, open: 0 }, { lane: 'walk', stage: 'walk', a: T0 + 2100000, b: T0 + 3000000, open: 0 }])

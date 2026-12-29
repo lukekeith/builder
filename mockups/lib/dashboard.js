@@ -154,11 +154,19 @@ export async function dashboard(root, top) {
   let focus = d.focus?.project && projects.some((p) => p.id === d.focus.project) ? d.focus : null
   const at = (await call('GET', '/api/focus')).body ?? {}
   focus ??= { project: at.project ?? null, fleetRun: null }
-  store.setFocus({ project: focus.project, fleetRun: focus.fleetRun ?? null, seen: d.focus?.seen ?? null })
+  store.setFocus({ project: focus.project, fleetRun: focus.fleetRun ?? null, run: d.focus?.run ?? null, seen: d.focus?.seen ?? null })
   // A fleet run that starts is looked at, at once and with no reload of the page: the dashboard moves to it the first
   // time it hears of it (`seen` is the last one it moved to — so picking other work afterwards is not undone).
-  const follow = (running) => { if (running?.id && running.id !== store.focus.seen && projects.some((p) => p.id === running.project)) store.setFocus({ project: running.project, fleetRun: running.id, seen: running.id }) }
-  follow(at.running)
+  const follow = (running) => { if (running?.id && running.id !== store.focus.seen && projects.some((p) => p.id === running.project)) store.setFocus({ project: running.project, fleetRun: running.id, run: { kind: 'fleet', id: running.id }, seen: running.id }) }
+  // What is picked in the work list is in the address — ?run=fleet:<fleet run> · session:<session>:<when> · run:<agent
+  // run>:<when> — so the address can be copied and opens on the same thing (the work list reads it: scenes/21-worklist.js).
+  const linked = new URLSearchParams(location.search).get('run')
+  if (linked) store.setFocus({ seen: at.running?.id ?? store.focus.seen }) // a link is to what it names: a fleet running now does not take its place
+  else follow(at.running)
+  const linkOf = (r) => (!r ? null : r.kind === 'fleet' ? `fleet:${r.id}` : `${r.kind}:${r.ids?.[0] ?? ''}:${r.at ?? ''}`)
+  const address = (r) => { const u = new URL(location.href), k = linkOf(r); if (k) u.searchParams.set('run', k); else u.searchParams.delete('run'); if (u.href !== location.href) history.replaceState(null, '', u) }
+  if (!linked) address(store.focus.run)
+  store.mobx.reaction(() => linkOf(store.focus.run), () => address(store.focus.run))
   records.on('work', async () => {
     const r = await call('GET', '/api/focus')
     if (r.ok && r.body?.running && !projects.some((p) => p.id === r.body.running.project)) projects.push(...((await call('GET', '/api/projects')).body ?? []).filter((p) => !projects.some((x) => x.id === p.id))) // a project first heard of with this run
@@ -179,7 +187,7 @@ export async function dashboard(root, top) {
     if (what === 'sizes') later('layout', () => { const layout = shrink(tree); known = JSON.stringify(layout); return dash({ layout }) })
     else if (node.id) later(`${what}:${node.id}`, () => ({ path: `/api/panels/${node.id}`, body: { [what]: node[what] ?? null, by: ME } }))
   }
-  store.mobx.reaction(() => store.focus, (f) => later('focus', () => dash({ focus: { project: f.project, fleetRun: f.fleetRun ?? null, seen: f.seen ?? null } })))
+  store.mobx.reaction(() => store.focus, (f) => later('focus', () => dash({ focus: { project: f.project, fleetRun: f.fleetRun ?? null, run: f.run ?? null, seen: f.seen ?? null } })))
   // leaving with a change not yet written: it is sent on the way out
   addEventListener('pagehide', () => { for (const [, w] of waits) { clearTimeout(w.timer); const x = w.make(); navigator.sendBeacon?.(x.path, new Blob([JSON.stringify(x.path.includes('/dashboards/') ? { ...x.body, rev } : x.body)], { type: 'application/json' })) } waits.clear() })
 
