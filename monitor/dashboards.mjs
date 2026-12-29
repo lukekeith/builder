@@ -44,7 +44,9 @@ export function patch(db, did, { title, layout, tree = null, focus, rev, by = nu
     const px = (n) => (Number.isFinite(n?.fixed) && n.fixed > 0 ? { fixed: Math.round(n.fixed) } : null) // a part held to a number of pixels along its split
     // a panel already there keeps its place; a size it is now held to (or freed from) is written when the layout says so
     const keepPanel = (n) => { if ('fixed' in n && db.get('select 1 x from panel where id = ? and dashboard_id = ?', n.panel, did)) db.put('panel', { id: n.panel, dashboard_id: did, fixed: px(n)?.fixed ?? null }); return { panel: n.panel } }
-    const settle = (n) => (n?.split ? { split: n.split, sizes: n.sizes, parts: (n.parts ?? []).map(settle), ...px(n) } : n?.panel ? keepPanel(n) : plant(db, did, { m: 'empty', ...px(n) }, by))
+    // lines of a split held to other lines of the layout, each named '<path of its split>:<part>' (mockups/lib/gridview.js)
+    const ties = (n) => { const t = Array.isArray(n?.ties) && n.ties.length === (n.parts ?? []).length - 1 ? n.ties.map((x) => (typeof x === 'string' && /^[\d.]{0,40}:\d{1,3}$/.test(x) ? x : null)) : null; return t?.some(Boolean) ? { ties: t } : null }
+    const settle = (n) => (n?.split ? { split: n.split, sizes: n.sizes, parts: (n.parts ?? []).map(settle), ...px(n), ...ties(n) } : n?.panel ? keepPanel(n) : plant(db, did, { m: 'empty', ...px(n) }, by))
     if (layout) {
       row.layout = settle(layout)
       // a panel the layout no longer holds — joined away in the designer — goes, with its settings

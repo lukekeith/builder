@@ -169,6 +169,12 @@ test('dashboards: made, copied, changed with a revision, and the last one is kep
     assert.deepEqual([ok.status, ok.body.rev], [200, 2])
     assert.equal((await s.send('PATCH', `/api/dashboards/${made.id}`, { rev: made.rev, title: 'Old' })).status, 409)
     assert.deepEqual((await s.get(`/api/dashboards/${made.id}`)).body.layout.sizes, [40, 60])
+    // a line held to another line of the layout is kept with the layout; anything else given as a tie is dropped
+    const laid = async () => (await s.get(`/api/dashboards/${made.id}`)).body
+    assert.equal((await s.send('PATCH', `/api/dashboards/${made.id}`, { rev: 2, layout: { ...(await laid()).layout, ties: ['1.0:2'] } })).status, 200)
+    assert.deepEqual((await laid()).layout.ties, ['1.0:2'])
+    assert.equal((await s.send('PATCH', `/api/dashboards/${made.id}`, { rev: 3, layout: { ...(await laid()).layout, ties: ['somewhere else'] } })).status, 200)
+    assert.equal('ties' in (await laid()).layout, false)
     // a panel: its viz and options, and pinning it to a project
     const p = (await s.send('PATCH', `/api/panels/${b.id}`, { viz: '17-tunnel', config: { p: '3h' }, pin: 'p2', by: 'tab-1' })).body
     assert.deepEqual([p.viz, p.config, p.pin, p.picks], ['17-tunnel', { p: '3h' }, 'p2', { range: '3 h' }])

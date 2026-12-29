@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">
+  <!-- Builder: a cube drawn as its edges, seen from a corner. The three edges behind it are fainter. -->
+  <style>g { stroke: #10141b } @media (prefers-color-scheme: dark) { g { stroke: #e8ecf2 } }</style>
+  <g>
+    <path d="M12 12V3M12 12l-7.8 4.5M12 12l7.8 4.5" opacity=".35"/>
+    <path d="M12 3l7.8 4.5v9L12 21l-7.8-4.5v-9z"/>
+    <path d="M12 21v-9M12 12L4.2 7.5M12 12l7.8-4.5"/>
+  </g>
+</svg>

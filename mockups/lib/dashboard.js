@@ -15,6 +15,8 @@ import { designer, floatbar, leave, arrive, matrix, lay, readSize, LAYOUT_ICON }
 import { SCENES } from './scenes.js'
 import { GRIDS } from './grids.js'
 import { GEAR, BAR, titlebar } from './titlebar.js'
+// Builder's mark (logo.svg, the favicon too): a cube drawn as its edges, seen from a corner; the three edges behind it fainter
+const LOGO = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M12 12V3M12 12l-7.8 4.5M12 12l7.8 4.5" opacity=".35"/><path d="M12 3l7.8 4.5v9L12 21l-7.8-4.5v-9z"/><path d="M12 21v-9M12 12L4.2 7.5M12 12l7.8-4.5"/></svg>'
 
 const ME = Math.random().toString(36).slice(2, 10) // this page, so it can tell its own changes from another's
 const esc = (t) => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;')
@@ -26,6 +28,7 @@ export const TOP = 36 // px: the bar over the grid
 const CSS = `
   #top { position: fixed; inset: 0 0 auto 0; height: ${TOP}px; z-index: 5; display: flex; align-items: center; gap: 8px; padding: 0 12px 0 0; border-bottom: 1px solid var(--rule); background: #080b11; user-select: none; -webkit-user-select: none; }
   #top button { all: unset; cursor: pointer; box-sizing: border-box; }
+  #top .logo { flex: none; display: grid; place-items: center; width: ${TOP}px; height: 100%; margin-right: -8px; border-right: 1px solid var(--rule); color: var(--text); }
   #top .tabs { display: flex; align-items: stretch; height: 100%; min-width: 0; overflow-x: auto; scrollbar-width: none; }
   #top .tabs::-webkit-scrollbar { display: none; }
   #top .tab { position: relative; display: flex; align-items: center; gap: 7px; flex: none; max-width: 220px; height: 100%; padding: 0 14px; border-right: 1px solid var(--rule); color: var(--dim); font-size: 12.5px; font-weight: 600; white-space: nowrap; }
@@ -138,8 +141,9 @@ export async function dashboard(root, top) {
 
   // the layout as the grid draws it: each leaf carries its panel
   const leaf = (p) => (p ? { id: p.id, m: p.viz, params: p.config ?? {}, title: p.title, tags: p.tags, picks: p.picks, memory: p.memory, pin: p.pin, fixed: p.fixed, clear: p.clear, bare: p.bare } : { m: '?' })
-  const grow = (n) => (n.split ? { split: n.split, sizes: n.sizes, parts: n.parts.map(grow), ...(n.fixed ? { fixed: n.fixed } : null) } : leaf(d.panels[n.panel]))
-  const shrink = (n) => (n.split ? { split: n.split, sizes: n.sizes, parts: n.parts.map(shrink), ...(n.fixed ? { fixed: n.fixed } : null) } : { panel: n.id })
+  const tied = (n) => (n.ties?.some(Boolean) ? { ties: n.ties } : null) // lines of this split held to other lines (lib/gridview.js)
+  const grow = (n) => (n.split ? { split: n.split, sizes: n.sizes, parts: n.parts.map(grow), ...(n.fixed ? { fixed: n.fixed } : null), ...tied(n) } : leaf(d.panels[n.panel]))
+  const shrink = (n) => (n.split ? { split: n.split, sizes: n.sizes, parts: n.parts.map(shrink), ...(n.fixed ? { fixed: n.fixed } : null), ...tied(n) } : { panel: n.id })
   const leaves = (n, out = []) => { if (n.split) n.parts.forEach((p) => leaves(p, out)); else out.push(n); return out }
   const blank = !d.layout?.split && !d.layout?.panel // no layout yet: a dashboard just added, still to be designed
   matrix(root) // the points behind everything: seen through empty panels, and the drawing board's own
@@ -231,7 +235,7 @@ export async function dashboard(root, top) {
   // ── the bar: a tab for each dashboard, and a "+" after the last one that makes another ──
   // The tab of the dashboard on show carries a small mark that opens what can be done with it (rename, duplicate,
   // delete); double-clicking its name renames it too.
-  top.innerHTML = `<nav class=tabs role=tablist></nav><i class=sp></i><span class=link title="how this page hears of changes"><i></i><span></span></span>`
+  top.innerHTML = `<a class=logo href="/" title="Builder" aria-label="Builder">${LOGO}</a><nav class=tabs role=tablist></nav><i class=sp></i><span class=link title="how this page hears of changes"><i></i><span></span></span>`
   const tabs = top.querySelector('.tabs'), link = top.querySelector('.link')
   const said = { live: 'live', polling: 'checking every 5 s', idle: 'connecting…' }
   setInterval(() => { link.className = `link ${records.state}`; link.lastChild.textContent = said[records.state] ?? '' }, 1000)
