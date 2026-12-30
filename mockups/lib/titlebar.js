@@ -1,13 +1,13 @@
 // The title bar of a grid cell: one component, the same on every cell, whatever the view under it is.
 //
 // A view is its chart and nothing else (?widget). What it has to say for a title bar it hands to the bar of the cell
-// it sits in — set({ controls, stats }) — and the bar draws it: the cell's title, then each choice the view offers as
+// it sits in — set({ controls, stats }) — and the bar draws it: Live, the cell's title, then each choice the view offers as
 // a dropdown with only the chosen value on show (lib/select.js), then its figures, then the settings button. A view that offers
 // nothing gets the cell's tags there instead: the few words that say what state it is in.
 //
 //   const bar = titlebar({ title, tags, gear })   bar.el goes in the cell; the cell's frame is given bar (frame.titlebar);
 //                                            gear: what the settings button does (without it there is no button)
-//                                            clock: the shared clock (lib/store.js) — right of the title the bar says whether the
+//                                            clock: the shared clock (lib/store.js) — at its left end the bar says whether the
 //                                            panel is live or how far behind it is, and a press goes back to live. 'now': a view
 //                                            that shows the latest whatever the clock says, so there is nothing to press
 //   bar.scope(name)                          whose records the view shows — a project, or all projects — said after the title
@@ -141,7 +141,7 @@ export function titlebar({ title, tags = [], picks = null, picked = null, gear =
   el.className = 'tbar'
   el.innerHTML = `<b class=tt title="${esc(title)}">${esc(title)}</b><span class=wh></span><div class=tc></div><div class=ta></div><div class=ts></div><span class=mo tabindex=0 hidden></span><span class=tg></span><i class=sp></i><div class=te></div><button class=gear tabindex=-1 title="settings for this view" aria-label="settings for ${esc(title)}">${GEAR}</button>`
   const live = clock && liveCell(clock), wh = el.querySelector('.wh')
-  if (live) el.querySelector('.tt').after(live.el)
+  if (live) el.prepend(live.el) // first of all, the title to its right
   const cog = el.querySelector('.gear')
   if (gear) cog.addEventListener('click', () => { gear(); cog.blur() }); else cog.hidden = true // no settings to open: no button
   const tc = el.querySelector('.tc'), ta = el.querySelector('.ta'), ts = el.querySelector('.ts'), tg = el.querySelector('.tg'), mo = el.querySelector('.mo'), tt = el.querySelector('.tt')

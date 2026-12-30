@@ -4,6 +4,7 @@
 // (choice, with `values` and perhaps `names` for them · number · text) and a default; a view with `options` — even
 // none — can be chosen for a panel (monitor/serve.mjs hands the list to the dashboard at /api/vizzes).
 // bare: true — a strip that is chosen without a title bar, unless the panel's settings say otherwise.
+// live: true — it has a Live button of its own, for when there is no title bar to carry one.
 // latest: true — it shows the latest there is, whatever moment the dashboard's clock is on: its title bar says so.
 // provides: ['project', 'run'] — what can be picked in it, for every other panel to show (store.setFocus). A dashboard none of
 // whose views provide anything shows all projects together (lib/context.js).
@@ -30,7 +31,7 @@ export const SCENES = [
     options: [{ key: 'rows', title: 'Row height', type: 'choice', values: ['', 'auto'], names: ['fixed', 'fills the panel'], default: '' }] },
   { n: '17', id: '17-tunnel', title: 'Time tunnel', fit: [0.7, 2.2], question: 'When does work happen — watched as it happens, looking down time?', scope: 'machine', approved: true,
     options: [{ key: 'p', title: 'Range', type: 'text', default: '', hint: 'a length, such as 3h, 25h or week' }, { key: 'mode', title: 'Drawn as', type: 'choice', values: ['line', 'fill'], default: 'line' }, { key: 'c', title: 'Coloured by', type: 'choice', values: ['kind', 'project'], default: 'kind' }, { key: 'lap', title: 'One lap is', type: 'text', default: '', hint: 'follows the range unless set, such as 1h' }] },
-  { n: '18', id: '18-timeline', title: 'Master timeline', fit: [5, 60], bare: true, question: 'What moment is every view showing — and where in the run is that?', scope: 'fleet',
+  { n: '18', id: '18-timeline', title: 'Master timeline', live: true, fit: [5, 60], bare: true, question: 'What moment is every view showing — and where in the run is that?', scope: 'fleet',
     options: [{ key: 'controls', title: 'Controls', type: 'choice', values: ['below', 'above'], default: 'below' }, { key: 'span', title: 'Time shown', type: 'choice', values: ['1h', '3h', '6h', '12h', '24h', '3d', '7d', '30d', '90d'], names: ['1 hour', '3 hours', '6 hours', '12 hours', '24 hours', '3 days', '7 days', '30 days', '90 days'], default: '12h', hint: 'Up to a day: the strip itself, ending at now. Days: the long view, with a window on the stretch the other timeline shows.' }, { key: 'skip', title: 'Minutes a skip moves', type: 'number', default: 30 }] },
   { n: '19', id: '19-agent-timeline', title: 'Agent timeline', fit: [1.5, 8], question: 'When did fleets and agents run — over a day, a month, years?', scope: 'machine', approved: true,
     options: [{ key: 'p', title: 'Range', type: 'choice', values: ['1d', '7d', '1mo', '3mo', '1y', 'all'], default: 'all' }, { key: 'show', title: 'Shows', type: 'choice', values: ['both', 'fleets', 'agents'], default: 'both' }, { key: 'limit', title: 'No further back than', type: 'text', default: '', hint: 'such as 30d' }, { key: 'align', title: 'Rows sit at the', type: 'choice', values: ['bottom', 'top'], default: 'bottom' }] },

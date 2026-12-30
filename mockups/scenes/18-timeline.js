@@ -181,7 +181,7 @@ function mount(el) {
   new ResizeObserver(fit).observe(track); fit()
 
   play.addEventListener('click', () => { if (store.playing) store.pause(); else { if (!store.shared && store.now() >= B) store.seek(from()); store.play() } play.blur() })
-  try { live.hidden = !!window.frameElement?.titlebar?.el.querySelector('.lv') } catch { /* no bar over it */ } // the panel's title bar has a Live already: one is enough
+  try { live.hidden = !!(window.frameElement?.noLive || window.frameElement?.titlebar?.el.querySelector('.lv')) } catch { /* no bar over it */ } // the panel's title bar has a Live already, and one is enough; or the panel's settings hide it
   live.addEventListener('click', () => { store.viewEnd = null; store.seek(Infinity); store.play(); live.blur() }) // back to now, and running — the window too
   // the buttons follow the clock's state, whoever changed it
   speeds.addEventListener('click', (e) => { if (e.target.dataset?.p) { store.setPace(+e.target.dataset.p); e.target.blur() } })

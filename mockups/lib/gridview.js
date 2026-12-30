@@ -87,12 +87,12 @@ export function gridView(root, layout, { changed = () => {}, settings = null } =
     const frame = document.createElement('iframe')
     frame.title = s.title; frame.src = `view.html?${q}&embed&widget`
     frame.memory = { data: c.memory ?? null, save(data) { c.memory = data; this.data = data; changed('memory', c) } }
-    frame.pin = c.pin ?? null
+    frame.pin = c.pin ?? null; frame.noLive = c.live === false // noLive: the Live button is hidden in this panel's settings
     const wait = waiting()
     frame.waiting = { start: wait.start, done: wait.done }
     el.append(frame, wait.el); wait.start()
     if (!c.bare) { // bare: a strip too thin to carry a bar
-      const bar = titlebar({ title: c.title || s.title, tags: c.tags, picks: c.picks, picked: (picks) => { c.picks = picks; changed('picks', c) }, gear: settings && (() => settings(c)), clock: s.latest ? 'now' : store.shared ? store : null })
+      const bar = titlebar({ title: c.title || s.title, tags: c.tags, picks: c.picks, picked: (picks) => { c.picks = picks; changed('picks', c) }, gear: settings && (() => settings(c)), clock: c.live === false ? null : s.latest ? 'now' : store.shared ? store : null })
       frame.titlebar = bar; el.append(bar.el)
       frame.addEventListener('load', () => bar.fresh()) // a view that loads again starts from its own defaults: what was chosen is put back
     } else if (settings) {

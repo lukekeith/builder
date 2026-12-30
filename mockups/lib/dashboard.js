@@ -147,7 +147,7 @@ export async function dashboard(root, top) {
   document.title = `${title} · Builder`
 
   // the layout as the grid draws it: each leaf carries its panel
-  const leaf = (p) => (p ? { id: p.id, m: p.viz, params: p.config ?? {}, title: p.title, tags: p.tags, picks: p.picks, memory: p.memory, pin: p.pin, fixed: p.fixed, clear: p.clear, bare: p.bare } : { m: '?' })
+  const leaf = (p) => (p ? { id: p.id, m: p.viz, params: p.config ?? {}, title: p.title, tags: p.tags, picks: p.picks, memory: p.memory, pin: p.pin, fixed: p.fixed, clear: p.clear, bare: p.bare, live: p.live } : { m: '?' })
   const tied = (n) => (n.ties?.some(Boolean) ? { ties: n.ties } : null) // lines of this split held to other lines (lib/gridview.js)
   const grow = (n) => (n.split ? { split: n.split, sizes: n.sizes, parts: n.parts.map(grow), ...(n.fixed ? { fixed: n.fixed } : null), ...tied(n) } : leaf(d.panels[n.panel]))
   const shrink = (n) => (n.split ? { split: n.split, sizes: n.sizes, parts: n.parts.map(shrink), ...(n.fixed ? { fixed: n.fixed } : null), ...tied(n) } : { panel: n.id })
@@ -420,7 +420,7 @@ export async function dashboard(root, top) {
   async function panelSettings(c) {
     vizzes ??= (await call('GET', '/api/vizzes')).body ?? []
     closeModal(true)
-    const draft = { viz: c.m, title: c.title ?? '', config: { ...(c.params ?? {}) }, pin: c.pin ?? null, bar: c.bare ? 'hidden' : c.clear ? 'above' : 'over' } // bar: where the title bar is — over the view's top edge, above the view, or not there
+    const draft = { viz: c.m, title: c.title ?? '', config: { ...(c.params ?? {}) }, pin: c.pin ?? null, bar: c.bare ? 'hidden' : c.clear ? 'above' : 'over', live: c.live !== false } // bar: where the title bar is — over the view's top edge, above the view, or not there
     const scrim = document.createElement('div'), el = document.createElement('div')
     scrim.className = 'scrim'; el.className = 'pm big'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'panel settings')
     // the panel's own size and shape: every view is shown in it, and the ones that suit it come first
@@ -474,11 +474,11 @@ export async function dashboard(root, top) {
       const set = Object.fromEntries(Object.entries(config ?? {}).filter(([, v]) => v !== '' && v != null))
       frame.title = `${viz.title}, a preview`; frame.tabIndex = -1; frame.inert = true; frame.setAttribute('aria-hidden', 'true')
       if (lazy) frame.loading = 'lazy'
-      frame.pin = draft.pin ?? null; frame.memory = { data: null, save() {} }
+      frame.pin = draft.pin ?? null; frame.noLive = as?.live === false; frame.memory = { data: null, save() {} }
       const barred = as && as.bar !== 'hidden'
       frame.src = `view.html?${new URLSearchParams({ m: viz.id, ...set, ...(barred && as.bar === 'above' ? { top: BAR } : null) })}&embed&widget`
       if (!barred) { frame.style.cssText = `width:${vw}px;height:${vh}px;transform:scale(${k})`; wrap.append(frame) } else {
-        const stage = document.createElement('div'), bar = titlebar({ title: as.title || viz.title, clock: 'now' })
+        const stage = document.createElement('div'), bar = titlebar({ title: as.title || viz.title, clock: as.live === false ? null : 'now' })
         stage.inert = true; stage.style.cssText = `position:absolute;left:0;top:0;width:${vw}px;height:${vh}px;transform:scale(${k});transform-origin:0 0;pointer-events:none`
         frame.style.cssText = `width:${vw}px;height:${vh}px`; frame.titlebar = bar
         stage.append(frame, bar.el); wrap.append(stage)
@@ -493,7 +493,7 @@ export async function dashboard(root, top) {
     const field = (label, control, hint) => { const f = document.createElement('label'); f.className = 'f'; f.innerHTML = `<span>${esc(label)}</span>`; f.append(control); if (hint) f.insertAdjacentHTML('beforeend', `<small>${esc(hint)}</small>`); return f }
     const input = (type, value, on, placeholder = '') => { const i = document.createElement('input'); i.type = type; i.value = value ?? ''; i.placeholder = placeholder; i.addEventListener('input', () => on(i.value)); return i }
     let again = 0
-    const preview = (wait = 0) => { clearTimeout(again); again = setTimeout(() => { const v = vizzes.find((x) => x.id === draft.viz); if (v && el.isConnected) show(shot, v, draft.config, 1400, false, { ...wanted(), bar: draft.bar, title: draft.title.trim() }) }, wait) }
+    const preview = (wait = 0) => { clearTimeout(again); again = setTimeout(() => { const v = vizzes.find((x) => x.id === draft.viz); if (v && el.isConnected) show(shot, v, draft.config, 1400, false, { ...wanted(), bar: draft.bar, live: draft.live, title: draft.title.trim() }) }, wait) }
     // the views: searched by name, by what they answer, by id; in the order of how well they suit the panel
     function cards() {
       const want = find.value.trim().toLowerCase(), hits = ranked.filter(({ v }) => !want || `${v.title} ${v.question} ${v.id}`.toLowerCase().includes(want))
@@ -518,6 +518,7 @@ export async function dashboard(root, top) {
       if (v.question) body.insertAdjacentHTML('beforeend', `<p class=q style="margin-top:10px">${esc(v.question)}</p>`)
       body.append(field('Title', input('text', draft.title, (t) => { draft.title = t; preview(400) }, v.title ?? '')))
       body.append(field('Title bar', select({ mode: 'buttons', title: 'title bar', options: [{ id: 'over', name: 'over the view' }, { id: 'above', name: 'above the view' }, { id: 'hidden', name: 'hidden' }], value: draft.bar, onPick: (to) => { draft.bar = to; draw() } }).el, draft.bar === 'hidden' ? 'With no title bar there is no settings button on the panel: double-click the panel to open these settings again.' : 'Above: for a view whose own headings run along its top edge. Hidden: for a thin strip, such as the timeline.'))
+      if (draft.bar !== 'hidden' || v.live) body.append(field('Live button', select({ mode: 'buttons', title: 'live button', options: [{ id: 'show', name: 'shown' }, { id: 'hide', name: 'hidden' }], value: draft.live ? 'show' : 'hide', onPick: (to) => { draft.live = to === 'show'; preview() } }).el, 'Says whether the panel is live or how far behind now it is; pressing it goes back to now.'))
       body.insertAdjacentHTML('beforeend', '<h4>Size</h4>')
       for (const [kind, word, group] of [['row', 'Width', 'column'], ['col', 'Height', 'row']]) {
         const z = SZ[kind]
@@ -541,7 +542,7 @@ export async function dashboard(root, top) {
       const v = vizzes.find((x) => x.id === draft.viz), config = {}
       if (!v) return
       for (const [k, val] of Object.entries(draft.config)) { const o = v?.options.find((x) => x.key === k); if (val !== '' && val != null && String(val) !== String(o?.default ?? '')) config[k] = String(val) } // only what differs from the view's own defaults is kept
-      const swapped = draft.viz !== c.m, next = { viz: draft.viz, config, title: draft.title.trim() || null, pin: draft.pin, bare: draft.bar === 'hidden' ? 1 : 0, clear: draft.bar === 'above' ? 1 : 0, ...(swapped ? { picks: null, tags: null, memory: null } : null), by: ME }
+      const swapped = draft.viz !== c.m, next = { viz: draft.viz, config, title: draft.title.trim() || null, pin: draft.pin, bare: draft.bar === 'hidden' ? 1 : 0, clear: draft.bar === 'above' ? 1 : 0, live: draft.live ? 1 : 0, ...(swapped ? { picks: null, tags: null, memory: null } : null), by: ME }
       // a width or height that was typed over: the layout changes, and with it the page is drawn again
       const todo = []
       for (const kind of ['row', 'col']) {
@@ -557,7 +558,7 @@ export async function dashboard(root, top) {
       const r = await call('PATCH', `/api/panels/${c.id}`, next)
       if (!r.ok) { err.hidden = false; err.textContent = r.body?.error ?? 'Not saved: the monitor did not answer.'; return }
       if (moved) { const layout = shrink(tree); known = JSON.stringify(layout); await send(`/api/dashboards/${id}`, { layout, by: ME }); return location.reload() }
-      Object.assign(c, { m: next.viz, params: config, title: next.title, pin: next.pin, bare: !!next.bare, clear: !!next.clear }, swapped ? { picks: null, tags: null, memory: null } : null)
+      Object.assign(c, { m: next.viz, params: config, title: next.title, pin: next.pin, bare: !!next.bare, clear: !!next.clear, live: !!next.live }, swapped ? { picks: null, tags: null, memory: null } : null)
       provide() // another view may pick what the last one did not, or the other way round
       closeModal(); grid.refresh(c)
     }

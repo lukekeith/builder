@@ -164,6 +164,12 @@ test('dashboards: made, copied, changed with a revision, and the last one is kep
     assert.deepEqual([made.title, made.rev, made.layout.sizes, Object.keys(made.panels).length], ['Watch', 1, [30, 70], 2])
     const [a, b] = made.layout.parts.map((p) => made.panels[p.panel])
     assert.deepEqual([a.viz, a.config, a.title, a.fixed, a.clear, a.memory, b.viz, b.picks], ['21-worklist', { limit: '30d' }, 'Work', 320, true, { kinds: ['fleet'] }, '16-run', { range: '3 h' }])
+    // the Live button is there unless it is hidden, and a copy keeps it hidden
+    assert.deepEqual([a.live, b.live], [true, true])
+    assert.equal((await s.send('PATCH', `/api/panels/${a.id}`, { live: 0 })).body.live, false)
+    const twin = (await s.send('POST', '/api/dashboards', { from: made.id })).body
+    assert.deepEqual(Object.values(twin.panels).map((p) => [p.viz, p.live]).sort(), [['16-run', true], ['21-worklist', false]])
+    await s.send('DELETE', `/api/dashboards/${twin.id}`)
     // a write made from the revision the page saw goes in; one made from an older revision is turned away
     const ok = await s.send('PATCH', `/api/dashboards/${made.id}`, { rev: made.rev, layout: { ...made.layout, sizes: [40, 60] }, by: 'tab-1' })
     assert.deepEqual([ok.status, ok.body.rev], [200, 2])

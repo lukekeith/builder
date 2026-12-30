@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto'
 
 const id = () => randomUUID().slice(0, 8)
 const parse = (t, d = null) => { if (t == null) return d; try { return JSON.parse(t) } catch { return d } }
-const PANEL = (p) => ({ id: p.id, viz: p.viz, title: p.title, config: parse(p.config, {}), picks: parse(p.picks), memory: parse(p.memory), tags: parse(p.tags), pin: p.pin_project_id, fixed: p.fixed, clear: !!p.clear, bare: !!p.bare })
+const PANEL = (p) => ({ id: p.id, viz: p.viz, title: p.title, config: parse(p.config, {}), picks: parse(p.picks), memory: parse(p.memory), tags: parse(p.tags), pin: p.pin_project_id, fixed: p.fixed, clear: !!p.clear, bare: !!p.bare, live: !!p.live })
 
 export const list = (db) => db.all('select id, title, position, rev, updated from dashboard order by position, created')
 export function get(db, did) {
@@ -17,7 +17,7 @@ export function get(db, did) {
 function plant(db, did, node, by) {
   if (node.split) return { split: node.split, sizes: node.sizes ?? node.parts.map(() => 1), parts: node.parts.map((p) => plant(db, did, p, by)), ...(node.fixed > 0 ? { fixed: Math.round(node.fixed) } : null) }
   const pid = id()
-  db.put('panel', { id: pid, dashboard_id: did, viz: node.m ?? node.viz, title: node.title ?? null, config: node.params ?? node.config ?? {}, picks: node.picks ?? null, memory: node.memory ?? null, tags: node.tags ?? null, pin_project_id: node.pin ?? null, fixed: node.fixed ?? null, clear: !!node.clear, bare: !!node.bare, by })
+  db.put('panel', { id: pid, dashboard_id: did, viz: node.m ?? node.viz, title: node.title ?? null, config: node.params ?? node.config ?? {}, picks: node.picks ?? null, memory: node.memory ?? null, tags: node.tags ?? null, pin_project_id: node.pin ?? null, fixed: node.fixed ?? null, clear: !!node.clear, bare: !!node.bare, live: node.live !== false, by })
   return { panel: pid }
 }
 /** a new dashboard: from a tree, as a copy of another (from), or with one empty-handed panel to start on */
@@ -79,7 +79,7 @@ export function remove(db, did) {
     return true
   })
 }
-const FIELDS = { viz: 'viz', title: 'title', config: 'config', picks: 'picks', memory: 'memory', tags: 'tags', pin: 'pin_project_id', fixed: 'fixed', clear: 'clear', bare: 'bare' }
+const FIELDS = { viz: 'viz', title: 'title', config: 'config', picks: 'picks', memory: 'memory', tags: 'tags', pin: 'pin_project_id', fixed: 'fixed', clear: 'clear', bare: 'bare', live: 'live' }
 export function patchPanel(db, pid, body) {
   const p = db.get('select id, dashboard_id from panel where id = ?', pid)
   if (!p) return null
