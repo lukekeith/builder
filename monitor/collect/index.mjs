@@ -1,7 +1,7 @@
 // The collector: reads every source and writes what moved. One pass is safe to run again and again — a pass over
 // sources that have not changed writes nothing — and a source that is missing changes nothing either.
 import { watch as fsWatch, existsSync } from 'node:fs'
-import { join, sep } from 'node:path'
+import { basename, join, sep } from 'node:path'
 import { tmpdir } from 'node:os'
 import { readTranscripts, readTitles, look } from './transcripts.mjs'
 import { trimLive, writeSessions } from '../pace.mjs'
@@ -10,6 +10,7 @@ import { keep } from './tally.mjs'
 import { keepTokens, foldTokens } from './tokens.mjs'
 import { readFleet, link } from './fleet.mjs'
 import { fleetRoots } from './fleets.mjs'
+import { problem, solved, only } from '../problems.mjs'
 
 const TEMP = [tmpdir(), '/tmp', '/private/tmp', '/private/var/folders', '/var/folders'] // tests make fleets there and leave them
 export const FIRST_DAYS = 35
@@ -22,7 +23,14 @@ export function pass(db, { configDir, now = Date.now(), since = now - FIRST_DAYS
   const known = new Set([...roots.keys(), ...db.all('select root from project_path' + (machine ? ' where machine = ?' : ''), ...(machine ? [machine] : [])).map((r) => r.root)])
   const real = [...known].filter((r) => r && !temp.some((t) => r.startsWith(t)) && existsSync(r))
   let fleets = 0
-  for (const root of fleetRoots(real)) { try { if (readFleet(db, root, { now, alive })) fleets++ } catch (e) { if (process.env.MONITOR_DEBUG) console.error(root, e) } }
+  const kept = fleetRoots(real)
+  for (const root of kept) {
+    try { if (readFleet(db, root, { now, alive })) fleets++; solved(db, root) } catch (e) {
+      problem(db, root, { kind: 'fleet', project: basename(root), what: `The fleet records of ${basename(root)} could not be read`, why: `${join(root, '.builder', 'fleet')}: ${e.message}` }, now)
+      if (process.env.MONITOR_DEBUG) console.error(root, e)
+    }
+  }
+  unseen(db, kept, { now, temp })
   for (const p of db.all('select distinct project_id id from run')) link(db, p.id, now)
   readTitles(db, { now }) // sessions read before titles were kept, a few each pass
   db.meta('untallied', keep(db)) // and those not read in full yet: Claude Code deletes a transcript after some weeks
@@ -31,6 +39,22 @@ export function pass(db, { configDir, now = Date.now(), since = now - FIRST_DAYS
   if (!(now - db.meta('tidied') < 3600000)) tidy(db, now)
   db.meta('last_pass', now)
   return { read, fleets, changes: db.lastSeq() - from, ms: Date.now() - began }
+}
+
+const enc = (path) => path.replace(/[^a-zA-Z0-9]/g, '-'), LATELY = 10 * 60000 // enc: a folder as Claude Code names its transcripts' folder
+/** a fleet at work — its agents' transcripts are being written — in a project none of whose fleet records were found */
+function unseen(db, kept, { now, temp }) {
+  const roots = kept.map((r) => enc(r) + '-fleet-'), skip = temp.map(enc)
+  const busy = db.all('select coalesce(g.parent_id, g.id) sid, p.id, p.name from agent g join project p on p.id = g.project_id where g.fleet = 1 and g.feature is not null and g.b > ? group by 1', now - LATELY)
+  const still = new Set()
+  for (const { sid, id, name } of busy) {
+    const path = db.get("select path from source_pos where path like ? escape '\\'", `%/${sid.replace(/[\\%_]/g, '\\$&')}.jsonl`)?.path, dir = path?.split(sep).at(-2)
+    if (!dir || skip.some((t) => dir.startsWith(t)) || roots.some((r) => dir.startsWith(r))) continue
+    const root = db.all('select root from project_path where project_id = ?', id).map((r) => r.root).find((r) => dir.startsWith(enc(r) + '-fleet-'))
+    still.add(`missing:${id}`)
+    problem(db, `missing:${id}`, { kind: 'missing', project: name, what: `A fleet is running in ${name}, but its records weren't found`, why: root ? `Looked in ${join(root, '.builder', 'fleet')}` : `Its transcripts are in ${dir}` }, now)
+  }
+  only(db, 'missing', still)
 }
 
 const LOG_DAYS = 2 // the change log is there for a page that was away a while; one away for longer reads everything again
@@ -65,6 +89,7 @@ export function watch(db, opts, { every = 15000, onPass = () => {} } = {}) {
     if (busy) { again = true; return }
     busy = true
     try { onPass(pass(db, { ...opts, now: Date.now() })) } catch (e) { console.error('monitor: a pass failed —', e.message) }
+    folders()
     busy = false
     if (again) { again = false; soon() }
   }
@@ -88,7 +113,11 @@ export function watch(db, opts, { every = 15000, onPass = () => {} } = {}) {
   const watchers = []
   const on = (dir, recursive, heard = soon) => { try { const w = fsWatch(dir, { recursive }, heard); w.on('error', () => {}); watchers.push(w) } catch { /* cannot be watched: the timed pass covers it */ } }
   on(root, true, lines); on(join(opts.configDir, 'sessions'), false, opened)
-  for (const r of db.all('select root from project_path')) if (existsSync(join(r.root, '.builder', 'fleet'))) on(join(r.root, '.builder', 'fleet'), false)
+  const heard = new Set()
+  function folders() { // the fleet folders known by now: a project's first fleet makes one while the monitor runs
+    for (const r of db.all('select root from project_path')) { const d = join(r.root, '.builder', 'fleet'); if (!heard.has(d) && existsSync(d)) { heard.add(d); on(d, false) } }
+  }
+  folders()
   const tick = setInterval(run, every)
   // what is left to read in full: a fifth of a second's worth every second, until there is none
   const rest = setInterval(() => { try { if (db.get('select 1 x from agent where steps is null and lost is null and b is not null limit 1')) db.meta('untallied', keep(db, { ms: 200 })); if (db.get('select 1 x from agent where counted is null limit 1')) keepTokens(db) } catch (e) { console.error('monitor: a transcript could not be read —', e.message) } }, 1000)

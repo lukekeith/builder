@@ -23,7 +23,7 @@ export const GRIDS = [
         ] },
       ] },
       { m: '18-timeline', params: {}, fixed: 120 }, // the scrubber every cell follows, in a row of its own, under its title bar
-      { m: '18-timeline', params: { overview: '30d' }, fixed: 106, bar: 'none' }, // the 30 days around it, with a window on the stretch the scrubber shows
+      { m: '18-timeline', params: { span: '30d', controls: 'none', head: 'show' }, fixed: 106, bar: 'none' }, // the 30 days around it, with a window on the stretch the scrubber shows
       { m: '02-river', params: { rows: 4 }, tags: ['up to 4 features', 'real time'] },
      ] },
     ] },

@@ -2,6 +2,8 @@
 // This draws one — the grid (lib/gridview.js) under a thin bar — and writes back whatever is set on it:
 //   · the bar: a tab for each dashboard and a "+" after the last that makes a new one; the open tab's mark renames,
 //     duplicates or deletes it
+//     A new one is only a draft (/d/new) until a layout is chosen or drawn, or it is named: nothing is kept of it before, so
+//     going to another tab, or Escape, leaves no trace of it
 //   · a panel's settings button: which view it shows, that view's options, its title, and whether it follows the
 //     dashboard's focus or is pinned to one project
 //   · sizes dragged to, choices made in a title bar, what a view asked to have kept: saved a moment after they change
@@ -14,6 +16,7 @@ import { FORM_CSS, boxed, choose, field, input, optionSections, panelSection, se
 import { ownConfig, usualBar } from './setup.js'
 import { presets } from './presets.js'
 import { preview as drawView } from './preview.js'
+import { timelinesIn } from './timelines.js'
 import { scrollView } from './scrollview.js'
 import { designer, floatbar, leave, arrive, matrix, lay, readSize, LAYOUT_ICON } from './designer.js'
 import { SCENES } from './scenes.js'
@@ -54,6 +57,12 @@ const CSS = `
   /* renaming: the name itself becomes editable, in place — same letters, same width, nothing drawn round it */
   #top input { all: unset; box-sizing: content-box; field-sizing: content; min-width: 1ch; max-width: 100%; font: inherit; color: inherit; cursor: text; }
   #top .sp { flex: 1; }
+  #top .trouble { flex: none; display: flex; align-items: center; gap: 6px; height: 24px; padding: 0 8px; border-radius: 5px; color: #f0b63e; font-weight: 600; }
+  #top .trouble[hidden] { display: none; } #top .trouble i { width: 6px; height: 6px; border-radius: 2px; background: #d28e05; }
+  #top .trouble:hover, #top .trouble.open { background: rgba(255, 255, 255, .08); } #top .trouble:focus-visible { outline: 1px solid #338ced; }
+  .dmenu.troubles { left: auto; right: 12px; width: 420px; max-width: calc(100vw - 24px); max-height: calc(100vh - ${TOP + 12}px); overflow-y: auto; }
+  .troubles p { margin: 0; padding: 12px; color: #e8ecf2; line-height: 18px; } .troubles p + p { border-top: 1px solid #333945; }
+  .troubles small { display: block; margin-top: 4px; color: #8d97a8; font-size: 11.5px; line-height: 16px; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
   #top .link { display: flex; align-items: center; gap: 6px; color: var(--dim); }
   #top .link i { width: 6px; height: 6px; border-radius: 50%; background: #5a6475; }
   #top .link.live i { background: #00a888; }
@@ -131,13 +140,15 @@ const CSS = `
   .pm .err { color: #ff8a94; padding: 0 14px 12px; }
 `
 
+const DRAFT = 'new', CAME = 'builder.draft.from' // the address of a dashboard not made yet; and the one it was asked for from
+
 export async function dashboard(root, top) {
   document.head.insertAdjacentHTML('beforeend', `<style>${CSS}${FORM_CSS}</style>`)
   const list = (await call('GET', '/api/dashboards')).body
   if (!list?.length) { root.innerHTML = '<p style="padding:24px;line-height:1.6;color:#8d97a8">The monitor is not answering. Start it with <b style="color:#e8ecf2">npm run dev:all</b>, then load this page again.</p>'; return }
-  const want = /^\/d\/([\w-]+)/.exec(location.pathname)?.[1], id = list.some((d) => d.id === want) ? want : list[0].id
+  const want = /^\/d\/([\w-]+)/.exec(location.pathname)?.[1], draft = want === DRAFT, id = draft ? DRAFT : list.some((d) => d.id === want) ? want : list[0].id
   if (want && want !== id) history.replaceState(null, '', '/')
-  const d = (await call('GET', `/api/dashboards/${id}`)).body
+  const d = draft ? { id, title: 'New dashboard', rev: null, layout: {}, panels: {}, focus: null } : (await call('GET', `/api/dashboards/${id}`)).body
   let rev = d.rev, title = d.title
   document.title = `${title} · Builder`
 
@@ -183,7 +194,8 @@ export async function dashboard(root, top) {
 
   // ── saving: a moment after the last change, so a drag or a run of choices is one write ──
   const waits = new Map()
-  const later = (key, make) => { clearTimeout(waits.get(key)?.timer); waits.set(key, { make, timer: setTimeout(() => { waits.delete(key); const w = make(); send(w.path, w.body) }, 400) }) }
+  const later = (key, make) => { if (draft) return // there is nothing to keep it with
+    clearTimeout(waits.get(key)?.timer); waits.set(key, { make, timer: setTimeout(() => { waits.delete(key); const w = make(); send(w.path, w.body) }, 400) }) }
   let chain = Promise.resolve()
   const send = (path, body) => (chain = chain.then(async () => {
     const mine = path.includes('/dashboards/'), r = await call('PATCH', path, mine ? { ...body, rev } : body)
@@ -225,11 +237,25 @@ export async function dashboard(root, top) {
   // a new dashboard can also be one of the ready-made ones that ship with Builder (lib/grids.js): the monitor plants it,
   // panels, views and settings. For its picture, sizes held in pixels are brought down to the picture's scale.
   const mini = (n, kind = 'row') => (n.split ? { split: n.split, sizes: n.sizes, parts: n.parts.map((p) => mini(p, n.split)), ...(n.fixed ? { fixed: n.fixed * (kind === 'row' ? 132 / 1600 : 82 / 960) } : null) } : n.fixed ? { fixed: n.fixed * (kind === 'row' ? 132 / 1600 : 82 / 960) } : {})
-  if (blank) designer(root, {
+  /** a draft becomes a dashboard: with a layout, a ready-made one ({ preset }), or a name. Its id, or null if it could not be made */
+  let making = null
+  const make = (body) => (making ??= (async () => {
+    const made = (await call('POST', '/api/dashboards', { title: body.title ?? title, blank: true, by: ME })).body
+    if (!made?.id) return null
+    if (!body.layout && !body.preset) return made.id
+    const r = await call('PATCH', `/api/dashboards/${made.id}`, { ...body, rev: made.rev, by: ME })
+    if (!r.ok) await call('DELETE', `/api/dashboards/${made.id}`)
+    return r.ok ? made.id : null
+  })().finally(() => { making = null }))
+  const makeAndOpen = async (body) => { const made = await make(body); if (made) location.replace(`/d/${made}`) }
+  /** away from a draft: what has been drawn is kept, as a dashboard; with nothing drawn there is nothing to keep */
+  const abandon = async (to) => { const layout = board?.drawn(); if (making) await making; else if (layout) await make({ layout }); location.replace(to) }
+  const board = blank ? designer(root, {
     presets: GRIDS.map((g) => ({ id: g.id, name: g.title, note: g.about, tree: mini(g.layout) })),
-    preset: async (pid) => { const r = await call('PATCH', `/api/dashboards/${id}`, { preset: pid, rev, by: ME }); if (r.ok || r.status === 409) location.reload() },
-    done: async (layout) => { const r = await call('PATCH', `/api/dashboards/${id}`, { layout, rev, by: ME }); if (r.ok || r.status === 409) location.reload() },
-  })
+    escape: draft ? () => { if (menu || told || editing) return; let from = null; try { from = sessionStorage.getItem(CAME) } catch { /* the first one, then */ } location.replace(all.some((x) => x.id === from && x.id !== DRAFT) ? `/d/${from}` : '/') } : null,
+    preset: draft ? (pid) => makeAndOpen({ preset: pid }) : async (pid) => { const r = await call('PATCH', `/api/dashboards/${id}`, { preset: pid, rev, by: ME }); if (r.ok || r.status === 409) location.reload() },
+    done: draft ? (layout) => makeAndOpen({ layout }) : async (layout) => { const r = await call('PATCH', `/api/dashboards/${id}`, { layout, rev, by: ME }); if (r.ok || r.status === 409) location.reload() },
+  }) : null
 
   // ── another page changed this dashboard: take it ──
   records.on(`dashboard:${id}`, (m) => {
@@ -249,31 +275,49 @@ export async function dashboard(root, top) {
   // ── the bar: a tab for each dashboard, and a "+" after the last one that makes another ──
   // The tab of the dashboard on show carries a small mark that opens what can be done with it (rename, duplicate,
   // delete); double-clicking its name renames it too.
-  top.innerHTML = `<a class=logo href="/" title="Builder" aria-label="Builder">${LOGO}</a><nav class=tabs role=tablist></nav><i class=sp></i><span class=link title="how this page hears of changes"><i></i><span></span></span>`
+  top.innerHTML = `<a class=logo href="/" title="Builder" aria-label="Builder">${LOGO}</a><nav class=tabs role=tablist></nav><i class=sp></i><button class=trouble aria-haspopup=dialog aria-expanded=false hidden><i></i><span></span></button><span class=link title="how this page hears of changes"><i></i><span></span></span>`
   const tabs = top.querySelector('.tabs'), link = top.querySelector('.link')
   const said = { live: 'live', polling: 'checking every 5 s', idle: 'connecting…' }
   setInterval(() => { link.className = `link ${records.state}`; link.lastChild.textContent = said[records.state] ?? '' }, 1000)
-  let all = list, menu = null, editing = false
+  // what the monitor could not read (monitor/problems.mjs): said here while there is any, and pressed, what each one is
+  const trouble = top.querySelector('.trouble')
+  let wrong = [], told = null
+  const drawTold = () => { told.innerHTML = wrong.map((p) => `<p>${esc(p.what)}<small>${esc(p.why)}</small></p>`).join('') }
+  const hush = () => { told?.remove(); told = null; trouble.classList.remove('open'); trouble.setAttribute('aria-expanded', 'false'); removeEventListener('pointerdown', off, true); removeEventListener('blur', hush); removeEventListener('keydown', esc_, true) }
+  const off = (e) => { if (!told?.contains(e.target) && !trouble.contains(e.target)) hush() }, esc_ = (e) => { if (e.key === 'Escape') { e.stopPropagation(); hush() } }
+  trouble.addEventListener('click', () => {
+    if (told) return hush()
+    told = document.createElement('div'); told.className = 'dmenu troubles'; told.setAttribute('role', 'dialog'); told.setAttribute('aria-label', 'What the monitor could not read'); drawTold(); document.body.append(told)
+    trouble.classList.add('open'); trouble.setAttribute('aria-expanded', 'true'); addEventListener('pointerdown', off, true); addEventListener('blur', hush); addEventListener('keydown', esc_, true)
+  })
+  records.watch('problems', '/api/problems', (d) => {
+    wrong = d.problems ?? []; trouble.hidden = !wrong.length; trouble.lastChild.textContent = `${wrong.length} ${wrong.length === 1 ? 'problem' : 'problems'}`
+    if (told) wrong.length ? drawTold() : hush()
+  })
+  const tabbed = (l) => (draft ? [...l, { id, title }] : l) // a draft has its tab, the last one, while it is open
+  let all = tabbed(list), menu = null, editing = false
   const draw = () => {
     tabs.innerHTML = all.map((x) => `<button role=tab class="tab${x.id === id ? ' on' : ''}" aria-selected="${x.id === id}" data-go="${esc(x.id)}" title="${esc(x.id === id ? title : x.title)}"><span>${esc(x.id === id ? title : x.title)}</span>${x.id === id ? '<i class=more title="rename, duplicate or delete"></i>' : ''}</button>`).join('') + `<button class="tab add" data-do=new title="new dashboard" aria-label="new dashboard">+</button>`
     tabs.querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }
   draw()
   // dashboards made, renamed or removed in another window show up when this one is looked at again
-  const fresh = async () => { const r = await call('GET', '/api/dashboards'); if (r.ok && r.body?.length && !editing && !menu && !pull) { all = r.body; draw() } }
+  const fresh = async () => { const r = await call('GET', '/api/dashboards'); if (r.ok && r.body?.length && !editing && !menu && !pull) { all = tabbed(r.body); draw() } }
   addEventListener('focus', fresh); document.addEventListener('visibilitychange', () => { if (!document.hidden) fresh() })
   const shut = () => { menu?.remove(); menu = null; tabs.querySelector('.more')?.classList.remove('open'); removeEventListener('pointerdown', away, true); removeEventListener('blur', shut); removeEventListener('keydown', key, true) }
   const away = (e) => { if (!menu?.contains(e.target) && !e.target.closest?.('.more')) shut() }
   const key = (e) => { if (e.key === 'Escape') { e.stopPropagation(); shut() } }
-  const goTo = (to) => { location.href = `/d/${to}` }
+  const goTo = (to) => (draft ? abandon(`/d/${to}`) : (location.href = `/d/${to}`))
+  if (draft) top.querySelector('.logo').addEventListener('click', (e) => { if (!e.metaKey && !e.ctrlKey && !e.shiftKey) { e.preventDefault(); abandon('/') } })
   function open(tab) {
     menu = document.createElement('div'); menu.className = 'dmenu'
     { const r = tab.getBoundingClientRect(); menu.style.left = `${Math.max(0, Math.min(r.left, innerWidth - 250))}px`; menu.style.minWidth = `${Math.max(160, Math.round(r.width) + 1)}px` } // hung from its tab, flush, at least as wide
-    const main = () => { menu.innerHTML = `<button data-do=rename>Rename</button><button data-do=copy>Duplicate</button><button data-do=design ${blank || designing ? 'disabled' : ''}>Edit layout</button><button data-do=config ${grid ? '' : 'disabled'}>Configure</button><hr><button data-do=ask ${all.length < 2 ? 'disabled title="the last dashboard is kept"' : ''}>Delete…</button>` }
+    const main = () => { menu.innerHTML = draft ? '<button data-do=rename>Rename</button><hr><button data-do=drop>Discard</button>' : `<button data-do=rename>Rename</button><button data-do=copy>Duplicate</button><button data-do=design ${blank || designing ? 'disabled' : ''}>Edit layout</button><button data-do=config ${grid ? '' : 'disabled'}>Configure</button><hr><button data-do=ask ${all.length < 2 ? 'disabled title="the last dashboard is kept"' : ''}>Delete…</button>` }
     main()
     menu.addEventListener('click', async (e) => {
       const what = e.target.closest('button')?.dataset.do; if (!what) return
-      if (what === 'copy') { const r = await call('POST', '/api/dashboards', { from: id, by: ME }); if (r.ok) goTo(r.body.id) }
+      if (what === 'drop') location.replace('/')
+      else if (what === 'copy') { const r = await call('POST', '/api/dashboards', { from: id, by: ME }); if (r.ok) goTo(r.body.id) }
       else if (what === 'rename') { shut(); rename() }
       else if (what === 'config') { shut(); configure() }
       else if (what === 'design') { shut(); leave(root, () => { location.href = `/d/${id}?design` }) }
@@ -289,7 +333,7 @@ export async function dashboard(root, top) {
   const tabOf = (did) => [...tabs.querySelectorAll('.tab[data-go]')].find((t) => t.dataset.go === did)
   tabs.addEventListener('pointerdown', (e) => {
     const b = e.target.closest('.tab[data-go]')
-    if (!b || editing || e.button !== 0 || e.target.closest('.more') || all.length < 2) return
+    if (!b || b.dataset.go === DRAFT || editing || e.button !== 0 || e.target.closest('.more') || all.length < 2) return
     pull = { id: b.dataset.go, x: e.clientX, moved: false, from: all.map((d) => d.id).join() }
   })
   // The tab picked up follows the pointer exactly — a copy of it, lifted off the bar — while the tab itself stays, dimmed,
@@ -331,12 +375,12 @@ export async function dashboard(root, top) {
     if (e.type === 'pointercancel' || p.to == null || p.to === i) return
     all.splice(p.to, 0, ...all.splice(i, 1)); draw()
     const r = await call('PATCH', '/api/dashboards', { order: all.map((d) => d.id) })
-    if (r.ok && r.body?.length) { all = r.body; draw() }
+    if (r.ok && r.body?.length) { all = tabbed(r.body); draw() }
   }
   addEventListener('pointerup', letGo); addEventListener('pointercancel', letGo)
   tabs.addEventListener('click', async (e) => {
     const b = e.target.closest('button'); if (!b || editing || pulled) return
-    if (b.dataset.do === 'new') { const r = await call('POST', '/api/dashboards', { title: 'New dashboard', blank: true, by: ME }); if (r.ok) goTo(r.body.id); return } // it opens on the designer
+    if (b.dataset.do === 'new') { if (draft) return; try { sessionStorage.setItem(CAME, id) } catch { /* Escape goes to the first one */ } location.href = `/d/${DRAFT}`; return } // it opens on the designer
     if (b.dataset.go !== id) return goTo(b.dataset.go)
     if (e.target.closest('.more')) menu ? shut() : open(b)
   })
@@ -353,7 +397,7 @@ export async function dashboard(root, top) {
       if (keep && next && next !== title) {
         title = next; document.title = `${title} · Builder`
         all = all.map((x) => (x.id === id ? { ...x, title } : x))
-        send(`/api/dashboards/${id}`, { title, by: ME })
+        if (draft) makeAndOpen({ title, ...(board.drawn() ? { layout: board.drawn() } : null) }); else send(`/api/dashboards/${id}`, { title, by: ME })
       }
       draw()
     }
@@ -415,7 +459,7 @@ export async function dashboard(root, top) {
   async function panelSettings(c) {
     vizzes ??= (await call('GET', '/api/vizzes')).body ?? []
     closeModal(true)
-    const draft = { viz: c.m, title: c.title ?? '', config: { ...(c.params ?? {}) }, pin: c.pin ?? null, bar: c.bar ?? 'top', live: c.live !== false, memory: c.memory ?? null, fresh: false } // bar: where the title bar is — 'top', 'bottom' or 'none' · fresh: set up from a preset or as another view, so what was picked on the panel goes
+    const draft = { viz: c.m, title: c.title ?? '', config: { ...(c.params ?? {}) }, pin: c.pin ?? null, bar: c.bar ?? 'top', live: c.live !== false, memory: c.memory ?? null, fresh: false, timelines: timelinesIn(leaves(tree).filter((x) => x !== c)) } // timelines: the others on this dashboard · bar: where the title bar is — 'top', 'bottom' or 'none' · fresh: set up from a preset or as another view, so what was picked on the panel goes
     const scrim = document.createElement('div'), el = document.createElement('div')
     scrim.className = 'scrim'; el.className = 'pm big'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'panel settings')
     // the panel's own size and shape: every view is shown in it, and the ones that suit it come first
@@ -457,7 +501,7 @@ export async function dashboard(root, top) {
     list.classList.add('list'); one('.vl').append(lsv.el)
     const find = one('.find input'), shot = one('.pv .shot'), cap = one('.pv .cap'), err = one('.err'), go = one('[data-do=apply]')
     const view = () => vizzes.find((x) => x.id === draft.viz)
-    const show = (box, viz, config, most, lazy, as = null) => drawView(box, { viz, config, w: as?.w ?? PW, h: as?.h ?? PH, most, lazy, bar: as?.bar ?? 'none', live: as?.live !== false, title: as?.title, memory: as?.memory ?? null, pin: draft.pin ?? null })
+    const show = (box, viz, config, most, lazy, as = null) => drawView(box, { viz, config, w: as?.w ?? PW, h: as?.h ?? PH, most, lazy, bar: as?.bar ?? 'none', live: as?.live !== false, title: as?.title, memory: as?.memory ?? null, pin: draft.pin ?? null, panel: c.id })
     // the chosen view's presets and its form, in two tabs (lib/presets.js)
     const setUp = () => ({ config: ownConfig(view(), draft.config), look: { bar: draft.bar, live: draft.live }, memory: draft.memory })
     const pre = presets({ read: setUp, shot: (box, p) => show(box, view(), p.config, 700, true, { memory: p.memory }), use: (p) => { draft.config = { ...p.config }; if (p.look) { draft.bar = p.look.bar ?? usualBar(view()); draft.live = p.look.live !== false } draft.memory = p.memory ?? null; draft.fresh = true; draw() } })

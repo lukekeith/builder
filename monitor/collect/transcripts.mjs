@@ -13,6 +13,7 @@ import { readWork, workReader, projectOf, rootOf, titleOf } from './work.mjs'
 import { callReader, linesOf, roleOf } from './activity.mjs'
 import { readUsage, usageReader, split, rates, costAt, priceOf } from './spend.mjs'
 import { projectFor } from './projects.mjs'
+import { problem, solved } from '../problems.mjs'
 import { detailReader, writeSteps } from '../detail.mjs'
 import { paceReader, writeLive } from '../pace.mjs'
 import { writeTally } from './tally.mjs'
@@ -56,8 +57,9 @@ export function look(db, top, { since = 0, now = Date.now(), roots = new Map() }
   if (had === sig || (!had && !fleet && newest < since)) return false
   try {
     db.tx(() => { session(db, { dir, top, sub, subs, fleet, named, roots, now, detail: fleet || !!had || newest > now - RECENT, live: !THROWAWAY.test(dir) }); db.run('insert or replace into source_pos (path, sig) values (?, ?)', top, sig) })
+    solved(db, top)
     return true
-  } catch (e) { followed(db).delete(top); if (process.env.MONITOR_DEBUG) console.error(top, e); return false /* unreadable this time: read from its start when it next changes */ }
+  } catch (e) { followed(db).delete(top); problem(db, top, { kind: 'transcript', project: null, what: 'A transcript could not be read', why: `${top}: ${e.message}` }); if (process.env.MONITOR_DEBUG) console.error(top, e); return false /* unreadable this time: read from its start when it next changes */ }
 }
 
 const following = new WeakMap(), KEPT = 30 * 60000, PIECE = 8 << 20, THROWAWAY = /^-(private-)?(tmp|var-folders)-/

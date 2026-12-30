@@ -133,7 +133,7 @@ test('a session over time: its stretches, the agents it sent, calls by kind per 
 })
 
 test('dashboards: a ready-made one is planted whole on a blank dashboard, by its id', async () => {
-  const ready = { id: 'watch', title: 'Fleet watch', layout: { split: 'row', sizes: [0, 100], parts: [{ m: '21-worklist', params: { limit: '30d' }, title: 'Work', fixed: 320 }, { m: '18-timeline', params: { overview: '30d' }, bar: 'none' }] } }
+  const ready = { id: 'watch', title: 'Fleet watch', layout: { split: 'row', sizes: [0, 100], parts: [{ m: '21-worklist', params: { limit: '30d' }, title: 'Work', fixed: 320 }, { m: '18-timeline', params: { span: '30d', controls: 'none' }, bar: 'none' }] } }
   const db = seeded(), handle = api(db, { presets: [ready] })
   const server = createServer((req, res) => handle(req, res, new URL(req.url, 'http://x'))).listen(0)
   const at = `http://127.0.0.1:${server.address().port}`, send = async (m, p, b) => { const r = await fetch(at + p, { method: m, headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) }); return { status: r.status, body: await r.json() } }

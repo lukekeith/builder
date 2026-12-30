@@ -11,6 +11,7 @@
 //   /api/changes?since=<seq>&topics=a,b            the change log after a number
 //   /api/sessions                                  the Claude sessions open now, and which are at work (sessions.mjs)
 //   /api/waits                                     what is waiting on a person, and its choices (waits.mjs); POST { do: ignore|count|run, id, choice, message }
+//   /api/problems                                  what the monitor could not read, and fleets whose records it cannot find (problems.mjs)
 //   /api/kpis                                      the KPIs' figures, for each period (kpis.mjs)
 //   /api/kpis/now                                  the real-time ones: the last six minutes, every two seconds (pace.mjs)
 //   /api/kpis/focus                                where the time, spend and commits went, for each period (kpis.mjs)

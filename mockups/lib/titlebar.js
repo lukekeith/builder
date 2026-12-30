@@ -138,7 +138,7 @@ function tellLive(b) {
 function liveCell(clock) {
   const el = document.createElement(clock === 'now' ? 'span' : 'button'), b = { el, clock, text: null, seen: false }
   el.className = 'lv'; el.append(document.createElement('i'), '')
-  if (clock !== 'now') el.addEventListener('click', () => { clock.viewEnd = null; clock.setPace(1); clock.seek(Infinity); clock.play(); for (const x of lives) tellLive(x); el.blur() }) // now, running at real time — and the timelines' window with it
+  if (clock !== 'now') el.addEventListener('click', () => { clock.look(null); clock.setPace(1); clock.seek(Infinity); clock.play(); for (const x of lives) tellLive(x); el.blur() }) // now, running at real time — and every timeline's window with it
   lives.add(b); tellLive(b)
   beat ??= setInterval(() => { for (const x of lives) { if (x.el.isConnected) { x.seen = true; tellLive(x) } else if (x.seen) lives.delete(x) } }, 500)
   return b

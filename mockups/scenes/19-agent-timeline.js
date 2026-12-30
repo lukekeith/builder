@@ -216,7 +216,7 @@ function draw() {
     ctx.fillStyle = '#8d97a8'
     if (px - 6 - ctx.measureText(name).width > 0) { ctx.textAlign = 'right'; ctx.fillText(name, px - 6, H - AXIS - 5); ctx.textAlign = 'left' }
   }
-  if (store.shared) { // the stretch the master timeline shows, as on its overview — here only to be seen: it is moved there, not here
+  if (store.shared) { // the stretch the master timeline shows, as on a longer one — here only to be seen: it is moved there, not here
     const wb = Math.min(store.live(), store.viewEnd ?? Infinity), wa = wb - (store.viewSpan ?? 12 * HOUR)
     const xa = x(wa), ww = Math.max(3, x(wb) - xa), wx = Math.min(xa, x(wb) - ww)
     if (wx < W && wx + ww > 0) {
@@ -290,11 +290,12 @@ function show(m) {
 // its right edge again. (Not while its own playhead is held: then it is the strip that is moving the clock.)
 if (store.shared) store.mobx.reaction(() => [store.anchor, store.setAt], () => { if (!scrub) show(store.now()) })
 const mid = (u) => u.a + (Math.min(u.b, now()) - u.a) / 2 // of what there is of it so far, for a run still going
+const half = () => (store.viewSpan ?? 12 * HOUR) / 2 // a moment is put in the middle of the timelines' window
 function goTo(u) {
-  const m = mid(u), end = Math.min(u.b + HOUR / 2, m + 6 * HOUR)
+  const m = mid(u), end = Math.min(u.b + HOUR / 2, m + half())
   show(m)
   if (!store.shared) return
-  store.viewEnd = end >= store.live() - 60000 ? null : end
+  store.look(end >= store.live() - 60000 ? null : end)
   store.seek(m)
   if (u.fleet && IDS[u.p]) store.setFocus({ project: IDS[u.p], fleetRun: u.id ?? null, ...(u.id ? { run: { kind: 'fleet', id: u.id } } : null) }) // and the views of one project's fleet load that project
 }
@@ -304,7 +305,7 @@ const here = () => (store.shared ? store.now() : (END ?? now()) - SPAN / 2) // t
 const around = () => { const t = here(), runs = FLEETS.filter((u) => u.a < now() && mid(u) >= low()); return { prev: runs.filter((u) => mid(u) < t - 1000).sort((p, n) => mid(n) - mid(p))[0], next: runs.filter((u) => mid(u) > t + 1000).sort((p, n) => mid(p) - mid(n))[0] } }
 const atNow = () => (store.shared ? store.live() - store.now() < 1500 : true) && END == null
 function step(a) {
-  if (a === 'now') { END = null; if (store.shared) { store.viewEnd = null; store.seek(Infinity); store.play() } return }
+  if (a === 'now') { END = null; if (store.shared) { store.look(null); store.seek(Infinity); store.play() } return }
   const u = around()[a]
   if (u) goTo(u)
 }
@@ -329,7 +330,7 @@ pg.drop = () => {
 pg.drag = (dx) => { // a drag pans, and stops at the ends of what there is; let go at now and it follows now again
   if (scrub) { // the timelines' window comes along, so the moment is on them too
     const t1 = END ?? now(), t = Math.min(store.live(), t1 - SPAN + (Math.max(0, Math.min(W, scrub.x + dx)) / W) * SPAN)
-    store.viewEnd = t + 6 * HOUR >= store.live() - 60000 ? null : t + 6 * HOUR
+    store.look(t + half() >= store.live() - 60000 ? null : t + half())
     return store.seek(t)
   }
   if (Math.abs(dx) < 4 && !moved) return

@@ -10,8 +10,12 @@
 //   store.seek(ms) · pause() · play() · setPace(n)   what a scrubber does to it (scenes/18-timeline.js)
 //   store.live()              the live edge: "now" for the dashboard. It starts where setTime put the clock and moves on
 //                             in real time whatever the scrubber does; the clock can sit on it or behind it, never past it
-//   store.viewEnd             where the timelines' window of time ends, if it has been dragged back from now (else null)
-//   store.viewSpan            how long that window is (ms), as the master timeline has it — for a view that marks the window on its own axis
+//   store.timelines           every timeline on the page, with the stretch of time each shows (lib/timelines.js). The page that lays
+//                             the views out says which there are (setTimelines); each draws itself, and the others' windows, from here
+//   store.moveTimeline(id, end) · zoomTimeline(id, { span, end }) · resetTimeline(id)   what is done to one, by itself or on another
+//   store.pointed             the id of the timeline the pointer is on, or on the window of: it is lit on every one
+//   store.viewEnd, viewSpan   the window of the shortest timeline — for a view that marks it on an axis of its own
+//   store.look(end)           have that window end here (null: every window back at now): something was picked at another time
 //   store.context             what every panel is to show: { scope: 'all' | 'project', project, fleetRun, run, runs } (lib/context.js).
 //                             The one thing a view reads; all projects where nothing on the dashboard selects anything
 //   store.setFocus(f)         something was picked: a view that `provides` it (lib/scenes.js) says so here, and the context follows
@@ -24,6 +28,7 @@
 // now() itself is read every frame, not observed: time passing is not a change of state.
 import * as mobx from '../vendor/mobx.esm.js'
 import { contextOf } from './context.js'
+import { placed, carried } from './timelines.js'
 
 class Store {
   anchor = null // the moment (epoch ms) the shared clock was last set to; null while there is no shared clock
@@ -32,8 +37,9 @@ class Store {
   playing = true
   liveAt = null // the live edge when it was set (epoch ms), and the wall-clock moment that was: see live()
   liveSetAt = 0
-  viewEnd = null // where a timeline's window of time ends (epoch ms), when it has been dragged back from now; null: it ends at now (not observed)
-  viewSpan = null // how long that window is (ms): set by the master timeline; null while there is none (not observed)
+  timelines = [] // the timelines on the page: { id, title, home, span, end, zoom } (lib/timelines.js)
+  pointed = null // the one the pointer is on
+  loose = null // where the window ends on a page with no timeline: what store.look was last told
   focus = { project: null, fleetRun: null, run: null } // run: what was picked in the work list, by kind — { kind: 'fleet', id } or { kind: 'session' | 'run', ids, at } · more: the others picked with it · what was picked last (observed). Not for a view to read: what it means here is the context
   provided = null // what can be picked on this dashboard: ['project', …], [] for nothing; null: this is not a dashboard
   loaded = {} // url → when it was fetched (epoch ms); the records themselves are kept outside MobX, untouched
@@ -41,7 +47,7 @@ class Store {
   #files = new Map()
 
   constructor() {
-    mobx.makeAutoObservable(this, { mobx: false, now: false, live: false, json: false, viewEnd: false, viewSpan: false })
+    mobx.makeAutoObservable(this, { mobx: false, now: false, live: false, timeline: false, json: false })
   }
   /** what every panel is to show (observed: a view follows it) */
   get context() { return contextOf(this.focus, this.provided && this.provided.length > 0) }
@@ -62,8 +68,27 @@ class Store {
   /** look at another project, or another fleet run of it */
   setFocus(f) { this.focus = { ...this.focus, ...('run' in f ? { more: [] } : null), ...f } } // a run picked is the only one, unless more come with it
   setProvided(list) { if (this.provided?.join() !== list?.join()) this.provided = list }
+  /** the timelines there are now. One that was there already, set as it was, keeps where it had been moved and zoomed to */
+  setTimelines(list) { this.timelines = list.map((t) => { const had = this.timeline(t.id); return had && had.home === t.home ? { ...t, end: had.end, span: t.zoom ? had.span : t.home } : { ...t } }) }
+  timeline(id) { return this.timelines.find((t) => t.id === id) ?? null }
+  get shortest() { return this.timelines.length ? this.timelines.reduce((a, b) => (b.home < a.home ? b : a)) : null }
+  get viewEnd() { return this.shortest ? this.shortest.end : this.loose }
+  get viewSpan() { return this.shortest?.span ?? null }
+  /** a timeline's window, moved to end here (null: at now); the longer ones come along if it would leave them */
+  moveTimeline(id, end) { const t = this.timeline(id); if (t) this.#window(t, t.span, end) }
+  zoomTimeline(id, { span, end }) { const t = this.timeline(id); if (t) this.#window(t, span, end) }
+  resetTimeline(id) { const t = this.timeline(id); if (t) this.#window(t, t.home, t.end) }
+  #window(t, span, end) {
+    const live = this.live()
+    t.span = span; t.end = placed(t, end, live)
+    for (const [id, to] of carried(t, this.timelines, live)) this.timeline(id).end = to
+  }
+  look(end) {
+    if (end == null) { for (const t of this.timelines) t.end = null; this.loose = null } else if (this.shortest) this.moveTimeline(this.shortest.id, end); else this.loose = placed({ span: 0 }, end, this.live())
+  }
+  point(id) { if (this.pointed !== id) this.pointed = id }
   /** back to no shared clock: every view on its own time */
-  release() { this.anchor = this.liveAt = this.viewEnd = null }
+  release() { this.anchor = this.liveAt = null; this.look(null) }
 
   /** a JSON file, fetched once per page however many views ask; null if it is not there. Each caller gets a copy of its own to reshape. */
   async json(url) {

@@ -12,12 +12,14 @@
 //   · a cell's `memory`: whatever else the view asked to have kept (the work list's filters)
 // changed(what, node) is called after any of these is written: what is 'sizes', 'picks' or 'memory', node the split
 // or the cell it was written on. A view finds its memory on its frame: frameElement.memory is { data, save(data) };
-// and frameElement.pin is the project the cell is pinned to, if it is (`pin` on the cell: lib/api.js).
+// and frameElement.pin is the project the cell is pinned to, if it is (`pin` on the cell: lib/api.js). frameElement.panel is
+// the cell's id, by which a timeline finds itself among the page's (store.timelines, told from the layout here).
 // settings(cell): what a cell's settings button does; without it the title bars have none.
 import { SCENES } from './scenes.js'
 import { titlebar, seat } from './titlebar.js'
 import { store } from './store.js'
 import { tieSizes, tiedPart } from './ties.js'
+import { timelinesIn } from './timelines.js'
 
 const CSS = `
   .gv { position: absolute; inset: 0; display: flex; }
@@ -68,6 +70,9 @@ export function gridView(root, layout, { changed = () => {}, settings = null } =
   if (!document.getElementById('gv-css')) document.head.insertAdjacentHTML('beforeend', `<style id="gv-css">${CSS}</style>`)
   const holder = document.createElement('div'), els = new Map()
   holder.className = 'gv'
+  const leaves = (n) => (n.split ? n.parts.flatMap(leaves) : [n]), idOf = (c) => c.id ?? `cell-${leaves(layout).indexOf(c)}`
+  const timelines = () => store.setTimelines(timelinesIn(leaves(layout).map((c) => ({ ...c, id: idOf(c) }))))
+  timelines()
 
   function cell(c) {
     const s = SCENES.find((x) => x.id === c.m), el = document.createElement('div'), set = Object.fromEntries(Object.entries(c.params ?? {}).filter(([, v]) => v !== '' && v != null))
@@ -86,7 +91,7 @@ export function gridView(root, layout, { changed = () => {}, settings = null } =
     const frame = document.createElement('iframe')
     frame.title = s.title; frame.src = `view.html?${q}&embed&widget`
     frame.memory = { data: c.memory ?? null, save(data) { c.memory = data; this.data = data; changed('memory', c) } }
-    frame.pin = c.pin ?? null; frame.noLive = c.live === false // noLive: the Live button is hidden in this panel's settings
+    frame.panel = idOf(c); frame.pin = c.pin ?? null; frame.noLive = c.live === false // noLive: the Live button is hidden in this panel's settings
     const wait = waiting()
     frame.waiting = { start: wait.start, done: wait.done }
     el.append(frame, wait.el); wait.start()
@@ -206,7 +211,7 @@ export function gridView(root, layout, { changed = () => {}, settings = null } =
   style()
   root.replaceChildren(holder)
   /** a cell drawn again in place, the size it was */
-  const refresh = (c) => { const old = els.get(c); if (!old) return; const fresh = cell(c); els.set(c, old); old.className = fresh.className; old.replaceChildren(...fresh.childNodes) } // the cell itself stays: the lines either side hold on to it
+  const refresh = (c) => { const old = els.get(c); if (!old) return; timelines(); const fresh = cell(c); els.set(c, old); old.className = fresh.className; old.replaceChildren(...fresh.childNodes) } // the cell itself stays: the lines either side hold on to it
   /** how big a cell is drawn, in px: { width, height } — null for one that is not on the page */
   const box = (c) => { const r = els.get(c)?.getBoundingClientRect(); return r ? { width: r.width, height: r.height } : null }
   return { refresh, box, el: (c) => els.get(c) ?? null } // el: the cell's own element, for something laid over it (a dashboard's configure mode)

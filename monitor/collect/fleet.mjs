@@ -14,6 +14,8 @@ import { planSize } from '../../scripts/profile.mjs'
 
 const dir = (root) => join(root, '.builder', 'fleet')
 const text = (file) => { try { return readFileSync(file, 'utf8') } catch { return null } }
+/** a record of the fleet's: null if there is none — but one that is there and cannot be read is an error, not nothing */
+const record = (file) => { try { return readFileSync(file, 'utf8') } catch (e) { if (e.code === 'ENOENT' || e.code === 'ENOTDIR') return null; throw e } }
 const ms = (t) => { const n = Date.parse(t); return Number.isFinite(n) ? n : null }
 
 // The folder the project keeps its specs in is found by looking: <base>/…/<feature>/MANIFEST.md, a few folders deep.
@@ -78,14 +80,14 @@ export function atWorkSince(root, inflight) {
   try { return statSync(join(dir(root), 'lock')).mtimeMs } catch { return null /* it ended just now */ }
 }
 
-/** one project's fleet records into the database. Returns false if it keeps none. */
+/** one project's fleet records into the database. Returns false if it keeps none; throws, with nothing changed, if they cannot be read. */
 export function readFleet(db, root, { now = Date.now(), alive } = {}) {
-  const archive = text(join(dir(root), 'archive.jsonl')), flying = text(join(dir(root), 'fleet.json')), out = join(dir(root), 'fleet.out')
+  const archive = record(join(dir(root), 'archive.jsonl')), flying = record(join(dir(root), 'fleet.json')), out = join(dir(root), 'fleet.out')
   if (archive == null && flying == null) return false
   const sig = [join(dir(root), 'archive.jsonl'), join(dir(root), 'fleet.json'), out].map((f) => { try { const s = statSync(f); return `${s.size}:${Math.round(s.mtimeMs)}` } catch { return '-' } }).join(',')
   const pid = projectFor(db, root, basename(root), now)
   let inflight = {}
-  try { inflight = JSON.parse(flying ?? '{}').features ?? {} } catch { /* half written: next time */ }
+  try { inflight = JSON.parse(flying ?? '{}')?.features ?? {} } catch (e) { throw new Error(`fleet.json is not whole: ${e.message}`) } // the fleet puts it in place in one go, so it is never half written
   const going = Object.values(inflight).some((f) => f?.status && !['done', 'parked', 'failed'].includes(f.status))
   // nothing has changed and nothing is in flight: there is nothing new to read
   if (!going && db.get('select sig from source_pos where path = ?', dir(root))?.sig === sig) return true

@@ -203,7 +203,9 @@ export const readSize = (t) => { const m = /^\s*(\d*\.?\d+)\s*(px|%)?\s*$/i.exec
 
 // presets: ready-made dashboards to offer above the bare layouts — [{ id, name, note, tree }], tree only for the
 // picture; preset(id) is told which was picked (the dashboard takes its panels and their views whole).
-export function designer(root, { done, start = null, cancel = null, presets = [], preset = null }) {
+// escape(): told of an Escape with nothing on the board to call off — from a board with lines on it, the first one goes
+// back to the choices. Returns { drawn() }: the layout on the board now, or null while nothing has been drawn.
+export function designer(root, { done, start = null, cancel = null, presets = [], preset = null, escape = null }) {
   if (!document.getElementById('dz-css')) document.head.insertAdjacentHTML('beforeend', `<style id="dz-css">${CSS}</style>`)
   const el = document.createElement('div')
   el.className = 'dz'
@@ -563,8 +565,9 @@ export function designer(root, { done, start = null, cancel = null, presets = []
   svg.addEventListener('pointercancel', () => up(false))
   const key = (e) => {
     if (!el.isConnected) return removeEventListener('keydown', key, true)
-    if (!drawing) return
     if (e.target.tagName === 'INPUT') return
+    if (e.key === 'Escape' && escape && !(drawing && (down || mv || ed || sl || sel || chosen))) return drawing && tree.split ? stage(false) : escape()
+    if (!drawing) return
     if (e.key === 'Escape' && (down || mv || ed || sl)) { e.preventDefault(); up(false) }
     else if (e.key === 'Escape' && sel) { sel = null; draw() }
     else if ((e.key === 'Delete' || e.key === 'Backspace') && sel && !ed) { // the whole line taken away, where the panels either side can join
@@ -576,4 +579,5 @@ export function designer(root, { done, start = null, cancel = null, presets = []
   addEventListener('keydown', key, true)
   new ResizeObserver(draw).observe(el)
   if (start) { tree = structuredClone(start); stage(true) } else draw() // a layout that is already there: straight to the board, its panels on it
+  return { drawn: () => { if (!drawing || !tree.split) return null; closeDim(); relay(); return tidy(tree) } }
 }

@@ -36,6 +36,14 @@ test('projects are found beside the ones already known, and their in-flight feat
   assert.deepEqual(readFeatures(join(www, 'beside')), [])
 })
 
+test('a project whose first fleet has landed nothing yet is found by its features in flight', () => {
+  const www = mkdtempSync(join(tmpdir(), 'fleets-')), d = join(www, 'fresh', '.builder', 'fleet')
+  mkdirSync(d, { recursive: true })
+  assert.deepEqual(fleetRoots([join(www, 'fresh')]), []) // a folder with neither file is not a fleet's
+  writeFileSync(join(d, 'fleet.json'), JSON.stringify({ features: { cart: { status: 'building' } } }))
+  assert.deepEqual(fleetRoots([join(www, 'fresh')]), [join(www, 'fresh')])
+})
+
 test('a run going now is an open run to now; one that has ended, or whose process is gone, is not', () => {
   const now = T0 + 60 * 60000, f = { status: 'building', runStartedAt: at(30), pgid: 7, timing: [run(0, 20)] }
   assert.deepEqual(openRun(f, now, () => true), { n: 2, lane: 'build', start: at(30), end: at(60), open: true })

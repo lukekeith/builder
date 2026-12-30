@@ -11,6 +11,7 @@ import { lastingNow } from './lasting.mjs'
 import { paceView, STEP } from './pace.mjs'
 import { tokensView, tokensNow, agentsNow } from './tokens.mjs'
 import { waitsView } from './waits.mjs'
+import { problemsView } from './problems.mjs'
 
 export function statesOf(db) {
   const states = {
@@ -21,6 +22,7 @@ export function statesOf(db) {
     tokens: { path: '/api/tokens', make: () => tokensView(db) },
     'tokens:now': { path: '/api/tokens/now', clock: STEP, make: () => tokensNow(db) },
     waits: { path: '/api/waits', make: () => waitsView(db) },
+    problems: { path: '/api/problems', clock: 5000, make: () => problemsView(db) },
   }
   // built once for as long as nothing has changed, and never older than five seconds (a clock's: half a step)
   for (const s of Object.values(states)) {

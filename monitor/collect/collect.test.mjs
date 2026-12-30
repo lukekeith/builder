@@ -1,12 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, mkdirSync, writeFileSync, appendFileSync, rmSync, realpathSync, utimesSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, writeFileSync, appendFileSync, renameSync, rmSync, realpathSync, utimesSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { open } from '../store.mjs'
 import { pass, rollup, tidy } from './index.mjs'
 import { normalRemote, projectFor } from './projects.mjs'
 import { stages, sizeOf } from './fleet.mjs'
+import { problemsView } from '../problems.mjs'
 import { workView } from '../views.mjs'
 
 const T0 = Date.parse('2026-12-01T10:00:00.000Z'), at = (min) => new Date(T0 + min * 60000).toISOString(), NOW = T0 + 300 * 60000
@@ -217,4 +218,39 @@ test('a fleet session still going is priced by an estimate, and by its own cost 
     appendFileSync(file, JSON.stringify({ type: 'cost-state', timestamp: at(101), modelUsage: { 'claude-sonnet-5-6': { costUSD: 0.5 } } }) + '\n'); pass(db, m.opts)
     assert.deepEqual({ ...spent() }, { priced: 1, usd: 0.5 })
   } finally { rmSync(m.base, { recursive: true, force: true }) }
+})
+
+test("a project's first fleet is read before anything has landed", () => {
+  const m = machine(), db = open(':memory:')
+  rmSync(join(m.proj, '.builder', 'fleet', 'archive.jsonl'))
+  flying(m, { search: { status: 'building', runStartedAt: at(200), pgid: 1, timing: [] } })
+  assert.equal(pass(db, { ...m.opts, alive: () => true }).fleets, 1)
+  assert.deepEqual(db.all('select name, open, status from feature'), [{ name: 'search', open: 1, status: 'building' }])
+  assert.equal(db.get('select count(*) n from fleet_run where open = 1').n, 1)
+  rmSync(m.base, { recursive: true, force: true })
+})
+
+test('fleet records that cannot be read are said to be, and what was read before is kept', () => {
+  const m = machine(), db = open(':memory:'), alive = () => true, said = (now) => problemsView(db, now).problems.map((p) => [p.kind, p.project])
+  flying(m, { search: { status: 'building', runStartedAt: at(200), pgid: 1, timing: [] } }); pass(db, { ...m.opts, alive })
+  writeFileSync(join(m.proj, '.builder', 'fleet', 'fleet.json'), '{ "features": { "sea')
+  pass(db, { ...m.opts, alive, now: NOW + 1000 }); assert.deepEqual(said(NOW + 1000), []) // once may be a bad moment
+  pass(db, { ...m.opts, alive, now: NOW + 16000 }); assert.deepEqual(said(NOW + 16000), [['fleet', 'shop']])
+  assert.match(problemsView(db, NOW + 16000).problems[0].why, /fleet\.json is not whole/)
+  assert.equal(db.get("select open from feature where name = 'search'").open, 1)
+  flying(m, {}); pass(db, { ...m.opts, alive, now: NOW + 31000 }); assert.deepEqual(said(NOW + 31000), [])
+  rmSync(m.base, { recursive: true, force: true })
+})
+
+test('a fleet at work whose records are nowhere is said to be, until they are found or it stops', () => {
+  const m = machine(), db = open(':memory:'), T = T0 + 22 * 60000, said = (now) => problemsView(db, now).problems.map((p) => p.what)
+  const f = join(m.proj, '.builder', 'fleet'), look = (now) => { pass(db, { ...m.opts, now }); return said(now) }
+  renameSync(f, f + '.away')
+  assert.deepEqual(look(T), []); assert.deepEqual(look(T + 30000), []) // it may be about to write them
+  assert.deepEqual(look(T + 75000), ["A fleet is running in shop, but its records weren't found"])
+  renameSync(f + '.away', f)
+  assert.deepEqual(look(T + 90000), [])
+  renameSync(f, f + '.away')
+  look(T + 3600000); assert.deepEqual(look(T + 3700000), []) // long quiet: nothing is running
+  rmSync(m.base, { recursive: true, force: true })
 })

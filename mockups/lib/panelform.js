@@ -8,7 +8,7 @@
 //
 //   panelSection(v, draft, on, size)   title, size, title bar, live button     draft: { title, bar: 'top'|'bottom'|'none', live }
 //                                      size: the fields of its width and height, which each page has its own way with
-//   optionSections(v, draft, on)       the view's options, by their `section`   draft: { config }
+//   optionSections(v, draft, on)       the view's options, by their `section`   draft: { config, timelines: the dashboard's other ones }
 //     → elements for a .pform      on: { change(wait) — the draft was changed; show it, after so many ms · redraw() — the
 //                                  form is another one now: what is offered depends on what was set }
 //   section(title, fields) · field(label, control, { hint, full }) · choose({ … }) · boxed(input, mark) · input(type, value, on, placeholder)
@@ -16,6 +16,7 @@ import { select } from './select.js'
 import { side } from './side.js'
 import { swatch } from './swatch.js'
 import { amount, offered } from './kpi.js'
+import { timelineOf, spanName } from './timelines.js'
 
 const esc = (t) => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;')
 export const FORM_CSS = `
@@ -28,7 +29,7 @@ export const FORM_CSS = `
   .pf-n { display: flex; align-items: center; gap: 5px; margin: 0 0 5px; color: #8d97a8; font-size: 11px; line-height: 14px; white-space: nowrap; }
   .pf-i { flex: none; width: 12px; height: 12px; border-radius: 50%; color: #5f6a7d; cursor: help; outline: none; } .pf-i:hover, .pf-i:focus-visible { color: #e8ecf2; } .pf-i svg { display: block; }
   .pf .why { display: block; margin-top: 5px; color: #f2767a; font-size: 11px; line-height: 14px; } .pf .why:empty { display: none; }
-  .pf .note { color: #8d97a8; }
+  .pf .note { color: #8d97a8; } .pf-list { display: grid; gap: 4px; } .pf-list .pf-n { white-space: normal; }
   /* a box to type in, with a mark in it that says what it is */
   .pi { box-sizing: border-box; display: flex; align-items: center; gap: 8px; height: 26px; padding: 0 8px; border: 1px solid transparent; border-radius: 6px; background: var(--fill); }
   .pi:hover { border-color: #3a4250; } .pi:focus-within { border-color: #338ced; } .pi.wrong { border-color: #e5484d; } .pi > span { flex: none; color: #8d97a8; }
@@ -115,11 +116,12 @@ export function panelSection(v, draft, { change, redraw }, size = []) {
 /** a choice of shown or hidden, on or off */
 const yesNo = (o) => o.type === 'choice' && o.values.length === 2 && ['shown/hidden', 'on/off'].includes((o.names ?? o.values).join('/'))
 export function optionSections(v, draft, { change, redraw }) {
-  const all = v.options ?? [], leads = new Set(all.flatMap((o) => Object.keys(o.when ?? {}))), groups = new Map() // leads: options others depend on: the form is drawn again when one is set
+  const all = v.options ?? [], leads = new Set(all.flatMap((o) => [...Object.keys(o.when ?? {}), ...(o.of ? [o.of] : [])])), groups = new Map() // leads: options others depend on: the form is drawn again when one is set
   const set = (o, to, wait) => { draft.config[o.key] = to; if (leads.has(o.key) && !wait) redraw(); else change(wait) }
   const one = (o) => {
     const now = String(draft.config[o.key] ?? o.default ?? ''), hint = o.hint
     if (o.type === 'note') return field(o.title, made('div', 'note', o.says), { full: true }) // chosen on the panel itself, not here
+    if (o.type === 'timelines') return others(o, now)
     if (yesNo(o)) return tick(o.title, now === String(o.values[0]), hint, (on) => set(o, o.values[on ? 0 : 1]))
     if (o.type === 'choice') return choose({ label: o.title, options: o.values.map((id, i) => ({ id, name: o.names?.[i] ?? id, icon: ICONS[o.icons?.[i]] })), value: now, hint, pick: (to) => set(o, to) })
     if (o.type === 'color') return field(o.title, swatch({ value: now, title: o.title, onPick: (to) => set(o, to) }).el, { hint })
@@ -130,6 +132,15 @@ export function optionSections(v, draft, { change, redraw }) {
     }
     const number = o.type === 'number'
     return field(o.title, boxed(input(number ? 'number' : 'text', now, (t) => set(o, t.trim(), 500), number ? String(o.default ?? '') : (/such as (\S+)/.exec(hint ?? '')?.[0].replace(/,$/, '') ?? ''))), { hint, full: o.title.length > 24 })
+  }
+  /** the other timelines of the dashboard: a shorter one can be shown on this one; of a longer one it is said that this is shown there */
+  const others = (o, now) => {
+    const self = timelineOf('', { params: draft.config }), left = now.split(',').filter(Boolean), list = [...(draft.timelines ?? [])].sort((a, b) => b.home - a.home), rows = made('div', 'pf-list')
+    const say = (t) => (t.title ? `${t.title} · ${spanName(t.home)}` : `The last ${spanName(t.home)}`)
+    for (const t of list) rows.append(t.home < self.home ? tick(say(t), !left.includes(t.id), '', (on) => set(o, [...left.filter((x) => x !== t.id && list.some((y) => y.id === x)), ...(on ? [] : [t.id])].join(',')))
+      : made('div', 'note', `${say(t)}: ${t.home > self.home ? 'longer than this one, so this can be shown there' : 'as long as this one'}`))
+    if (!list.length) rows.append(made('div', 'note', draft.timelines ? 'This is the only timeline on the dashboard. Add another that shows less time and it can be shown, and moved, on this one.' : 'On a dashboard, the shorter timelines beside this one are listed here.'))
+    return field(o.title, rows, { full: true })
   }
   for (const o of all) if (offered(o, draft.config, all)) { const k = o.section ?? 'Options'; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(one(o)) }
   return [...groups].map(([title, fields]) => section(title, fields))

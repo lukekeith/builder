@@ -86,7 +86,7 @@ export function topBar({ meter, onSet, onApprove }) {
       open.href = (viz ? `view.html?${new URLSearchParams({ m: s.id, ...s.params })}` : `grid.html?g=${s.id}`) + (sample ? '&sample' : '')
       if (!viz) { sets.hidden = true; return }
       ok.show(scene); mode.set(s.mode); docsBtn.classList.toggle('on', s.docs)
-      const mine = s.mode === 'configure', set = mine ? [] : (scene.options ?? []).filter((o) => o.type !== 'note' && offered(o, s.params, scene.options)), ready = mine ? [] : [...docs.examples.map((e) => ({ name: e.name, params: e.params })), ...own.map((p) => ({ name: p.name, params: p.config, look: p.look, preset: p.id }))], some = mine || ready.length > 0 || set.length > 0 // Configure has the options in a panel of its own
+      const mine = s.mode === 'configure', set = mine ? [] : (scene.options ?? []).filter((o) => !['note', 'timelines'].includes(o.type) && offered(o, s.params, scene.options)), ready = mine ? [] : [...docs.examples.map((e) => ({ name: e.name, params: e.params })), ...own.map((p) => ({ name: p.name, params: p.config, look: p.look, preset: p.id }))], some = mine || ready.length > 0 || set.length > 0 // Configure has the options in a panel of its own
       sets.hidden = !some
       const key = JSON.stringify([s.id, s.params, mine, s.panel, s.preset, ready]); if (key === drawn) return
       drawn = key

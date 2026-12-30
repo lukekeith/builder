@@ -11,13 +11,13 @@ import { join, dirname } from 'node:path'
 const GAP = 20 * 60000
 const dir = (root) => join(root, '.builder', 'fleet')
 
-/** the project folders with fleet records: the ones given, and any folder beside one of them */
+/** the project folders with fleet records: the ones given, and any folder beside one of them. Either file will do: a project's first fleet has landed nothing yet, and keeps only fleet.json */
 export function fleetRoots(known) {
   const out = new Set()
   for (const parent of new Set([...known].map((r) => dirname(r)))) {
     let names
     try { names = readdirSync(parent) } catch { continue }
-    for (const n of names) if (existsSync(join(dir(join(parent, n)), 'archive.jsonl'))) out.add(join(parent, n))
+    for (const n of names) if (['fleet.json', 'archive.jsonl'].some((f) => existsSync(join(dir(join(parent, n)), f)))) out.add(join(parent, n))
   }
   return [...out].sort()
 }

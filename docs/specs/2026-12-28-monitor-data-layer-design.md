@@ -145,6 +145,14 @@ name a `panel.id`. Sizes live in the tree; everything about a panel lives in its
 - **While running:** `fs.watch` on each project's `.builder/fleet/` and on the transcript folders,
   debounced to one pass per second per source; plus a pass every 15 seconds for what watching
   misses (a fleet's progress is in its worktree; a process that died leaves no event).
+- **Finding fleets:** a folder is a fleet's project if its `.builder/fleet/` has `fleet.json` or
+  `archive.jsonl` — a first fleet has no archive until something lands. The folders looked in are
+  those transcripts have named, and the ones beside them.
+- **What it cannot read** (`monitor/problems.mjs`, `/api/problems`): fleet records or a transcript
+  that fail to be read twice running, and a fleet whose transcripts were written to in the last ten
+  minutes while no records of it are found, for a minute. The dashboard's top bar says so. It knows
+  a fleet's transcripts by the `<project>.fleet/` folder, so one given its own `agent_walk.worktrees`
+  is not covered.
 - **Writing:** each reader's rows are compared with the store. A row that is new or differs is
   written and one `change` is appended, in the same transaction. A rescan that finds the same thing
   writes nothing — the test for this is that a second pass appends no change.

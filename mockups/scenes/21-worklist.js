@@ -258,9 +258,9 @@ function go(it, more = []) {
   // or nearly — a session between two turns is not "going", but it is not the past either; only a run that ended a
   // while ago takes the clock back to itself.
   const wasLive = store.playing && store.pace === 1 && store.viewEnd == null && store.live() - store.now() < 5000
-  if (it.open || (wasLive && it.b >= store.live() - HOUR)) { store.viewEnd = null; store.seek(store.live()) } else {
-    const m = it.a + (Math.min(it.b, now()) - it.a) / 2, end = Math.min(it.b + HOUR / 2, m + 6 * HOUR)
-    store.viewEnd = end >= store.live() - 60000 ? null : end
+  if (it.open || (wasLive && it.b >= store.live() - HOUR)) { store.look(null); store.seek(store.live()) } else {
+    const m = it.a + (Math.min(it.b, now()) - it.a) / 2, end = Math.min(it.b + HOUR / 2, m + (store.viewSpan ?? 12 * HOUR) / 2)
+    store.look(end >= store.live() - 60000 ? null : end)
     store.seek(m)
   }
   // and the dashboard looks at that run's project: the views of one project's fleet load it (a project no fleet has run in has nothing for them to show)

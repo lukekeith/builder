@@ -1,19 +1,19 @@
-// The master timeline: one thin strip that says what moment every view on the grid is showing, and moves it.
+// A timeline: a strip of time that says what moment every view on the dashboard is showing, and moves it.
 //
-// Every view on a grid reads one clock (lib/store.js). This is that clock's face and its handle:
-//   · the strip is the last 12 hours (?span=12h), ending at now. Its right edge is now — there is nothing to the right
-//     of now to show — and the playhead rests there unless it is dragged back
-//   · all of it is drawn in: how many agents were working, minute by minute (brighter = more at once), and a green
-//     tick wherever a feature merged. Dragging back moves the playhead over it; it takes nothing away
-//   · play or pause, drag, or press live to come back to now anywhere on the strip to go to that moment;
-//     every view on the grid follows, because they all read the same clock
+// Every view on a dashboard reads one clock (lib/store.js). This is that clock's face and its handle:
+//   · the strip is a window of time (?span=12h) that ends at now, unless it is moved back (?zoom=on: the wheel zooms
+//     it round the pointer; sideways, or with shift, moves it)
+//   · in it, every agent run in its project's colour, and a green line wherever a feature merged
+//   · the playhead is the moment on show. Press or drag to go to another (?head=drag|show|hide); ?follow=on: when it
+//     runs off the strip, the strip goes with it
 //
-// It is made to be small. The strip runs the full width; the controls sit in a row of their own, below it or above
-// (?controls=above), as on a film player: back 30 min, play/pause, forward 30 min (?skip=), the playhead's time /
-// now, and live. The strip's default height is 16 px.
-// Given more height it stays one line of controls, and the strip turns from shades into a small chart of how many
-// agents were working, with the hours named. As a grid cell it fills the cell (?widget&bare); on its own page it is
-// shown at three heights at once, all three on the same clock.
+// Several timelines work together. Each one's window is in the store (store.timelines, lib/timelines.js), so a longer
+// one draws the windows of the shorter ones (?hide=<ids> leaves some out), and a window dragged there, or taken by its edge,
+// moves or zooms that timeline (?grab=on). The one under the pointer is lit wherever it is drawn.
+//
+// The controls sit in a row of their own, as on a film player (?controls=below|above|none): back 30 min, play/pause, forward 30
+// min (?skip=), from task to task (?steps=), replay speeds (?speeds=), the playhead's time, now, and live. As a panel it
+// fills the panel; on its own page it is shown at three heights at once, with a long one under them, all on one clock.
 import { C } from '../lib/kit.js'
 import { page } from '../lib/flat.js'
 import { store } from '../lib/store.js'
@@ -21,20 +21,17 @@ import { data } from '../lib/api.js'
 import { projectColors } from '../lib/projects.js'
 import { place } from '../lib/forecast.js'
 import { GEAR } from '../lib/titlebar.js'
+import { timelineOf, settingsOf, shownOn, zoomed, ticks, spanName, nameOf } from '../lib/timelines.js'
 
 const [DATA, ACT, WORK] = await Promise.all([data.fleet(), data.activity(), data.work()])
 if (!DATA?.sessions.length) throw new Error('No fleet has run in this project yet — or the monitor is not running (npm run dev:all).')
-const q = new URLSearchParams(location.search), SI = DATA.sessions[DATA.default] ? DATA.default : DATA.sessions.length - 1
-const SES = DATA.sessions[SI], AGENTS = ACT?.sessions?.[SI] ?? [], MIN = 60000
+const q = new URLSearchParams(settingsOf(Object.fromEntries(new URLSearchParams(location.search)))), SI = DATA.sessions[DATA.default] ? DATA.default : DATA.sessions.length - 1
+const SES = DATA.sessions[SI], AGENTS = ACT?.sessions?.[SI] ?? [], MIN = 60000, DAY = 24 * 60 * MIN
 const PAD = (SES.b - SES.a) * 0.02, A = SES.a - PAD, B = SES.b + PAD, SPAN = B - A // a little room either side of the run
 
 // how many agents were working in each minute of the run
-// How many agents were working in each minute — every agent on the machine (work.json), so this strip and the
-// overview under it count the same thing; the fleet session's own agents alone if that file is not there.
-// ?span=12h: how much time the strip shows, ending at now. In days (?span=30d) it is the long view instead — the same as ?overview=30d
-const SPAN_D = /^(\d+)d$/.exec(q.get('span') ?? '')?.[1]
-const WIN = (+/^(\d+(?:\.\d+)?)h$/.exec(q.get('span') ?? '')?.[1] || 12) * 3600000
-if (!q.has('overview') && !SPAN_D) store.viewSpan = WIN // told to the store, so another view can mark this window on an axis of its own (19-agent-timeline)
+// How many agents were working in each minute — every agent on the machine (work.json); the fleet session's own agents
+// alone if that file is not there.
 const RUNS = (WORK?.units ?? []).filter((u) => u.n > 0 || u.b - u.a >= 120000), WHO = RUNS.length ? RUNS : AGENTS
 const M0 = Math.floor(Math.min(A, ...WHO.map((u) => u.a)) / MIN), BINS = Math.ceil(Math.max(B, ...WHO.map((u) => u.b)) / MIN) - M0 + 1, BUSY = new Float32Array(BINS)
 for (const g of WHO) for (let i = Math.floor(g.a / MIN) - M0, e = Math.floor(g.b / MIN) - M0; i <= e; i++) BUSY[i]++
@@ -51,14 +48,25 @@ const hm = (ms) => new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', m
 // On a dashboard, a timeline with no title bar over it has its row of controls for one: the settings button of the
 // panel sits at the far right of that row (the cell hands it over: frame.settings — lib/gridview.js).
 const OPEN = (() => { try { return window.frameElement?.settings ?? null } catch { return null } })()
+const FRAME = (() => { try { return window.frameElement ?? null } catch { return null } })(), SHOWN = !!FRAME?.preview // a preview reads the page's state and changes none of it
 const CTL = 32 // px: the controls' row, as tall as a panel's title bar (lib/titlebar.js); the strip takes the rest of the height
-const ABOVE = q.get('controls') === 'above' // ?controls=above|below: which side of the strip the controls sit on
+const CONTROLS = ['above', 'none'].includes(q.get('controls')) ? q.get('controls') : 'below', ABOVE = CONTROLS === 'above'
+const HEAD = ['show', 'hide'].includes(q.get('head')) ? q.get('head') : 'drag', on = (key) => q.get(key) !== 'off'
+const ZOOM = on('zoom'), FOLLOW = on('follow'), GRAB = on('grab'), STEPS = on('steps'), PACES = on('speeds'), DRAW = q.get('draw') === 'busy' ? 'busy' : 'runs', TICKS = on('merges')
+const HIDDEN = (q.get('hide') ?? '').split(',').filter(Boolean)
+// which of the page's timelines this is. The page that lays the panels out has told the store of them all; a preview is one of its own
+const ME = FRAME?.panel ?? 'timeline', PARAMS = Object.fromEntries(['span', 'zoom'].filter((k) => q.has(k)).map((k) => [k, q.get(k)])), LONG = 'timeline-long'
+const COPY = SHOWN || !FRAME?.panel ? timelineOf(ME, { title: FRAME?.panelTitle, params: PARAMS }) : null
+if (!SHOWN && !store.timeline(ME)) store.setTimelines([...store.timelines, timelineOf(ME, { params: PARAMS }), ...(q.has('widget') ? [] : [timelineOf(LONG, { params: { span: '30d' } })])])
+const timeline = (id) => (SHOWN ? COPY : store.timeline(id) ?? COPY ?? timelineOf(id, { params: PARAMS }))
+/** something of the page to do when the store's state moves, for as long as this view is there */
+const whenever = (fn) => { const off = store.mobx.autorun(fn); addEventListener('pagehide', off) }
 const SPEEDS = [1, 10, 60, 300] // replay speeds, × real time: offered only while the playhead is behind now
 const SKIP = Math.max(1, +q.get('skip') || 30) // ?skip=30: minutes the skip buttons jump
 const pg = page({
   n: '18', title: 'Master timeline', question: 'What moment is every view showing — and where in the run is that?',
   source: 'lib/store.js (the shared clock) · .builder/fleet/archive.json · agent transcripts', real: 'real records',
-  encoding: 'the strip is the last 12 hours and ends at now, its right edge: every agent run a rectangle in its project’s colour, in rows that keep apart what ran together · green tick = a merge · the playhead rests at now · drag to move every view',
+  encoding: 'a strip of time that ends at now, its right edge: every agent run a rectangle in its project’s colour, in rows that keep apart what ran together · green line = a merge · the playhead rests at now: drag it to move every view · a long strip shows the windows of the shorter ones: drag one to move it',
   time: { end: SPAN / MIN, rate: 1 / 60, ms: (ms) => (ms - A) / MIN, label: (m) => `${day(A + m * MIN)} · ${hm(A + m * MIN)}` },
   legend: [{ c: '#6aabf1', label: 'an agent run, in its project’s colour', shape: 'bar' }, { c: C.st.done, label: 'merged', shape: 'bar' }, { c: '#e8ecf2', label: 'the moment on show', shape: 'bar' }],
 })
@@ -105,8 +113,12 @@ document.head.insertAdjacentHTML('beforeend', `<style>
   .tl .cog:hover { color: #e8ecf2; background: rgba(255, 255, 255, .06); }
   .tl .cog svg { width: 15px; height: 15px; fill: none; }
   .tl .track { flex: 1 1 0; min-height: 0; position: relative; cursor: ew-resize; touch-action: none; }
-  .tl.over .track { cursor: grab; }
-  .tl.over .track.held { cursor: grabbing; }
+  /* how long the strip is, at its right end — so two of them can be told apart; zoomed, a press on it puts it back */
+  .tl .long { position: absolute; top: 0; right: 0; display: flex; align-items: stretch; height: 18px; background: rgba(6, 8, 12, .82); color: #a9b2c1; font-size: 10px; line-height: 18px; white-space: nowrap; }
+  .tl .long[hidden] { display: none; }
+  .tl .long button { padding: 0 6px; color: inherit; } .tl .long button:hover { color: #fff; background: rgba(255, 255, 255, .1); }
+  .tl .long .len { pointer-events: none; } .tl .long.zoomed .len { pointer-events: auto; color: #81c9fa; }
+  .tl .long .set { display: none; } .tl .track:hover .long .set { display: grid; } .tl .long svg { width: 12px; height: 12px; }
   .tl canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 </style>`)
 
@@ -134,9 +146,6 @@ const toTask = (dir) => {
   if (to != null && to < store.live() - 1000) store.seek(to); else if (dir > 0) store.seek(Infinity)
 }
 const last = () => (store.shared ? store.live() : Math.min(B, store.live())) // now, as far as the strips go: the grid's now, or on a page of its own the end of its run
-const edge = () => Math.min(last(), store.viewEnd ?? Infinity) // the strip's right edge: now, unless its window has been dragged back on the overview
-const from = () => edge() - (SPAN_D || q.has('overview') ? store.viewSpan ?? WIN : WIN) // and its left edge: that long before — on the long view, as long as the strip it marks says it is
-
 // The agent runs, for the strip: oldest first, each in the first row that is free when it starts (up to `cap` rows;
 // past that it shares the row that frees soonest) — packed once per cap, so a run keeps its row as the window moves.
 const UNITS = RUNS.map((u) => ({ a: u.a, b: Math.max(u.b, u.a + 30000), p: u.p })).sort((p, n) => p.a - n.a), PCOL = projectColors(WORK).color
@@ -151,223 +160,212 @@ function pack(cap) {
   })
   packs.set(cap, row); return row
 }
-let rowH = 0, rowHO = 0 // the rows' height on screen — the strip's, the overview's — eased so it does not jump as the window moves
 
-/** one scrubber in el, as tall as el is */
-function mount(el) {
-  el.className = 'tl' + (ABOVE ? ' above' : '')
-  el.innerHTML = `<div class=track title="drag to move every view to that moment"><canvas></canvas></div>
-    <div class=ctl>
+/** one timeline in el, as tall as el is. id: which of the store's it is */
+function mount(el, id = ME, { controls = CONTROLS, head = HEAD } = {}) {
+  const self = () => timeline(id), end = () => Math.min(last(), self().end ?? Infinity), start = () => end() - self().span
+  const shown = () => shownOn(self(), store.timelines, HIDDEN), EARLIEST = M0 * MIN
+  el.className = 'tl' + (controls === 'above' ? ' above' : '')
+  el.innerHTML = `<div class=track><canvas></canvas><div class=long><button class=len tabindex=-1></button>${OPEN && controls === 'none' ? `<button class=set tabindex=-1 title="settings for this timeline" aria-label="settings for this timeline">${GEAR}</button>` : ''}</div></div>
+    ${controls === 'none' ? '' : `<div class=ctl>
       <div class=side><button class=live tabindex=-1 title="follow the clock: what is happening now"><i></i>Live</button><span class=code title="the moment on show"></span></div>
       <div class=mid>
         <button class=prev tabindex=-1 title="back ${SKIP} minutes (←)">${jump(-1)}</button>
-        <button class=ptask tabindex=-1 title="to the start of the task before (shift ←)">${step(-1)}</button>
+        ${STEPS ? `<button class=ptask tabindex=-1 title="to the start of the task before (shift ←)">${step(-1)}</button>` : ''}
         <button class=play tabindex=-1 title="play or pause (space)"></button>
-        <button class=ntask tabindex=-1 title="to the start of the next task (shift →)">${step(1)}</button>
+        ${STEPS ? `<button class=ntask tabindex=-1 title="to the start of the next task (shift →)">${step(1)}</button>` : ''}
         <button class=next tabindex=-1 title="forward ${SKIP} minutes (→)">${jump(1)}</button>
       </div>
-      <div class="side right"><div class=speeds title="replay speed">${SPEEDS.map((v) => `<button tabindex=-1 data-p=${v}>${v}×</button>`).join('')}</div><span class=nowis title="now"></span>${OPEN ? `<button class=cog tabindex=-1 title="settings for this view" aria-label="settings for Master timeline">${GEAR}</button>` : ''}</div>
-    </div>`
-  const play = el.querySelector('.play'), live = el.querySelector('.live'), when = el.querySelector('.code'), speeds = el.querySelector('.speeds'), nowis = el.querySelector('.nowis'), track = el.querySelector('.track'), cv = el.querySelector('canvas'), ctx = cv.getContext('2d')
+      <div class="side right">${PACES ? `<div class=speeds title="replay speed">${SPEEDS.map((v) => `<button tabindex=-1 data-p=${v}>${v}×</button>`).join('')}</div>` : ''}<span class=nowis title="now"></span>${OPEN ? `<button class=cog tabindex=-1 title="settings for this view" aria-label="settings for Master timeline">${GEAR}</button>` : ''}</div>
+    </div>`}`
+  const $ = (x) => el.querySelector(x), play = $('.play'), live = $('.live'), when = $('.code'), speeds = $('.speeds'), nowis = $('.nowis'), track = $('.track'), cv = $('canvas'), ctx = cv.getContext('2d'), long = $('.long'), len = $('.len')
+  const press = (x, fn) => $(x)?.addEventListener('click', (e) => { fn(e); e.currentTarget.blur() })
   // a press on the controls is kept from the page's own chart handling, which would take the pointer — and the click with it
-  el.querySelector('.ctl').addEventListener('pointerdown', (e) => e.stopPropagation())
-  el.querySelector('.cog')?.addEventListener('click', (e) => { OPEN(); e.currentTarget.blur() })
-  el.querySelector('.prev').addEventListener('click', (e) => { skip(-1); e.currentTarget.blur() })
-  el.querySelector('.next').addEventListener('click', (e) => { skip(1); e.currentTarget.blur() })
-  el.querySelector('.ptask').addEventListener('click', (e) => { toTask(-1); e.currentTarget.blur() })
-  el.querySelector('.ntask').addEventListener('click', (e) => { toTask(1); e.currentTarget.blur() })
-  let W = 0, H = 0, hover = null, drag = false, resume = false
-  const fit = () => { const r = track.getBoundingClientRect(), d = devicePixelRatio || 1; W = r.width; H = r.height; cv.width = Math.round(W * d); cv.height = Math.round(H * d); ctx.setTransform(d, 0, 0, d, 0, 0) }
+  $('.ctl')?.addEventListener('pointerdown', (e) => e.stopPropagation())
+  long.addEventListener('pointerdown', (e) => e.stopPropagation())
+  press('.cog', () => OPEN()); press('.set', () => OPEN()); press('.len', () => { if (!SHOWN) store.resetTimeline(id) })
+  press('.prev', () => skip(-1)); press('.next', () => skip(1)); press('.ptask', () => toTask(-1)); press('.ntask', () => toTask(1))
+  let W = 0, H = 0, hover = null, hoverX = 0, held = null, near = null, rowH = 0 // held: what is being dragged · near: what is under the pointer · rowH: the rows' height on screen, eased so it does not jump as the window moves
+  const fit = () => { const r = track.getBoundingClientRect(), d = devicePixelRatio || 1; W = r.width; H = r.height; cv.width = Math.round(W * d); cv.height = Math.round(H * d); ctx.setTransform(d, 0, 0, d, 0, 0); long.hidden = H < 30 }
   new ResizeObserver(fit).observe(track); fit()
 
-  play.addEventListener('click', () => { if (store.playing) store.pause(); else { if (!store.shared && store.now() >= B) store.seek(from()); store.play() } play.blur() })
-  try { live.hidden = !!(window.frameElement?.noLive || window.frameElement?.titlebar?.el.querySelector('.lv')) } catch { /* no bar over it */ } // the panel's title bar has a Live already, and one is enough; or the panel's settings hide it
-  live.addEventListener('click', () => { store.viewEnd = null; store.seek(Infinity); store.play(); live.blur() }) // back to now, and running — the window too
-  // the buttons follow the clock's state, whoever changed it
-  speeds.addEventListener('click', (e) => { if (e.target.dataset?.p) { store.setPace(+e.target.dataset.p); e.target.blur() } })
-  store.mobx.autorun(() => { for (const b of speeds.children) b.classList.toggle('on', +b.dataset.p === store.pace) })
-  store.mobx.autorun(() => { play.innerHTML = store.playing ? '<svg viewBox="0 0 12 12"><path d="M2.5 1.5h2.4v9H2.5zM7.1 1.5h2.4v9H7.1z"/></svg>' : '<svg viewBox="0 0 12 12"><path d="M2.5 1v10l8-5z"/></svg>' })
-
-  let atEnd = false // the pointer is on the right edge: that is now, not a moment a little before it
-  const msAt = (e) => { const r = track.getBoundingClientRect(), f = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)); atEnd = f > 0.995 && store.viewEnd == null; return atEnd ? Infinity : from() + f * WIN }
-  // The playhead moves only while the button is held. The press is kept from the page's own chart handling, which
-  // would otherwise take the pointer and with it the release — leaving the playhead following a pointer that had let go.
-  track.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0) return
-    e.stopPropagation(); e.preventDefault()
-    drag = true; resume = store.playing; track.setPointerCapture(e.pointerId); store.pause(); store.seek(msAt(e))
+  press('.play', () => { if (store.playing) store.pause(); else { if (!store.shared && store.now() >= B) store.seek(start()); store.play() } })
+  if (live) {
+    live.hidden = !!(FRAME?.noLive || FRAME?.titlebar?.el.querySelector('.lv')) // the panel's title bar has a Live already, and one is enough; or the panel's settings hide it
+    press('.live', () => { store.look(null); store.seek(Infinity); store.play() }) // back to now, and running — every timeline with it
+  }
+  // what is drawn as elements follows the store's state, whoever changed it
+  speeds?.addEventListener('click', (e) => { if (e.target.dataset?.p) { store.setPace(+e.target.dataset.p); e.target.blur() } })
+  if (speeds) whenever(() => { for (const b of speeds.children) b.classList.toggle('on', +b.dataset.p === store.pace) })
+  if (play) whenever(() => { play.innerHTML = store.playing ? '<svg viewBox="0 0 12 12"><path d="M2.5 1.5h2.4v9H2.5zM7.1 1.5h2.4v9H7.1z"/></svg>' : '<svg viewBox="0 0 12 12"><path d="M2.5 1v10l8-5z"/></svg>' })
+  whenever(() => {
+    const t = self(), z = t.span !== t.home
+    len.textContent = z ? `${spanName(t.span)} · back to ${spanName(t.home)}` : spanName(t.span); len.title = z ? `show ${spanName(t.home)} again` : ''; len.disabled = !z
+    long.classList.toggle('zoomed', z)
   })
-  track.addEventListener('pointermove', (e) => { hover = msAt(e); if (drag && !(e.buttons & 1)) drop(); if (drag) store.seek(hover) }) // no button down: it was let go somewhere we did not hear of
-  const drop = () => { if (!drag) return; drag = false; if (atEnd) store.seek(Infinity); if (resume || atEnd) store.play() } // let go on the right edge: back to now, and running
+
+  // ── the pointer: on the playhead, on another timeline's window or its edge, or on the strip itself ──
+  let atEnd = false // the pointer is on the right edge: that is now, not a moment a little before it
+  const px = (e) => e.clientX - track.getBoundingClientRect().left, X = (ms) => ((ms - start()) / self().span) * W, T = (x) => start() + (x / Math.max(1, W)) * self().span
+  const msAt = (e) => { const f = Math.max(0, Math.min(1, px(e) / Math.max(1, W))); atEnd = f > 0.995 && self().end == null; return atEnd ? Infinity : start() + f * self().span }
+  const box = (t) => { const b = Math.min(last(), t.end ?? Infinity), x1 = Math.min(W, X(b)), x0 = Math.max(0, X(b - t.span)), w = Math.max(3, x1 - x0); return { t, x0: Math.min(x0, W - w), w, a: b - t.span, b, off: x1 < 0 || X(b - t.span) > W } }
+  function under(e) {
+    const x = px(e), at = X(store.now())
+    if (head === 'drag' && Math.abs(x - at) <= 4) return { what: 'head' }
+    for (const w of shown().map(box).filter((w) => !w.off).reverse()) { // the shortest is on top
+      const reach = w.w < 12 ? 4 : 0
+      if (x < w.x0 - reach || x > w.x0 + w.w + reach) continue
+      const edge = w.t.zoom && w.w >= 18 ? (x - w.x0 < 5 ? 'left' : w.x0 + w.w - x < 5 ? 'right' : null) : null
+      return { what: edge ?? 'window', id: w.t.id, a: w.a, b: w.b }
+    }
+    return { what: 'strip' }
+  }
+  const says = (u) => (u.what === 'head' ? 'ew-resize' : u.id ? (!GRAB ? 'default' : u.what === 'window' ? (held ? 'grabbing' : 'grab') : 'col-resize') : head === 'drag' ? 'ew-resize' : GRAB && shown().length ? 'pointer' : 'default')
+  /** another timeline's window put to end here, kept on this strip; at its right edge, when that is now, it is at now again */
+  const put = (tid, to) => { const t = store.timeline(tid); if (!t) return; const hi = end(), lo = start() + t.span; store.moveTimeline(tid, self().end == null && to >= hi - self().span / Math.max(1, W) ? null : Math.max(lo, Math.min(hi, to))) }
+  // Things move only while the button is held. The press is kept from the page's own chart handling, which would
+  // otherwise take the pointer and with it the release — leaving the playhead following a pointer that had let go.
+  track.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || SHOWN) return
+    e.stopPropagation(); e.preventDefault(); focus() // the keys are this view's from here
+    const u = under(e), t = T(px(e))
+    if (u.id && GRAB) held = { ...u, grab: u.b - t }
+    else if (head === 'drag') { held = { what: 'head', resume: store.playing }; store.pause(); store.seek(msAt(e)) } else {
+      const first = GRAB ? shown()[0] : null // nowhere to put a playhead: the longest window comes to the pointer
+      if (!first) return
+      put(first.id, t + first.span / 2); held = { what: 'window', id: first.id, grab: (store.timeline(first.id).end ?? last()) - t }
+    }
+    track.setPointerCapture(e.pointerId); track.style.cursor = says(held)
+  })
+  track.addEventListener('pointermove', (e) => {
+    if (SHOWN) return
+    if (held && !(e.buttons & 1)) drop() // no button down: it was let go somewhere we did not hear of
+    hover = msAt(e); hoverX = px(e)
+    if (!held) { near = under(e); track.style.cursor = says(near); track.title = near.id && GRAB ? (near.what === 'window' ? 'drag to move this timeline to another time' : 'drag to show more or less time on this timeline') : ''; return store.point(near.id ?? id) }
+    const t = Math.max(start(), Math.min(end(), T(px(e))))
+    if (held.what === 'head') store.seek(hover)
+    else if (held.what === 'window') put(held.id, T(px(e)) + held.grab)
+    else { // by an edge: the other edge stays where it is
+      const most = self().span * 0.95, span = Math.max(10 * MIN, Math.min(most, held.what === 'left' ? held.b - t : t - held.a))
+      store.zoomTimeline(held.id, { span, end: held.what === 'left' ? store.timeline(held.id).end : held.a + span })
+    }
+  })
+  const drop = () => { if (!held) return; const h = held; held = null; if (h.what !== 'head') return; if (atEnd) store.seek(Infinity); if (h.resume || atEnd) store.play() } // let go on the right edge: back to now, and running
   for (const up of ['pointerup', 'pointercancel', 'lostpointercapture']) track.addEventListener(up, drop)
   addEventListener('pointerup', drop, true); addEventListener('blur', drop)
-  track.addEventListener('pointerleave', () => { if (!drag) hover = null })
+  const left = () => { hover = null; near = null; if (!SHOWN && !held) store.point(null) }
+  track.addEventListener('pointerleave', left); addEventListener('pagehide', () => { if (!SHOWN) store.point(null) })
+  track.addEventListener('wheel', (e) => {
+    if (!ZOOM || SHOWN || held) return
+    e.preventDefault(); e.stopPropagation()
+    const t = self(), line = e.deltaMode === 1 ? 16 : 1, dx = (e.shiftKey && !e.deltaX ? e.deltaY : e.deltaX) * line, dy = e.shiftKey ? 0 : e.deltaY * line
+    if (Math.abs(dx) > Math.abs(dy)) store.moveTimeline(id, Math.max(EARLIEST + t.span, Math.min(last(), end() + (dx / Math.max(1, W)) * t.span)))
+    else if (dy) { const f = Math.max(0, Math.min(1, px(e) / Math.max(1, W))); store.zoomTimeline(id, zoomed(t, t.span * Math.exp(Math.max(-60, Math.min(60, dy)) * 0.004), start() + f * t.span, f, last())) }
+  }, { passive: false })
 
+  let was = null // the window and whether the playhead was in it, a frame ago
   return () => {
-    const end = edge(), t0 = end - WIN, at = store.now(), now = Math.max(t0, Math.min(end, at)), x = (ms) => ((ms - t0) / WIN) * W, xn = x(now), tall = H >= 30
-    const lag = Math.round((store.live() - store.now()) / MIN) // left: the playhead's moment, and how far behind now it is; right: now
-    when.innerHTML = `<b>${day(at)} ${clock(at)}</b>${lag >= 1 ? ` <span>−${lag >= 60 ? Math.floor(lag / 60) + ' h ' + String(lag % 60).padStart(2, '0') + ' m' : lag + ' min'}</span>` : ''}`
-    nowis.textContent = `now ${day(last())} ${clock(last())}`
-    const atNow = store.live() - store.now() < 1500
-    live.classList.toggle('on', atNow) // lit while the playhead is at now
-    speeds.classList.toggle('off', atNow) // speeds are for replaying what is behind now; at now there is only real time
-    if (atNow && store.pace !== 1) store.setPace(1) // a fast replay that catches up with now carries on at real time
+    const me = self(), at = store.now(), key = `${me.span}|${me.end}`
+    if (FOLLOW && !SHOWN && store.shared) { // the playhead has left by itself, not the strip from under it: the strip goes after it
+      const inside = at >= start() - 1000 && at <= end() + 1500
+      if (!inside && was?.in && was.key === key && !held) store.moveTimeline(id, at < start() ? at + me.span * 0.9 : at + me.span * 0.1)
+      was = { in: inside, key: `${me.span}|${me.end}` }
+    }
+    const t1 = end(), t0 = t1 - me.span, x = (ms) => ((ms - t0) / me.span) * W, tall = H >= 30, atNow = store.live() - at < 1500
+    if (when) {
+      const lag = Math.round((store.live() - at) / MIN) // left: the playhead's moment, and how far behind now it is; right: now
+      when.innerHTML = `<b>${day(at)} ${clock(at)}</b>${lag >= 1 ? ` <span>−${lag >= 60 ? Math.floor(lag / 60) + ' h ' + String(lag % 60).padStart(2, '0') + ' m' : lag + ' min'}</span>` : ''}`
+      nowis.textContent = `now ${day(last())} ${clock(last())}`
+      live.classList.toggle('on', atNow) // lit while the playhead is at now
+      speeds?.classList.toggle('off', atNow) // speeds are for replaying what is behind now; at now there is only real time
+    }
+    if (!SHOWN && atNow && store.pace !== 1) store.setPace(1) // a fast replay that catches up with now carries on at real time
     ctx.clearRect(0, 0, W, H)
     ctx.fillStyle = 'rgba(255,255,255,.05)'; ctx.fillRect(0, 0, W, H)
     // Everything up to now. With room, every agent run is a rectangle in its project's colour, in rows that only keep
     // apart what ran at the same time and share the height there is — the Agent timeline's drawing (19), set to agents.
-    // Without room (a single line) it is shades: agents working, a column a pixel. Going back moves the playhead, not this.
-    if (tall && UNITS.length) {
+    // Without room (a single line), or asked for (?draw=busy), it is how many were working, a column a pixel.
+    if (tall && DRAW === 'runs' && UNITS.length) {
       const room = H - 13, cap = Math.max(1, Math.floor(room / 3)), row = pack(cap)
       let used = 0
-      for (let i = 0; i < UNITS.length && UNITS[i].a < end; i++) if (UNITS[i].b > t0) used = Math.max(used, row[i] + 1)
+      for (let i = 0; i < UNITS.length && UNITS[i].a < t1; i++) if (UNITS[i].b > t0) used = Math.max(used, row[i] + 1)
       const want = Math.min(14, room / Math.max(1, used))
       rowH = rowH ? rowH + (want - rowH) * 0.25 : want
       const gap = rowH >= 5 ? 1 : 0
       ctx.globalAlpha = used >= cap ? 0.6 : 0.85
-      for (let i = 0; i < UNITS.length && UNITS[i].a < end; i++) {
+      for (let i = 0; i < UNITS.length && UNITS[i].a < t1; i++) {
         const u = UNITS[i]
         if (u.b <= t0) continue
-        const xa = Math.max(-2, x(u.a)), xb = Math.min(W + 2, x(Math.min(u.b, end))), y = H - (row[i] + 1) * rowH
+        const xa = Math.max(-2, x(u.a)), xb = Math.min(W + 2, x(Math.min(u.b, t1))), y = H - (row[i] + 1) * rowH
         if (y < 11) continue
         ctx.fillStyle = PCOL[u.p]; ctx.fillRect(xa, y, Math.max(1, xb - xa), Math.max(1, rowH - gap))
       }
       ctx.globalAlpha = 1
     } else {
-      const col = new Float32Array(Math.ceil(W)), b0 = t0 / MIN - M0, per = WIN / MIN / W // b0: the bin at the left edge · per: bins a pixel
+      const col = new Float32Array(Math.ceil(W)), b0 = t0 / MIN - M0, per = me.span / MIN / W, stop = Math.min(BINS, t1 / MIN - M0) // b0: the bin at the left edge · per: bins a pixel
       let peak = 1
-      for (let px = 0; px < W; px++) {
+      for (let i = 0; i < W; i++) {
         let n = 0
-        for (let i = Math.max(0, Math.floor(b0 + px * per)), e = Math.max(i + 1, Math.floor(b0 + (px + 1) * per)); i < e && i < BINS; i++) n = Math.max(n, BUSY[i])
-        col[px] = n; if (n > peak) peak = n
+        for (let k = Math.max(0, Math.floor(b0 + i * per)), e = Math.max(k + 1, Math.floor(b0 + (i + 1) * per)); k < e && k < stop; k++) n = Math.max(n, BUSY[k])
+        col[i] = n; if (n > peak) peak = n
       }
-      for (let px = 0; px < W; px++) {
-        const n = col[px]; if (!n) continue
-        const s = n / peak // against the busiest minute on show
-        if (tall) { ctx.fillStyle = 'rgba(106,171,241,.75)'; const h = Math.max(1.5, s * (H - 12)); ctx.fillRect(px, H - h, 1, h) } // room to spare: a chart
-        else { ctx.fillStyle = `rgba(106,171,241,${(0.22 + 0.7 * s).toFixed(3)})`; ctx.fillRect(px, 0, 1, H) } // a single line: shades
+      for (let i = 0; i < W; i++) {
+        const n = col[i]; if (!n) continue
+        const s = me.span > 2 * DAY ? Math.sqrt(n / peak) : n / peak // against the busiest minute on show; a month has a few very busy hours: the root keeps the ordinary ones visible
+        if (tall) { ctx.fillStyle = 'rgba(106,171,241,.75)'; const h = Math.max(1.5, s * (H - 12)); ctx.fillRect(i, H - h, 1, h) } // room to spare: a chart
+        else { ctx.fillStyle = `rgba(106,171,241,${(0.22 + 0.7 * s).toFixed(3)})`; ctx.fillRect(i, 0, 1, H) } // a single line: shades
       }
     }
-    // the hours, all the way across; named when there is room
+    // the hours and the days, all the way across; named when there is room
+    const free = tall ? W - long.offsetWidth : W // where the names stop: the strip's own length is said there
     ctx.font = '9px ui-sans-serif, system-ui, sans-serif'; ctx.textBaseline = 'top'
-    const first = new Date(t0); first.setMinutes(0, 0, 0)
-    for (let t = +first + 3600000; t < end; t += 3600000) {
-      const px = Math.round(x(t)) + 0.5
-      ctx.strokeStyle = `rgba(232,236,242,.28)`; ctx.lineWidth = 1
-      ctx.beginPath(); ctx.moveTo(px, tall ? 0 : H - 4); ctx.lineTo(px, H); ctx.stroke()
-      if (tall && W / (WIN / 3600000) > 34 && px + 30 < W) { ctx.fillStyle = 'rgb(141,151,168)'; ctx.fillText(hm(t), px + 3, 2) }
+    for (const k of ticks(t0, t1, W)) {
+      const p = Math.round(x(k.t)) + 0.5, text = k.day ? day(k.t) : hm(k.t)
+      ctx.strokeStyle = `rgba(232,236,242,${k.named ? 0.28 : 0.1})`; ctx.lineWidth = 1
+      ctx.beginPath(); ctx.moveTo(p, tall && k.named ? 0 : H - 4); ctx.lineTo(p, H); ctx.stroke()
+      if (tall && k.named && p + 4 + ctx.measureText(text).width < free) { ctx.fillStyle = k.day ? '#c3cad6' : 'rgb(141,151,168)'; ctx.fillText(text, p + 3, 2) }
     }
-    ctx.fillStyle = C.st.done
-    for (const m of MERGES) if (m <= end && m >= t0) ctx.fillRect(Math.round(x(m)) - 1, 0, 2, H)
-    if (hover != null && !drag) { // where the pointer is, and what moment that would be
-      const hv = Math.min(hover, end), hx = Math.round(x(hv)), label = atEnd ? 'now' : hm(hv), w = ctx.measureText(label).width
+    if (TICKS) { ctx.fillStyle = C.st.done; for (const m of MERGES) if (m <= t1 && m >= t0) ctx.fillRect(Math.round(x(m)) - 1, 0, me.span > 2 * DAY ? 1 : 2, H) }
+    // the windows of the shorter timelines: what is outside the longest is set back, and each is outlined and named
+    const wins = shown().map(box).filter((w) => !w.off)
+    if (wins.length) { const w = wins[0]; ctx.fillStyle = 'rgba(6,8,12,.45)'; ctx.fillRect(0, 0, w.x0, H); ctx.fillRect(w.x0 + w.w, 0, W - w.x0 - w.w, H) }
+    wins.forEach((w, i) => {
+      const lit = store.pointed === w.t.id
+      ctx.fillStyle = lit ? 'rgba(129,201,250,.18)' : 'rgba(232,236,242,.10)'; ctx.fillRect(w.x0, 0, w.w, H)
+      ctx.strokeStyle = lit ? '#81c9fa' : '#e8ecf2'; ctx.lineWidth = 1; ctx.strokeRect(w.x0 + 0.5, 0.5, Math.max(1, w.w - 1), H - 1)
+      if (!tall) return
+      ctx.font = '600 10px ui-sans-serif, system-ui, sans-serif'; ctx.textBaseline = 'middle'
+      const text = nameOf(w.t), tw = ctx.measureText(text).width + 8, y = H - 9 - i * 16, inside = w.w > tw + 8, tx = inside ? w.x0 + 4 : w.x0 - tw - 3 >= 0 ? w.x0 - tw - 3 : w.x0 + w.w + 3
+      if (y < 20) return
+      ctx.fillStyle = 'rgba(6,8,12,.85)'; ctx.fillRect(tx, y - 7, tw, 14); ctx.fillStyle = lit ? '#81c9fa' : '#e8ecf2'; ctx.fillText(text, tx + 4, y + 0.5)
+    })
+    if (hover != null && !held && !near?.id && head !== 'hide') { // where the pointer is, and what moment that would be
+      const hv = atEnd ? t1 : Math.min(t1, T(hoverX)), hx = Math.round(x(hv)), text = atEnd ? 'now' : me.span > 2 * DAY ? `${day(hv)} ${hm(hv)}` : hm(hv)
+      ctx.font = '9px ui-sans-serif, system-ui, sans-serif'; const w = ctx.measureText(text).width
       ctx.fillStyle = 'rgba(232,236,242,.5)'; ctx.fillRect(hx, 0, 1, H)
-      ctx.fillStyle = '#e8ecf2'; ctx.textBaseline = 'middle'; ctx.fillText(label, hx + 5 + w > W ? hx - 5 - w : hx + 5, H / 2 + 0.5)
+      ctx.fillStyle = '#e8ecf2'; ctx.textBaseline = 'middle'; ctx.fillText(text, hx + 5 + w > W ? hx - 5 - w : hx + 5, H / 2 + 0.5)
     }
-    if (at >= t0 && at <= end + 1500) { ctx.fillStyle = '#e8ecf2'; ctx.fillRect(Math.min(W - 2, Math.round(xn) - 1), 0, 2, H) } // the moment on show — if it is in this window
+    if (head !== 'hide' && at >= t0 && at <= t1 + 1500) { const w = head === 'drag' ? 2 : 1; ctx.fillStyle = '#e8ecf2'; ctx.fillRect(Math.max(0, Math.min(W - w, Math.round(x(Math.min(at, t1))) - (w >> 1))), 0, w, H) } // the moment on show — if it is in this window
+    if (store.pointed === id && !near && store.timelines.length > 1) { ctx.strokeStyle = '#81c9fa'; ctx.lineWidth = 1; ctx.strokeRect(0.5, 0.5, W - 1, H - 1) } // its window is under the pointer, on a longer one
     if (!store.shared && store.playing && store.now() >= B) store.pause() // on a page of its own, the run is over; a grid's clock runs on, live
   }
 }
 
-// ── the overview ────────────────────────────────────────────────────────────────────────────────────────────────
-// A second strip for the long view (?overview=30d): the last 30 days, ending at now, with every agent on the machine
-// added up. It is not a scrubber and has no controls. What it adds is a window: the stretch of those 30 days that the
-// master timeline shows, start to end — so the small strip can be placed in the month around it.
-const OVER = /^(\d+)d$/.exec(q.get('overview') ?? '')?.[1] ?? SPAN_D, DAY = 86400000
-const OBIN = 15 * MIN, OUNITS = (WORK?.units ?? []).filter((u) => u.n > 0 || u.b - u.a >= 120000)
-const O0 = Math.floor(Math.min(...OUNITS.map((u) => u.a), A) / OBIN), OBUSY = new Float32Array(Math.max(1, Math.ceil(Math.max(...OUNITS.map((u) => u.b), B) / OBIN) - O0 + 1))
-for (const u of OUNITS) for (let i = Math.floor(u.a / OBIN) - O0, e = Math.floor(u.b / OBIN) - O0; i <= e; i++) OBUSY[i]++
-function overview(el, days) {
-  el.className = 'tl over'
-  el.innerHTML = '<div class=track title="drag the window to move the stretch the timeline shows"><canvas></canvas></div>'
-  const track = el.querySelector('.track'), cv = el.querySelector('canvas'), ctx = cv.getContext('2d')
-  let W = 0, H = 0, grab = null
-  // The window drags. Pressed outside it, it comes to the pointer first. Taken back to the right edge it ends at now
-  // again, and follows now. (The press is kept from the page's own chart handling, as on the scrubber.)
-  const tAt = (e) => { const r = track.getBoundingClientRect(), end = last(); return end - days * DAY + ((e.clientX - r.left) / r.width) * days * DAY }
-  const put = (end) => { const hi = last(), lo = hi - days * DAY + (store.viewSpan ?? WIN); store.viewEnd = end >= hi - (days * DAY) / Math.max(1, W) ? null : Math.max(lo, end) }
-  track.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0) return
-    e.stopPropagation(); e.preventDefault(); track.setPointerCapture(e.pointerId)
-    const t = tAt(e)
-    if (t < from() || t > edge()) put(t + (store.viewSpan ?? WIN) / 2)
-    grab = edge() - t; track.classList.add('held')
-  })
-  track.addEventListener('pointermove', (e) => { if (grab == null) return; if (!(e.buttons & 1)) return drop(); put(tAt(e) + grab) })
-  const drop = () => { grab = null; track.classList.remove('held') }
-  for (const up of ['pointerup', 'pointercancel', 'lostpointercapture']) track.addEventListener(up, drop)
-  const fit = () => { const r = track.getBoundingClientRect(), d = devicePixelRatio || 1; W = r.width; H = r.height; cv.width = Math.round(W * d); cv.height = Math.round(H * d); ctx.setTransform(d, 0, 0, d, 0, 0) }
-  new ResizeObserver(fit).observe(track); fit()
-  return () => {
-    const end = last(), t0 = end - days * DAY, x = (ms) => ((ms - t0) / (end - t0)) * W, tall = H >= 30
-    ctx.clearRect(0, 0, W, H)
-    ctx.fillStyle = 'rgba(255,255,255,.05)'; ctx.fillRect(0, 0, W, H)
-    // with room, the agent runs in their projects' colours, as on the strip above; on a single line, shades
-    if (tall && UNITS.length) {
-      const room = H - 13, cap = Math.max(1, Math.floor(room / 3)), row = pack(cap)
-      let used = 0
-      for (let i = 0; i < UNITS.length && UNITS[i].a < end; i++) if (UNITS[i].b > t0) used = Math.max(used, row[i] + 1)
-      const want = Math.min(14, room / Math.max(1, used))
-      rowHO = rowHO ? rowHO + (want - rowHO) * 0.25 : want
-      ctx.globalAlpha = used >= cap ? 0.6 : 0.85
-      for (let i = 0; i < UNITS.length && UNITS[i].a < end; i++) {
-        const u = UNITS[i]
-        if (u.b <= t0) continue
-        const xa = Math.max(-2, x(u.a)), xb = Math.min(W + 2, x(Math.min(u.b, end))), y = H - (row[i] + 1) * rowHO
-        if (y < 11) continue
-        ctx.fillStyle = PCOL[u.p]; ctx.fillRect(xa, y, Math.max(1, xb - xa), Math.max(1, rowHO - (rowHO >= 5 ? 1 : 0)))
-      }
-      ctx.globalAlpha = 1
-    } else {
-      let peak = 1
-      const col = new Float32Array(Math.ceil(W))
-      for (let px = 0; px < W; px++) {
-        const i0 = Math.floor((t0 + (px / W) * (end - t0)) / OBIN) - O0, i1 = Math.max(i0 + 1, Math.floor((t0 + ((px + 1) / W) * (end - t0)) / OBIN) - O0)
-        let n = 0
-        for (let i = Math.max(0, i0); i < i1 && i < OBUSY.length; i++) if (O0 + i < end / OBIN) n = Math.max(n, OBUSY[i]) // nothing after now
-        col[px] = n; if (n > peak) peak = n
-      }
-      for (let px = 0; px < W; px++) {
-        const n = col[px]; if (!n) continue
-        const k = Math.sqrt(n / peak) // a month has a few very busy hours: the root keeps the ordinary ones visible
-        if (tall) { ctx.fillStyle = 'rgba(106,171,241,.75)'; const h = Math.max(1.5, k * (H - 12)); ctx.fillRect(px, H - h, 1, h) }
-        else { ctx.fillStyle = `rgba(106,171,241,${(0.22 + 0.7 * k).toFixed(3)})`; ctx.fillRect(px, 0, 1, H) }
-      }
-    }
-    // the days; named as often as there is room
-    ctx.font = '9px ui-sans-serif, system-ui, sans-serif'; ctx.textBaseline = 'top'
-    const d = new Date(t0); d.setHours(24, 0, 0, 0)
-    const every = Math.max(1, Math.ceil(54 / (W / days)))
-    for (let i = 0; +d < end; d.setDate(d.getDate() + 1), i++) {
-      const px = Math.round(x(+d)) + 0.5, named = i % every === 0
-      ctx.strokeStyle = `rgba(232,236,242,${named ? 0.26 : 0.1})`; ctx.lineWidth = 1
-      ctx.beginPath(); ctx.moveTo(px, tall && named ? 0 : H - 4); ctx.lineTo(px, H); ctx.stroke()
-      if (tall && named && px + 40 < W) { ctx.fillStyle = 'rgb(141,151,168)'; ctx.fillText(day(+d), px + 3, 2) }
-    }
-    // the window: what the master timeline shows, from its start to its end
-    const wa = Math.max(0, x(from())), wb = Math.min(W, x(edge())), ww = Math.max(3, wb - wa), wx = Math.min(wa, W - ww)
-    ctx.fillStyle = 'rgba(6,8,12,.45)'; ctx.fillRect(0, 0, wx, H); ctx.fillRect(wx + ww, 0, W - wx - ww, H) // outside it, set back
-    ctx.fillStyle = 'rgba(232,236,242,.10)'; ctx.fillRect(wx, 0, ww, H)
-    ctx.strokeStyle = '#e8ecf2'; ctx.lineWidth = 1; ctx.strokeRect(wx + 0.5, 0.5, ww - 1, H - 1)
-    const px = x(store.now()); if (px >= 0 && px <= W) { ctx.fillStyle = '#e8ecf2'; ctx.fillRect(Math.min(W - 1, Math.round(px)), 0, 1, H) } // the moment on show
-  }
-}
-
 const draws = []
-if (q.has('widget')) { const el = document.createElement('div'); pg.chart.append(el); draws.push(OVER ? overview(el, +OVER) : mount(el)) }
+if (q.has('widget')) { const el = document.createElement('div'); pg.chart.append(el); draws.push(mount(el)) }
 else for (const [h, name] of [[16, 'strip 16 px — the default: shades'], [40, 'strip 40 px — a small chart'], [72, 'strip 72 px']]) {
   const box = document.createElement('div'), el = document.createElement('div')
-  box.innerHTML = `<p class=tl-cap>${name} · controls ${ABOVE ? 'above' : 'below'}</p>`; el.style.height = h + CTL + 'px'
+  box.innerHTML = `<p class=tl-cap>${name} · controls ${CONTROLS}</p>`; el.style.height = h + (CONTROLS === 'none' ? 0 : CTL) + 'px'
   box.append(el); pg.chart.append(box); draws.push(mount(el))
 }
-if (!q.has('widget')) { // and the overview that goes under it
+if (!q.has('widget')) { // and a long one that goes under it
   const box = document.createElement('div'), el = document.createElement('div')
-  box.innerHTML = '<p class=tl-cap>overview · 40 px — the last 30 days, with a window on the stretch the timeline above shows (?overview=30d)</p>'; el.style.height = '40px'
-  box.append(el); pg.chart.append(box); draws.push(overview(el, +OVER || 30))
+  box.innerHTML = '<p class=tl-cap>a longer one · 40 px — the last 30 days, with the window of the timeline above: drag it, or its edge</p>'; el.style.height = '40px'
+  box.append(el); pg.chart.append(box); draws.push(mount(el, LONG, { controls: 'none', head: 'show' }))
 }
 addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); e.stopImmediatePropagation(); (e.shiftKey ? toTask : skip)(e.key === 'ArrowLeft' ? -1 : 1) } else if (e.key === ' ' && e.target.tagName !== 'INPUT') { e.preventDefault(); e.stopImmediatePropagation(); store.playing ? store.pause() : store.play() } }, true)
 pg.onFrame(() => {
   for (const d of draws) d()
   const now = store.now(), busy = busyAt(now)
-  pg.stats([['the moment on show', `${day(now)} · ${clock(now)}`], ['behind now', store.live() - now < 1500 ? 'live' : `${Math.round((store.live() - now) / MIN)} min`], ['into the run', `${Math.max(0, Math.floor((now - SES.a) / 3600000))} h ${String(Math.max(0, Math.floor(((now - SES.a) % 3600000) / MIN))).padStart(2, '0')} m`], ['agents working', String(busy)], ['merged so far', `${MERGES.filter((m) => m <= now).length} of ${SES.features.length}`]])
+  pg.stats([['shows', spanName(timeline(ME).span)], ['the moment on show', `${day(now)} · ${clock(now)}`], ['behind now', store.live() - now < 1500 ? 'live' : `${Math.round((store.live() - now) / MIN)} min`], ['into the run', `${Math.max(0, Math.floor((now - SES.a) / 3600000))} h ${String(Math.max(0, Math.floor(((now - SES.a) % 3600000) / MIN))).padStart(2, '0')} m`], ['agents working', String(busy)], ['merged so far', `${MERGES.filter((m) => m <= now).length} of ${SES.features.length}`]])
 })
