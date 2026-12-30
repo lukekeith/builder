@@ -17,3 +17,6 @@
 
 # plugin eval results
 /evals/results/
+
+# evidence gathered from real projects: stays on this machine
+/reports/
