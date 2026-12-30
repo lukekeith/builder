@@ -369,10 +369,15 @@ pg.onFrame((T, moving) => {
   ROWS.forEach((r, i) => { els.tot[i].textContent = all ? `${usd(by[i])} · ${Math.round((by[i] / all) * 100)}%` : usd(0) })
   let peak = null
   for (let h = Math.floor(from); h < T; h++) for (const r of ROWS) { const v = spent(r.cum, Math.max(h, from), Math.min(h + 1, T)); if (v > (peak?.v ?? 0)) peak = { v, r, h } }
-  pg.stats([
-    [`spent${of}`, usd(all)], ['costliest kind', all ? `${ROWS[top].name} · ${usd(by[top])}` : '—', all ? ROWS[top].c : undefined], ['in the last hour', usd(spent(CUM, T - 1, T))],
-    ['costliest hour', peak ? `${usd(peak.v)} · ${peak.r.name} · ${clock(peak.h)}` : '—', peak?.r.c], ['spent 00:00–06:00', all ? Math.round((spent(NIGHT, from, T) / all) * 100) + '%' : '—'],
-    ['fleet sessions', LIVE.filter((s) => s.a <= T && s.b > from).length], ['expected still to come', FC.end > T ? `${about(FC.total)} by ${clock(FC.end)}` : 'no fleet running'],
+  const $ = (v) => (v < 10 ? usd(v) : `$${Math.round(v).toLocaleString('en-US')}`), night = all ? Math.round((spent(NIGHT, from, T) / all) * 100) + '%' : '—' // $: in short, whole dollars
+  pg.stats([ // the ones that matter most first; the last of each: how it is said in a narrow title bar
+    [`spent${of}`, usd(all), , , ['spent', $(all)]],
+    ['costliest kind', all ? `${ROWS[top].name} · ${usd(by[top])}` : '—', all ? ROWS[top].c : undefined, , ['most', all ? `${ROWS[top].name} ${$(by[top])}` : '—']],
+    ['in the last hour', usd(spent(CUM, T - 1, T)), , , ['last hour', $(spent(CUM, T - 1, T))]],
+    ['costliest hour', peak ? `${usd(peak.v)} · ${peak.r.name} · ${clock(peak.h)}` : '—', peak?.r.c, , ['peak', peak ? `${$(peak.v)} at ${clock(peak.h)}` : '—']],
+    ['expected still to come', FC.end > T ? `${about(FC.total)} by ${clock(FC.end)}` : 'no fleet running', , , ['to come', FC.end > T ? about(FC.total) : '—']],
+    ['fleet sessions', LIVE.filter((s) => s.a <= T && s.b > from).length, , , ['sessions', LIVE.filter((s) => s.a <= T && s.b > from).length]],
+    ['spent 00:00–06:00', night, , , ['night', night]],
   ])
 })
 mark()

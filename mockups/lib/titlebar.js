@@ -15,7 +15,13 @@
 //                                            actions: [{ icon (svg), title, text?, off?, run() }…] — icon buttons, after the choices
 //                                            (text: words before the icon, for one that must say what it does)
 //                                            sample: true — what the view shows is made up: the bar says Sample where it would say Live
-//                                            stats: [[name, value, colour?, hint?]…] — hint: said in full in a tooltip on hover or focus, for a name cut short
+//                                            stats: [[name, value, colour?, hint?, short?]…], the ones that matter most first —
+//                                            hint: said in full in a tooltip on hover or focus, for a name cut short;
+//                                            short: [name, value], how it is said where there is little room
+//
+// A bar too narrow for all it has to say gives it up a step at a time (fitBar): the figures in their short words, then
+// Live as its dot, then the last of the figures one by one into a cell that says how many (+3) and lists them on hover
+// or focus, then the names beside the choices, and at the end the title is cut short. The choices and buttons stay.
 import { select } from './select.js'
 
 // The bar is a row of cells, as drawn in Figma (Builder · "Title bar"): 32px tall, no gaps — each cell is 8px in from
@@ -29,12 +35,20 @@ const CSS = `
 .tbar > * { flex: none; }
 .tbar .tt, .tbar .tg, .tbar .ts div, .tbar .tc > * { box-sizing: border-box; display: flex; align-items: center; gap: 8px; padding: 0 8px; border-right: 1px solid ${LINE}; }
 .tbar .tt { font-weight: 600; }
+.tbar > .tt { display: block; line-height: ${BAR - 1}px; flex: 0 1 auto; min-width: 32px; overflow: hidden; text-overflow: ellipsis; }
 .tbar .lv { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 8px; padding: 0 8px; border-right: 1px solid ${LINE}; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; color: rgba(255, 255, 255, .55); }
 .tbar .lv i { width: 8px; height: 8px; border-radius: 50%; background: rgba(255, 255, 255, .5); }
 .tbar button.lv { cursor: pointer; } .tbar button.lv:hover, .tbar button.lv:focus-visible { color: ${TEXT}; background: rgba(255, 255, 255, .1); }
 /* live, as the master timeline's own button has it (scenes/18-timeline.js) */
 .tbar .lv.on.on { color: #81c9fa; background: rgba(129, 201, 250, .1); } .tbar .lv.on i { background: #81c9fa; }
 .tbar .tc, .tbar .ts, .tbar .ta { display: flex; align-items: stretch; gap: 0; }
+.tbar .ts i { display: contents; font-style: normal; } .tbar .ts .sh, .tbar.short .ts .fu { display: none; } .tbar.short .ts .sh { display: contents; }
+.tbar .ts div[hidden], .tbar .mo[hidden] { display: none; }
+.tbar.bare .nm { display: none; } .tbar.bare > .tc { flex: 0 1 auto; min-width: 0; overflow: hidden; }
+.tbar .mo { box-sizing: border-box; display: flex; align-items: center; padding: 0 8px; border-right: 1px solid ${LINE}; color: ${DIM}; font-weight: 600; font-variant-numeric: tabular-nums; cursor: default; outline: none; }
+.tbar .mo:hover, .tbar .mo:focus-visible { color: ${TEXT}; background: rgba(255, 255, 255, .1); }
+#tbar-tip.rows { display: grid; max-width: none; grid-template-columns: auto auto; gap: 4px 16px; padding: 8px; white-space: nowrap; } #tbar-tip.rows[hidden] { display: none; }
+#tbar-tip.rows span { color: ${DIM}; } #tbar-tip.rows b { font-weight: 600; font-variant-numeric: tabular-nums; }
 .tbar .tc:empty, .tbar .ts:empty, .tbar .tg:empty, .tbar .ta:empty { display: none; }
 /* a choice: the whole cell is the button */
 .tbar .tc > * { cursor: pointer; }
@@ -61,10 +75,10 @@ const CSS = `
 .tbar .ts b { font-weight: 600; font-variant-numeric: tabular-nums; }
 .tbar .tg { overflow: hidden; text-overflow: ellipsis; }
 .tbar .sp { flex: 1 1 0; min-width: 0; }
-/* the settings button is always there, at the far right: when the bar is too narrow for everything, it is the
-   figures that are cut short, never the button */
-.tbar > .ts, .tbar > .tg { flex: 0 1 auto; min-width: 0; overflow: hidden; }
+/* the settings button is always there, at the far right, however narrow the bar */
+.tbar > .tg { flex: 0 1 auto; min-width: 0; overflow: hidden; }
 .tbar .ts div { flex: none; }
+.tbar .gear, .tbar .lv { flex: none; } /* (all: unset would let them shrink) */
 .tbar .gear { border-left: 1px solid ${LINE}; }
 .tbar .te { display: flex; align-items: stretch; flex: none; }
 .tbar .te button { all: unset; box-sizing: border-box; width: ${BAR}px; display: grid; place-content: center; color: ${DIM}; cursor: pointer; border-left: 1px solid ${LINE}; }
@@ -86,15 +100,30 @@ export const behind = (ms) => {
   const s = Math.round(ms / 1000), m = Math.floor(s / 60), h = Math.floor(m / 60)
   return s < 60 ? `${s} s` : m < 60 ? `${m} min` : h < 24 ? `${h} h ${String(m % 60).padStart(2, '0')} min` : `${Math.floor(h / 24)} d ${h % 24} h`
 }
+/**
+ * What a bar of a width has room for, from the width of each of its parts. parts: { fixed: what is always there (the title
+ * included), live: [full, small], stats: [[full, short]…], more: the +n cell }
+ * → { short, small, shown: how many of the figures, bare: not even that is enough — the names beside the choices go }
+ */
+export function fitBar(room, { fixed, live = [0, 0], stats = [], more = 0 }) {
+  const n = stats.length, sum = (i, k) => stats.slice(0, k).reduce((a, w) => a + w[i], 0), said = (o) => ({ short: false, small: false, shown: n, bare: false, ...o })
+  if (fixed + live[0] + sum(0, n) <= room) return said()
+  if (fixed + live[0] + sum(1, n) <= room) return said({ short: true })
+  for (let k = n; k >= 0; k--) if (fixed + live[1] + sum(1, k) + (k < n ? more : 0) <= room) return said({ short: true, small: true, shown: k })
+  return said({ short: true, small: true, shown: 0, bare: true })
+}
 // Every bar's live cell is kept by one timer; a bar that has left the page is let go.
 const lives = new Set()
 let beat = null
 function tellLive(b) {
-  if (b.sample) { if (b.text !== 'Sample') { b.text = 'Sample'; b.el.classList.remove('on'); b.el.lastChild.textContent = 'Sample'; b.el.title = 'made-up figures: this panel is not connected to your records yet' } return }
-  const lag = b.clock === 'now' ? 0 : b.clock.live() - b.clock.now(), on = lag < 1500, text = on ? 'Live' : `Go live · ${behind(lag)} behind`
+  if (b.sample) { if (b.text !== 'Sample') { const was = b.text; b.text = 'Sample'; b.el.classList.remove('on'); b.el.lastChild.textContent = 'Sample'; b.el.title = 'made-up figures: this panel is not connected to your records yet'; if (was != null) b.fit?.() } return }
+  const lag = b.clock === 'now' ? 0 : b.clock.live() - b.clock.now(), on = lag < 1500, text = on ? (b.small ? '' : 'Live') : b.small ? behind(lag) : `Go live · ${behind(lag)} behind`
   if (b.text === text) return
+  const was = b.text
   b.text = text; b.el.classList.toggle('on', on); b.el.lastChild.textContent = text
-  b.el.title = b.clock === 'now' ? 'this panel always shows the latest' : on ? 'live: this panel shows what is happening now' : 'the dashboard is showing an earlier moment — go back to now'
+  b.el.title = b.clock === 'now' ? 'this panel always shows the latest' : on ? 'live: this panel shows what is happening now' : `the dashboard is showing ${behind(lag)} ago — go back to now`
+  b.el.setAttribute('aria-label', on ? 'live' : `go live: ${behind(lag)} behind`)
+  if (was != null && !b.sizing) b.fit?.()
 }
 function liveCell(clock) {
   const el = document.createElement(clock === 'now' ? 'span' : 'button'), b = { el, clock, text: null, seen: false }
@@ -108,17 +137,19 @@ export function titlebar({ title, tags = [], picks = null, picked = null, gear =
   if (!document.getElementById('tbar-css')) document.head.insertAdjacentHTML('beforeend', `<style id="tbar-css">${CSS}</style>`)
   const el = document.createElement('div')
   el.className = 'tbar'
-  el.innerHTML = `<b class=tt>${esc(title)}</b><div class=tc></div><div class=ta></div><div class=ts></div><span class=tg></span><i class=sp></i><div class=te></div><button class=gear tabindex=-1 title="settings for this view" aria-label="settings for ${esc(title)}">${GEAR}</button>`
+  el.innerHTML = `<b class=tt title="${esc(title)}">${esc(title)}</b><div class=tc></div><div class=ta></div><div class=ts></div><span class=mo tabindex=0 hidden></span><span class=tg></span><i class=sp></i><div class=te></div><button class=gear tabindex=-1 title="settings for this view" aria-label="settings for ${esc(title)}">${GEAR}</button>`
   const live = clock && liveCell(clock)
   if (live) el.querySelector('.tt').after(live.el)
   const cog = el.querySelector('.gear')
   if (gear) cog.addEventListener('click', () => { gear(); cog.blur() }); else cog.hidden = true // no settings to open: no button
-  const tc = el.querySelector('.tc'), ta = el.querySelector('.ta'), ts = el.querySelector('.ts'), tg = el.querySelector('.tg')
+  const tc = el.querySelector('.tc'), ta = el.querySelector('.ta'), ts = el.querySelector('.ts'), tg = el.querySelector('.tg'), mo = el.querySelector('.mo'), tt = el.querySelector('.tt')
   // A figure with a hint says it in a tooltip under itself. The tooltip is one element on the page's body, above every
   // cell and never clipped by one; it is not interactive, and it goes when the pointer or the focus does.
   const tipOn = (d) => {
     const t = tipEl(), r = d.getBoundingClientRect()
-    t.textContent = d.dataset.hint; t.hidden = false
+    t.classList.toggle('rows', d === mo)
+    if (d === mo) t.innerHTML = rest.map(([k, val, col]) => `<span>${k}</span><b${col ? ` style="color:${col}"` : ''}>${val}</b>`).join(''); else t.textContent = d.dataset.hint
+    t.hidden = false
     const w = t.offsetWidth, x = Math.max(4, Math.min(innerWidth - w - 4, r.left + r.width / 2 - w / 2)), below = r.bottom + 6
     t.style.left = `${Math.round(x)}px`; t.style.top = `${Math.round(below + t.offsetHeight > innerHeight - 4 ? r.top - t.offsetHeight - 6 : below)}px`
   }
@@ -127,6 +158,28 @@ export function titlebar({ title, tags = [], picks = null, picked = null, gear =
   ts.addEventListener('pointerleave', tipOff)
   ts.addEventListener('focusin', (e) => { const d = e.target.closest('[data-hint]'); if (d) tipOn(d) })
   ts.addEventListener('focusout', tipOff)
+  for (const [on, off] of [['pointerenter', 'pointerleave'], ['focus', 'blur']]) { mo.addEventListener(on, () => tipOn(mo)); mo.addEventListener(off, tipOff) }
+  // How the bar is said at the width it has: every part is measured as it would be in full and in short, then set.
+  let stats = [], rest = [], wide = 0
+  function fit() {
+    wide = el.clientWidth
+    if (!wide || !el.isConnected) return
+    const divs = [...ts.children], w = (e) => (e ? e.getBoundingClientRect().width : 0), say = (small) => { if (live && !live.sample) { live.sizing = true; live.small = small; tellLive(live); live.sizing = false } }
+    const had = mo.hidden ? '' : mo.textContent
+    el.classList.remove('short', 'bare'); tt.style.flex = 'none'; for (const d of divs) d.hidden = false
+    mo.hidden = false; mo.textContent = `+${Math.max(1, divs.length)}`; say(false)
+    const full = divs.map(w), one = w(live?.el), more = w(mo), fixed = [tt, tc, ta, te, cog].reduce((a, e) => a + w(e), 0)
+    el.classList.add('short'); say(true)
+    const as = fitBar(w(el), { /* as wide as it is drawn, like its parts: a bar may be drawn scaled */ fixed, live: [one, w(live?.el)], stats: divs.map((d, i) => [full[i], w(d)]), more })
+    tt.style.flex = ''
+    el.classList.toggle('short', as.short); el.classList.toggle('bare', as.bare); say(as.small)
+    divs.forEach((d, i) => { d.hidden = i >= as.shown; const said = stats[i]?.[3] || (as.short && stats[i]?.[4] ? `${stats[i][0]}: ${stats[i][1]}` : ''); if (said) { d.dataset.hint = said; d.tabIndex = 0 } else { delete d.dataset.hint; d.removeAttribute('tabindex') } })
+    rest = stats.slice(as.shown); mo.hidden = !rest.length; mo.textContent = `+${rest.length}`
+    mo.setAttribute('aria-label', rest.map(([k, v]) => `${k}: ${v}`).join(', '))
+    if (had && mo.hidden) tipOff()
+  }
+  new ResizeObserver(() => { if (el.clientWidth !== wide) fit() }).observe(el)
+  if (live) live.fit = fit
   let controls = [], actions = [], sels = [], shown = { c: null, s: null, a: null }
   // What was chosen in the dropdowns is kept by each control's name, as the option's name (picks), and put back when
   // the view under the bar comes up showing something else — once for each time the view loads (fresh), and not again
@@ -156,7 +209,9 @@ export function titlebar({ title, tags = [], picks = null, picked = null, gear =
       tc.replaceChildren(...controls.map((x, i) => {
         if (!x.label) return sels[i].el
         const l = document.createElement('label')
-        l.append(x.label, sels[i].el)
+        const nm = document.createElement('span')
+        nm.className = 'nm'; nm.textContent = x.label; l.title = x.title ?? x.label
+        l.append(nm, sels[i].el)
         return l
       }))
       tg.textContent = controls.length ? '' : (tags ?? []).join(' · ')
@@ -171,7 +226,13 @@ export function titlebar({ title, tags = [], picks = null, picked = null, gear =
     actions.forEach((x, i) => { const b = ta.children[i]; if (b.disabled !== !!x.off) b.disabled = !!x.off }) // in place: a button is not swapped for another under the pointer
     controls.forEach((x, i) => sels[i].set({ options: x.options.map((name, id) => ({ id, name })), value: x.on }))
     restore()
-    if (s !== shown.s) { shown.s = s; ts.innerHTML = (v.stats ?? []).map(([k, val, col, hint]) => `<div${hint ? ` data-hint="${esc(hint)}" tabindex=0` : ''}><span>${k}</span><b${col ? ` style="color:${col}"` : ''}>${val}</b></div>`).join('') }
+    if (s !== shown.s) {
+      shown.s = s; stats = v.stats ?? []
+      const said = (k, val, col) => `<span>${k}</span><b${col ? ` style="color:${col}"` : ''}>${val}</b>`
+      ts.innerHTML = stats.map(([k, val, col, , short]) => `<div>${short ? `<i class=fu>${said(k, val, col)}</i><i class=sh>${said(...short, col)}</i>` : said(k, val, col)}</div>`).join('')
+    }
+    const all = JSON.stringify([c, controls.map((x) => x.options[x.on]), s, a, t])
+    if (all !== shown.all) { shown.all = all; fit() }
   }
   set()
   return { el, set, fresh: () => put.clear() }
