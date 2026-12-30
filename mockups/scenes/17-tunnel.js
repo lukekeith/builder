@@ -710,7 +710,7 @@ pg.onFrame((t) => {
   mark()
   const now = wall()
   if (now >= N) return location.reload() // past midnight: the axis starts again from the new day
-  if (!LIVE && t >= now) setLive(true) // a replay that has caught up with the clock
+  if (!store.shared && !LIVE && t >= now) setLive(true) // a replay that has caught up with the clock. On a dashboard the moment is always the shared clock's: at the live edge it is not to let go of it
   const T = LIVE ? now : t
   if (LIVE) {
     pg.seek(T)
