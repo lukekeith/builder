@@ -5,7 +5,9 @@
 //   server → page   { hello: true, seq }               on connecting: the number the change log is at
 //                   { seq, at, topic, entity, id, op, data }   one change
 //                   { reset: true, seq }               too far behind to catch up change by change: read it all again
-// Topics: 'work' (every project), 'project:<id>', 'dashboard:<id>'.
+//                   { topic, state, part? }            what a state is now (states.mjs): on subscribing, and when it moves;
+//                                                      part: only the entries of it that did
+// Topics: 'work' (every project), 'project:<id>', 'dashboard:<id>', and the states: 'kpis', 'kpis:now', 'kpis:focus', 'waits'.
 import { createHash } from 'node:crypto'
 import { wants } from './store.mjs'
 
@@ -19,10 +21,31 @@ export function frame(payload, op = 1) {
 }
 export const accept = (key) => createHash('sha1').update(key + GUID).digest('base64')
 
-export function live(db, { limit = 5000, pingEvery = 30000 } = {}) {
+export function live(db, { limit = 5000, pingEvery = 30000, states = {}, settle = 5000, minute = 60000 } = {}) {
   const conns = new Set()
-  const heard = (changes) => { for (const c of conns) for (const x of changes) if (wants(c.topics, x.topic)) c.send(x) }
+  const heard = (changes) => { for (const c of conns) for (const x of changes) if (wants(c.topics, x.topic)) c.send(x); moved() }
   db.listeners.add(heard)
+
+  // The states: each is worked out only while somebody hears it, and sent only when it is not what was sent last.
+  const sent = new Map() // topic → { all: the last as text, parts: entry → text }
+  const hearing = (t) => [...conns].filter((c) => c.topics.includes(t)), bare = (o) => JSON.stringify({ ...o, now: 0, end: 0 })
+  async function push(t) {
+    if (!hearing(t).length) { sent.delete(t); return }
+    let state
+    try { state = await states[t].make() } catch (e) { console.error(`monitor: ${t} could not be worked out —`, e.message); return }
+    const key = states[t].parts, was = sent.get(t), now = key ? null : bare(state)
+    if (key) {
+      const parts = new Map(Object.entries(state[key]).map(([k, v]) => [k, JSON.stringify(v)])), diff = Object.fromEntries(Object.entries(state[key]).filter(([k]) => was?.parts.get(k) !== parts.get(k)))
+      sent.set(t, { parts })
+      if (Object.keys(diff).length) for (const c of hearing(t)) c.send({ topic: t, state: { ...state, [key]: diff }, part: key })
+      if (Object.values(state[key]).some((k) => k[1]?.reading)) setTimeout(() => push(t), 3000).unref?.() // still being worked out: nothing in the records says when it is done
+    } else if (was?.all !== now) { sent.set(t, { all: now }); for (const c of hearing(t)) c.send({ topic: t, state }) }
+  }
+  const slow = Object.keys(states).filter((t) => !states[t].clock), timers = Object.keys(states).filter((t) => states[t].clock).map((t) => setInterval(() => push(t), states[t].clock))
+  let due = null, told = 0
+  function moved() { due ??= setTimeout(() => { due = null; told = Date.now(); for (const t of slow) push(t) }, Math.max(300, settle - (Date.now() - told))) }
+  timers.push(setInterval(() => { for (const t of slow) push(t) }, minute))
+  for (const t of timers) t.unref?.()
   const beat = setInterval(() => { for (const c of conns) { if (!c.alive) { c.end(1001); continue } c.alive = false; c.raw(frame('', 9)) } }, pingEvery)
   beat.unref?.()
 
@@ -76,11 +99,12 @@ export function live(db, { limit = 5000, pingEvery = 30000 } = {}) {
     if (Array.isArray(msg.sub)) {
       const fresh = msg.sub.filter((t) => typeof t === 'string' && !c.topics.includes(t))
       c.topics.push(...fresh)
+      for (const t of fresh) if (states[t]) Promise.resolve().then(() => states[t].make()).then((state) => c.send({ topic: t, state }), () => {}) // where it stands
       if (msg.since == null || !fresh.length) return
       const last = db.lastSeq(), behind = db.get('select count(*) n from change where seq > ?', +msg.since).n
       if (+msg.since > last || behind > limit) return c.send({ reset: true, seq: last })
       for (const x of db.changesSince(+msg.since, fresh, limit)) c.send(x)
     }
   }
-  return { upgrade, conns, close() { clearInterval(beat); db.listeners.delete(heard); for (const c of [...conns]) c.end(1001) } }
+  return { upgrade, conns, push, close() { clearInterval(beat); clearTimeout(due); for (const t of timers) clearInterval(t); db.listeners.delete(heard); for (const c of [...conns]) c.end(1001) } }
 }

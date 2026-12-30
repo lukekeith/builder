@@ -13,7 +13,7 @@ import { CATALOG, byId, SETS, GROUPS, REAL, figure } from '../lib/kpi-sample.js'
 import { fmt, change, status, alerted, fit } from '../lib/kpi.js'
 import { scrollView, SV_CSS } from '../lib/scrollview.js'
 import { hoverTip } from '../lib/hovertip.js'
-import { data, records } from '../lib/api.js'
+import { records } from '../lib/api.js'
 import { openWaits } from '../lib/waits.js'
 import { real, made } from '../lib/kpi-real.js'
 import { parseKpis, write, fromSet, newKpi, card, chooser, marked, ACCENTS } from '../lib/kpiedit.js'
@@ -249,7 +249,7 @@ function tile(t, i) {
   const k = t.k, f = { ...figure(k.id, state.days), ...t.force }
   const show = (v) => (k.plain ? (+v).toFixed(v < 10 ? 2 : 1) : fmt(k.unit, v))
   const ch = change(f.cur, f.prev, k.unit), st = status(ch, k.good, k.alert, f.cur), hot = alerted(k.alert, f.cur)
-  const sub = t.sub === false ? '' : f.cur == null ? k.none?.(f) ?? '' : [k.sub?.(f), f.since ? `on record since ${when(new Date(f.since), 7)}` : ''].filter(Boolean).join(' · '), vs = PERIODS.find(([d]) => d === state.days)[2]
+  const sub = t.sub === false ? '' : f.cur == null ? k.none?.(f) ?? (f.reading ? 'counting, for the first time…' : 'nothing on record') : [k.sub?.(f), f.since ? `on record since ${when(new Date(f.since), 7)}` : ''].filter(Boolean).join(' · '), vs = PERIODS.find(([d]) => d === state.days)[2]
   const amt = ch ? (k.plain ? `${ch.amount > 0 ? '+' : ch.amount < 0 ? '−' : ''}${show(Math.abs(ch.amount))}` : ch.text) : ''
   const c = t.change === false ? '' : ch ? `<span class=c>${ARROW[ch.dir]}<b>${ch.dir === 'flat' ? 'no change' : ch.pctText}</b>${ch.dir === 'flat' ? '' : `<span class=amt>${amt}</span>`}</span>` : '<span class=c><span class=vs>nothing to compare</span></span>'
   const wrong = st === 'bad' ? COLOR.bad : COLOR.warn // the colour of the wrong side of a chart's line: red when the figure itself is badly off, else amber
@@ -415,11 +415,9 @@ function showWaits(el) {
 }
 host.addEventListener('click', (e) => showWaits(e.target.closest('.kt')))
 host.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('opens')) { e.preventDefault(); showWaits(e.target) } })
-// the figures again when the records change, and each minute besides: what is counted is over the last so many days up to now
-let again = 0
-const soon = () => { clearTimeout(again); if (real.reading) again = setTimeout(reread, 3000) }
-async function reread() { await real.load(); soon(); if (!drag && !editing) draw(); waiting?.redraw() }
-data.on('work', reread); if (!records.base) setInterval(() => { if (!document.hidden) reread() }, 6e4)
+// the figures are sent by the monitor as they change
+const reread = () => { if (!drag && !editing) draw(); waiting?.redraw() }
+real.follow(() => editing || shown.some((t) => t.k.motion))
 // what a tile measures, said under the pointer or the focus
 // Pointing at a tile's chart reads it: a thin white line at the point nearest the pointer, a dot on the chart there
 // (and one on its dotted line, when it has one), and a tooltip with that point — when, how much, and how it stands
@@ -461,7 +459,6 @@ host.addEventListener('pointerdown', () => { unpoint(); tip.off() })
 list.el?.addEventListener?.('scroll', unpoint, { passive: true })
 addEventListener('pagehide', () => tip.off())
 new ResizeObserver(() => cut()).observe(list.el)
-await real.load() // before anything is drawn: a sample figure is not to be seen in a real one's place
-soon()
+await real.on(reread) // before anything is drawn: a sample figure is not to be seen in a real one's place
 void CATALOG; void GROUPS // the whole catalog and its groups: what a panel's settings will pick from
 draw()

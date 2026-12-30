@@ -10,6 +10,8 @@
 //   data.fleet({ one: true })   the same for a view that can only draw one project's: of all of them, the one with a fleet running, or that ran last
 //   data.projects()    every project
 //   records.json(path) any other record of the API, kept the same way (one run's detail, one session's work)
+//   records.watch(topic, path, fn)   a figure or a list the monitor keeps up to date and sends as it changes (monitor/states.mjs):
+//                      fn(state) now and each time it moves, until the off() it returns is called · off.first: once there is one
 //   data.on('work' | 'project', fn)    fn() when those records have changed (at most every few seconds)
 //
 // Each caller gets a copy of its own to reshape. On a grid the cells are separate frames; they share the records and
@@ -27,6 +29,7 @@ class Records {
   #subs = new Map() // topic → Set of listeners
   #due = new Map() // topic → the timer that will tell its listeners
   #told = new Map() // topic → when its listeners were last told
+  #states = new Map() // topic → { path, value, fns, first }
   #ws = null; #seq = null; #tries = 0; #poll = 0; #wait = 0
   base = new URLSearchParams(location.search).has('sample') ? '/sample' : '' // ?sample: the catalog's made-up records (monitor/sample.mjs) in place of this machine's
   state = 'idle' // idle · live (the socket is open) · polling (no socket: the change log is asked for instead)
@@ -53,17 +56,43 @@ class Records {
     this.#open()
     return () => { set.delete(fn); if (!set.size) { this.#subs.delete(topic); this.#say({ unsub: [topic] }) } }
   }
+  watch(topic, path, fn) {
+    let s = this.#states.get(topic)
+    if (!s) {
+      let there
+      this.#states.set(topic, s = { path, value: null, fns: new Set(), first: new Promise((done) => { there = done }), there: () => there() })
+      this.#say({ sub: [topic] })
+      this.#open()
+      setTimeout(() => { if (s.value == null) this.#ask(topic) }, this.state === 'polling' ? 0 : 1500) // no socket yet: asked for once meanwhile
+    }
+    s.fns.add(fn)
+    if (s.value != null) fn(s.value)
+    return Object.assign(() => { if (s.fns.delete(fn) && !s.fns.size && this.#states.get(topic) === s) { this.#states.delete(topic); this.#say({ unsub: [topic] }) } }, { first: s.first })
+  }
+  async #ask(topic) {
+    const s = this.#states.get(topic)
+    try { const r = await fetch(s.path, { cache: 'no-store' }); if (r.ok) this.#put(topic, await r.json()) } catch { /* no monitor to ask */ }
+    s.there() // nothing to be had: whoever waits goes on without
+  }
+  #put(topic, state, part) {
+    const s = this.#states.get(topic)
+    if (!s) return
+    if (part && s.value == null) return // only some of it, and the rest never came: the whole is on its way
+    s.value = part ? { ...state, [part]: { ...s.value[part], ...state[part] } } : state
+    s.there()
+    for (const fn of [...s.fns]) { try { fn(s.value) } catch { /* a view that has gone */ } }
+  }
   #say(msg) { if (this.#ws?.readyState === 1) this.#ws.send(JSON.stringify(msg)) }
   #open() {
     if (this.#ws || this.#poll) return
     let ws
     try { ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/live`) } catch { return this.#fallback() }
     this.#ws = ws
-    ws.onopen = () => { this.#tries = 0; this.state = 'live'; if (this.#subs.size) this.#say({ sub: [...this.#subs.keys()], ...(this.#seq == null ? null : { since: this.#seq }) }) }
+    ws.onopen = () => { this.#tries = 0; this.state = 'live'; if (this.#subs.size) this.#say({ sub: [...this.#subs.keys()], ...(this.#seq == null ? null : { since: this.#seq }) }); if (this.#states.size) this.#say({ sub: [...this.#states.keys()] }) }
     ws.onmessage = (e) => { let m; try { m = JSON.parse(e.data) } catch { return } this.#heard(m) }
     ws.onclose = () => {
       this.#ws = null; this.state = 'idle'
-      if (!this.#subs.size) return
+      if (!this.#subs.size && !this.#states.size) return
       if (++this.#tries >= 3 && this.#seq == null) return this.#fallback() // it has never opened: this server has no socket
       clearTimeout(this.#wait); this.#wait = setTimeout(() => this.#open(), Math.min(10000, 500 * 2 ** this.#tries))
     }
@@ -78,10 +107,12 @@ class Records {
         const { seq, changes } = await r.json(), first = this.#seq == null
         this.#seq = seq
         if (!first) for (const c of changes) this.#heard(c)
+        for (const t of this.#states.keys()) this.#ask(t)
       } catch { /* next time */ }
     }, 5000)
   }
   #heard(m) {
+    if (m.state !== undefined) return this.#put(m.topic, m.state, m.part)
     if (m.hello) { if (this.#seq == null) this.#seq = m.seq; return }
     if (m.reset) { this.#seq = m.seq; this.#kept.clear(); for (const t of this.#subs.keys()) this.#tell(t, null); return } // too far behind: everything is read again
     if (m.seq == null) return

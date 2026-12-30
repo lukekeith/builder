@@ -21,6 +21,7 @@ import { openSessions } from './sessions.mjs'
 import { pass, watch } from './collect/index.mjs'
 import { machineId } from './collect/projects.mjs'
 import { api } from './api.mjs'
+import { statesOf } from './states.mjs'
 import { sampleDb } from './sample.mjs'
 import { live } from './live.mjs'
 import { ensureFirst } from './dashboards.mjs'
@@ -47,7 +48,7 @@ try { kept = JSON.parse(readFileSync(join(pages, 'data', 'dashboard.json'), 'utf
 if (ensureFirst(db, { kept, start: GRIDS[0].layout })) console.log(kept ? 'the dashboard this machine had (mockups/data/dashboard.json) is now in the database' : 'made the first dashboard')
 const vizOf = (scenes) => scenes.filter((s) => s.options).map(({ id, title, scope, question, options, fit, bare, live }) => ({ id, title, scope, question, options, fit, bare: !!bare, live: !!live }))
 const vizzes = vizOf(SCENES), presets = [...GRIDS]
-const handle = api(db, { vizzes, presets, sessions: () => openSessions(configDir()) }), sockets = live(db)
+const states = statesOf(db), sockets = live(db, { states }), handle = api(db, { vizzes, presets, sessions: () => openSessions(configDir()), states, onState: sockets.push })
 
 // --dev: every page is told of each file saved under mockups/, over one long answer that stays open (/dev/changes)
 const DEV = args.includes('--dev'), told = new Set()

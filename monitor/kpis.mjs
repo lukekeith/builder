@@ -1,5 +1,5 @@
-// The KPIs' figures, from the records (docs/specs/2026-12-29-kpi-panels-design.md). A KPI that is not here has no real
-// figure yet: the dashboard shows its sample one, and says so on the tile.
+// The KPIs' figures, from the records (docs/specs/2026-12-29-kpi-panels-design.md). Those of this minute are pace.mjs's.
+// A KPI that has none is shown with its sample figure, and the tile says so.
 //
 //   kpisView(db, { now, commits, lasting })   { now, kpis: { id: { since, 1: figure, 7: …, 30: …, 90: … } } }
 //       figure: { days, cur, prev, step, detail, before } — cur: the last `days` × 24 hours; prev: as long before that, or
@@ -18,8 +18,24 @@
 //   lasting-code     of the code in the person's own commits, the share still there 14 days later: each commit counts the
 //                    same, on the day its 14 were up (lasting.mjs); n: how many commits that is. reading: not known yet
 //   commits          the person's (git's user.email) in the projects on record, the same commit on two branches once
+//   sessions · agent-runs · fleet-runs · tool-calls   how many were started, or made
+//   active-days · consistency   of the 24-hour days back from now, those with any work: how many, and what share (of those on record)
+//   peak-agents · parallelism   sessions and agents at work at once: the most, and on average while anything was
+//   files-changed    different files edited or created · lines-added · test-runs · failed-steps: from the transcripts' steps
+//                    (collect/tally.mjs). reading: they are still being counted for the first time
+//   fix-rounds       fixes sent out for a task, for each task built · tasks-per-hour: tasks built, for each active hour
+//   waiting          minutes features stood stopped (parked or failed), one waiting now up to now; ignored ones left out
+//   response         how long each stop had waited when the feature was taken up again: the median, in minutes
+//   forecast         how near an estimate made when its plan was written came to a feature's merge (forecasts, below)
+//   cost-per-feature · cost-per-task   what the fleet cost, for each feature it landed and each task it built
+//   autonomy         of the tasks the fleet built, the share with no stop for a person on the way to them
+//   focus-share · projects   active time by project: the share of the one with the most, and how many had any
+//   switches         times what a person asked for was in another project than what they asked for before it: the median day
+//
+//   focusOf(db, { commits })     where the time, spend and commits went, by project and feature, for the Focus view
 import { execFile } from 'node:child_process'
 import { existsSync } from 'node:fs'
+import { stretches } from './waits.mjs'
 
 const DAY = 864e5, HOUR = 36e5, PERIODS = [1, 7, 30, 90]
 export const STEPS = { 1: 24, 7: 12, 30: 4, 90: 2 } // steps to a day, for each period
@@ -48,11 +64,22 @@ export function hours(spans, once = false) {
 const ratio = (num, den, by = 1) => (a, b) => { const d = den(a, b); return d > 0 ? (num(a, b) / d) * by : null }
 const median = (samples) => (a, b) => { const s = samples.filter(([t]) => t > a && t <= b).map((x) => x[1]).sort((x, y) => x - y); return s.length ? (s[(s.length - 1) >> 1] + s[s.length >> 1]) / 2 : null }
 
-/** a KPI { at(a, b), sum: is it counted?, since } over the last `days` days */
+/** the most stretches under way at once in a stretch of time */
+export function most(spans) {
+  const edges = spans.filter(([a, b]) => b > a).flatMap(([a, b]) => [[a, 1], [b, -1]]).sort((p, q) => p[0] - q[0] || p[1] - q[1]), ts = edges.map((e) => e[0]), on = []
+  let n = 0
+  for (const [, d] of edges) on.push((n += d))
+  return (a, b) => { let lo = 0, hi = ts.length; while (lo < hi) { const m = (lo + hi) >> 1; if (ts[m] <= a) lo = m + 1; else hi = m } let top = lo ? on[lo - 1] : 0; for (let i = lo; i < ts.length && ts[i] <= b; i++) top = Math.max(top, on[i]); return top }
+}
+/** the last 24 hours before b, the 24 before those, … back to a */
+const daysOf = (a, b) => Array.from({ length: Math.max(1, Math.round((b - a) / DAY)) }, (_, i) => [b - (i + 1) * DAY, b - i * DAY])
+const middle = (xs) => { const s = [...xs].sort((x, y) => x - y); return s.length ? (s[(s.length - 1) >> 1] + s[s.length >> 1]) / 2 : null }
+
+/** a KPI { at(a, b), sum: is it counted?, over: how long a step of its line looks back (0: the step itself), since } over the last `days` days */
 export function figureOf(k, days, now) {
   const step = DAY / STEPS[days], n = days * STEPS[days], start = now - days * DAY
   const line = (end) => {
-    const xs = Array.from({ length: n }, (_, i) => { const b = end - (n - 1 - i) * step; return k.sum ? (k.at(b - step, b) / step) * DAY : k.at(b - WINDOW[days], b) })
+    const xs = Array.from({ length: n }, (_, i) => { const b = end - (n - 1 - i) * step; return k.sum ? (k.at(b - step, b) / step) * DAY : k.at(b - (k.over === 0 ? step : k.over ?? WINDOW[days]), b) })
     const first = xs.find((v) => v != null)
     if (first === undefined) return []
     let had = first // nothing to take a rate of: it stands where it stood
@@ -90,10 +117,108 @@ function kpis(db, now, commits, lasting) {
     'tasks-done': { sum: true, at: all, since: from(earliest(done)) },
     'first-pass': { at: ratio(clean, all, 100), since: from(earliest(done)) },
   }
+  Object.assign(out, more(db, { now, from, earliest, spans, every, seen, landed, spare, tasks, all }))
   if (commits) out.commits = { sum: true, at: counted(commits.map((t) => [t, 1])), since: now - 2 * PERIODS.at(-1) * DAY } // git has all of it
   if (lasting === 'reading') out['lasting-code'] = { at: () => null, since: null, reading: true }
   else if (lasting) { const n = counted(lasting.map(([t]) => [t, 1])); out['lasting-code'] = { at: ratio(counted(lasting), n, 100), n, since: now - 2 * PERIODS.at(-1) * DAY } }
   return out
+}
+/** the rest of them: see the list at the top */
+function more(db, { now, from, earliest, spans, every, seen, landed, spare, tasks, all }) {
+  const ones = (rows) => counted(rows.map((r) => [r.t, r.n ?? 1])), inside = (r) => !spare.has(r.p)
+  const started = db.all('select kind k, a t, project_id p from agent where a is not null order by a').filter(inside), fleets = db.all('select a t, project_id p from fleet_run order by a').filter(inside)
+  const calls = db.all('select a, bins from stretch where bins is not null').flatMap((s) => { const b = JSON.parse(s.bins), out = []; for (let i = 0; i < b.length; i += 2) out.push({ t: s.a + b[i] * 30000, n: b[i + 1] }); return out }).sort((x, y) => x.t - y.t)
+  const busy = hours(every, true), active = (a, b) => daysOf(a, b).filter(([x, y]) => busy(x, y) > 0).length
+  // by project, for where the attention went
+  const by = new Map()
+  for (const s of db.all('select a.project_id p, s.a, s.b from stretch s join agent a on a.id = s.agent_id').filter(inside)) (by.get(s.p) ?? by.set(s.p, []).get(s.p)).push([s.a, s.b])
+  const each = [...by.values()].map((l) => hours(l, true)), shares = (a, b) => each.map((h) => h(a, b)).filter((h) => h > 0)
+  // what the fleet was paid for, and what it made
+  const paid = db.all('select s.step * 600000 t, sum(s.usd) n from spend s join agent a on a.id = s.agent_id where a.fleet = 1 group by 1 order by 1')
+  const fleet = new Map(db.all("select distinct project_id p, feature f, task from agent where role = 'implement' and fleet = 1 and task is not null and feature is not null").map((r) => [`${r.p}|${r.f}|${r.task}`, `${r.p}|${r.f}`]))
+  const made = [...tasks].filter(([k]) => fleet.has(k)).map(([k, t]) => ({ t, k, f: fleet.get(k) })).sort((x, y) => x.t - y.t), held = new Set()
+  for (const s of db.all('select project_id p, feature f, at from stop order by at')) { const next = made.find((m) => m.f === `${s.p}|${s.f}` && m.t >= s.at); if (next) held.add(next.k) } // the first task to land after a stop is the one it held up
+  const fixes = db.all("select project_id p, feature f, parent_id parent, task, b t from agent where role = 'fix' and task is not null and b is not null order by b").filter((r) => inside(r) && tasks.has(`${r.p}|${r.f ?? r.parent}|${r.task}`))
+  // when a feature stood still for a person; one left out of the count (ignored) is out of this too
+  const still = db.all("select f.id, max(s.at) at from feature f join stop s on s.project_id = f.project_id and s.feature = f.name left join ignored i on i.feature_id = f.id where f.open = 1 and f.status in ('parked', 'failed') group by f.id having i.at is null or i.at < max(s.at)")
+  const waits = stretches(db, still), answered = waits.filter(([, b]) => b != null).map(([a, b]) => [b, (b - a) / 6e4]), stood = hours(waits.map(([a, b]) => [a, b ?? now]))
+  const near = forecasts(db), landings = counted(landed.map((f) => [f.t, 1])), money = ones(paid), built = ones(made)
+  const out = {
+    sessions: { sum: true, at: ones(started.filter((r) => r.k === 'session')), since: seen },
+    'agent-runs': { sum: true, at: ones(started.filter((r) => r.k !== 'session')), since: seen },
+    'fleet-runs': { sum: true, at: ones(fleets), since: fleets[0]?.t ?? null },
+    'tool-calls': { sum: true, at: ones(calls), since: seen },
+    'active-days': { at: active, over: 7 * DAY, since: seen },
+    consistency: { at: (a, b) => { const of = daysOf(Math.max(a, Math.min(seen ?? a, b - DAY)), b).length; return Math.min(1, active(a, b) / of) * 100 }, over: 7 * DAY, since: seen },
+    'peak-agents': { at: most(every), over: 0, since: seen },
+    parallelism: { at: ratio(hours(every), busy), since: seen },
+    'fix-rounds': { at: ratio(ones(fixes), all), since: from(earliest([...tasks].map(([, t]) => [t]))) },
+    waiting: { sum: true, at: (a, b) => stood(a, b) * 60, since: earliest(waits) },
+    response: { at: median(answered), since: earliest(waits) },
+    forecast: { at: ratio(counted(near), counted(near.map(([t]) => [t, 1])), 100), since: near[0]?.[0] ?? null },
+    'cost-per-feature': { at: ratio(money, landings), over: 7 * DAY, since: paid[0]?.t ?? null },
+    'cost-per-task': { at: ratio(money, built), over: 7 * DAY, since: from(paid[0]?.t ?? null) },
+    'tasks-per-hour': { at: ratio(all, busy), since: seen },
+    autonomy: { at: ratio(ones(made.filter((m) => !held.has(m.k))), built, 100), since: from(made[0]?.t ?? null) },
+    'focus-share': { at: (a, b) => { const s = shares(a, b); return s.length ? (Math.max(...s) / s.reduce((x, y) => x + y, 0)) * 100 : null }, since: seen },
+    projects: { at: (a, b) => shares(a, b).length, over: DAY, since: seen },
+  }
+  // from the steps in the transcripts (collect/tally.mjs): the first time, all of them have to be read again for these
+  const steps = ['files-changed', 'lines-added', 'test-runs', 'failed-steps', 'switches']
+  if (+(db.meta('untallied') ?? 0) > 0) return Object.assign(out, Object.fromEntries(steps.map((id) => [id, { at: () => null, since: null, reading: true }])))
+  const tally = db.all('select step * 600000 t, sum(steps) steps, sum(failed) failed, sum(tests) tests, sum(added) added from tally group by 1 order by 1'), col = (c) => counted(tally.map((r) => [r.t, r[c]])), first = from(tally[0]?.t ?? null)
+  const files = db.all("select t.step * 600000 t, a.project_id || '|' || t.file k from touched t join agent a on a.id = t.agent_id order by t.step"), at = files.map((f) => f.t), upTo = (t) => { let lo = 0, hi = at.length; while (lo < hi) { const m = (lo + hi) >> 1; if (at[m] <= t) lo = m + 1; else hi = m } return lo }
+  let was = null
+  const moves = db.all("select k.at t, a.project_id p from asked k join agent a on a.id = k.agent_id where a.kind = 'session' order by k.at").filter(inside).filter((r) => { const moved = was != null && was !== r.p; was = r.p; return moved }), moved = ones(moves)
+  return Object.assign(out, {
+    'files-changed': { sum: true, at: (a, b) => new Set(files.slice(upTo(a), upTo(b)).map((f) => f.k)).size, since: first },
+    'lines-added': { sum: true, at: col('added'), since: first },
+    'test-runs': { sum: true, at: col('tests'), since: first },
+    'failed-steps': { at: ratio(col('failed'), col('steps'), 100), since: first },
+    switches: { at: (a, b) => middle(daysOf(a, b).filter(([x, y]) => busy(x, y) > 0).map(([x, y]) => moved(x, y))), since: first },
+  })
+}
+
+/**
+ * How near an estimate made when its plan was written came to when each feature merged: [merged, 0…1], the shorter of the
+ * two times over the longer. No estimate is kept, so it is made again here from what was known then: the project's
+ * features that had landed before this one was picked up — the usual build time a task, and the usual time around the build.
+ */
+function forecasts(db) {
+  const build = new Map(db.all("select feature_id id, sum(b - a) ms from run where stage = 'build' and b is not null group by 1").map((r) => [r.id, r.ms]))
+  const fs = db.all("select id, project_id p, picked_up a, landed_at b, json_extract(case when json_valid(size) then size end, '$.tasks') tasks from feature where landed_at > picked_up order by landed_at").filter((f) => f.tasks > 0 && build.get(f.id) > 0)
+  return fs.flatMap((f) => {
+    const had = fs.filter((x) => x.p === f.p && x.b <= f.a)
+    if (had.length < 3) return []
+    const guess = middle(had.map((x) => build.get(x.id) / x.tasks)) * f.tasks + middle(had.map((x) => Math.max(0, x.b - x.a - build.get(x.id)))), took = f.b - f.a
+    return [[f.b, Math.min(guess, took) / Math.max(guess, took)]]
+  })
+}
+
+/**
+ * Where the time, the spend or the commits of a period went: { now, 1: { time, spend, commits }, 7: … }, each the projects
+ * with the most, [{ name, value, prev, parts: [{ name, value, prev }] }]. prev: the period before, null where the records
+ * do not reach back over it. Hours of a project count once; its features' side by side share them out.
+ */
+export function focusOf(db, { now = Date.now(), commits = null } = {}) {
+  const names = new Map(db.all('select p.id, p.name, group_concat(r.root, char(10)) roots from project p left join project_path r on r.project_id = p.id group by p.id').filter((p) => !p.roots || p.roots.split('\n').some((r) => !THROWAWAY.test(r))).map((p) => [p.id, p.name]))
+  const first = +(db.meta('first_read') ?? now) - KEPT, MOST = 9, PARTS = 8, NONE = 'no feature'
+  const tree = (rows) => { const m = new Map(); for (const [p, f, x] of rows) { if (!names.has(p)) continue; const t = m.get(p) ?? m.set(p, new Map()).get(p), k = f ?? NONE; (t.get(k) ?? t.set(k, []).get(k)).push(x) } return m }
+  const spans = tree(db.all('select a.project_id p, a.feature f, s.a, s.b from stretch s join agent a on a.id = s.agent_id').map((r) => [r.p, r.f, [r.a, r.b]]))
+  const usd = tree(db.all('select a.project_id p, a.feature f, s.step * 600000 t, sum(s.usd) n from spend s join agent a on a.id = s.agent_id group by 1, 2, 3 order by 3').map((r) => [r.p, r.f, [r.t, r.n]]))
+  const made = tree((commits ?? []).map(([t, p]) => [p, 'commits', [t, 1]])), long = commits ? 0 : first
+  const kinds = { time: [spans, (l) => hours(l, true), first], spend: [usd, counted, first], commits: [made, counted, long] }
+  const measured = Object.fromEntries(Object.entries(kinds).map(([k, [m, by, since]]) => [k, { since, list: [...m].map(([p, parts]) => ({ name: names.get(p), whole: by([...parts.values()].flat().sort((x, y) => x[0] - y[0])), parts: [...parts].map(([name, l]) => ({ name, at: by(l) })) })) }]))
+  const top = (list, n, rest) => { list = list.filter((x) => x.value > 0).sort((x, y) => y.value - x.value); if (list.length <= n) return list; const tail = list.slice(n - 1), sum = (k) => tail.reduce((s, x) => s + (x[k] ?? 0), 0); return [...list.slice(0, n - 1), { name: `${tail.length} ${rest}`, value: sum('value'), prev: tail[0].prev == null ? null : sum('prev'), ...(tail[0].parts ? { parts: tail.map(({ name, value, prev }) => ({ name, value, prev })) } : null) }] }
+  const of = ({ since, list }, days) => {
+    const a = now - days * DAY, before = a - days * DAY, covered = since <= before
+    return top(list.map((p) => {
+      const value = p.whole(a, now), prev = covered ? p.whole(before, a) : null, share = (x, y, all) => { const v = p.parts.map((f) => f.at(x, y)), s = v.reduce((m, n) => m + n, 0); return v.map((n) => (s ? (n / s) * all : 0)) }
+      const cur = share(a, now, value), was = covered ? share(before, a, prev) : null
+      return { name: p.name, value, prev, parts: top(p.parts.map((f, i) => ({ name: f.name, value: cur[i], prev: was ? was[i] : null })), PARTS, 'more') }
+    }), MOST, 'other projects')
+  }
+  return { now, ...Object.fromEntries(PERIODS.map((d) => [d, Object.fromEntries(Object.entries(measured).map(([k, m]) => [k, of(m, d)]))])) }
 }
 export function kpisView(db, { now = Date.now(), commits = null, lasting = null } = {}) {
   return { now, kpis: Object.fromEntries(Object.entries(kpis(db, now, commits, lasting)).map(([id, k]) => [id, { since: k.since, ...Object.fromEntries(PERIODS.map((d) => [d, figureOf(k, d, now)])) }])) }
@@ -102,19 +227,21 @@ export function kpisView(db, { now = Date.now(), commits = null, lasting = null 
 const git = (root, ...args) => new Promise((done) => execFile('git', ['-C', root, ...args], { timeout: 8000, maxBuffer: 32e6 }, (e, out) => done(e ? null : out)))
 const read = new WeakMap()
 /** when each of the person's commits was made, over the last half year, oldest first; null if no project's git could be read */
-export function commitsOf(db, now = Date.now()) {
+export const commitsOf = async (db, now) => (await commitsBy(db, now))?.map(([t]) => t) ?? null
+/** the same, each with the project it is in: [[ms, project id], …] */
+export function commitsBy(db, now = Date.now()) {
   const had = read.get(db)
   if (had && now - had.at < 6e4) return had.list
   const list = (async () => {
-    const roots = db.all('select distinct root from project_path').map((r) => r.root).filter((r) => !THROWAWAY.test(r) && existsSync(r)), repos = new Set()
-    for (const dir of await Promise.all(roots.map((r) => git(r, 'rev-parse', '--path-format=absolute', '--git-common-dir')))) if (dir) repos.add(dir.trim())
+    const roots = db.all('select root, project_id p from project_path').filter((r) => !THROWAWAY.test(r.root) && existsSync(r.root)), repos = new Map()
+    for (const [dir, p] of await Promise.all(roots.map(async (r) => [await git(r.root, 'rev-parse', '--path-format=absolute', '--git-common-dir'), r.p]))) if (dir && !repos.has(dir.trim())) repos.set(dir.trim(), p)
     const seen = new Map()
-    await Promise.all([...repos].map(async (dir) => {
+    await Promise.all([...repos].map(async ([dir, p]) => {
       const mail = (await git(dir, 'config', 'user.email'))?.trim()
       const log = mail && await git(dir, 'log', '--branches', '--remotes', '--fixed-strings', `--author=<${mail}>`, `--since=${Math.floor((now - 185 * DAY) / 1000)}`, '--format=%at %s')
-      for (const l of (log || '').split('\n')) if (l) seen.set(l, +l.split(' ', 1)[0] * 1000) // rebased or picked onto another branch it has the same author time and subject
+      for (const l of (log || '').split('\n')) if (l) seen.set(l, [+l.split(' ', 1)[0] * 1000, p]) // rebased or picked onto another branch it has the same author time and subject
     }))
-    return repos.size ? [...seen.values()].sort((a, b) => a - b) : null
+    return repos.size ? [...seen.values()].sort((a, b) => a[0] - b[0]) : null
   })()
   read.set(db, { at: now, list })
   return list

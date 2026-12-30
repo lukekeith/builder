@@ -10,7 +10,7 @@ import { dirname, resolve } from 'node:path'
 import { open, dbPath, configDir } from './store.mjs'
 import { pass, rollup } from './collect/index.mjs'
 
-const TABLES = ['project', 'feature', 'fleet_run', 'run', 'dispatch', 'agent', 'stretch', 'call', 'call_minute', 'step', 'stop', 'progress', 'spend', 'change', 'dashboard', 'panel', 'ignored']
+const TABLES = ['project', 'feature', 'fleet_run', 'run', 'dispatch', 'agent', 'stretch', 'call', 'call_minute', 'step', 'stop', 'progress', 'spend', 'change', 'dashboard', 'panel', 'ignored', 'tally', 'touched', 'asked', 'live_agent']
 const mb = (n) => (n / 1048576).toFixed(1) + ' MB'
 
 export function status(db) {

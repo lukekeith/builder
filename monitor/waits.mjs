@@ -54,7 +54,7 @@ function waitOf(db, f) {
 const waiting = (db) => db.all(`select f.*, p.name project from feature f join project p on p.id = f.project_id where f.open = 1 and f.status in ${STOPPED}`).map((f) => waitOf(db, f))
 
 /** every stretch a feature stood still in: from its stop to the run that took it up again, or its landing. One nothing is known to have followed is left out, unless it is waiting now. */
-function stretches(db, open) {
+export function stretches(db, open) {
   const out = [], runs = new Map(), key = (p, n) => `${p}/${n}`
   const note = (p, n, t) => { if (t != null) { const k = key(p, n); (runs.get(k) ?? runs.set(k, []).get(k)).push(t) } }
   for (const r of db.all('select f.project_id p, f.name n, r.a from run r join feature f on f.id = r.feature_id')) note(r.p, r.n, r.a)

@@ -22,47 +22,59 @@ const field = (buf, key) => {
   return e < 0 || e - i > 600 ? null : buf.toString('utf8', i + k.length, e)
 }
 
-/** what the session is about, in a line: the title Claude Code gave it (the latest one), or the summary an older one kept */
-export function titleOf(buf) {
-  for (const key of ['aiTitle', 'customTitle', 'summary']) {
-    const k = Buffer.from(`"${key}":"`), i = buf.lastIndexOf(k)
-    if (i < 0) continue
-    let e = i + k.length
-    while (e < buf.length && e - i < 400 && buf[e] !== 34) e += buf[e] === 92 ? 2 : 1 // to the closing quote, over escapes
-    try { const t = JSON.parse(buf.toString('utf8', i + k.length - 1, e + 1)).trim(); if (t) return t.slice(0, 120) } catch { /* cut short: the next kind */ }
-  }
-  return null
+const TITLES = ['aiTitle', 'customTitle', 'summary']
+/** the latest title of one kind in a buffer, or null */
+function titled(buf, key) {
+  const k = Buffer.from(`"${key}":"`), i = buf.lastIndexOf(k)
+  if (i < 0) return null
+  let e = i + k.length
+  while (e < buf.length && e - i < 400 && buf[e] !== 34) e += buf[e] === 92 ? 2 : 1 // to the closing quote, over escapes
+  try { return JSON.parse(buf.toString('utf8', i + k.length - 1, e + 1)).trim().slice(0, 120) || null } catch { return null /* cut short */ }
 }
+/** what the session is about, in a line: the title Claude Code gave it (the latest one), or the summary an older one kept */
+export const titleOf = (buf) => { for (const key of TITLES) { const t = titled(buf, key); if (t) return t } return null }
 
 /**
- * One transcript → { title, cwd, entry, model, stretches }. A stretch is a run of lines with no gap over ten minutes:
- * { a, b (ms), n (tool calls), bins: [half minute from a, calls in it, …] }.
+ * A transcript, given in pieces of whole lines → { title, cwd, entry, model, stretches }. A stretch is a run of lines with
+ * no gap over ten minutes: { a, b (ms), n (tool calls), bins: [half minute from a, calls in it, …] }.
+ * fresh(): the first stretch that is new or longer since it was last asked.
  */
-export function readWork(buf) {
-  const stretches = []
-  let cur = null
-  for (let s = 0; s < buf.length;) {
-    let e = buf.indexOf(NL, s)
-    if (e < 0) e = buf.length
-    const ti = buf.indexOf(TS, s)
-    if (ti >= 0 && ti < e) {
-      const ts = Date.parse(buf.toString('latin1', ti + TS.length, ti + TS.length + 24))
-      if (Number.isFinite(ts)) {
-        if (!cur || ts - cur.b > GAP || ts < cur.a) stretches.push((cur = { a: ts, b: ts, n: 0, at: new Map() }))
-        cur.b = Math.max(cur.b, ts)
-        let n = 0
-        for (let i = buf.indexOf(USE, s); i >= 0 && i < e; i = buf.indexOf(USE, i + USE.length)) n++
-        if (n) { const k = Math.floor((ts - cur.a) / BIN); cur.at.set(k, (cur.at.get(k) ?? 0) + n); cur.n += n }
-      }
-    }
-    s = e + 1
-  }
-  const head = buf.subarray(0, Math.min(buf.length, 1 << 20))
+export function workReader() {
+  const stretches = [], titles = {}, head = { cwd: null, entrypoint: null }
+  let cur = null, model = null, had = 0, dirty = 0
   return {
-    title: titleOf(buf), cwd: field(head, 'cwd'), entry: field(head, 'entrypoint'), model: (field(buf, 'model') ?? '').replace('claude-', '') || null,
-    stretches: stretches.map(({ a, b, n, at }) => ({ a, b, n, bins: [...at].sort((p, q) => p[0] - q[0]).flat() })),
+    push(buf) {
+      for (const k of TITLES) titles[k] = titled(buf, k) ?? titles[k]
+      if (had < 1 << 20) for (const k of Object.keys(head)) head[k] ??= field(buf.subarray(0, (1 << 20) - had), k)
+      model ??= field(buf, 'model')
+      had += buf.length
+      for (let s = 0; s < buf.length;) {
+        let e = buf.indexOf(NL, s)
+        if (e < 0) e = buf.length
+        const ti = buf.indexOf(TS, s)
+        if (ti >= 0 && ti < e) {
+          const ts = Date.parse(buf.toString('latin1', ti + TS.length, ti + TS.length + 24))
+          if (Number.isFinite(ts)) {
+            if (!cur || ts - cur.b > GAP || ts < cur.a) stretches.push((cur = { a: ts, b: ts, n: 0, at: new Map() }))
+            dirty = Math.min(dirty, stretches.length - 1)
+            cur.b = Math.max(cur.b, ts)
+            let n = 0
+            for (let i = buf.indexOf(USE, s); i >= 0 && i < e; i = buf.indexOf(USE, i + USE.length)) n++
+            if (n) { const k = Math.floor((ts - cur.a) / BIN); cur.at.set(k, (cur.at.get(k) ?? 0) + n); cur.n += n }
+          }
+        }
+        s = e + 1
+      }
+    },
+    result: () => ({
+      title: titles.aiTitle ?? titles.customTitle ?? titles.summary ?? null, cwd: head.cwd, entry: head.entrypoint, model: (model ?? '').replace('claude-', '') || null,
+      stretches: stretches.map(({ a, b, n, at }) => ({ a, b, n, bins: [...at].sort((p, q) => p[0] - q[0]).flat() })),
+    }),
+    fresh() { const d = dirty; dirty = stretches.length; return d },
   }
 }
+/** one whole transcript, the same way */
+export function readWork(buf) { const r = workReader(); r.push(buf); return r.result() }
 
 /** the project a session belongs to, and the feature when it ran in a fleet worktree or a worktree of its own */
 export function projectOf(cwd) {

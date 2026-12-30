@@ -13,7 +13,7 @@
 //     agent   sub (its type), items, totals      (what the agent it sent out did, the same way)
 //     failed: true when the step came back as an error · running: true while it waits on its result in a run still going
 import { relative, isAbsolute } from 'node:path'
-import { band } from './collect/activity.mjs'
+import { band, linesOf } from './collect/activity.mjs'
 
 const SAY = 700, ASK = 1200, MOST = 60000 // characters of a reply and of a request that are kept; steps kept per part (the latest)
 const QUIET = 300000 // ms without a line written: the run is no longer going
@@ -48,61 +48,67 @@ function programs(cmd) {
   return out.slice(0, 6).join(' · ')
 }
 
-/** one transcript → { a, b, title, cwd, items, agents: Map(tool call id → the id of the agent it started) } */
-export function readDetail(text) {
-  const items = [], open = new Map(), agents = new Map()
-  let a = null, b = null, title = null, cwd = null
-  for (const l of text.split('\n')) {
-    if (!l) continue
-    let o
-    try { o = JSON.parse(l) } catch { continue }
-    if (o.type === 'ai-title' && o.aiTitle) { title = o.aiTitle; continue }
+/**
+ * A transcript, given a line at a time → { a, b, title, cwd, items, agents: Map(tool call id → the id of the agent it started) }.
+ * fresh(): the first item that is new or has changed since it was last asked.
+ */
+export function detailReader() {
+  const items = [], open = new Map(), agents = new Map(), place = new Map() // place: an item still open → where it is
+  let a = null, b = null, title = null, cwd = null, dirty = 0
+  const touch = (i) => { dirty = Math.min(dirty, i) }
+  function take(o) {
+    if (o.type === 'ai-title' && o.aiTitle) { title = o.aiTitle; return }
     const at = Date.parse(o.timestamp), m = o.message
-    if (!Number.isFinite(at) || !m) continue
+    if (!Number.isFinite(at) || !m) return
     a ??= at; b = at; cwd ??= o.cwd ?? null
-    if (o.isCompactSummary) continue // Claude Code's own summary of an earlier part, not something that was asked
+    if (o.isCompactSummary) return // Claude Code's own summary of an earlier part, not something that was asked
     if (o.type === 'user') {
-      if (typeof m.content === 'string') { if (!o.isMeta) asked(m.content, at); continue }
-      if (!Array.isArray(m.content)) continue
+      if (typeof m.content === 'string') { if (!o.isMeta) asked(m.content, at); return }
+      if (!Array.isArray(m.content)) return
       for (const c of m.content) {
         if (c.type === 'text' && !o.isMeta) asked(c.text, at)
         if (c.type !== 'tool_result' || !open.has(c.tool_use_id)) continue
         const it = open.get(c.tool_use_id), r = o.toolUseResult
-        open.delete(c.tool_use_id)
+        open.delete(c.tool_use_id); delete it.running; touch(place.get(it))
         it.ms = Math.max(0, at - it.at)
         if (c.is_error) it.failed = true
         if (r && typeof r === 'object') {
-          if (it.kind === 'edit' && r.structuredPatch) { Object.assign(it, patched(r.structuredPatch)); if (r.type === 'create') it.created = true }
+          if (it.kind === 'edit' && r.structuredPatch) { if (r.type === 'create') it.created = true; else Object.assign(it, patched(r.structuredPatch)) } // a new file has no patch: its lines are the ones it was given
           if (r.bashEditDiff?.files?.length) it.files = r.bashEditDiff.files.map((f) => ({ file: where(f.filePath, cwd), ...patched(f.hunks), ...(f.created ? { created: true } : null) }))
           if (it.kind === 'agent' && r.agentId) agents.set(c.tool_use_id, r.agentId)
         }
       }
-      continue
+      return
     }
-    if (o.type !== 'assistant' || !Array.isArray(m.content)) continue
+    if (o.type !== 'assistant' || !Array.isArray(m.content)) return
     for (const c of m.content) {
-      if (c.type === 'text') { const t = prose(c.text); if (t) items.push({ at, kind: 'say', text: cut(t, SAY) }) }
+      if (c.type === 'text') { const t = prose(c.text); if (t) add({ at, kind: 'say', text: cut(t, SAY) }) }
       if (c.type !== 'tool_use') continue
       const it = step(c.name, c.input ?? {}, at, cwd)
       if (!it) continue
       const last = items.at(-1)
-      if (it.kind === 'read' && last?.kind === 'read' && at - last.at < 120000) { for (const f of it.files) if (!last.files.includes(f)) last.files.push(f); open.set(c.id, last); continue }
-      it.use = c.id; items.push(it); open.set(c.id, it)
+      if (it.kind === 'read' && last?.kind === 'read' && at - last.at < 120000) { for (const f of it.files) if (!last.files.includes(f)) last.files.push(f); open.set(c.id, last); touch(items.length - 1); continue }
+      it.use = c.id; place.set(it, items.length); touch(items.length); items.push(it); open.set(c.id, it)
     }
   }
+  function add(it) { touch(items.length); items.push(it) }
   function asked(t, at) {
     t = String(t ?? '')
     const cmd = /<command-name>\s*(\/[^<\s]+)/.exec(t), args = /<command-args>([\s\S]*?)<\/command-args>/.exec(t)?.[1]?.trim()
-    if (cmd) return items.push({ at, kind: 'ask', text: cut(`${cmd[1]}${args ? ' ' + args : ''}`, ASK) })
+    if (cmd) return add({ at, kind: 'ask', text: cut(`${cmd[1]}${args ? ' ' + args : ''}`, ASK) })
     const paste = /<pasted_content[^>]*>([\s\S]*?)<\/pasted_content[^>]*>/.exec(t)?.[1].split('\n').map((l) => l.replace(/^[#\s]+/, '').trim()).find(Boolean)
     t = t.replace(/<(system-reminder|local-command-stdout|local-command-stderr|local-command-caveat|task-notification|pasted_content)[^>]*>[\s\S]*?<\/\1[^>]*>/g, ' ').trim()
     if (!t && paste) t = `Pasted: ${cut(paste, 120)}` // nothing but a paste: its first line stands for it
     if (!t || t[0] === '<' || /^(\[Request interrupted|Caveat:)/.test(t)) return
-    items.push({ at, kind: 'ask', text: cut(prose(t), ASK) })
+    add({ at, kind: 'ask', text: cut(prose(t), ASK) })
   }
-  for (const it of open.values()) it.running = true // asked for, and no result yet
-  return a == null ? null : { a, b, title, cwd, items, agents }
+  return {
+    take,
+    result() { for (const it of open.values()) it.running = true; return a == null ? null : { a, b, title, cwd, items, agents } }, // running: asked for, and no result yet
+    fresh() { const d = dirty; dirty = items.length; return d },
+  }
 }
+export function readDetail(text) { const r = detailReader(); for (const o of linesOf(text)) r.take(o); return r.result() }
 
 /** a tool call as a step — or null for one that says nothing about the work */
 function step(name, i, at, cwd) {
@@ -130,15 +136,16 @@ function step(name, i, at, cwd) {
   return null // ToolSearch, TaskUpdate, timers and the like: plumbing
 }
 
-/** keep what a transcript did in the database (the transcript reader does, for those it reads in detail): its steps, their number, its title */
-export function writeSteps(db, id, d) {
-  db.run('delete from step where agent_id = ?', id)
+/** keep what a transcript did in the database (the transcript reader does, for those it reads in detail): its steps — from: only those from that one on have changed —, their number, its title */
+export function writeSteps(db, id, d, from = 0) {
+  db.run('delete from step where agent_id = ? and idx >= ?', id, from)
   const root = id.split('/')[0]
-  d.items.forEach((it, idx) => {
+  for (let idx = from; idx < d.items.length; idx++) {
+    const it = d.items[idx]
     const { at, ms, kind, text, use, ...rest } = it, sent = kind === 'agent' ? d.agents.get(use) : null
     if (sent) rest.agent = `${root}/agent-${sent}`
     db.run('insert into step (agent_id, idx, at, ms, kind, text, data) values (?, ?, ?, ?, ?, ?, ?)', id, idx, at, Math.round(ms ?? 0), kind, text ?? null, Object.keys(rest).length ? JSON.stringify(rest) : null)
-  })
+  }
   db.put('agent', { id, steps: d.items.length, ...(d.title ? { title: d.title } : null) }, { log: false })
 }
 /** an agent's steps out of the database, the latest MOST of them; running only while the agent is still going */

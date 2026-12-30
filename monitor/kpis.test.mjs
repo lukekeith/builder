@@ -5,7 +5,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { open } from './store.mjs'
-import { counted, hours, figureOf, kpisView, commitsOf } from './kpis.mjs'
+import { counted, hours, figureOf, kpisView, commitsOf, commitsBy, focusOf, most } from './kpis.mjs'
 
 const H = 36e5, DAY = 24 * H, NOW = Date.parse('2026-12-29T12:00:00.000Z')
 
@@ -63,6 +63,58 @@ test('commits: the person\'s own, on every branch, one picked onto another count
     git(['checkout', '-q', 'other']); git(['cherry-pick', '--allow-empty', 'HEAD@{1}~1'])
     db.put('project', { id: 'p', identity: 'n:p', name: 'p' }); db.run("insert into project_path values ('m', ?, 'p')", root)
     assert.equal((await commitsOf(db)).length, 2)
+    assert.deepEqual((await commitsBy(db)).map((c) => c[1]), ['p', 'p'])
     const none = open(':memory:'); assert.equal(await commitsOf(none), null); none.close()
   } finally { db.close(); rmSync(root, { recursive: true, force: true }) }
+})
+
+test('the KPIs of the fleet, of steps and of attention', () => {
+  const db = open(':memory:')
+  try {
+    for (const p of ['p', 'q']) db.put('project', { id: p, identity: `n:${p}`, name: p })
+    db.meta('first_read', NOW - 60 * DAY)
+    const agent = (id, kind, a, b, more = {}) => { db.put('agent', { id, project_id: 'p', kind, a, b, ...more }); db.run('insert into stretch (agent_id, idx, a, b, n, bins) values (?, 0, ?, ?, 3, ?)', id, a, b, '[0,2,1,1]') }
+    agent('s', 'session', NOW - 4 * H, NOW - 2 * H); agent('z', 'session', NOW - 2 * H, NOW - H, { project_id: 'q' })
+    const task = { role: 'implement', feature: 'cart', fleet: 1 }
+    agent('r', 'run', NOW - 4 * H, NOW - H, { fleet: 1, feature: 'cart' })
+    agent('i1', 'agent', NOW - 4 * H, NOW - 3 * H, { ...task, task: 'T1' }); agent('i2', 'agent', NOW - 2 * H, NOW - H, { ...task, task: 'T2' })
+    agent('f1', 'agent', NOW - 3 * H, NOW - 2.9 * H, { ...task, role: 'fix', task: 'T1' })
+    db.put('feature', { id: 'c', project_id: 'p', name: 'cart', picked_up: NOW - 5 * H, landed_at: NOW - 0.5 * H })
+    db.put('feature', { id: 'w', project_id: 'p', name: 'wish', picked_up: NOW - 5 * H, open: 1, status: 'parked' })
+    db.put('stop', { id: 'x', project_id: 'p', feature: 'cart', at: NOW - 2.5 * H, status: 'parked' }); db.put('stop', { id: 'y', project_id: 'p', feature: 'wish', at: NOW - H, status: 'parked' })
+    db.put('run', { id: 'r2', feature_id: 'c', project_id: 'p', lane: 'build', a: NOW - 2 * H, b: NOW - H })
+    db.run("insert into spend values ('r', ?, 'implement', 'opus', 6)", Math.floor((NOW - H) / 6e5))
+    const step = Math.floor((NOW - H) / 6e5)
+    db.run('insert into tally values (?, ?, 10, 1, 4, 50)', 'i2', step); db.run('insert into tally values (?, ?, 10, 0, 0, 7)', 'i1', step - 6)
+    for (const [a, n, f] of [['i2', step, 'a.js'], ['i2', step, 'b.js'], ['i1', step - 6, 'a.js']]) db.run('insert into touched values (?, ?, ?)', a, n, f)
+    for (const [a, h] of [['s', 4], ['s', 3], ['z', 2], ['s', 1]]) db.run('insert into asked values (?, ?)', a, NOW - h * H)
+    const { kpis: k } = kpisView(db, { now: NOW }), cur = (id) => +k[id][1].cur.toFixed(2)
+    const want = { sessions: 2, 'agent-runs': 4, 'tool-calls': 18, 'active-days': 1, consistency: 100, 'fix-rounds': 0.5, waiting: 90, response: 30, 'cost-per-feature': 6, 'cost-per-task': 3, autonomy: 50, projects: 2, 'files-changed': 2, 'lines-added': 57, 'test-runs': 4, 'failed-steps': 5, switches: 2, 'focus-share': 75, 'tasks-per-hour': 0.67 }
+    assert.deepEqual(Object.fromEntries(Object.keys(want).map((id) => [id, cur(id)])), want)
+    assert.equal(k.forecast[1].cur, null) // nothing had landed before it to go by
+    const f = focusOf(db, { now: NOW, commits: [[NOW - H, 'q']] })[1]
+    assert.deepEqual(f.time.map((p) => [p.name, p.value]), [['p', 3], ['q', 1]])
+    assert.ok(Math.abs(f.time[0].parts.reduce((n, x) => n + x.value, 0) - 3) < 1e-9)
+    assert.deepEqual([f.spend.map((p) => p.value), f.commits.map((p) => p.name)], [[6], ['q']])
+    db.meta('untallied', 3)
+    const again = kpisView(db, { now: NOW }).kpis
+    assert.deepEqual([again.switches[1].cur, again.switches[1].reading, again.sessions[1].cur], [null, true, 2]) // still being counted: said so, never nought
+  } finally { db.close() }
+})
+
+test('forecasts: made from what had landed by then, the shorter time over the longer', () => {
+  const db = open(':memory:')
+  try {
+    db.put('project', { id: 'p', identity: 'n:p', name: 'p' })
+    const f = (id, a, took, tasks, build) => { db.put('feature', { id, project_id: 'p', name: id, picked_up: a, landed_at: a + took * H, size: JSON.stringify({ tasks }) }); db.put('run', { id: `r${id}`, feature_id: id, project_id: 'p', lane: 'build', stage: 'build', a, b: a + build * H }) }
+    for (const [i, id] of ['a', 'b', 'c'].entries()) f(id, NOW - (60 - i * 10) * H, 3, 4, 2) // half an hour a task, an hour round it
+    f('d', NOW - 10 * H, 8, 6, 5) // so 4 hours were to be expected
+    const k = kpisView(db, { now: NOW }).kpis.forecast
+    assert.equal(k[1].cur, 50)
+  } finally { db.close() }
+})
+
+test('the most at once', () => {
+  const at = most([[0, 10], [5, 15], [10, 20]])
+  assert.deepEqual([at(0, 20), at(11, 14), at(16, 30), at(25, 30)], [2, 2, 1, 0])
 })

@@ -24,36 +24,42 @@ export function roleOf(meta) {
   return { role, task: n ? 'T' + n[1] : null }
 }
 
-/** one transcript → when it ran and its calls as a flat [seconds from start, band, seconds it ran, …] list */
-export function readTranscript(text) {
-  let a = null, b = null, model = null, prev = null
-  const calls = [], open = new Map()
-  for (const l of text.split('\n')) {
-    if (!l) continue
-    let o
-    try { o = JSON.parse(l) } catch { continue }
-    const ts = Date.parse(o.timestamp)
-    if (!Number.isFinite(ts)) continue
-    a ??= ts; b = ts
-    const since = prev ?? ts
-    prev = ts
-    const m = o.message
-    if (!Array.isArray(m?.content)) continue
-    for (const c of m.content) if (c.type === 'tool_result' && open.has(c.tool_use_id)) { open.get(c.tool_use_id)[2] = ts; open.delete(c.tool_use_id) } // a call ends when its result comes back
-    if (o.type !== 'assistant') continue
-    model ??= m.model?.replace('claude-', '') ?? null
-    for (const c of m.content) {
-      const k = c.type === 'thinking' ? 5 : c.type === 'tool_use' ? band(c.name, c.input) : null
-      if (k == null) continue
-      // Thinking has no start of its own in the transcript: it ran from the line before it (at most ten minutes).
-      const call = k === 5 ? [Math.max(since, ts - 600000), k, ts] : [ts, k, ts]
-      calls.push(call); if (c.type === 'tool_use' && c.id) open.set(c.id, call)
-    }
+/** each line of a transcript as an object, those that are not JSON left out */
+export function* linesOf(text) { for (const l of text.split('\n')) if (l) { let o; try { o = JSON.parse(l) } catch { continue } yield o } }
+
+/**
+ * A transcript, given a line at a time → when it ran and its calls, as a flat [seconds from start, band, seconds it ran, …]
+ * list. fresh(): the calls that are new or have ended since it was last asked, with every later one: { from, calls: [[at, band, ms]] }
+ */
+export function callReader() {
+  let a = null, b = null, model = null, prev = null, moved = Infinity
+  const calls = [], open = new Map(), tenth = (ms) => Math.round(ms / 100) * 100, start = (c) => a + tenth(c[0] - a)
+  return {
+    take(o) {
+      const ts = Date.parse(o.timestamp)
+      if (!Number.isFinite(ts)) return
+      a ??= ts; b = ts
+      const since = prev ?? ts
+      prev = ts
+      const m = o.message
+      if (!Array.isArray(m?.content)) return
+      for (const c of m.content) if (c.type === 'tool_result' && open.has(c.tool_use_id)) { const call = open.get(c.tool_use_id); call[2] = ts; moved = Math.min(moved, start(call)); open.delete(c.tool_use_id) } // a call ends when its result comes back
+      if (o.type !== 'assistant') return
+      model ??= m.model?.replace('claude-', '') ?? null
+      for (const c of m.content) {
+        const k = c.type === 'thinking' ? 5 : c.type === 'tool_use' ? band(c.name, c.input) : null
+        if (k == null) continue
+        // Thinking has no start of its own in the transcript: it ran from the line before it (at most ten minutes).
+        const call = k === 5 ? [Math.max(since, ts - 600000), k, ts] : [ts, k, ts]
+        calls.push(call); moved = Math.min(moved, start(call)); if (c.type === 'tool_use' && c.id) open.set(c.id, call)
+      }
+    },
+    get a() { return a }, get b() { return b }, get model() { return model },
+    result: () => (a == null ? null : { a, b, model, ev: [...calls].sort((p, n) => p[0] - n[0]).flatMap(([ts, k, end]) => [Math.round((ts - a) / 100) / 10, k, Math.round((end - ts) / 100) / 10]) }),
+    fresh() { const from = moved; moved = Infinity; return from === Infinity ? null : { from, calls: calls.filter((c) => start(c) >= from).map((c) => [start(c), c[1], tenth(c[2] - c[0])]) } },
   }
-  if (a == null) return null
-  calls.sort((p, n) => p[0] - n[0])
-  return { a, b, model, ev: calls.flatMap(([ts, k, end]) => [Math.round((ts - a) / 100) / 10, k, Math.round((end - ts) / 100) / 10]) }
 }
+export function readTranscript(text) { const r = callReader(); for (const o of linesOf(text)) r.take(o); return r.result() }
 
 const read = (file) => { try { return readTranscript(readFileSync(file, 'utf8')) } catch { return null } }
 const json = (file) => { try { return JSON.parse(readFileSync(file, 'utf8')) } catch { return undefined } }

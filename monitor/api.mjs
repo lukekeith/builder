@@ -11,20 +11,21 @@
 //   /api/sessions                                  the Claude sessions open now, and which are at work (sessions.mjs)
 //   /api/waits                                     what is waiting on a person, and its choices (waits.mjs); POST { do: ignore|count|run, id, choice, message }
 //   /api/kpis                                      the KPIs' figures, for each period (kpis.mjs)
+//   /api/kpis/now                                  the real-time ones: the last six minutes, every two seconds (pace.mjs)
+//   /api/kpis/focus                                where the time, spend and commits went, for each period (kpis.mjs)
 //   /api/view/work · /api/view/fleet|activity|spend?project=   the shapes the views draw from (views.mjs); ?project=*: every project together
 //   /api/dashboards (GET, POST) · /api/dashboards/:id (GET, PATCH, DELETE) · /api/panels/:id (PATCH) · /api/vizzes
 import * as V from './views.mjs'
 import * as D from './dashboards.mjs'
 import { detailOf } from './collect/transcripts.mjs'
 import { detailView, detailIds } from './detail.mjs'
-import { kpisView, commitsOf } from './kpis.mjs'
-import { lastingNow } from './lasting.mjs'
-import { waitsView, ignore, commandOf, openTerminal, ownPage } from './waits.mjs'
+import { statesOf } from './states.mjs'
+import { ignore, commandOf, openTerminal, ownPage } from './waits.mjs'
 
 const body = (req, max = 2e6) => new Promise((done, fail) => { let s = ''; req.on('data', (c) => { s += c; if (s.length > max) { fail(new Error('too large')); req.destroy() } }).on('end', () => { try { done(s ? JSON.parse(s) : {}) } catch { fail(new Error('not JSON')) } }).on('error', fail) })
 const num = (v) => (v == null || v === '' ? undefined : Number.isFinite(+v) ? +v : NaN)
 
-export function api(db, { vizzes = [], presets = [], sessions = () => null, launch = openTerminal } = {}) {
+export function api(db, { vizzes = [], presets = [], sessions = () => null, states = statesOf(db), launch = openTerminal, onState = () => {} } = {}) {
   const cache = new Map(), detailed = new Set(), stepped = new Set()
   /** a view's JSON, built once for as long as nothing has changed (and never older than five seconds: a run going now has no end written) */
   const view = (key, make) => {
@@ -69,7 +70,7 @@ export function api(db, { vizzes = [], presets = [], sessions = () => null, laun
       if (path === '/api/waits' && m === 'POST') { // the one thing here that starts something: only for a page of this monitor
         if (!ownPage(req)) return no(res, 403, 'only from the dashboard')
         const b = await body(req), id = String(b.id ?? '')
-        if (b.do === 'ignore' || b.do === 'count') return ignore(db, id, b.do === 'ignore') ? send(res, 200, { ok: true }) : no(res, 404, 'no such feature')
+        if (b.do === 'ignore' || b.do === 'count') { const done = ignore(db, id, b.do === 'ignore'); states.waits.stale(); states.kpis.stale(); if (done) onState('waits'); return done ? send(res, 200, { ok: true }) : no(res, 404, 'no such feature') }
         if (b.do !== 'run') return no(res, 400, 'do: ignore, count or run')
         const c = commandOf(db, id, Number(b.choice), b.message)
         if (c.why) return no(res, 409, c.why)
@@ -80,8 +81,8 @@ export function api(db, { vizzes = [], presets = [], sessions = () => null, laun
       if (!read) return no(res, 405, 'read only')
       if (path === '/api/vizzes') return send(res, 200, vizzes)
       if (path === '/api/sessions') return send(res, 200, sessions())
-      if (path === '/api/waits') return send(res, 200, view('waits', () => waitsView(db)))
-      if (path === '/api/kpis') { const commits = await commitsOf(db); return send(res, 200, view('kpis', () => kpisView(db, { commits, lasting: lastingNow(db) }))) }
+      const state = Object.values(states).find((x) => x.path === path)
+      if (state) return send(res, 200, await state.make())
       if (path === '/api/projects') return send(res, 200, V.projects(db))
       if (path === '/api/focus') { const p = V.projectOf(db, null), run = db.get('select id, project_id, a from fleet_run where open = 1 order by a desc limit 1') ?? null; return send(res, 200, { project: p?.id ?? null, name: p?.name ?? null, running: run && { id: run.id, project: run.project_id, a: run.a } }) } // running: the fleet run going now (the newest, if several) — a dashboard moves to one it has not shown yet // where a dashboard looks when nothing has been picked: the fleet running now, else the last
       if (path === '/api/changes') { const since = num(q.get('since')); if (since == null || Number.isNaN(since)) return no(res, 400, 'since=<seq>'); return send(res, 200, { seq: db.lastSeq(), changes: db.changesSince(since, q.get('topics')?.split(',') ?? null) }) }

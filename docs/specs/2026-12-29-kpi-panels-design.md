@@ -100,6 +100,31 @@ a handicap against one's own past (everybody drifts to 100); fix rounds and walk
 builder records them); reuse of the design system, graded by an agent (more than a simple score
 should need).
 
+### Where the figures come from, as built
+
+Every KPI is real. The figures are worked out from the raw tables in about a tenth of a second, so
+`kpi_day` (below) is not built.
+
+- `monitor/kpis.mjs` has what each one counts and leaves out, at the top.
+- What counts steps (files, lines, tests, failures, switches) reads `tally`, `touched` and `asked`:
+  ten-minute sums for every transcript (`monitor/collect/tally.mjs`). Transcripts from before are
+  counted a few each pass; until all are, those tiles say so and show no figure.
+- **One way in, one way out.** New lines of a transcript go into the database, every figure is worked
+  out from the database, and the monitor sends a figure to the pages over the socket when it changes.
+  Pages do not ask for figures.
+  - In (`monitor/collect/transcripts.mjs`): a session going now is followed. Only what was added to its
+    file is read, each line is parsed once, and only the rows it changes are written.
+  - Out (`monitor/states.mjs`, `monitor/live.mjs`): a page subscribes to `kpis`, `kpis:now`,
+    `kpis:focus` or `waits`. It gets the whole of it, then what has moved. A state nobody hears is not
+    worked out. Each is also at a path of the API, for a page with no socket.
+- **Real-time** (`monitor/pace.mjs`): the last minutes of each transcript are in the `live_` tables,
+  which give a value every two seconds. A reply's tokens are recorded once, when it is finished, so
+  tokens a second is the last minute's finished replies over 60. The chart runs six seconds behind, so
+  that its next point is known when it slides in; the figure is the latest.
+- **Forecast accuracy**: no estimate is kept, so one is made again for each feature from what had
+  landed before it was picked up.
+- **Cost per feature and per task** are the fleet's spend over the fleet's features and tasks.
+
 ## Daily summaries
 
 `GET /api/view/kpis?ids=…&period=7d&project=…` could work each value out from the raw tables on

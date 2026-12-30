@@ -29,7 +29,7 @@ export function figureOf(d, days, now = Date.now()) {
 
 let data = null
 export const waits = {
-  get data() { return data },
+  get data() { return data }, set data(d) { data = d }, // sent by the monitor as it changes (lib/kpi-real.js)
   async load() { data = (await records.fresh('/api/waits')) ?? data; return data },
   figure: (days) => figureOf(data, days),
 }

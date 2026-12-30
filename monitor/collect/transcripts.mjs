@@ -4,14 +4,18 @@
 //     (spend.mjs), and what it did step by step (detail.mjs): a fleet worktree's transcripts always; any other when it has changed within the last day (a session
 //     going now), or when it is asked for (detailOf: a session somebody opens)
 // A session and the agents it sent out are read together, and only when one of their files has changed size or time.
+// One read in detail is then followed: what it says is kept in memory for as long as it keeps being written to, only the lines
+// added since are read, each parsed once, and only the rows they change are written.
 // Nothing here is ever removed because a file is gone: the database is the copy that lasts.
-import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs'
-import { join } from 'node:path'
-import { readWork, projectOf, rootOf, titleOf } from './work.mjs'
-import { readTranscript, roleOf } from './activity.mjs'
-import { readUsage, split, rates, costAt } from './spend.mjs'
+import { readFileSync, readdirSync, statSync, existsSync, openSync, readSync, closeSync } from 'node:fs'
+import { join, sep } from 'node:path'
+import { readWork, workReader, projectOf, rootOf, titleOf } from './work.mjs'
+import { callReader, linesOf, roleOf } from './activity.mjs'
+import { readUsage, usageReader, split, rates, costAt, priceOf } from './spend.mjs'
 import { projectFor } from './projects.mjs'
-import { readDetail, writeSteps } from '../detail.mjs'
+import { detailReader, writeSteps } from '../detail.mjs'
+import { paceReader, writeLive } from '../pace.mjs'
+import { writeTally } from './tally.mjs'
 
 export const BANDS = ['read', 'edit', 'shell', 'tests', 'agents', 'think'] // as the database names them, in the order activity.mjs numbers them
 const STEP = 600000, RECENT = 86400000
@@ -33,20 +37,50 @@ export function readTranscripts(db, configDir, { since = 0, now = Date.now() } =
   for (const dir of readdirSync(root)) {
     let files
     try { files = readdirSync(join(root, dir)).filter((f) => f.endsWith('.jsonl')) } catch { continue }
-    const at = dir.lastIndexOf('-fleet-'), fleet = at >= 0, named = fleet ? dir.slice(at + 7) : null
-    for (const file of files) {
-      const top = join(root, dir, file), st = stat(top), sub = join(root, dir, file.slice(0, -6), 'subagents')
-      if (!st) continue
-      let subs = []
-      try { subs = readdirSync(sub).filter((f) => f.endsWith('.jsonl')).sort() } catch { /* it sent none out */ }
-      const stats = subs.map((f) => stat(join(sub, f))), newest = Math.max(st.mtimeMs, ...stats.map((s) => s?.mtimeMs ?? 0))
-      const sig = [st, ...stats].map((s) => (s ? `${s.size}:${Math.round(s.mtimeMs)}` : '-')).join(',')
-      const had = db.get('select sig from source_pos where path = ?', top)?.sig
-      if (had === sig || (!had && !fleet && newest < since)) continue
-      try { db.tx(() => { session(db, { dir, top, sub, subs, fleet, named, roots, now, detail: fleet || newest > now - RECENT }); db.run('insert or replace into source_pos (path, sig) values (?, ?)', top, sig) }); read++ } catch (e) { if (process.env.MONITOR_DEBUG) console.error(top, e) /* unreadable this time: tried again when it changes */ }
-    }
+    for (const file of files) if (look(db, join(root, dir, file), { since, now, roots })) read++
   }
+  for (const [top, x] of followed(db)) if (now - x.at > KEPT) followed(db).delete(top)
   return { read, roots }
+}
+/** read one session, and the agents it sent out, if any of their files has changed: true if it did */
+export function look(db, top, { since = 0, now = Date.now(), roots = new Map() } = {}) {
+  const [dir, file] = top.split(sep).slice(-2), at = dir.lastIndexOf('-fleet-'), fleet = at >= 0, named = fleet ? dir.slice(at + 7) : null, st = stat(top), sub = join(top.slice(0, -6), 'subagents')
+  if (!st || !file.endsWith('.jsonl')) return false
+  let subs = []
+  try { subs = readdirSync(sub).filter((f) => f.endsWith('.jsonl')).sort() } catch { /* it sent none out */ }
+  const stats = subs.map((f) => stat(join(sub, f))), newest = Math.max(st.mtimeMs, ...stats.map((s) => s?.mtimeMs ?? 0))
+  const sig = [st, ...stats].map((s) => (s ? `${s.size}:${Math.round(s.mtimeMs)}` : '-')).join(',')
+  const had = db.get('select sig from source_pos where path = ?', top)?.sig
+  if (had === sig || (!had && !fleet && newest < since)) return false
+  try {
+    db.tx(() => { session(db, { dir, top, sub, subs, fleet, named, roots, now, detail: fleet || newest > now - RECENT, live: !THROWAWAY.test(dir) }); db.run('insert or replace into source_pos (path, sig) values (?, ?)', top, sig) })
+    return true
+  } catch (e) { followed(db).delete(top); if (process.env.MONITOR_DEBUG) console.error(top, e); return false /* unreadable this time: read from its start when it next changes */ }
+}
+
+const following = new WeakMap(), KEPT = 30 * 60000, PIECE = 8 << 20, THROWAWAY = /^-(private-)?(tmp|var-folders)-/
+/** the sessions being followed: the transcript → { at: last read, files: file → how far it was read, and what it said } */
+const followed = (db) => following.get(db) ?? following.set(db, new Map()).get(db)
+/** read what was added to a file since last time: { first, more } — more: there was something */
+function follow(files, path) {
+  let f = files.get(path)
+  const st = statSync(path)
+  if (!f || st.size < f.pos || st.ino !== f.ino) files.set(path, f = { ino: st.ino, pos: 0, part: Buffer.alloc(0), work: workReader(), call: callReader(), usage: usageReader(), did: detailReader(), pace: paceReader() })
+  const first = f.pos === 0, from = f.pos, fd = openSync(path, 'r')
+  try {
+    for (;;) {
+      const buf = Buffer.allocUnsafe(Math.min(PIECE, Math.max(1, st.size - f.pos))), n = readSync(fd, buf, 0, buf.length, f.pos)
+      if (!n) break
+      f.pos += n
+      const all = f.part.length ? Buffer.concat([f.part, buf.subarray(0, n)]) : buf.subarray(0, n), to = all.lastIndexOf(10)
+      f.part = Buffer.from(all.subarray(to + 1)) // the last line may still be being written
+      if (to < 0) continue
+      const lines = all.subarray(0, to + 1)
+      f.work.push(lines)
+      for (const o of linesOf(lines.toString('utf8'))) for (const r of [f.call, f.usage, f.did, f.pace]) r.take(o)
+    }
+  } finally { closeSync(fd) }
+  return { f, first, more: f.pos > from }
 }
 
 /**
@@ -66,26 +100,24 @@ export function readTitles(db, { most = 40, now = Date.now() } = {}) {
 }
 const tried = new Set() // looked at since this process began: one with no title is not read again and again
 
-function one(db, file, { detail }) {
-  let buf
-  try { buf = readFileSync(file) } catch { return null } // gone, or too big to hold
-  const w = readWork(buf)
+function one(file, files) {
+  let w, x = null
+  try { if (files) { x = follow(files, file); w = x.f.work.result() } else w = readWork(readFileSync(file)) } catch { return null } // gone, or too big to hold
   if (!w.stretches.length) return null
-  let t = null, usage = null, did = null
-  if (detail) { const text = buf.toString('utf8'); t = readTranscript(text); usage = readUsage(text); did = readDetail(text) }
-  return { w, t, usage, did, a: t?.a ?? Math.min(...w.stretches.map((s) => s.a)), b: t?.b ?? Math.max(...w.stretches.map((s) => s.b)), calls: w.stretches.reduce((n, s) => n + s.n, 0) }
+  return { w, x, usage: x?.f.usage.result() ?? null, did: x?.f.did.result() ?? null, a: x?.f.call.a ?? Math.min(...w.stretches.map((s) => s.a)), b: x?.f.call.b ?? Math.max(...w.stretches.map((s) => s.b)), calls: w.stretches.reduce((n, s) => n + s.n, 0) }
 }
 function store(db, id, row, r) {
   // what it is about: its own title, else (read in detail) the first thing it was asked
   const title = r.w.title ?? (r.did?.items.find((it) => it.kind === 'ask' && it.text[0] !== '/')?.text.split('\n')[0].slice(0, 120) || null)
   db.put('agent', { id, ...row, a: r.a, b: r.b, calls: r.calls, ...(title ? { title } : null) })
-  db.run('delete from stretch where agent_id = ?', id)
-  r.w.stretches.forEach((s, i) => db.run('insert into stretch (agent_id, idx, a, b, n, bins) values (?, ?, ?, ?, ?, ?)', id, i, s.a, s.b, s.n, JSON.stringify(s.bins)))
-  if (r.t) {
-    db.run('delete from call where agent_id = ?', id); db.run('delete from call_minute where agent_id = ?', id)
-    for (let i = 0; i < r.t.ev.length; i += 3) db.run('insert into call (agent_id, at, band, ms) values (?, ?, ?, ?)', id, r.t.a + Math.round(r.t.ev[i] * 1000), BANDS[r.t.ev[i + 1]], Math.round(r.t.ev[i + 2] * 1000))
-  }
-  if (r.did) writeSteps(db, id, r.did) // what it did, step by step (detail.mjs)
+  const from = r.x && !r.x.first ? r.x.f.work.fresh() : (r.x?.f.work.fresh(), 0)
+  db.run('delete from stretch where agent_id = ? and idx >= ?', id, from)
+  r.w.stretches.slice(from).forEach((s, i) => db.run('insert into stretch (agent_id, idx, a, b, n, bins) values (?, ?, ?, ?, ?, ?)', id, from + i, s.a, s.b, s.n, JSON.stringify(s.bins)))
+  if (!r.x) { db.run('update agent set tallied = 2 where id = ? and tallied is not null', id); return } // more of it than was counted: counted again (backfill)
+  const c = r.x.f.call.fresh(), at = r.x.f.did.fresh()
+  if (r.x.first) { db.run('delete from call where agent_id = ?', id); db.run('delete from call_minute where agent_id = ?', id) } else if (c) db.run('delete from call where agent_id = ? and at >= ?', id, c.from)
+  for (const [t, band, ms] of c?.calls ?? []) db.run('insert into call (agent_id, at, band, ms) values (?, ?, ?, ?)', id, t, BANDS[band], ms)
+  if (r.did) { writeSteps(db, id, r.did, r.x.first ? 0 : at); writeTally(db, id, r.did, r.x.first ? 0 : at) } // what it did, step by step (detail.mjs), and what that comes to (tally.mjs)
 }
 
 /**
@@ -98,24 +130,30 @@ export function detailOf(db, sid, now = Date.now()) {
   const dir = top.slice(0, top.lastIndexOf('/')), name = dir.slice(dir.lastIndexOf('/') + 1), at = name.lastIndexOf('-fleet-'), sub = join(top.slice(0, -6), 'subagents')
   let subs = []
   try { subs = readdirSync(sub).filter((f) => f.endsWith('.jsonl')).sort() } catch { /* it sent none out */ }
-  db.tx(() => session(db, { dir: name, top, sub, subs, fleet: at >= 0, named: at >= 0 ? name.slice(at + 7) : null, roots: new Map(), now, detail: true }))
+  db.tx(() => session(db, { files: new Map(), dir: name, top, sub, subs, fleet: at >= 0, named: at >= 0 ? name.slice(at + 7) : null, roots: new Map(), now, detail: true }))
   return true
 }
 
-function session(db, { dir, top, sub, subs, fleet, named, roots, now, detail = fleet }) {
-  const sid = top.slice(top.lastIndexOf('/') + 1, -6), r = one(db, top, { detail })
+function session(db, { files = null, dir, top, sub, subs, fleet, named, roots, now, detail = fleet, live = false }) {
+  if (detail && !files) { const all = followed(db), x = all.get(top) ?? all.set(top, { files: new Map() }).get(top); x.at = now; files = x.files }
+  const sid = top.slice(top.lastIndexOf(sep) + 1, -6), r = one(top, files)
+  // the last minutes of each, for the real-time KPIs
+  const lately = (id, s) => { if (live && s.x?.more) { const p = s.x.f.pace, rate = ratesFor(db, new Set(p.replies.filter((x) => x.at > now - 6e5).map((x) => x.row[1])), now); writeLive(db, id, p, (row) => (rate[row[1]] ? priceOf(row, rate[row[1]]) : 0), now) } }
   const cwd = r?.w.cwd ?? null, { project, feature } = projectOf(cwd), headless = r?.w.entry === 'sdk-cli' || fleet
   const pid = (c, name) => { const at = rootOf(c); if (at && !roots.has(at)) roots.set(at, name); return projectFor(db, at, name, now) }
   const mine = r ? pid(cwd, project) : null
-  if (r) store(db, sid, { project_id: mine, feature, kind: headless ? 'run' : 'session', role: fleet ? 'orchestrator' : null, model: r.t?.model ?? r.w.model, fleet, named, conf: 'recorded' }, r)
+  if (r && (r.x?.more ?? true)) store(db, sid, { project_id: mine, feature, kind: headless ? 'run' : 'session', role: fleet ? 'orchestrator' : null, model: r.x?.f.call.model ?? r.w.model, fleet, named, conf: 'recorded' }, r)
+  if (r) lately(sid, r)
   const priced = [{ role: 'orchestrator', rows: r?.usage?.rows ?? [] }]
   for (const f of subs) {
-    const s = one(db, join(sub, f), { detail })
+    const s = one(join(sub, f), files)
     if (!s) continue
+    if (s.usage?.rows.length) priced.push({ role: s.x.f.role ??= roleOf(json(join(sub, f.slice(0, -6) + '.meta.json'))).role, rows: s.usage.rows })
+    if (s.x && !s.x.more) continue // as it was
     const meta = json(join(sub, f.slice(0, -6) + '.meta.json')), { role, task } = roleOf(meta), c = s.w.cwd ?? cwd, own = projectOf(c)
     const picked = (meta?.pickedEffortModel ?? '').replace('claude-', '') || null
-    store(db, `${sid}/${f.slice(0, -6)}`, { project_id: pid(c, own.project), feature: own.feature, parent_id: r ? sid : null, kind: 'agent', role, task, what: (meta?.description ?? '').slice(0, 60) || null, model: picked ?? s.t?.model ?? s.w.model, fleet, named, conf: 'recorded' }, s)
-    if (s.usage?.rows.length) priced.push({ role, rows: s.usage.rows })
+    store(db, `${sid}/${f.slice(0, -6)}`, { project_id: pid(c, own.project), feature: own.feature, parent_id: r ? sid : null, kind: 'agent', role, task, what: (meta?.description ?? '').slice(0, 60) || null, model: picked ?? s.x?.f.call.model ?? s.w.model, fleet, named, conf: 'recorded' }, s)
+    lately(`${sid}/${f.slice(0, -6)}`, s)
   }
   // what the session cost, by ten minutes, kind of agent and model: the total is the recorded one, only the split is arithmetic
   if (!detail || !r?.usage?.rows.length) return
@@ -127,15 +165,16 @@ function session(db, { dir, top, sub, subs, fleet, named, roots, now, detail = f
   for (const [ts, role, model, usd] of split(priced, cost, rate)) { const k = `${Math.floor(ts / STEP)}|${role}|${model.replace('claude-', '')}`; cell.set(k, (cell.get(k) ?? 0) + usd) }
   for (const [k, usd] of cell) { const [step, role, model] = k.split('|'); db.run('insert into spend (agent_id, step, role, model, usd) values (?, ?, ?, ?, ?)', sid, +step, role, model, usd) }
   db.put('agent', { id: sid, priced: r.usage.cost ? 1 : 2 })
+  if (r.usage.cost) for (const [m, k] of known.get(db) ?? []) if (!k.rate) known.get(db).delete(m) // it may say what a model with no rate yet comes to
 }
 
 const known = new WeakMap() // a database → model → { rate, at }: what its tokens come to, looked up once an hour
 /** what the tokens of each of these models comes to, from the last few sessions that used it and recorded their cost */
-function ratesFor(db, models, now) {
+export function ratesFor(db, models, now) {
   const had = known.get(db) ?? known.set(db, new Map()).get(db), out = {}
   for (const m of models) {
     let k = had.get(m)
-    if (!k?.rate || now - k.at > 3600000) { // none yet: looked for again, for one may have ended since
+    if (!k || now - k.at > (k.rate ? 3600000 : 60000)) { // none yet: looked for again before long, for one may have ended since
       const from = []
       for (const { id } of db.all('select a.id from agent a where a.priced = 1 and a.parent_id is null and exists (select 1 from spend s where s.agent_id = a.id and s.model = ?) order by a.b desc limit 6', m.replace('claude-', ''))) {
         const top = db.get("select path from source_pos where path like ? escape '\\'", `%/${id.replace(/[\\%_]/g, '\\$&')}.jsonl`)?.path

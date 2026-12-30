@@ -16,7 +16,7 @@
 import { CATALOG, byId, GROUPS, figure } from '../lib/kpi-sample.js'
 import { fmt, change, status } from '../lib/kpi.js'
 import { real, made } from '../lib/kpi-real.js'
-import { data, records } from '../lib/api.js'
+import { records } from '../lib/api.js'
 
 const q = new URLSearchParams(location.search)
 const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
@@ -80,7 +80,7 @@ if (!q.has('widget')) {
 }
 
 const ARROW = { up: '<svg viewBox="0 0 10 10"><path d="M5 1.5 9 8H1z" fill="currentColor"/></svg>', down: '<svg viewBox="0 0 10 10"><path d="M5 8.5 1 2h8z" fill="currentColor"/></svg>', flat: '<svg viewBox="0 0 10 10"><path d="M1.5 5h7" stroke="currentColor" stroke-width="1.6"/></svg>' }
-const counted = (k) => k.how === 'sum' || k.how === 'days'
+const counted = (k) => k.how === 'sum'
 /** a line of the chart: the points of a figure over the period, and of the period before */
 function line(id) {
   const k = byId[id], f = figure(id, state.days), total = state.as === 'total' && counted(k), per = 24 / (f.step / 3600e3)
@@ -99,8 +99,8 @@ const nice = (lo, hi, n) => { // round values across lo…hi, about n of them
   for (let v = Math.ceil(lo / step) * step; v <= hi + step * 1e-6; v += step) out.push(Math.abs(v) < step * 1e-6 ? 0 : v)
   return out
 }
-const at = (L, t) => new Date(L.end - (L.xs.length - 1 - t) * L.f.step)
-const stamp = (d, long) => (long ? d.toLocaleString(undefined, state.days <= 7 ? { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric' } : { weekday: 'short', month: 'short', day: 'numeric' }) : state.days === 1 ? d.toLocaleTimeString(undefined, { hour: 'numeric' }) : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }))
+const at = (L, t) => new Date(L.end - (L.xs.length - 1 - t) * L.f.step) // a real-time figure's points are seconds apart
+const stamp = (d, long) => (byId[state.kpi].motion ? d.toLocaleTimeString() : long ? d.toLocaleString(undefined, state.days <= 7 ? { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric' } : { weekday: 'short', month: 'short', day: 'numeric' }) : state.days === 1 ? d.toLocaleTimeString(undefined, { hour: 'numeric' }) : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }))
 
 let S = null // what is drawn: the lines, the box of the plot, the scales
 function draw() {
@@ -109,7 +109,7 @@ function draw() {
   A.end = Date.now(); if (B) B.end = A.end
   const col = COLOR[A.st]
   head.style.setProperty('--st', col)
-  head.innerHTML = `<span class=l>${esc(A.k.title)}${A.total ? ' · running total' : ''} · ${PERIODS.find(([d]) => d === state.days)[1].toLowerCase()}</span><b class=v>${esc(A.show(A.total ? A.xs.at(-1) : A.f.cur))}</b>`
+  head.innerHTML = `<span class=l>${esc(A.k.title)}${A.total ? ' · running total' : ''} · ${A.f.motion ? 'the last three minutes' : PERIODS.find(([d]) => d === state.days)[1].toLowerCase()}</span><b class=v>${esc(A.show(A.total ? A.xs.at(-1) : A.f.cur))}</b>`
     + (A.ch ? `<span class=c>${ARROW[A.ch.dir]}<b>${A.ch.dir === 'flat' ? 'no change' : A.ch.pctText}</b>${A.ch.dir === 'flat' ? '' : `<span>${esc(A.ch.text)}</span>`}</span>` : '')
     + (B ? `<span class=k2><i></i>${esc(B.k.title)} <b>${esc(B.show(B.total ? B.xs.at(-1) : B.f.cur))}</b></span>` : '')
   const W = plot.clientWidth, H = plot.clientHeight, dpr = Math.min(devicePixelRatio || 1, 2)
@@ -202,9 +202,8 @@ function point(px) {
 }
 plot.addEventListener('pointermove', (e) => point(e.clientX - plot.getBoundingClientRect().left))
 plot.addEventListener('pointerleave', () => point(null))
-await real.load()
-let again = 0
-const soon = () => { clearTimeout(again); if (real.reading) again = setTimeout(reread, 3000) }, reread = async () => { await real.load(); soon(); draw() }
-soon(); data.on('work', reread); if (!records.base) setInterval(() => { if (!document.hidden) reread() }, 6e4)
+await real.on(() => draw())
+const moves = () => byId[state.kpi].motion || byId[state.vs]?.motion
+real.follow(moves); if (!records.base) setInterval(() => { if (!document.hidden && moves()) draw() }, 2000)
 new ResizeObserver(() => draw()).observe(plot)
 draw()

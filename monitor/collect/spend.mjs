@@ -12,36 +12,36 @@
 // what each model has come to in the sessions that did record theirs (rates) — no price list to keep up to date.
 import { readFileSync, readdirSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
-import { roleOf } from './activity.mjs'
+import { roleOf, linesOf } from './activity.mjs'
 
 export const ROLES = ['orchestrator', 'audit', 'implement', 'review', 'fix', 'walk', 'other']
 const STEP = 600000 // ten minutes: fine enough to watch a day, coarse enough that no single message stands out
 const READ = 0.1 // a cache read against an input token, until the records say otherwise (rates)
-const weigh = (u) => (u.input_tokens ?? 0) + 5 * (u.output_tokens ?? 0) + READ * (u.cache_read_input_tokens ?? 0)
+export const weigh = (u) => (u.input_tokens ?? 0) + 5 * (u.output_tokens ?? 0) + READ * (u.cache_read_input_tokens ?? 0)
   + (u.cache_creation ? 1.25 * (u.cache_creation.ephemeral_5m_input_tokens ?? 0) + 2 * (u.cache_creation.ephemeral_1h_input_tokens ?? 0) : 1.25 * (u.cache_creation_input_tokens ?? 0))
 
-/** one transcript → its messages as [time, model, weighted tokens, cache reads among them], and the cost per model it recorded (null if none) */
-export function readUsage(text) {
+/** a transcript, given a line at a time → its messages as [time, model, weighted tokens, cache reads among them], and the cost per model it recorded (null if none) */
+export function usageReader() {
   const msgs = new Map()
   let cost = null
-  for (const l of text.split('\n')) {
-    if (!l) continue
-    let o
-    try { o = JSON.parse(l) } catch { continue }
-    if (o.type === 'cost-state' && o.modelUsage) cost = Object.fromEntries(Object.entries(o.modelUsage).map(([m, u]) => [m, u.costUSD ?? 0])) // cumulative: the last one stands
-    const m = o.message, ts = Date.parse(o.timestamp)
-    if (o.type !== 'assistant' || !m?.usage || !m.model || !Number.isFinite(ts)) continue
-    // a message is written once per block of its content, each line carrying the same id: count it once
-    const w = weigh(m.usage), had = msgs.get(m.id ?? ts)
-    if (!had) msgs.set(m.id ?? ts, [ts, m.model, w, m.usage.cache_read_input_tokens ?? 0]); else if (w > had[2]) { had[2] = w; had[3] = m.usage.cache_read_input_tokens ?? 0 }
+  return {
+    take(o) {
+      if (o.type === 'cost-state' && o.modelUsage) cost = Object.fromEntries(Object.entries(o.modelUsage).map(([m, u]) => [m, u.costUSD ?? 0])) // cumulative: the last one stands
+      const m = o.message, ts = Date.parse(o.timestamp)
+      if (o.type !== 'assistant' || !m?.usage || !m.model || !Number.isFinite(ts)) return
+      // a message is written once per block of its content, each line carrying the same id: count it once
+      const w = weigh(m.usage), had = msgs.get(m.id ?? ts)
+      if (!had) msgs.set(m.id ?? ts, [ts, m.model, w, m.usage.cache_read_input_tokens ?? 0]); else if (w > had[2]) { had[2] = w; had[3] = m.usage.cache_read_input_tokens ?? 0 }
+    },
+    result: () => ({ rows: [...msgs.values()], cost }),
   }
-  return { rows: [...msgs.values()], cost }
 }
+export function readUsage(text) { const r = usageReader(); for (const o of linesOf(text)) r.take(o); return r.result() }
 
 // What a message comes to at a rate { full, read }: dollars per weighted token, cache reads apart. A model's price is
 // the same for all of them but the cache reads — those cost a different share of it on each model.
 const FULL = ([, , w, cached = 0]) => w - READ * cached
-const priceOf = (row, rate) => FULL(row) * rate.full + (row[3] ?? 0) * rate.read
+export const priceOf = (row, rate) => FULL(row) * rate.full + (row[3] ?? 0) * rate.read
 
 /**
  * Sessions that recorded their cost ([{ rows, cost }], rows: every message of theirs, subagents' included) → model →

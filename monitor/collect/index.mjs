@@ -1,9 +1,12 @@
 // The collector: reads every source and writes what moved. One pass is safe to run again and again — a pass over
 // sources that have not changed writes nothing — and a source that is missing changes nothing either.
 import { watch as fsWatch, existsSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, sep } from 'node:path'
 import { tmpdir } from 'node:os'
-import { readTranscripts, readTitles } from './transcripts.mjs'
+import { readTranscripts, readTitles, look } from './transcripts.mjs'
+import { trimLive, writeSessions } from '../pace.mjs'
+import { openSessions } from '../sessions.mjs'
+import { backfill } from './tally.mjs'
 import { readFleet, link } from './fleet.mjs'
 import { fleetRoots } from './fleets.mjs'
 
@@ -21,6 +24,8 @@ export function pass(db, { configDir, now = Date.now(), since = now - FIRST_DAYS
   for (const root of fleetRoots(real)) { try { if (readFleet(db, root, { now, alive })) fleets++ } catch (e) { if (process.env.MONITOR_DEBUG) console.error(root, e) } }
   for (const p of db.all('select distinct project_id id from run')) link(db, p.id, now)
   readTitles(db, { now }) // sessions read before titles were kept, a few each pass
+  db.meta('untallied', backfill(db)) // and those read before their steps were counted
+  trimLive(db, now); writeSessions(db, openSessions(configDir)) // what the real-time KPIs are made of (pace.mjs)
   db.meta('last_pass', now)
   return { read, fleets, changes: db.lastSeq() - from, ms: Date.now() - began }
 }
@@ -36,8 +41,8 @@ export function rollup(db, days = +(db.meta('rollup_days') ?? 90), now = Date.no
 }
 
 /**
- * Keep reading: a pass when a fleet folder or a transcript folder changes (at most one a second), and one every
- * `every` ms for what watching misses — progress is in a worktree, and a process that dies writes nothing.
+ * Keep reading: a transcript as it is written to (that one alone, at most twice a second), a pass when a fleet folder
+ * changes (at most one a second), and one every `every` ms for what watching misses — progress is in a worktree, and a process that dies writes nothing.
  * Returns stop().
  */
 export function watch(db, opts, { every = 15000, onPass = () => {} } = {}) {
@@ -49,11 +54,27 @@ export function watch(db, opts, { every = 15000, onPass = () => {} } = {}) {
     busy = false
     if (again) { again = false; soon() }
   }
-  const soon = () => { clearTimeout(timer); timer = setTimeout(run, 1000) }
+  const soon = () => { timer ??= setTimeout(() => { timer = null; run() }, 1000) }
+  // a transcript that was written to: <project>/<session>.jsonl, or <project>/<session>/subagents/<agent>.jsonl
+  const root = join(opts.configDir, 'projects'), wrote = new Set()
+  let due = null
+  const lines = (_, name) => {
+    const [dir, file] = String(name ?? '').split(sep)
+    if (!file || !/\.jsonl$/.test(name)) return
+    wrote.add(join(root, dir, file.replace(/(\.jsonl)?$/, '.jsonl')))
+    due ??= setTimeout(() => {
+      due = null
+      const tops = [...wrote], fleets = new Set()
+      wrote.clear()
+      for (const top of tops) { try { if (look(db, top) && top.includes('-fleet-')) fleets.add(db.get('select project_id p from agent where id = ?', top.slice(top.lastIndexOf(sep) + 1, -6))?.p) } catch (e) { console.error('monitor: a transcript could not be read —', e.message) } }
+      for (const p of fleets) if (p) link(db, p, Date.now())
+    }, 500)
+  }
+  const opened = () => { try { writeSessions(db, openSessions(opts.configDir)) } catch { /* the next pass */ } }
   const watchers = []
-  const on = (dir, recursive) => { try { const w = fsWatch(dir, { recursive }, soon); w.on('error', () => {}); watchers.push(w) } catch { /* cannot be watched: the timed pass covers it */ } }
-  on(join(opts.configDir, 'projects'), true)
+  const on = (dir, recursive, heard = soon) => { try { const w = fsWatch(dir, { recursive }, heard); w.on('error', () => {}); watchers.push(w) } catch { /* cannot be watched: the timed pass covers it */ } }
+  on(root, true, lines); on(join(opts.configDir, 'sessions'), false, opened)
   for (const r of db.all('select root from project_path')) if (existsSync(join(r.root, '.builder', 'fleet'))) on(join(r.root, '.builder', 'fleet'), false)
   const tick = setInterval(run, every)
-  return () => { clearInterval(tick); clearTimeout(timer); for (const w of watchers) w.close() }
+  return () => { clearInterval(tick); clearTimeout(timer); clearTimeout(due); for (const w of watchers) w.close() }
 }

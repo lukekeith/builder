@@ -5,8 +5,10 @@
 // A treemap when there is room; a ranked list of bars when the panel is narrow. Sized by active time, spend or
 // commits. Colour is the project's own; how strong it is says how the share changed: stronger for more than before.
 //
-// A MOCKUP: the figures are made up (lib/kpi-sample.js). ?by=time|spend|commits ; ?period=1|7|30|90 ; ?as=map|list
-import { focus } from '../lib/kpi-sample.js'
+// The figures are the monitor's (lib/kpi-real.js focus), or the catalog's sample ones under ?sample. ?by=time|spend|commits ; ?period=1|7|30|90 ; ?as=map|list
+import { focus as sample } from '../lib/kpi-sample.js'
+import { real, focus } from '../lib/kpi-real.js'
+import { records } from '../lib/api.js'
 import { fmt } from '../lib/kpi.js'
 
 const q = new URLSearchParams(location.search)
@@ -45,6 +47,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
   .fo-row i u { display: block; height: 100%; background: var(--hue); }
   .fo-row.f i { margin-left: 12px; height: 3px; }
   .fo-row.f i u { opacity: .6; }
+  .fo-none { position: absolute; inset: 0; display: grid; place-items: center; color: var(--dim); }
   .up { color: #3fb950 } .down { color: #e5484d }
   #fo-tip { position: fixed; z-index: 20; max-width: 260px; padding: 6px 9px; border: 1px solid #333945; border-radius: 4px; background: #11151c; font-size: 12px; line-height: 16px; pointer-events: none; }
   #fo-tip[hidden] { display: none; } #fo-tip span { display: block; color: var(--dim); }
@@ -85,37 +88,38 @@ function squarify(values, x, y, w, h) {
   return out
 }
 const unit = () => BY.find(([b]) => b === state.by)[2]
-const moved = (now, was) => { const d = (now - was) * 100; return Math.abs(d) < 0.5 ? '<em>same share</em>' : `<em class=${d > 0 ? 'up' : 'down'}>${d > 0 ? '▲' : '▼'} ${Math.abs(d).toFixed(1)} pts</em>` }
+const moved = (now, was) => { if (was == null) return '';  const d = (now - was) * 100; return Math.abs(d) < 0.5 ? '<em>same share</em>' : `<em class=${d > 0 ? 'up' : 'down'}>${d > 0 ? '▲' : '▼'} ${Math.abs(d).toFixed(1)} pts</em>` }
 
 function draw() {
   for (const b of app.querySelectorAll('.fo-ex button')) b.classList.toggle('on', String(state[b.dataset.k]) === b.dataset.v)
-  const data = focus(state.days, state.by), total = data.reduce((a, p) => a + p.value, 0), before = data.reduce((a, p) => a + p.prev, 0), u = unit()
+  const data = records.base ? sample(state.days, state.by) : focus(state.days, state.by) ?? [], total = data.reduce((a, p) => a + p.value, 0), before = data.some((p) => p.prev == null) ? 0 : data.reduce((a, p) => a + p.prev, 0), u = unit()
   const W = body.clientWidth, H = body.clientHeight, list = state.as === 'list' || (state.as === 'auto' && (W < 340 || H < 180))
-  const share = (v, of) => (of ? v / of : 0), pc = (v) => `${Math.round(v * 100)}%`
-  if (list) {
-    body.innerHTML = `<div class=fo-list>${data.map((p, i) => `<div class=fo-row style="--hue:${HUES[i % HUES.length]}"><b>${esc(p.name)}</b><span>${fmt(u, p.value)}</span><span>${pc(share(p.value, total))} ${moved(share(p.value, total), share(p.prev, before))}</span><i><u style="width:${share(p.value, data[0].value) * 100}%"></u></i></div>`
+  const share = (v, of) => (of ? v / of : 0), last = (v) => (before ? v / before : null), pc = (v) => `${Math.round(v * 100)}%`
+  if (!data.length) body.innerHTML = `<div class=fo-none>${records.base || real.went ? `No ${BY.find(([b]) => b === state.by)[1]} on record in this period.` : 'The records could not be read.'}</div>`
+  else if (list) {
+    body.innerHTML = `<div class=fo-list>${data.map((p, i) => `<div class=fo-row style="--hue:${HUES[i % HUES.length]}"><b>${esc(p.name)}</b><span>${fmt(u, p.value)}</span><span>${pc(share(p.value, total))} ${moved(share(p.value, total), last(p.prev))}</span><i><u style="width:${share(p.value, data[0].value) * 100}%"></u></i></div>`
       + p.parts.slice().sort((a, b) => b.value - a.value).map((f) => `<div class="fo-row f" style="--hue:${HUES[i % HUES.length]}"><b>${esc(f.name)}</b><span>${fmt(u, f.value)}</span><span>${pc(share(f.value, total))}</span><i><u style="width:${share(f.value, data[0].value) * 100}%"></u></i></div>`).join('')).join('')}</div>`
   } else {
     const HEAD = 22
     body.innerHTML = `<div class=fo-map>${squarify(data.map((p) => p.value), 0, 0, W, H).map((r) => {
-      const p = data[r.i], hue = HUES[r.i % HUES.length], now = share(p.value, total), was = share(p.prev, before), room = r.h > HEAD + 24
+      const p = data[r.i], hue = HUES[r.i % HUES.length], now = share(p.value, total), was = last(p.prev), room = r.h > HEAD + 24
       const inner = squarify(p.parts.map((f) => f.value), 0, room ? HEAD : 0, r.w - 2, r.h - 2 - (room ? HEAD : 0)).map((c) => {
-        const f = p.parts[c.i], grew = share(f.value, total) - share(f.prev, before), str = Math.max(13, Math.min(32, 20 + grew * 300)) // more of the attention than before: stronger
-        return `<div class="fo-f${c.w < 64 || c.h < 34 ? (c.w < 40 || c.h < 20 ? ' tiny' : ' small') : ''}" tabindex=0 style="left:${c.x}px;top:${c.y}px;width:${c.w}px;height:${c.h}px;--str:${str.toFixed(0)}%" data-tip="${esc(`${p.name} · ${f.name}`)}" data-tip2="${esc(`${fmt(u, f.value)} · ${pc(share(f.value, total))} of the period · was ${pc(share(f.prev, before))}`)}"><b>${esc(f.name)}</b><span>${fmt(u, f.value)} · ${pc(share(f.value, total))}</span></div>`
+        const f = p.parts[c.i], grew = before ? share(f.value, total) - last(f.prev) : 0, str = Math.max(13, Math.min(32, 20 + grew * 300)) // more of the attention than before: stronger
+        return `<div class="fo-f${c.w < 64 || c.h < 34 ? (c.w < 40 || c.h < 20 ? ' tiny' : ' small') : ''}" tabindex=0 style="left:${c.x}px;top:${c.y}px;width:${c.w}px;height:${c.h}px;--str:${str.toFixed(0)}%" data-tip="${esc(`${p.name} · ${f.name}`)}" data-tip2="${esc(`${fmt(u, f.value)} · ${pc(share(f.value, total))} of the period${before ? ` · was ${pc(share(f.prev, before))}` : ''}`)}"><b>${esc(f.name)}</b><span>${fmt(u, f.value)} · ${pc(share(f.value, total))}</span></div>`
       }).join('')
       return `<div class=fo-p style="left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px;--hue:${hue}">${room ? `<header><b>${esc(p.name)}</b><span>${fmt(u, p.value)} · ${pc(now)}</span>${moved(now, was)}</header>` : ''}${inner}</div>`
     }).join('')}</div>`
   }
   const top = data[0]
   bar?.set({
-    sample: !new URLSearchParams(location.search).has('sample'), // the whole view is a mockup still
     controls: [
       { title: 'what a share is a share of', options: BY.map(([, t]) => t), on: BY.findIndex(([b]) => b === state.by), pick: (i) => { state.by = BY[i][0]; draw() } },
       { title: 'the period', options: PERIODS.map(([, t]) => t), on: PERIODS.findIndex(([d]) => d === state.days), pick: (i) => { state.days = PERIODS[i][0]; draw() } },
     ],
-    stats: [['most', `${esc(top.name)} ${pc(share(top.value, total))}`], ['projects', data.length]],
+    stats: !top ? [] : [['most', `${esc(top.name)} ${pc(share(top.value, total))}`], ['projects', data.length]],
   })
 }
 body.addEventListener('pointerover', (e) => { const el = e.target.closest('[data-tip]'); if (!el) { tip.hidden = true; return } tip.innerHTML = `${esc(el.dataset.tip)}<span>${esc(el.dataset.tip2)}</span>`; tip.hidden = false; const r = el.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight; tip.style.left = `${Math.max(4, Math.min(innerWidth - w - 4, r.left + 8))}px`; tip.style.top = `${r.top + 26 + h > innerHeight ? Math.max(4, r.top - h - 4) : r.top + 26}px` })
 body.addEventListener('pointerleave', () => { tip.hidden = true })
+await real.focus(() => draw())
 new ResizeObserver(() => draw()).observe(body) // the blocks are laid out for the room there is

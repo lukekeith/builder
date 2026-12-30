@@ -16,11 +16,11 @@ const K = (id, group, title, unit, good, how, base, drift, about, more = {}) => 
 export const CATALOG = [
   // Motion KPIs (motion: true): made to be watched. Every KPI is live; these are of what is running this minute, so
   // their figure moves by the second and their line is the last three minutes, scrolling.
-  K('agents-now', 'motion', 'Agents working', 'count', 'none', 'last', 6, 0, 'Agents at work this second.', { motion: { swing: 0.45, whole: true }, sub: () => 'right now' }),
+  K('agents-now', 'motion', 'Agents working', 'count', 'none', 'last', 6, 0, 'Sessions and agents at work this second. One waiting on an agent it sent out is still at work; one waiting on you is not.', { motion: { swing: 0.45, whole: true }, sub: () => 'right now' }),
   K('calls-rate', 'motion', 'Tool calls a minute', 'count', 'none', 'last', 42, 0, 'How fast tools are being called, over the last minute.', { motion: { swing: 0.5, whole: true }, sub: () => 'a minute' }),
-  K('tokens-rate', 'motion', 'Tokens a second', 'count', 'none', 'last', 880, 0, 'Model output across every agent, as it is written.', { motion: { swing: 0.4, whole: true }, sub: () => 'a second' }),
-  K('spend-rate', 'motion', 'Spend rate', 'money', 'down', 'last', 7.4, 0, 'What the work costs an hour at the pace of this minute.', { motion: { swing: 0.35 }, sub: () => 'an hour, at this pace' }),
-  K('longest-step', 'motion', 'Longest-running step', 'duration', 'down', 'last', 4, 0, 'How long the slowest agent has been on the one step: a stuck agent shows here first.', { motion: { climb: 9 }, alert: { over: 8, as: 'warn' }, sub: () => 'on one step' }),
+  K('tokens-rate', 'motion', 'Tokens a second', 'count', 'none', 'last', 880, 0, 'Model output across every session and agent, over the last minute. A reply counts when it is finished, so this moves as replies land.', { motion: { swing: 0.4, whole: true }, sub: () => 'a second' }),
+  K('spend-rate', 'motion', 'Spend rate', 'money', 'down', 'last', 7.4, 0, 'What the work costs an hour at the pace of the last minute: an estimate from its tokens, sessions at the keyboard included.', { motion: { swing: 0.35 }, sub: () => 'an hour, at this pace · estimate' }),
+  K('longest-step', 'motion', 'Longest-running step', 'duration', 'down', 'last', 4, 0, 'How long the slowest agent has been on the one step: a stuck agent shows here first. Waiting on you, or on another agent, does not count.', { motion: { climb: 9 }, alert: { over: 8, as: 'warn' }, sub: (f) => (f.cur ? 'on one step' : 'no step under way') }),
   K('active-time', 'usage', 'Active time', 'hours', 'up', 'sum', 5.8, 0.35, 'Hours in which any agent or session was at work: work side by side counts once.', { sub: (f) => `${(f.cur / f.days).toFixed(1)} h a day` }),
   K('sessions', 'usage', 'Sessions', 'count', 'none', 'sum', 3.2, 0.1, 'Sessions started by hand.'),
   K('agent-runs', 'usage', 'Agent runs', 'count', 'up', 'sum', 24, 0.6, 'Headless runs, and agents sent out by a session or a run.'),
@@ -28,32 +28,32 @@ export const CATALOG = [
   K('tool-calls', 'usage', 'Tool calls', 'count', 'none', 'sum', 1450, 0.4, 'Every tool call made.'),
   K('spend', 'usage', 'Spend', 'money', 'down', 'sum', 46, 0.45, 'What headless runs cost: as they recorded it, or an estimate from their tokens while they are still going. A session at the keyboard records no cost, so it is not in this.', { sub: (f) => `$${(f.cur / f.days).toFixed(0)} a day · headless runs only` }),
   K('active-days', 'usage', 'Active days', 'count', 'up', 'days', 0.86, 0, 'Days with any work on record.', { sub: (f) => `of ${f.days}` }),
-  K('peak-agents', 'usage', 'Peak concurrency', 'count', 'none', 'max', 5, 0.5, 'The most agents at work at once.'),
+  K('peak-agents', 'usage', 'Peak concurrency', 'count', 'none', 'max', 5, 0.5, 'The most sessions and agents at work at once.'),
   K('commits', 'output', 'Commits', 'count', 'up', 'sum', 14, 0.4, 'Commits under your name, your agents\' included.'),
-  K('files-changed', 'output', 'Files changed', 'count', 'none', 'sum', 38, 0.3, 'Files edited or created.'),
+  K('files-changed', 'output', 'Files changed', 'count', 'none', 'sum', 38, 0.3, 'Different files edited or created. Files changed by shell commands are often not on record, so this runs low.'),
   K('lines-added', 'output', 'Lines added', 'count', 'none', 'sum', 1180, 0.3, 'Lines written. Lines changed by shell commands are often not on record, so this runs low.'),
   K('features-landed', 'output', 'Features landed', 'count', 'up', 'sum', 0.9, 0.7, 'Fleet features merged.'),
   K('tasks-done', 'output', 'Tasks completed', 'count', 'up', 'sum', 9.5, 0.6, 'Plan tasks built, each counted once.'),
   K('test-runs', 'output', 'Test runs', 'count', 'none', 'sum', 41, 0.4, 'Times a test suite was run.'),
   K('first-pass', 'quality', 'First-pass rate', 'percent', 'up', 'rate', 0.78, 0.08, 'Tasks that landed with no fix round, out of all tasks landed.', { comparable: true, alert: { under: 70, as: 'warn' } }),
-  K('fix-rounds', 'quality', 'Fix rounds per task', 'ratio', 'down', 'rate', 0.34, -0.2, 'Fix rounds, for each task landed.', { comparable: true, plain: true }),
+  K('fix-rounds', 'quality', 'Fix rounds per task', 'ratio', 'down', 'rate', 0.34, -0.2, 'Fixes sent out for a task, for each task landed.', { comparable: true, plain: true }),
   K('failed-steps', 'quality', 'Failed steps', 'percent', 'down', 'rate', 0.046, 0.3, 'Steps that failed, out of all steps.', { comparable: true }),
   K('lasting-code', 'quality', 'Lasting code', 'percent', 'up', 'rate', 0.88, 0.03, 'How much of the code you write is still there 14 days later, whoever changes it. Each of your commits of 20 lines or more counts the same, once its 14 days are up. A change of mind counts like a mistake.', { comparable: true, sub: (f) => (f.n == null ? 'still there after 14 days' : `${f.n.toLocaleString('en-US')} commit${f.n === 1 ? '' : 's'}${f.n < 5 ? ' · provisional' : ''}`), none: (f) => (f.reading ? 'reading git history…' : 'no commits turned 14 days old') }),
-  K('waiting', 'flow', 'Waiting on you', 'duration', 'down', 'sum', 38, -0.3, 'Time features sat parked for a person.'),
+  K('waiting', 'flow', 'Waiting on you', 'duration', 'down', 'sum', 38, -0.3, 'Time features sat stopped for a person: parked or failed, until they were taken up again.'),
   K('open-waits', 'flow', 'Open waits', 'count', 'down', 'last', 1, 0, 'Features waiting on a person right now.', { alert: { over: 0, as: 'bad' }, sub: (f) => (f.cur ? 'needs you now' : 'nothing waiting') }),
   K('lead-time', 'flow', 'Lead time', 'duration', 'down', 'mid', 262, -0.25, 'From a feature being picked up to its merge: the median.', { comparable: true }),
-  K('forecast', 'flow', 'Forecast accuracy', 'percent', 'up', 'rate', 0.81, 0.1, 'How close the estimated merge time came to the real one.'),
-  K('cost-per-feature', 'flow', 'Cost per feature', 'money', 'down', 'rate', 31, -0.15, 'Spend, for each feature landed.', { ratioOf: 'money' }),
-  K('focus-share', 'focus', 'Focus', 'percent', 'none', 'rate', 0.44, 0.1, 'The share of active time that went to the one project with the most.'),
+  K('forecast', 'flow', 'Forecast accuracy', 'percent', 'up', 'rate', 0.81, 0.1, 'How close an estimate made when its plan was written came to how long a feature really took. Worked out afterwards, from the features that had landed by then.'),
+  K('cost-per-feature', 'flow', 'Cost per feature', 'money', 'down', 'rate', 31, -0.15, 'What the fleet cost, for each feature it landed.', { ratioOf: 'money' }),
+  K('focus-share', 'focus', 'Focus', 'percent', 'none', 'rate', 0.44, 0.1, 'The share of the active time of all projects that went to the one with the most.'),
   K('projects', 'focus', 'Projects touched', 'count', 'none', 'max', 3, 0.2, 'Projects with any work on record.'),
-  K('switches', 'focus', 'Context switches', 'ratio', 'down', 'mid', 4.2, 0.2, 'Times a day the work moved from one project to another.', { plain: true, sub: () => 'a day' }),
+  K('switches', 'focus', 'Context switches', 'ratio', 'down', 'mid', 4.2, 0.2, 'Times a day you asked for something in another project than the time before: the middle day of the period.', { plain: true, sub: () => 'a day' }),
   K('tasks-per-hour', 'compare', 'Tasks per active hour', 'ratio', 'up', 'rate', 1.64, 0.2, 'Tasks landed, for each hour of active time.', { comparable: true, plain: true }),
-  K('cost-per-task', 'compare', 'Cost per task', 'money', 'down', 'rate', 4.8, -0.1, 'Spend, for each task landed.', { comparable: true }),
-  K('response', 'compare', 'Response time', 'duration', 'down', 'mid', 14, -0.3, 'How long work waited on you before you answered: the median.', { comparable: true }),
+  K('cost-per-task', 'compare', 'Cost per task', 'money', 'down', 'rate', 4.8, -0.1, 'What the fleet cost, for each task it landed.', { comparable: true }),
+  K('response', 'compare', 'Response time', 'duration', 'down', 'mid', 14, -0.3, 'How long a stopped feature waited before it was taken up again: the median.', { comparable: true }),
   K('leverage', 'compare', 'Leverage', 'ratio', 'up', 'rate', 3.4, 0.5, 'Agent hours, for each hour of your own session time.', { comparable: true }),
-  K('autonomy', 'compare', 'Autonomy', 'percent', 'up', 'rate', 0.71, 0.12, 'Tasks finished with no stop for a person, out of all tasks.', { comparable: true }),
-  K('parallelism', 'compare', 'Parallelism', 'ratio', 'up', 'mid', 2.3, 0.4, 'Agents at work at once, on average, while anything is.', { comparable: true }),
-  K('consistency', 'compare', 'Consistency', 'percent', 'up', 'rate', 0.86, 0.02, 'Active days, out of the days in the period.', { comparable: true }),
+  K('autonomy', 'compare', 'Autonomy', 'percent', 'up', 'rate', 0.71, 0.12, 'Fleet tasks landed with no stop for a person on the way to them, out of all fleet tasks.', { comparable: true }),
+  K('parallelism', 'compare', 'Parallelism', 'ratio', 'up', 'mid', 2.3, 0.4, 'Sessions and agents at work at once, on average, while anything is.', { comparable: true }),
+  K('consistency', 'compare', 'Consistency', 'percent', 'up', 'rate', 0.86, 0.02, 'Active days, out of the days in the period that are on record.', { comparable: true }),
 ]
 export const byId = Object.fromEntries(CATALOG.map((k) => [k.id, k]))
 // What a KPI is about, for finding it: a KPI may be about more than one thing
@@ -116,7 +116,7 @@ function fine(k, series, days, steps) {
 }
 // a motion KPI's figure at a moment: made of slow and quick waves, the same for the same second — or, for one that
 // climbs (a step running long), a count up that starts over when the step ends
-const MOTION = { step: 2000, n: 90 } // a point every two seconds, three minutes of them
+export const MOTION = { step: 2000, n: 90 } // a point every two seconds, three minutes of them
 const at = (k, ms) => {
   const t = ms / 1000, m = k.motion, ph = k.base
   if (m.climb) return ((t / 60 + ph) % m.climb) + 0.2 * Math.sin(t / 5)
