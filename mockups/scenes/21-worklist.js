@@ -107,7 +107,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
   .wl-none { padding: 22px 14px; color: var(--dim); text-align: center; }
 </style>`)
 const app = document.getElementById('app')
-app.innerHTML = `<div class=wl style="padding-top:${+q.get('top') || 0}px">
+app.innerHTML = `<div class=wl>
   <div class=wl-top>
     <label class=wl-box>${ICON.search}<input type=search placeholder="Search work…" spellcheck=false autocomplete=off aria-label="Search work"><button class=wl-clear tabindex=-1 title="clear the search" hidden>${ICON.x}</button></label>
     <button class=wl-fbtn tabindex=-1 title="Filters" aria-label="Filters" aria-haspopup=dialog>${ICON.filter}<b></b></button>
@@ -164,10 +164,11 @@ let PICK = { ...blank(), when: new Set([NOW, 1]) } // the list opens on what is 
 const MEMORY = (() => { try { return window.frameElement?.memory ?? null } catch { return null } })()
 let wanted = MEMORY?.data?.projects ?? null // the names kept, until the records are in and they can be found
 if (MEMORY?.data) PICK = { kinds: new Set(MEMORY.data.kinds ?? []), projects: new Set(), when: whens(MEMORY.data.when) }
-let remembered = MEMORY?.data ? JSON.stringify(MEMORY.data) : ''
+let remembered = MEMORY?.data ? JSON.stringify(MEMORY.data) : null // null: it opens as it comes, which is nothing to keep
 function remember() {
   if (!MEMORY) return
   const data = { kinds: [...PICK.kinds], projects: [...PICK.projects].map((p) => PROJECTS[p]).filter(Boolean), when: [...PICK.when] }
+  if (remembered === null) { remembered = JSON.stringify(data); return }
   if (JSON.stringify(data) !== remembered) { remembered = JSON.stringify(data); MEMORY.save(data) }
 }
 /** the items of the window a set of filters and the search leave */

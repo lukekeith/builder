@@ -15,7 +15,7 @@
 // and frameElement.pin is the project the cell is pinned to, if it is (`pin` on the cell: lib/api.js).
 // settings(cell): what a cell's settings button does; without it the title bars have none.
 import { SCENES } from './scenes.js'
-import { titlebar, BAR } from './titlebar.js'
+import { titlebar, seat } from './titlebar.js'
 import { store } from './store.js'
 import { tieSizes, tiedPart } from './ties.js'
 
@@ -71,9 +71,8 @@ export function gridView(root, layout, { changed = () => {}, settings = null } =
 
   function cell(c) {
     const s = SCENES.find((x) => x.id === c.m), el = document.createElement('div'), set = Object.fromEntries(Object.entries(c.params ?? {}).filter(([, v]) => v !== '' && v != null))
-    const q = new URLSearchParams({ m: c.m, ...set, ...(c.clear ? { top: BAR } : {}) })
+    const q = new URLSearchParams({ m: c.m, ...set })
     els.set(c, el)
-    if (c.bare) q.set('bare', '')
     el.className = 'cell'
     if (c.m === 'empty') { // a panel with nothing in it yet: it says so, and offers the choice
       el.classList.add('empty')
@@ -82,7 +81,7 @@ export function gridView(root, layout, { changed = () => {}, settings = null } =
       return el
     }
     if (!s) { el.textContent = `no view called ${c.m}`; return el }
-    // The view is its chart alone; the title bar over it is the cell's, the same one on every cell (lib/titlebar.js).
+    // The view is its chart alone; the title bar, above it or below it (c.bar), is the cell's, the same one on every cell (lib/titlebar.js).
     // The frame is given its bar before the view loads, and the view hands the bar its controls and figures.
     const frame = document.createElement('iframe')
     frame.title = s.title; frame.src = `view.html?${q}&embed&widget`
@@ -91,9 +90,9 @@ export function gridView(root, layout, { changed = () => {}, settings = null } =
     const wait = waiting()
     frame.waiting = { start: wait.start, done: wait.done }
     el.append(frame, wait.el); wait.start()
-    if (!c.bare) { // bare: a strip too thin to carry a bar
+    if (c.bar !== 'none') { // none: a strip too thin to carry a bar
       const bar = titlebar({ title: c.title || s.title, tags: c.tags, picks: c.picks, picked: (picks) => { c.picks = picks; changed('picks', c) }, gear: settings && (() => settings(c)), clock: c.live === false ? null : s.latest ? 'now' : store.shared ? store : null })
-      frame.titlebar = bar; el.append(bar.el)
+      frame.titlebar = bar; seat(frame, bar, c.bar); el.append(bar.el)
       frame.addEventListener('load', () => bar.fresh()) // a view that loads again starts from its own defaults: what was chosen is put back
     } else if (settings) {
       frame.settings = () => settings(c) // a view that has a row of controls of its own puts the settings button there (scenes/18-timeline.js)

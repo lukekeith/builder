@@ -171,9 +171,8 @@ function fit() {
   W = pg.chart.clientWidth; H = pg.chart.clientHeight
   cv.width = Math.max(1, Math.round(W * dpr)); cv.height = Math.max(1, Math.round(H * dpr))
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-  const top = +q.get('top') || 0 // room a grid cell's title bar takes
-  CX = W / 2; CY = top + (H - top) / 2
-  RM = Math.max(30, Math.hypot(W, H - top) / 2); RC = Math.max(16, Math.min(46, Math.min(W, H) * 0.085)) // the earliest moment is at the corners: the picture fills the container, whatever its shape
+  CX = W / 2; CY = H / 2
+  RM = Math.max(30, Math.hypot(W, H) / 2); RC = Math.max(16, Math.min(46, Math.min(W, H) * 0.085)) // the earliest moment is at the corners: the picture fills the container, whatever its shape
 }
 new ResizeObserver(fit).observe(pg.chart); fit()
 
@@ -285,11 +284,11 @@ function draw(T) {
   // line goes out of view — whatever the work on the line is doing
   if (LABELS && Math.min(W, H) >= 220) GROUPS.forEach((G, g) => {
     if (TOTAL[g] <= 0 && !LAST[g]) return
-    const font = '600 11px ui-sans-serif, system-ui, sans-serif', top = +q.get('top') || 0, sx = Math.sin(G.th), sy = -Math.cos(G.th)
+    const font = '600 11px ui-sans-serif, system-ui, sans-serif', sx = Math.sin(G.th), sy = -Math.cos(G.th)
     ctx.font = font
     const tw = ctx.measureText(G.name).width, bw = tw + 24, bh = 20
     // the middle of its tag: as far along the line as keeps the whole tag on the page
-    const f = Math.min((W / 2 - bw / 2 - 6) / Math.abs(sx || 1e-9), ((H - top) / 2 - bh / 2 - 6) / Math.abs(sy || 1e-9)), x = CX + sx * f, y = CY + sy * f
+    const f = Math.min((W / 2 - bw / 2 - 6) / Math.abs(sx || 1e-9), (H / 2 - bh / 2 - 6) / Math.abs(sy || 1e-9)), x = CX + sx * f, y = CY + sy * f
     ctx.globalAlpha = 1
     ctx.fillStyle = 'rgba(6,8,12,.86)'; ctx.beginPath(); ctx.roundRect(x - bw / 2, y - bh / 2, bw, bh, 7); ctx.fill()
     ctx.strokeStyle = lit === g ? G.c : 'rgba(232,236,242,.14)'; ctx.lineWidth = 1; ctx.stroke()

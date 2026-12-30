@@ -133,7 +133,7 @@ test('a session over time: its stretches, the agents it sent, calls by kind per 
 })
 
 test('dashboards: a ready-made one is planted whole on a blank dashboard, by its id', async () => {
-  const ready = { id: 'watch', title: 'Fleet watch', layout: { split: 'row', sizes: [0, 100], parts: [{ m: '21-worklist', params: { limit: '30d' }, title: 'Work', fixed: 320, clear: true }, { m: '18-timeline', params: { overview: '30d' }, bare: true }] } }
+  const ready = { id: 'watch', title: 'Fleet watch', layout: { split: 'row', sizes: [0, 100], parts: [{ m: '21-worklist', params: { limit: '30d' }, title: 'Work', fixed: 320 }, { m: '18-timeline', params: { overview: '30d' }, bar: 'none' }] } }
   const db = seeded(), handle = api(db, { presets: [ready] })
   const server = createServer((req, res) => handle(req, res, new URL(req.url, 'http://x'))).listen(0)
   const at = `http://127.0.0.1:${server.address().port}`, send = async (m, p, b) => { const r = await fetch(at + p, { method: m, headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) }); return { status: r.status, body: await r.json() } }
@@ -151,19 +151,19 @@ test('dashboards: a ready-made one is planted whole on a blank dashboard, by its
     assert.deepEqual(panels.map((p) => p.viz).sort(), ['18-timeline', '21-worklist'])
     assert.deepEqual(d.layout.parts.map((p) => typeof p.panel), ['string', 'string'])
     const work = panels.find((p) => p.viz === '21-worklist')
-    assert.deepEqual([work.title, work.fixed, work.clear, work.config], ['Work', 320, true, { limit: '30d' }])
-    assert.equal(panels.find((p) => p.viz === '18-timeline').bare, true)
+    assert.deepEqual([work.title, work.fixed, work.bar, work.config], ['Work', 320, 'top', { limit: '30d' }])
+    assert.equal(panels.find((p) => p.viz === '18-timeline').bar, 'none')
   } finally { server.close(); db.close?.() }
 })
 
 test('dashboards: made, copied, changed with a revision, and the last one is kept', async () => {
   const s = await served()
   try {
-    const tree = { split: 'row', sizes: [30, 70], parts: [{ m: '21-worklist', params: { limit: '30d' }, title: 'Work', fixed: 320, clear: true, memory: { kinds: ['fleet'] } }, { m: '16-run', params: { rows: 'auto' }, picks: { range: '3 h' } }] }
+    const tree = { split: 'row', sizes: [30, 70], parts: [{ m: '21-worklist', params: { limit: '30d' }, title: 'Work', fixed: 320, bar: 'bottom', memory: { kinds: ['fleet'] } }, { m: '16-run', params: { rows: 'auto' }, picks: { range: '3 h' } }] }
     const made = (await s.send('POST', '/api/dashboards', { title: 'Watch', layout: tree })).body
     assert.deepEqual([made.title, made.rev, made.layout.sizes, Object.keys(made.panels).length], ['Watch', 1, [30, 70], 2])
     const [a, b] = made.layout.parts.map((p) => made.panels[p.panel])
-    assert.deepEqual([a.viz, a.config, a.title, a.fixed, a.clear, a.memory, b.viz, b.picks], ['21-worklist', { limit: '30d' }, 'Work', 320, true, { kinds: ['fleet'] }, '16-run', { range: '3 h' }])
+    assert.deepEqual([a.viz, a.config, a.title, a.fixed, a.bar, a.memory, b.viz, b.picks], ['21-worklist', { limit: '30d' }, 'Work', 320, 'bottom', { kinds: ['fleet'] }, '16-run', { range: '3 h' }])
     // the Live button is there unless it is hidden, and a copy keeps it hidden
     assert.deepEqual([a.live, b.live], [true, true])
     assert.equal((await s.send('PATCH', `/api/panels/${a.id}`, { live: 0 })).body.live, false)
@@ -406,5 +406,22 @@ test('every project together: one answer, names told apart, what is estimated sa
     assert.ok(spend.runs.includes('cart · blog') && spend.runs.includes('cart · shop'))
     const one = (await s.get('/api/view/spend?project=p2')).body // one project: its fleet's alone, by its own names
     assert.deepEqual([usd(one.cells), one.runs[0]], [4, 'cart'])
+  } finally { s.close() }
+})
+
+test('presets: made, changed and deleted by a page of this monitor; a panel is not touched by it', async () => {
+  const s = await served(), origin = `http://127.0.0.1:${s.port}`
+  const send = async (method, path, body, from = origin) => { const r = await fetch(origin + path, { method, headers: { 'content-type': 'application/json', origin: from }, body: body ? JSON.stringify(body) : undefined }); return { status: r.status, body: await r.json() } }
+  try {
+    assert.deepEqual((await s.get('/api/presets?viz=16-run')).body, [])
+    const one = { viz: '16-run', name: '  Four   rows ', config: { rows: 4 }, look: { bar: 'bottom', live: false, other: 1 }, memory: { a: [1] } }
+    assert.equal((await send('POST', '/api/presets', one, 'http://elsewhere.test')).status, 403)
+    const made = await send('POST', '/api/presets', one), { id } = made.body
+    assert.equal(made.status, 201)
+    assert.deepEqual(made.body, { id, viz: '16-run', name: 'Four rows', config: { rows: '4' }, look: { bar: 'bottom', live: false }, memory: { a: [1] } })
+    for (const [bad, why] of [[{ ...one, name: 'four ROWS' }, /already/], [{ ...one, name: ' ' }, /name/], [{ ...one, viz: 'none' }, /view/], [{ ...one, name: 'x', config: [] }, /config/]]) { const r = await send('POST', '/api/presets', bad); assert.equal(r.status, 400); assert.match(r.body.error, why) }
+    assert.deepEqual((await send('PATCH', `/api/presets/${id}`, { name: 'FOUR rows', memory: null })).body, { ...made.body, name: 'FOUR rows', memory: null })
+    assert.deepEqual((await s.get('/api/presets?viz=other')).body, []); assert.equal((await s.get('/api/presets?viz=16-run')).body.length, 1)
+    assert.equal((await send('DELETE', `/api/presets/${id}`)).status, 200); assert.equal((await send('DELETE', `/api/presets/${id}`)).status, 404); assert.equal((await send('PATCH', `/api/presets/${id}`, { name: 'x' })).status, 404)
   } finally { s.close() }
 })

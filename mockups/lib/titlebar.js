@@ -28,11 +28,17 @@ import { select } from './select.js'
 // The bar is a row of cells, as drawn in Figma (Builder · "Title bar"): 32px tall, no gaps — each cell is 8px in from
 // its edges with 8px between its parts, and the 1px lines between cells are the cells' own borders. A cell that
 // chooses something is one button over its whole area: its name (if it has one), the chosen value and a chevron.
-export const BAR = 32 // px: how tall the bar is, on every cell — and so how much room a view that starts below it is given (grid.html)
+export const BAR = 32 // px: how tall the bar is, on every cell
 const LINE = '#333945', DIM = '#8d97a8', TEXT = '#e8ecf2'
 
+/** where a bar can be: in a strip of its own over the view or under it, or not there */
+export const BARS = ['top', 'bottom', 'none']
+/** a view and its bar in a cell: the bar has its strip, the view the rest */
+export function seat(frame, bar, at) { frame.style.top = at === 'bottom' ? '0' : `${BAR}px`; frame.style.bottom = 'auto'; frame.style.height = `calc(100% - ${BAR}px)`; bar.el.classList.toggle('foot', at === 'bottom') }
+
 const CSS = `
-.tbar { position: absolute; inset: 0 0 auto 0; z-index: 2; box-sizing: border-box; height: ${BAR}px; display: flex; align-items: stretch; gap: 0; padding: 0; font: 12px/16px ui-sans-serif, -apple-system, "SF Pro Text", "Inter", system-ui, sans-serif; color: ${TEXT}; background: rgba(6, 8, 12, .86); border-bottom: 1px solid ${LINE}; white-space: nowrap; overflow: hidden; user-select: none; -webkit-user-select: none; }
+.tbar { position: absolute; inset: 0 0 auto 0; z-index: 2; box-sizing: border-box; height: ${BAR}px; display: flex; align-items: stretch; gap: 0; padding: 0; font: 12px/16px ui-sans-serif, -apple-system, "SF Pro Text", "Inter", system-ui, sans-serif; color: ${TEXT}; background: #06080c; border-bottom: 1px solid ${LINE}; white-space: nowrap; overflow: hidden; user-select: none; -webkit-user-select: none; }
+.tbar.foot { inset: auto 0 0 0; border-top: 1px solid ${LINE}; border-bottom: 0; }
 .tbar > * { flex: none; }
 .tbar .tt, .tbar .tg, .tbar .ts div, .tbar .tc > * { box-sizing: border-box; display: flex; align-items: center; gap: 8px; padding: 0 8px; border-right: 1px solid ${LINE}; }
 .tbar .tt { font-weight: 600; }

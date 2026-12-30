@@ -139,7 +139,17 @@ approval saves `scenes.js`, which reloads the page in development: it comes back
 
 - **Approve**, or **✓ Approved**. Taking it back asks first, in the page: "On 4 panels across 2 dashboards. They stay as
   they are; no new panel can use it." With no panels it asks nothing.
-- **Full screen / Grid**, **Docs**, and the FPS figure.
+- **Full screen / Grid / Configure**, **Docs**, and the FPS figure.
+- **Configure** is a view in a panel of its own, title bar and all, that is sized by any edge, with the settings on its left,
+  the two in the middle of the stage; either is dragged away by its handle, and a double-click there puts them back. The form is `lib/panelform.js`, which a dashboard's panel settings are made of too: sections (an option's `section`), a grid two fields wide, icons
+  (its `icons`), and hints under an "i".
+- **The title bar** of a panel is at the `top`, at the `bottom` or `none` (`panel.bar`), always in a strip of its own (`seat`,
+  `lib/titlebar.js`): the view gets the rest, and leaves no room for a bar itself.
+- **Presets** (`lib/presets.js`, `monitor/presets.mjs`): a view's set-up under a name — its options, title bar, Live button and
+  what the view itself keeps. The built-in ones are its docs' examples; the person's own are in the database (`preset`), at
+  `/api/presets`, and never in a file. The catalog's Configure lists them down its left; a dashboard's panel settings are two
+  screens, the views and then Presets and Configure as tabs. A panel takes a copy, so editing a preset changes no panel. The size and
+  what is set are in the address.
 - Below: **Example**, a list of the view's named examples, then a control for each of its `options`. Choosing one loads the
   view with it. Changing an option after an example shows the example as changed. **Reset** goes back to defaults.
 - A view may add an action of its own to the bar (`frame.host.actions([...])`): KPIs' **Edit KPIs** is the one there is.

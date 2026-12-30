@@ -72,7 +72,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>${SV_CSS}
 </style>`)
 const app = document.getElementById('app')
 const BARRED = (() => { try { return q.has('widget') && !!window.frameElement?.titlebar } catch { return false } })() // in a panel: its title bar is the one header there is
-app.innerHTML = `<div class=dt style="padding-top:${Math.max(+q.get('top') || 0, BARRED ? 32 : 0)}px"><div class=dt-body></div></div>` // always below the bar, never under it
+app.innerHTML = `<div class=dt><div class=dt-body></div></div>`
 const list = scrollView()
 app.querySelector('.dt-body').append(list.el)
 const bar = (() => { try { return q.has('widget') ? (window.frameElement?.titlebar ?? null) : null } catch { return null } })()

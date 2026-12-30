@@ -71,3 +71,15 @@ test('topics: a project listener hears its project, a work listener every projec
   assert.ok(wants(['project:p'], 'project:p')); assert.ok(!wants(['project:q'], 'project:p'))
   assert.ok(wants(['work'], 'project:p')); assert.ok(!wants(['work'], 'dashboard:d')); assert.ok(wants(null, 'dashboard:d'))
 })
+
+test('a panel keeps its title bar when the marks for it become one: none stays none, the rest are at the top', () => {
+  const at = join(mkdtempSync(join(tmpdir(), 'mon-')), 'monitor.db'), old = open(at, { migrations: MIGRATIONS().filter((m) => m.n < 10) })
+  old.run("insert into dashboard (id, title, position, layout, created, updated, rev) values ('d', 'D', 0, '{}', 1, 1, 1)")
+  for (const [id, clear, bare] of [['a', 0, 0], ['b', 1, 0], ['c', 0, 1]]) old.run("insert into panel (id, dashboard_id, viz, config, clear, bare) values (?, 'd', '16-run', '{}', ?, ?)", id, clear, bare)
+  for (const [id, bar] of [['p', 'over'], ['q', 'hidden']]) old.run("insert into preset (id, viz, name, look, created, updated) values (?, '16-run', ?, ?, 1, 1)", id, id, JSON.stringify({ bar, live: false }))
+  old.close()
+  const db = open(at)
+  assert.deepEqual(db.all('select id, bar from panel order by id').map((p) => p.bar), ['top', 'top', 'none'])
+  assert.deepEqual(db.all('select look from preset order by id').map((p) => JSON.parse(p.look)), [{ bar: 'top', live: false }, { bar: 'none', live: false }])
+  db.close()
+})

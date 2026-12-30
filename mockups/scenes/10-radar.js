@@ -93,10 +93,10 @@ pg.bar.prepend(...(store.shared ? [] : [live]), tag, keeps.el)
 let W = 0, H = 0, CX = 0, CY = 0, R = 0, FAR = 0, ZOOM = 1, ZNOW = 1, lastReal = performance.now(), hover = null, HIT = [] // HIT: what was drawn last frame, for the pointer: [x, y, radius, wait]
 const R0 = 16 // the centre: you
 function fit() {
-  const d = Math.min(devicePixelRatio || 1, 2), top = +q.get('top') || 0
+  const d = Math.min(devicePixelRatio || 1, 2)
   W = pg.chart.clientWidth; H = pg.chart.clientHeight
   cv.width = Math.max(1, Math.round(W * d)); cv.height = Math.max(1, Math.round(H * d)); ctx.setTransform(d, 0, 0, d, 0, 0)
-  CX = W / 2; CY = top + (H - top) / 2; R = Math.max(40, Math.min(W / 2 - 14, (H - top) / 2 - 14)); FAR = Math.hypot(W, H - top) / 2
+  CX = W / 2; CY = H / 2; R = Math.max(40, Math.min(W / 2 - 14, H / 2 - 14)); FAR = Math.hypot(W, H) / 2
 }
 new ResizeObserver(fit).observe(pg.chart); fit()
 // Distance is the length of the wait, on a scale that gives a minute and a day room alike. The rings run on past
@@ -159,7 +159,7 @@ function draw(T) {
     let last = CY - R0 - 4
     for (const { l, r } of rings) {
       const y = CY - r
-      if (last - y < 14 || y < (+q.get('top') || 0) + 8) continue
+      if (last - y < 14 || y < 8) continue
       last = y
       const name = dur(l).replace(/ 00 m$| 0 h$/, ''), font = `10px ${FONT}`
       ctx.font = font

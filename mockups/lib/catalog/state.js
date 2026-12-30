@@ -2,25 +2,32 @@
 // open, and what is set on it — so a link opens the same thing, and a page that loads again comes back as it was. In
 // the browser: what belongs to the person and not to the view — the list's form and width, the filters, whose records.
 //
-//   #25-kpis   ·   #25-kpis?mode=grid&docs&o.period=30   ·   #grid:fleet-watch
+//   #25-kpis   ·   #25-kpis?mode=configure&size=900x420&p.bar=bottom   ·   #25-kpis?mode=grid&docs&o.period=30   ·   #grid:fleet-watch
 import { SCENES } from '../scenes.js'
 import { GRIDS } from '../grids.js'
+import { usualBar } from '../setup.js'
+import { BARS } from '../titlebar.js'
 
+/** a title bar can only be where one can be: anything else is the view's usual */
+const panelIn = ({ bar, ...rest }) => ({ ...rest, ...(BARS.includes(bar) ? { bar } : null) })
 export function read(hash) {
   const text = hash.replace(/^#/, ''), cut = text.indexOf('?'), name = decodeURIComponent(cut < 0 ? text : text.slice(0, cut)), q = new URLSearchParams(cut < 0 ? '' : text.slice(cut + 1))
-  if (name.startsWith('grid:')) return { tab: 'grids', id: (GRIDS.find((g) => 'grid:' + g.id === name) ?? GRIDS[0]).id, mode: 'full', size: null, docs: false, params: {} }
+  if (name.startsWith('grid:')) return { tab: 'grids', id: (GRIDS.find((g) => 'grid:' + g.id === name) ?? GRIDS[0]).id, mode: 'full', size: null, docs: false, preset: null, params: {}, panel: {} }
+  const those = (of) => Object.fromEntries([...q].filter(([k, v]) => of.test(k) && v !== '').map(([k, v]) => [k.slice(2), v]))
   return {
-    tab: 'viz', id: SCENES.some((s) => s.id === name) ? name : SCENES[0].id, mode: q.get('mode') === 'grid' ? 'grid' : 'full', size: q.get('size') || null, docs: q.has('docs'),
-    params: Object.fromEntries([...q].filter(([k, v]) => /^o\.\w+$/.test(k) && v !== '').map(([k, v]) => [k.slice(2), v])),
+    tab: 'viz', id: SCENES.some((s) => s.id === name) ? name : SCENES[0].id, mode: ['grid', 'configure'].includes(q.get('mode')) ? q.get('mode') : 'full', size: q.get('size') || null, docs: q.has('docs'), preset: /^\w+$/.test(q.get('preset') ?? '') ? q.get('preset') : null, // preset: the one of the person's own being worked on
+    params: those(/^o\.\w+$/), panel: panelIn(those(/^p\.(title|bar|live)$/)), // p.: the panel around the view, in Configure
   }
 }
 export function write(s) {
   if (s.tab === 'grids') return `#grid:${s.id}`
   const q = new URLSearchParams()
-  if (s.mode === 'grid') q.set('mode', 'grid')
-  if (s.mode === 'grid' && s.size) q.set('size', s.size)
+  if (s.mode !== 'full') q.set('mode', s.mode)
+  if (s.mode !== 'full' && s.size) q.set('size', s.size)
   if (s.docs) q.set('docs', '')
+  if (s.preset) q.set('preset', s.preset)
   for (const [k, v] of Object.entries(s.params)) if (v !== '' && v != null) q.set('o.' + k, v)
+  for (const [k, v] of Object.entries(s.panel ?? {})) if (v !== '' && v != null) q.set('p.' + k, v)
   const text = String(q).replace(/docs=(&|$)/, 'docs$1')
   return `#${s.id}${text ? '?' + text : ''}`
 }
@@ -30,6 +37,8 @@ export function withParam(scene, params, key, value) {
   if (value === '' || value == null || String(value) === String(o?.default ?? '')) delete next[key]; else next[key] = String(value)
   return next
 }
+/** the title bar and Live button of a preset, as the address has them: only what is not the view's usual */
+export const panelOf = (scene, look) => ({ ...(look?.bar && look.bar !== usualBar(scene) ? { bar: look.bar } : null), ...(look?.live === false ? { live: 'off' } : null) })
 const same = (a, b) => JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort())
 /** which of a view's examples is on show: its place in the list, or -1 where what is set is none of them */
 export const exampleOf = (examples, params) => examples.findIndex((e) => same(e.params, params))

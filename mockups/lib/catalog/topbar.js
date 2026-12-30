@@ -1,4 +1,4 @@
-// The bar over the stage. On the left, what is shown and how: the view's name, Full screen or Grid. On the right, what
+// The bar over the stage. On the left, what is shown and how: the view's name, Full screen, Grid or Configure. On the right, what
 // can be done with it: the meter, its docs, its own page, and Approve, the one button in the primary colour. Under
 // it, its examples and what can be set on it — the same options a panel's settings have (lib/scenes.js).
 //   topBar({ meter, onSet, onApprove }) → { el, show(state, docs, { sample }), actions(list) }
@@ -9,7 +9,7 @@ import { swatch } from '../swatch.js'
 import { amount, offered } from '../kpi.js'
 import { SCENES } from '../scenes.js'
 import { GRIDS } from '../grids.js'
-import { exampleOf, withParam } from './state.js'
+import { exampleOf, panelOf, withParam } from './state.js'
 import { h, segment, shutOutside } from './ui.js'
 
 /** Approve, or Approved: taking it back says where the view is in use first */
@@ -42,9 +42,9 @@ function approval(onChange) {
 
 export function topBar({ meter, onSet, onApprove }) {
   const el = h('header', { class: 'top' }), name = h('h2'), ok = approval(onApprove), acts = h('div', { style: 'display:flex;gap:8px;flex:none' })
-  const mode = segment([['full', 'Full screen'], ['grid', 'Grid']], { value: 'full', label: 'how it is shown', pick: (to) => onSet({ mode: to, size: null }) })
+  const mode = segment([['full', 'Full screen'], ['grid', 'Grid'], ['configure', 'Configure']], { value: 'full', label: 'how it is shown', pick: (to) => onSet({ mode: to, size: null }) })
   const docsBtn = h('button', { class: 'btn', title: 'what it is for, examples, code and the data it needs', onclick: () => onSet({ docs: !state.docs }) }, 'Docs'), open = h('a', { class: 'btn', target: '_blank', title: 'open the view in a page of its own' }, '↗')
-  const sets = h('div', { class: 'top-row' }), row = h('div', { class: 'top-sets' }), opts = h('div', { class: 'top-opts' }), more = h('div', { class: 'top-more', hidden: true }), moreBtn = h('button', { class: 'btn' }, 'Options'), reset = h('button', { class: 'btn', title: 'back to the view\'s own defaults', onclick: () => onSet({ params: {} }) }, 'Reset')
+  const sets = h('div', { class: 'top-row' }), row = h('div', { class: 'top-sets' }), opts = h('div', { class: 'top-opts' }), more = h('div', { class: 'top-more', hidden: true }), moreBtn = h('button', { class: 'btn' }, 'Options'), reset = h('button', { class: 'btn', title: 'back to the view\'s own defaults', onclick: () => onSet({ params: {}, panel: {}, preset: null }) }, 'Reset')
   el.append(h('div', { class: 'top-row' }, name, mode.el, h('span', { class: 'sp' }), meter.el, docsBtn, open, ok.el), sets)
   sets.append(row, acts)
   let state = null, drawn = '', need = 0, off = null
@@ -78,7 +78,7 @@ export function topBar({ meter, onSet, onApprove }) {
   return {
     el,
     actions(list) { acts.replaceChildren(...list.map((a) => h('button', { class: `btn${a.on ? ' on' : ''}`, title: a.title, onclick: a.run }, a.name))) },
-    show(s, docs, { sample }) {
+    show(s, docs, { sample, own = [] }) {
       state = s
       const viz = s.tab === 'viz', scene = viz ? SCENES.find((x) => x.id === s.id) : null
       name.textContent = viz ? scene.title : GRIDS.find((g) => g.id === s.id).title
@@ -86,15 +86,15 @@ export function topBar({ meter, onSet, onApprove }) {
       open.href = (viz ? `view.html?${new URLSearchParams({ m: s.id, ...s.params })}` : `grid.html?g=${s.id}`) + (sample ? '&sample' : '')
       if (!viz) { sets.hidden = true; return }
       ok.show(scene); mode.set(s.mode); docsBtn.classList.toggle('on', s.docs)
-      const set = (scene.options ?? []).filter((o) => o.type !== 'note' && offered(o, s.params, scene.options)), some = docs.examples.length > 0 || set.length > 0
+      const mine = s.mode === 'configure', set = mine ? [] : (scene.options ?? []).filter((o) => o.type !== 'note' && offered(o, s.params, scene.options)), ready = mine ? [] : [...docs.examples.map((e) => ({ name: e.name, params: e.params })), ...own.map((p) => ({ name: p.name, params: p.config, look: p.look, preset: p.id }))], some = mine || ready.length > 0 || set.length > 0 // Configure has the options in a panel of its own
       sets.hidden = !some
-      const key = JSON.stringify([s.id, s.params]); if (key === drawn) return
+      const key = JSON.stringify([s.id, s.params, mine, s.panel, s.preset, ready]); if (key === drawn) return
       drawn = key
-      const at = exampleOf(docs.examples, s.params), was = !!off
-      shutMore(); more.hidden = true; opts.hidden = false; more.replaceChildren(moreBtn); reset.disabled = !Object.keys(s.params).length
+      const from = ready.findIndex((e) => e.preset && e.preset === s.preset), at = from >= 0 && exampleOf([ready[from]], s.params) === 0 ? from : exampleOf(ready, s.params), was = !!off
+      shutMore(); more.hidden = true; opts.hidden = false; more.replaceChildren(moreBtn); reset.disabled = !Object.keys({ ...s.params, ...s.panel }).length
       const held = opts.contains(document.activeElement) ? document.activeElement.dataset.key : null // drawn again under the one in use: it stays in use
       opts.replaceChildren(...set.map((o) => control(scene, o)))
-      row.replaceChildren(...(docs.examples.length ? [labelled('Example', select({ mode: 'dropdown', title: at < 0 ? 'Your own settings' : 'example', options: docs.examples.map((e, i) => ({ id: i, name: e.name })), value: at < 0 ? null : at, onPick: (i) => onSet({ params: docs.examples[i].params }) }).el)] : []), opts, more, reset)
+      row.replaceChildren(...(ready.length ? [labelled('Preset', select({ mode: 'dropdown', title: at < 0 ? 'Your own settings' : 'preset', options: ready.map((e, i) => ({ id: i, name: e.name })), value: at < 0 ? null : at, onPick: (i) => onSet({ params: ready[i].params, preset: ready[i].preset ?? null, panel: panelOf(scene, ready[i].look) }) }).el)] : []), opts, more, reset)
       need = [...row.children].filter((x) => x !== more).reduce((w, x) => w + x.offsetWidth + 14, 0)
       fold()
       if (held) opts.querySelector(`[data-key="${held}"]`)?.focus()

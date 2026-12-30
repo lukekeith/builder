@@ -6,8 +6,8 @@ import { SCENES } from '../scenes.js'
 
 const KPIS = SCENES.find((s) => s.id === '25-kpis')
 test('what is shown is kept in the address, and an old link still works', () => {
-  assert.deepEqual(read('#25-kpis'), { tab: 'viz', id: '25-kpis', mode: 'full', size: null, docs: false, params: {} })
-  for (const h of ['#25-kpis', '#25-kpis?mode=grid&docs&o.period=30&o.set=usage', '#16-run?mode=grid&size=tall', '#grid:fleet-watch']) assert.equal(write(read(h)), h)
+  assert.deepEqual(read('#25-kpis'), { tab: 'viz', id: '25-kpis', mode: 'full', size: null, docs: false, preset: null, params: {}, panel: {} })
+  for (const h of ['#25-kpis', '#25-kpis?mode=grid&docs&o.period=30&o.set=usage', '#16-run?mode=grid&size=tall', '#25-kpis?mode=configure&size=900x420&preset=1a2b3c4d&o.period=30&p.title=Mine&p.live=off&p.bar=bottom', '#grid:fleet-watch']) assert.equal(write(read(h)), h)
   assert.equal(read('#nothing').id, SCENES[0].id); assert.equal(read('').id, SCENES[0].id); assert.equal(read('#grid:nothing').tab, 'grids')
 })
 test('a setting that is the view\'s own default is not kept', () => {

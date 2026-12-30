@@ -181,7 +181,7 @@ document.head.insertAdjacentHTML('beforeend', `<style id=kp-css>${SV_CSS}
 
 const app = document.getElementById('app')
 const bar = (() => { try { return q.has('widget') ? (window.frameElement?.titlebar ?? null) : null } catch { return null } })()
-app.innerHTML = `<div class=kp style="padding-top:${Math.max(+q.get('top') || 0, bar ? 32 : 0)}px"><div class=kp-body></div></div>`
+app.innerHTML = `<div class=kp><div class=kp-body></div></div>`
 const list = scrollView(), host = document.createElement('div'), tip = hoverTip({ delay: 60 })
 app.querySelector('.kp-body').append(list.el); list.content.append(host); list.content.style.position = 'relative' // the chart's pointer line is placed in it
 

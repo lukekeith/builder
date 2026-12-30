@@ -10,7 +10,6 @@
 <script type="module">
   const params = new URLSearchParams(location.search), m = params.get('m') || '01-orbit'
   if (params.has('widget')) document.getElementById('app').classList.add('widget') // the view alone, for a grid cell
-  if (+params.get('top') > 0) document.getElementById('app').style.setProperty('--widget-top', +params.get('top') + 'px')
   if (!/^[\w-]+$/.test(m)) throw new Error('bad mockup id')
   import { loading, painted } from './lib/loading.js'
   import(`./scenes/${m}.js`).then(painted).catch((e) => {

@@ -22,12 +22,14 @@ a chart, the figures that matter and a heatmap. Both need tokens over time, whic
   'at the keyboard', and a headless run started outside a fleet is 'headless runs': nothing on record says what it was for.
 - **Working now keeps its places.** Blocks are laid out again by size only when the order is well out (1.6 times), and
   slide to their new size.
-- **Lowest** is of the bars that are over and had any tokens.
+- **The lowest**, the foot of an average's range, is of the bars that are over and had any tokens.
 - **The figures and the heatmap go on any side of the chart** (`side`), picked on a drawing of the box with that side lit
   (`lib/side.js`, an option type any view can use). Beside the chart, time goes down the heatmap; under 420 pixels wide
   they go underneath.
 - **The chart is held against its average or a target** for a work day, in one color above and another below; neither is good
   or bad, so both are the user's to pick (`lib/swatch.js`). One target serves every period: an hour is an eighth, a week five.
+- **The heatmap is also a view of its own** (`29-token-heatmap`): the same hours, with totals along the edges, following the
+  dashboard's clock. Its lines and shades are `lib/heat.js`.
 - The sample records go through the same code as the real ones, in place of figures made up on the page.
 
 ## Feeds

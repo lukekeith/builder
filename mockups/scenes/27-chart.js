@@ -54,7 +54,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 
 const app = document.getElementById('app')
 const bar = (() => { try { return q.has('widget') ? (window.frameElement?.titlebar ?? null) : null } catch { return null } })()
-app.innerHTML = `<div class=kc style="padding-top:${Math.max(+q.get('top') || 0, bar ? 32 : 0)}px"><div class=kc-body><div class=kc-head></div><div class=kc-plot><canvas class=base></canvas><canvas class=over></canvas><div class=kc-when hidden></div></div></div></div>`
+app.innerHTML = `<div class=kc><div class=kc-body><div class=kc-head></div><div class=kc-plot><canvas class=base></canvas><canvas class=over></canvas><div class=kc-when hidden></div></div></div></div>`
 const head = app.querySelector('.kc-head'), plot = app.querySelector('.kc-plot'), base = plot.querySelector('.base'), over = plot.querySelector('.over'), when = plot.querySelector('.kc-when')
 
 const ARROW = { up: '<svg viewBox="0 0 10 10"><path d="M5 1.5 9 8H1z" fill="currentColor"/></svg>', down: '<svg viewBox="0 0 10 10"><path d="M5 8.5 1 2h8z" fill="currentColor"/></svg>', flat: '<svg viewBox="0 0 10 10"><path d="M1.5 5h7" stroke="currentColor" stroke-width="1.6"/></svg>' }

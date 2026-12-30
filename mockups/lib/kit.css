@@ -53,6 +53,6 @@ code, .n, .lab.m { font-family: ui-monospace, "SF Mono", Menlo, monospace; }
 
 /* A widget: the view alone, filling whatever it is given — the grid cell around it carries the title and the settings (?widget). */
 .widget .hud > header, .widget .hud > aside, .widget .hud > footer, .widget .hud > .scrub, .widget .hud > nav { display: none; }
-.widget .flat { padding: var(--widget-top, 0px) 0 0; gap: 0; } /* --widget-top: room left for the cell's title bar, for a view whose own headings sit at its top (?top=40) */
+.widget .flat { padding: 0; gap: 0; }
 .widget .flat > header, .widget .flat > .bar, .widget .flat > .span, .widget .flat > footer, .widget .flat > .scrub { display: none; }
 .widget .flat .chart { border: 0; border-radius: 0; background: none; }

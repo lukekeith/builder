@@ -88,7 +88,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 </style>`)
 
 // ── the window of time on screen ──
-const PADL = 54, PADR = 10, AXIS = 22, TOP = q.has('widget') && !(+q.get('top') > 0) ? 40 : 10
+const PADL = 54, PADR = 10, AXIS = 22, TOP = 10
 let W = 0, H = 0, V0 = 0, SPAN = 60, PX = 1, dirty = true, held = false, held0 = 0, touched = -1e9 // touched: when the window was last moved by hand (never yet)
 // The window never shows more than the session: its start and the end of its record sit a few pixels in from the edges
 // (EDGEPX) when it is zoomed all the way out — on the right far enough (afterPx) for the words of what is being done now,

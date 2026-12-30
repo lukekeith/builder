@@ -65,7 +65,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 </style>`)
 const app = document.getElementById('app')
 const bar = (() => { try { return q.has('widget') ? (window.frameElement?.titlebar ?? null) : null } catch { return null } })()
-app.innerHTML = `<div class=fo style="padding-top:${Math.max(+q.get('top') || 0, bar ? 32 : 0)}px"><div class=fo-body></div></div><div id=fo-tip hidden role=tooltip></div>`
+app.innerHTML = `<div class=fo><div class=fo-body></div></div><div id=fo-tip hidden role=tooltip></div>`
 const body = app.querySelector('.fo-body'), tip = document.getElementById('fo-tip')
 const pen = document.createElement('canvas').getContext('2d'); pen.font = `600 100px ${getComputedStyle(body).fontFamily}`
 const measure = (t) => pen.measureText(t).width / 100

@@ -119,7 +119,7 @@ rescans, built from what the source holds. `src` is where a row came from; `conf
 | `spend` | what a kind of agent cost in an hour | `project_id`, `hour`, `role`, `model`, `usd`, `tokens` |
 | `change` | one fact that moved | `seq` (autoincrement), `at`, `project_id`, `topic`, `entity`, `id`, `op` (`put` · `del`), `data` (JSON: the row as it now is) |
 | `dashboard` | a dashboard | `id`, `title`, `position`, `layout` (JSON tree), `focus` (JSON), `created`, `updated`, `rev` |
-| `panel` | a panel of a dashboard | `id`, `dashboard_id`, `viz`, `title`, `config` (JSON: the viz's options), `picks` (JSON), `memory` (JSON), `pin_project_id`, `fixed`, `clear`, `bare` |
+| `panel` | a panel of a dashboard | `id`, `dashboard_id`, `viz`, `title`, `config` (JSON: the viz's options), `picks` (JSON), `memory` (JSON), `pin_project_id`, `fixed`, `bar` (`top`, `bottom`, `none`) |
 
 Fixed lists, enforced by `CHECK`:
 

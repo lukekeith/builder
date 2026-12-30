@@ -4,8 +4,9 @@
 import { randomUUID } from 'node:crypto'
 
 const id = () => randomUUID().slice(0, 8)
+const BARS = ['top', 'bottom', 'none'] // where a panel's title bar is
 const parse = (t, d = null) => { if (t == null) return d; try { return JSON.parse(t) } catch { return d } }
-const PANEL = (p) => ({ id: p.id, viz: p.viz, title: p.title, config: parse(p.config, {}), picks: parse(p.picks), memory: parse(p.memory), tags: parse(p.tags), pin: p.pin_project_id, fixed: p.fixed, clear: !!p.clear, bare: !!p.bare, live: !!p.live })
+const PANEL = (p) => ({ id: p.id, viz: p.viz, title: p.title, config: parse(p.config, {}), picks: parse(p.picks), memory: parse(p.memory), tags: parse(p.tags), pin: p.pin_project_id, fixed: p.fixed, bar: p.bar, live: !!p.live })
 
 export const list = (db) => db.all('select id, title, position, rev, updated from dashboard order by position, created')
 export function get(db, did) {
@@ -17,7 +18,7 @@ export function get(db, did) {
 function plant(db, did, node, by) {
   if (node.split) return { split: node.split, sizes: node.sizes ?? node.parts.map(() => 1), parts: node.parts.map((p) => plant(db, did, p, by)), ...(node.fixed > 0 ? { fixed: Math.round(node.fixed) } : null) }
   const pid = id()
-  db.put('panel', { id: pid, dashboard_id: did, viz: node.m ?? node.viz, title: node.title ?? null, config: node.params ?? node.config ?? {}, picks: node.picks ?? null, memory: node.memory ?? null, tags: node.tags ?? null, pin_project_id: node.pin ?? null, fixed: node.fixed ?? null, clear: !!node.clear, bare: !!node.bare, live: node.live !== false, by })
+  db.put('panel', { id: pid, dashboard_id: did, viz: node.m ?? node.viz, title: node.title ?? null, config: node.params ?? node.config ?? {}, picks: node.picks ?? null, memory: node.memory ?? null, tags: node.tags ?? null, pin_project_id: node.pin ?? null, fixed: node.fixed ?? null, bar: BARS.includes(node.bar) ? node.bar : node.bare ? 'none' : 'top', live: node.live !== false, by })
   return { panel: pid }
 }
 /** a new dashboard: from a tree, as a copy of another (from), or with one empty-handed panel to start on */
@@ -26,7 +27,7 @@ export function create(db, { title, tree = null, from = null, blank = false, by 
     const did = id(), src = from ? get(db, from) : null
     if (from && !src) return null
     const grow = (n) => (n.split ? { ...n, parts: n.parts.map(grow) } : { ...src.panels[n.panel], m: src.panels[n.panel].viz, params: src.panels[n.panel].config })
-    const start = src ? grow(src.layout) : tree ?? { m: '21-worklist', params: {}, clear: true }
+    const start = src ? grow(src.layout) : tree ?? { m: '21-worklist', params: {} }
     db.put('dashboard', { id: did, title: title || (src ? `${src.title} copy` : 'New dashboard'), position: (db.get('select coalesce(max(position), -1) n from dashboard').n ?? -1) + 1, layout: '{}', focus: src?.focus ?? null, created: now, updated: now, rev: 1, by }, { log: false })
     if (!blank || src) db.put('dashboard', { id: did, layout: plant(db, did, start, by) }) // blank: no layout yet — the page opens the designer on it
     return get(db, did)
@@ -79,12 +80,13 @@ export function remove(db, did) {
     return true
   })
 }
-const FIELDS = { viz: 'viz', title: 'title', config: 'config', picks: 'picks', memory: 'memory', tags: 'tags', pin: 'pin_project_id', fixed: 'fixed', clear: 'clear', bare: 'bare', live: 'live' }
+const FIELDS = { viz: 'viz', title: 'title', config: 'config', picks: 'picks', memory: 'memory', tags: 'tags', pin: 'pin_project_id', fixed: 'fixed', bar: 'bar', live: 'live' }
 export function patchPanel(db, pid, body) {
   const p = db.get('select id, dashboard_id from panel where id = ?', pid)
   if (!p) return null
   const row = { id: pid, dashboard_id: p.dashboard_id, by: body.by ?? null }
   for (const [k, col] of Object.entries(FIELDS)) if (k in body) row[col] = body[k]
+  if ('bar' in body && !BARS.includes(body.bar)) return 'bad'
   if ('viz' in body && (typeof body.viz !== 'string' || !/^[\w-]+$/.test(body.viz))) return 'bad'
   db.put('panel', row)
   return PANEL(db.get('select * from panel where id = ?', pid))

@@ -5,12 +5,13 @@
 //                menu of our own (never the browser's). For a title bar, where there is no room for a row per choice.
 //
 //   const s = select({ options, value, mode, title, label, small, onPick })
-//     options   [{ id, name }] — or plain names, which are then their own ids
+//     options   [{ id, name, icon? }] (icon: drawn in place of the name, which is then its tooltip) — or plain names, which are then their own ids
 //     value     the id that is chosen; an id that is not among the options leaves none chosen
 //     mode      'buttons' (default) or 'dropdown'
 //     title     what the choice is, for the tooltip — and, up to its first colon, what a dropdown with nothing chosen shows
 //     label     a word that names the choice where its values alone would not (kept on the element: data-label)
 //     small     the size for a title bar
+//     look      a class for the menu: 'fig', a form's (lib/panelform.js)
 //     onPick    (id) => … — called when the viewer picks; the Select has already lit that option
 //   s.el                 the element to place
 //   s.set({ options?, value? })   change what it offers or what is chosen, without telling onPick
@@ -46,18 +47,18 @@ const CSS = `
 const esc = (t) => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;')
 let shut = null // closes the menu that is open, if one is: there is never more than one
 
-export function select({ options = [], value = null, mode = 'buttons', title = '', label = '', small = false, flat = false, onPick = () => {} } = {}) {
+export function select({ options = [], value = null, mode = 'buttons', title = '', label = '', small = false, flat = false, look = '', onPick = () => {} } = {}) {
   if (!document.getElementById('sel-css')) document.head.insertAdjacentHTML('beforeend', `<style id="sel-css">${CSS}</style>`)
   const drop = mode === 'dropdown', el = document.createElement('div')
   el.className = (drop ? 'sel drop' : 'views sel') + (small ? ' sm' : '')
   el.title = title
   if (label) el.dataset.label = label
   let opts = [], menu = null, box = null // the open menu, and where its choices go: a scroll view of our own, for a long list
-  const items = (cls = '') => opts.map((o) => `<button data-v="${esc(o.id)}" tabindex=-1 class="${String(o.id) === String(value) ? 'on' : ''} ${cls}">${esc(o.name)}</button>`).join('')
+  const items = (cls = '') => opts.map((o) => `<button data-v="${esc(o.id)}" tabindex=-1 class="${String(o.id) === String(value) ? 'on' : ''} ${cls}"${o.icon ? ` title="${esc(o.name)}" aria-label="${esc(o.name)}"` : ''}>${o.icon ?? esc(o.name)}</button>`).join('')
   const render = () => {
     if (!drop) { el.innerHTML = items(); return }
     const on = opts.find((o) => String(o.id) === String(value))
-    el.innerHTML = `<button tabindex=-1 class="${on ? 'on' : ''}">${esc(on ? on.name : title.split(/[:·—]/)[0].trim() || '…')}</button>` // nothing chosen: what the choice is
+    el.innerHTML = `<button tabindex=-1 class="${on ? 'on' : ''}"><span>${esc(on ? on.name : title.split(/[:·—]/)[0].trim() || '…')}</span></button>` // nothing chosen: what the choice is
     if (menu) box.innerHTML = items()
   }
   const pick = (id) => { const o = opts.find((o) => String(o.id) === id); if (!o) return; api.set({ value: o.id }); onPick(o.id) }
@@ -71,13 +72,14 @@ export function select({ options = [], value = null, mode = 'buttons', title = '
   const open = () => {
     shut?.()
     menu = document.createElement('div')
-    menu.className = 'sel-menu' + (small ? ' sm' : '') + (flat ? ' flat' : ''); const sv = scrollView(); box = sv.content; box.innerHTML = items(); menu.append(sv.el)
+    menu.className = 'sel-menu' + (small ? ' sm' : '') + (flat ? ' flat' : '') + (look ? ` ${look}` : ''); const sv = scrollView(); box = sv.content; box.innerHTML = items(); menu.append(sv.el)
     menu.addEventListener('click', (e) => { const v = e.target.dataset?.v; if (v != null) { close(); pick(v) } })
     document.body.append(menu)
     // under the button, kept on the page. A flat menu (a title bar's) is its cell carried on downwards: it hangs from
     // the whole cell — the name beside the value included — flush with it, and is at least as wide
     const r = (flat ? el.closest('label') ?? el : el).getBoundingClientRect(), gap = flat ? 0 : 4
     if (flat) menu.style.minWidth = Math.round(r.width) + 1 + 'px' // the cell and the line on its left
+    if (look) menu.style.minWidth = `${Math.round(r.width)}px`
     menu.style.left = Math.max(gap, Math.min(r.left - (flat ? 1 : 0), innerWidth - menu.offsetWidth - gap)) + 'px'
     menu.style.top = (r.bottom + gap + menu.offsetHeight > innerHeight - 4 ? Math.max(4, r.top - gap - menu.offsetHeight) : r.bottom + gap) + 'px'
     el.classList.add('open'); shut = close

@@ -16,8 +16,10 @@
 //   /api/kpis/focus                                where the time, spend and commits went, for each period (kpis.mjs)
 //   /api/view/work · /api/view/fleet|activity|spend?project=   the shapes the views draw from (views.mjs); ?project=*: every project together
 //   /api/dashboards (GET, POST) · /api/dashboards/:id (GET, PATCH, DELETE) · /api/panels/:id (PATCH) · /api/vizzes
+//   /api/presets?viz= (GET, POST) · /api/presets/:id (PATCH, DELETE)
 import * as V from './views.mjs'
 import * as D from './dashboards.mjs'
+import * as P from './presets.mjs'
 import { detailOf } from './collect/transcripts.mjs'
 import { detailView, detailIds } from './detail.mjs'
 import { statesOf } from './states.mjs'
@@ -70,6 +72,17 @@ export function api(db, { vizzes = [], presets = [], allowed = () => true, sessi
         if (typeof b.viz === 'string' && /^[\w-]+$/.test(b.viz) && !allowed(b.viz)) { const had = db.get('select viz from panel where id = ?', x[1]); if (had && had.viz !== b.viz) return no(res, 400, UNAPPROVED) } // the view a panel already has stays, approved or not
         const r = D.patchPanel(db, x[1], b)
         return r === 'bad' ? no(res, 400, 'no such kind of view') : r ? send(res, 200, r) : no(res, 404, 'no such panel')
+      }
+      if ((x = /^\/api\/presets(?:\/([\w-]+))?$/.exec(path))) { // a view's own presets, made on this machine
+        if (read && !x[1]) return send(res, 200, P.list(db, q.get('viz')))
+        if (m !== (x[1] ? 'PATCH' : 'POST') && !(x[1] && m === 'DELETE')) return no(res, 405, x[1] ? 'PATCH or DELETE' : 'GET or POST')
+        if (!ownPage(req)) return no(res, 403, 'only from the dashboard or the catalog')
+        if (m === 'DELETE') return P.remove(db, x[1]) ? send(res, 200, { ok: true }) : no(res, 404, 'no such preset')
+        const b = await body(req)
+        if (!b || typeof b !== 'object') return no(res, 400, 'a preset')
+        if (!x[1] && !vizzes.some((v) => v.id === b.viz)) return no(res, 400, 'no such view')
+        const r = x[1] ? P.patch(db, x[1], b) : P.create(db, b)
+        return !r ? no(res, 404, 'no such preset') : r.why ? no(res, 400, r.why) : send(res, x[1] ? 200 : 201, r)
       }
       if (path === '/api/waits' && m === 'POST') { // the one thing here that starts something: only for a page of this monitor
         if (!ownPage(req)) return no(res, 403, 'only from the dashboard')

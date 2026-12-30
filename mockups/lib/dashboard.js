@@ -10,15 +10,16 @@ import { store } from './store.js'
 import { records } from './api.js'
 import { gridView } from './gridview.js'
 import { select } from './select.js'
-import { side } from './side.js'
-import { swatch } from './swatch.js'
-import { amount, offered } from './kpi.js'
+import { FORM_CSS, boxed, choose, field, input, optionSections, panelSection, section } from './panelform.js'
+import { ownConfig, usualBar } from './setup.js'
+import { presets } from './presets.js'
+import { preview as drawView } from './preview.js'
 import { scrollView } from './scrollview.js'
 import { designer, floatbar, leave, arrive, matrix, lay, readSize, LAYOUT_ICON } from './designer.js'
 import { SCENES } from './scenes.js'
 import { ALL, providedBy } from './context.js'
 import { GRIDS } from './grids.js'
-import { GEAR, BAR, titlebar } from './titlebar.js'
+import { GEAR } from './titlebar.js'
 // Builder's mark (logo.svg, the favicon too): a cube drawn as its edges, seen from a corner; the three edges behind it fainter
 const LOGO = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M12 12V3M12 12l-7.8 4.5M12 12l7.8 4.5" opacity=".35"/><path d="M12 3l7.8 4.5v9L12 21l-7.8-4.5v-9z"/><path d="M12 21v-9M12 12L4.2 7.5M12 12l7.8-4.5"/></svg>'
 
@@ -92,32 +93,25 @@ const CSS = `
   @media (prefers-reduced-motion: reduce) { .scrim, .pm { transition: none; } }
   .pm button { all: unset; cursor: pointer; box-sizing: border-box; }
   .pm .bar { display: flex; align-items: center; gap: 8px; padding: 14px; border-bottom: 1px solid rgba(255, 255, 255, .1); }
+  .pm.big .bar { cursor: grab; touch-action: none; user-select: none; } .pm.big.held .bar { cursor: grabbing; } .pm.big .grip { display: flex; color: #6d778a; } .pm.big .bar:hover .grip { color: #e8ecf2; }
   .pm .bar b { flex: 1; font-size: 14px; }
   .pm .btn { height: 30px; padding: 0 12px; border: 1px solid rgba(255, 255, 255, .14); border-radius: 8px; font-weight: 600; line-height: 28px; white-space: nowrap; }
   .pm .btn:hover { border-color: rgba(255, 255, 255, .3); }
   .pm .btn.go { border-color: #e8ecf2; background: #e8ecf2; color: #06080c; }
   .pm .btn.go:hover { background: #fff; }
-  .pm .body { padding: 6px 14px 14px; }
-  .pm h4 { margin: 14px 0 8px; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: #6d778a; }
-  .pm .f { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 10px; align-items: center; min-height: 34px; }
-  .pm .f > span { color: #aab3c2; }
-  .pm .f > .sel { justify-self: start; }
-  .pm .f small { grid-column: 2; margin-top: -4px; color: #6d778a; }
+  .pm .q { margin: 2px 0 0; color: #8d97a8; line-height: 1.4; }
   .pm input[type=text], .pm input[type=number] { box-sizing: border-box; width: 100%; height: 28px; padding: 0 8px; border: 1px solid rgba(255, 255, 255, .14); border-radius: 8px; outline: none; background: transparent; color: #e8ecf2; font: inherit; }
   .pm input:hover { border-color: rgba(255, 255, 255, .26); } .pm input:focus { border-color: rgba(255, 255, 255, .55); }
   .pm input[aria-invalid] { border-color: #e5484d !important; }
   .pm input::placeholder { color: #6d778a; }
-  .pm .q { margin: 2px 0 0; color: #6d778a; line-height: 1.4; }
-  /* panel settings: wide — the views to choose from on the left (searched, each drawn small in this panel's own shape,
-     the ones that suit the shape first), the one chosen on the right: how it will look, then its options */
-  .pm.big { top: 5vh; width: min(1240px, calc(100vw - 48px)); height: min(820px, 90vh); max-height: none; margin-left: calc(min(1240px, 100vw - 48px) / -2); }
-  .pm.big .cols { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 560px) minmax(0, 1fr); }
-  .pm .vl { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid rgba(255, 255, 255, .1); }
-  .pm .vl .find { padding: 12px 14px 8px; display: grid; gap: 8px; }
-  .pm .vl .find input { height: 32px; }
-  .pm .vl .find small { color: #6d778a; }
-  .pm .vl .list { padding: 4px 14px 14px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; align-content: start; }
+  /* panel settings: wide, and two screens — the views to choose from (searched, each drawn small in this panel's own
+     shape, the ones that suit the shape first), then the one chosen: how it will look, beside its presets and options */
+  .pm.big { top: calc(50vh - min(820px, 90vh) / 2); width: min(1240px, calc(100vw - 48px)); height: min(820px, 90vh); max-height: none; margin-left: calc(min(1240px, 100vw - 48px) / -2); }
+  .pm .vl { display: flex; flex: 1; flex-direction: column; min-height: 0; } .pm .pv { display: grid; flex: 1; grid-template-columns: minmax(0, 1fr) 360px; min-height: 0; } .pm .vl[hidden], .pm .pv[hidden], .pm .btn[hidden] { display: none; }
+  .pm .vl .find { display: flex; align-items: center; gap: 14px; padding: 14px 16px 10px; } .pm .vl .find input { height: 32px; max-width: 360px; } .pm .vl .find small { color: #6d778a; }
+  .pm .vl .list { padding: 4px 16px 16px; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; align-content: start; }
   .pm .vl .none { grid-column: 1 / -1; padding: 24px 0; color: #6d778a; text-align: center; }
+  .pm .bar .back:not([hidden]) { display: flex; align-items: center; gap: 6px; padding-left: 8px; }
   .pm .vc { min-width: 0; display: flex; flex-direction: column; gap: 8px; padding: 8px; border: 1px solid rgba(255, 255, 255, .1); border-radius: 9px; }
   .pm .vc:hover { border-color: rgba(255, 255, 255, .3); }
   .pm .vc.on { border-color: #e8ecf2; background: rgba(255, 255, 255, .05); }
@@ -130,18 +124,15 @@ const CSS = `
   .pm .shot { position: relative; display: grid; place-items: center; height: 132px; border-radius: 6px; background: #06080c; overflow: hidden; }
   .pm .shot > i { display: block; position: relative; overflow: hidden; outline: 1px solid rgba(255, 255, 255, .12); }
   .pm .shot iframe { position: absolute; left: 0; top: 0; border: 0; transform-origin: 0 0; pointer-events: none; }
-  .pm .pv { display: flex; flex-direction: column; min-height: 0; }
-  .pm .pv .shot { flex: none; height: 44%; margin: 14px 14px 0; border-radius: 8px; }
-  .pm .pv .cap { margin: 8px 14px 0; display: flex; gap: 8px; color: #6d778a; }
-  .pm .pv .cap b { color: #e8ecf2; font-size: 13px; }
-  .pm .pv .cap i { flex: 1; }
-  .pm .pv .pickone { margin: auto; color: #6d778a; }
+  .pm .pv .see { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 16px; } .pm .pv .see .shot { flex: 1 1 0; min-height: 0; height: auto; border-radius: 8px; }
+  .pm .pv .cap { flex: none; display: flex; gap: 16px; margin-top: 12px; color: #6d778a; } .pm .pv .cap p { flex: 1; margin: 0; color: #8d97a8; line-height: 1.4; }
+  .pm .pv .set { display: flex; min-height: 0; border-left: 1px solid #2a303b; background: #12161d; }
   .pm .btn[disabled] { opacity: .4; pointer-events: none; }
   .pm .err { color: #ff8a94; padding: 0 14px 12px; }
 `
 
 export async function dashboard(root, top) {
-  document.head.insertAdjacentHTML('beforeend', `<style>${CSS}</style>`)
+  document.head.insertAdjacentHTML('beforeend', `<style>${CSS}${FORM_CSS}</style>`)
   const list = (await call('GET', '/api/dashboards')).body
   if (!list?.length) { root.innerHTML = '<p style="padding:24px;line-height:1.6;color:#8d97a8">The monitor is not answering. Start it with <b style="color:#e8ecf2">npm run dev:all</b>, then load this page again.</p>'; return }
   const want = /^\/d\/([\w-]+)/.exec(location.pathname)?.[1], id = list.some((d) => d.id === want) ? want : list[0].id
@@ -151,7 +142,7 @@ export async function dashboard(root, top) {
   document.title = `${title} · Builder`
 
   // the layout as the grid draws it: each leaf carries its panel
-  const leaf = (p) => (p ? { id: p.id, m: p.viz, params: p.config ?? {}, title: p.title, tags: p.tags, picks: p.picks, memory: p.memory, pin: p.pin, fixed: p.fixed, clear: p.clear, bare: p.bare, live: p.live } : { m: '?' })
+  const leaf = (p) => (p ? { id: p.id, m: p.viz, params: p.config ?? {}, title: p.title, tags: p.tags, picks: p.picks, memory: p.memory, pin: p.pin, fixed: p.fixed, bar: p.bar, live: p.live } : { m: '?' })
   const tied = (n) => (n.ties?.some(Boolean) ? { ties: n.ties } : null) // lines of this split held to other lines (lib/gridview.js)
   const grow = (n) => (n.split ? { split: n.split, sizes: n.sizes, parts: n.parts.map(grow), ...(n.fixed ? { fixed: n.fixed } : null), ...tied(n) } : leaf(d.panels[n.panel]))
   const shrink = (n) => (n.split ? { split: n.split, sizes: n.sizes, parts: n.parts.map(shrink), ...(n.fixed ? { fixed: n.fixed } : null), ...tied(n) } : { panel: n.id })
@@ -424,7 +415,7 @@ export async function dashboard(root, top) {
   async function panelSettings(c) {
     vizzes ??= (await call('GET', '/api/vizzes')).body ?? []
     closeModal(true)
-    const draft = { viz: c.m, title: c.title ?? '', config: { ...(c.params ?? {}) }, pin: c.pin ?? null, bar: c.bare ? 'hidden' : c.clear ? 'above' : 'over', live: c.live !== false } // bar: where the title bar is — over the view's top edge, above the view, or not there
+    const draft = { viz: c.m, title: c.title ?? '', config: { ...(c.params ?? {}) }, pin: c.pin ?? null, bar: c.bar ?? 'top', live: c.live !== false, memory: c.memory ?? null, fresh: false } // bar: where the title bar is — 'top', 'bottom' or 'none' · fresh: set up from a preset or as another view, so what was picked on the panel goes
     const scrim = document.createElement('div'), el = document.createElement('div')
     scrim.className = 'scrim'; el.className = 'pm big'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'panel settings')
     // the panel's own size and shape: every view is shown in it, and the ones that suit it come first
@@ -458,47 +449,26 @@ export async function dashboard(root, top) {
     }
     const fitSays = (o) => (o === 0 ? 'Fits this panel' : Math.abs(o) < 0.5 ? 'Close fit' : o < 0 ? 'Better in a wider panel' : 'Better in a taller panel')
     const ratio = shape >= 1 ? `${+shape.toFixed(1)} : 1` : `1 : ${+(1 / shape).toFixed(1)}`
-    el.innerHTML = `<div class=bar><b>Panel settings</b><button class=btn data-do=cancel>Cancel</button><button class="btn go" data-do=apply>Apply</button></div>
-      <div class=cols><div class=vl><div class=find><input type=text placeholder="Search views" aria-label="search views" spellcheck=false><small>This panel is ${Math.round(PW)} × ${Math.round(PH)} (${ratio}) · the views that suit that shape come first</small></div></div>
-      <div class=pv><div class=shot></div><div class=cap></div></div></div><div class=err hidden></div>`
-    // both sides scroll in scroll views of our own (lib/scrollview.js): the views on the left, the chosen one's options on the right
-    const lsv = scrollView(), bsv = scrollView(), list = lsv.content, body = bsv.content
-    list.classList.add('list'); body.classList.add('body'); el.querySelector('.vl').append(lsv.el); el.querySelector('.pv').append(bsv.el)
-    const find = el.querySelector('.find input'), shot = el.querySelector('.pv .shot'), cap = el.querySelector('.pv .cap'), err = el.querySelector('.err'), go = el.querySelector('[data-do=apply]')
-    // A view drawn for show in `box`: its frame is the panel's size (no bigger than `most` on its long side, the shape
-    // kept), scaled down to fit — so it is laid out as it would be in the panel. Not to be used: it takes no press,
-    // wheel or key.
-    // `as` (the chosen view's own preview): the panel as it will be — { w, h } its size, bar where its title bar is,
-    // title what the bar says — so the bar is drawn too, and the view under it hands it its controls and figures.
-    const show = (box, viz, config, most, lazy, as = null) => {
-      const pw = as?.w ?? PW, ph = as?.h ?? PH
-      const k0 = Math.min(1, most / Math.max(pw, ph)), vw = Math.round(pw * k0), vh = Math.round(ph * k0)
-      const bw = box.clientWidth || 236, bh = box.clientHeight || 132, k = Math.min((bw - 2) / vw, (bh - 2) / vh, 1)
-      const wrap = document.createElement('i'), frame = document.createElement('iframe')
-      wrap.style.cssText = `width:${Math.floor(vw * k)}px;height:${Math.floor(vh * k)}px`
-      const set = Object.fromEntries(Object.entries(config ?? {}).filter(([, v]) => v !== '' && v != null))
-      frame.title = `${viz.title}, a preview`; frame.tabIndex = -1; frame.inert = true; frame.setAttribute('aria-hidden', 'true')
-      if (lazy) frame.loading = 'lazy'
-      frame.pin = draft.pin ?? null; frame.noLive = as?.live === false; frame.memory = { data: null, save() {} }
-      const barred = as && as.bar !== 'hidden'
-      frame.src = `view.html?${new URLSearchParams({ m: viz.id, ...set, ...(barred && as.bar === 'above' ? { top: BAR } : null) })}&embed&widget`
-      if (!barred) { frame.style.cssText = `width:${vw}px;height:${vh}px;transform:scale(${k})`; wrap.append(frame) } else {
-        const stage = document.createElement('div'), bar = titlebar({ title: as.title || viz.title, clock: as.live === false ? null : 'now' })
-        stage.inert = true; stage.style.cssText = `position:absolute;left:0;top:0;width:${vw}px;height:${vh}px;transform:scale(${k});transform-origin:0 0;pointer-events:none`
-        frame.style.cssText = `width:${vw}px;height:${vh}px`; frame.titlebar = bar
-        stage.append(frame, bar.el); wrap.append(stage)
-      }
-      box.replaceChildren(wrap)
-    }
+    const BACK = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.5L5.5 8l4.5 4.5"/></svg>'
+    el.innerHTML = `<div class=bar title="drag to move · double-click to put it back in the middle"><span class=grip><svg viewBox="0 0 10 16" width="8" height="13" fill="currentColor" aria-hidden="true"><circle cx="2.5" cy="3" r="1.3"/><circle cx="7.5" cy="3" r="1.3"/><circle cx="2.5" cy="8" r="1.3"/><circle cx="7.5" cy="8" r="1.3"/><circle cx="2.5" cy="13" r="1.3"/><circle cx="7.5" cy="13" r="1.3"/></svg></span><button class="btn back" data-do=back>${BACK}All views</button><b></b><button class=btn data-do=cancel>Cancel</button><button class="btn go" data-do=apply>Apply</button></div>
+      <div class=vl><div class=find><input type=text placeholder="Search views" aria-label="search views" spellcheck=false><small>This panel is ${Math.round(PW)} × ${Math.round(PH)} (${ratio}) · the views that suit that shape come first</small></div></div>
+      <div class=pv><div class=see><div class=shot></div><div class=cap></div></div><div class=set></div></div><div class=err hidden></div>`
+    const lsv = scrollView(), list = lsv.content, one = (q) => el.querySelector(q)
+    list.classList.add('list'); one('.vl').append(lsv.el)
+    const find = one('.find input'), shot = one('.pv .shot'), cap = one('.pv .cap'), err = one('.err'), go = one('[data-do=apply]')
+    const view = () => vizzes.find((x) => x.id === draft.viz)
+    const show = (box, viz, config, most, lazy, as = null) => drawView(box, { viz, config, w: as?.w ?? PW, h: as?.h ?? PH, most, lazy, bar: as?.bar ?? 'none', live: as?.live !== false, title: as?.title, memory: as?.memory ?? null, pin: draft.pin ?? null })
+    // the chosen view's presets and its form, in two tabs (lib/presets.js)
+    const setUp = () => ({ config: ownConfig(view(), draft.config), look: { bar: draft.bar, live: draft.live }, memory: draft.memory })
+    const pre = presets({ read: setUp, shot: (box, p) => show(box, view(), p.config, 700, true, { memory: p.memory }), use: (p) => { draft.config = { ...p.config }; if (p.look) { draft.bar = p.look.bar ?? usualBar(view()); draft.live = p.look.live !== false } draft.memory = p.memory ?? null; draft.fresh = true; draw() } })
+    one('.set').append(pre.el)
     /** the size the panel would be with what is typed for its width and height (a size that cannot be read changes nothing) */
     const wanted = () => {
       const one = (kind, now) => { const z = SZ[kind], t = (draft.size[kind] ?? '').trim(), v = z?.others && t && t !== z.text ? readSize(t) : null; return v ? Math.max(40, now * ((v.unit === 'px' ? v.value : (z.board * v.value) / 100) / z.px)) : now }
       return { w: one('row', PW), h: one('col', PH) }
     }
-    const field = (label, control, hint) => { const f = document.createElement('label'); f.className = 'f'; f.innerHTML = `<span>${esc(label)}</span>`; f.append(control); if (hint) f.insertAdjacentHTML('beforeend', `<small>${esc(hint)}</small>`); return f }
-    const input = (type, value, on, placeholder = '') => { const i = document.createElement('input'); i.type = type; i.value = value ?? ''; i.placeholder = placeholder; i.addEventListener('input', () => on(i.value)); return i }
     let again = 0
-    const preview = (wait = 0) => { clearTimeout(again); again = setTimeout(() => { const v = vizzes.find((x) => x.id === draft.viz); if (v && el.isConnected) show(shot, v, draft.config, 1400, false, { ...wanted(), bar: draft.bar, live: draft.live, title: draft.title.trim() }) }, wait) }
+    const preview = (wait = 0) => { pre.changed(); clearTimeout(again); again = setTimeout(() => { const v = view(); if (v && el.isConnected) show(shot, v, draft.config, 1400, false, { ...wanted(), bar: draft.bar, live: draft.live, title: draft.title.trim(), memory: draft.memory }) }, wait) }
     // the views: searched by name, by what they answer, by id; in the order of how well they suit the panel
     function cards() {
       const want = find.value.trim().toLowerCase(), hits = ranked.filter(({ v }) => !want || `${v.title} ${v.question} ${v.id}`.toLowerCase().includes(want))
@@ -512,50 +482,40 @@ export async function dashboard(root, top) {
         show(b.firstChild, v, {}, 900, true)
       }
     }
-    function draw() {
-      const v = vizzes.find((x) => x.id === draft.viz)
-      for (const b of list.querySelectorAll('.vc')) b.classList.toggle('on', b.dataset.viz === draft.viz)
-      go.disabled = !v
-      body.replaceChildren()
-      if (!v) { shot.replaceChildren(); cap.innerHTML = ''; body.innerHTML = '<p class=q style="padding:14px 0">Choose a view on the left. Each is drawn in this panel\'s shape.</p>'; return }
-      cap.innerHTML = `<b>${esc(v.title)}</b><i></i><span>Preview · not interactive</span>`
-      preview()
-      if (v.question) body.insertAdjacentHTML('beforeend', `<p class=q style="margin-top:10px">${esc(v.question)}</p>`)
-      body.append(field('Title', input('text', draft.title, (t) => { draft.title = t; preview(400) }, v.title ?? '')))
-      body.append(field('Title bar', select({ mode: 'buttons', title: 'title bar', options: [{ id: 'over', name: 'over the view' }, { id: 'above', name: 'above the view' }, { id: 'hidden', name: 'hidden' }], value: draft.bar, onPick: (to) => { draft.bar = to; draw() } }).el, draft.bar === 'hidden' ? 'With no title bar there is no settings button on the panel: double-click the panel to open these settings again.' : 'Above: for a view whose own headings run along its top edge. Hidden: for a thin strip, such as the timeline.'))
-      if (draft.bar !== 'hidden' || v.live) body.append(field('Live button', select({ mode: 'buttons', title: 'live button', options: [{ id: 'show', name: 'shown' }, { id: 'hide', name: 'hidden' }], value: draft.live ? 'show' : 'hide', onPick: (to) => { draft.live = to === 'show'; preview() } }).el, 'Lit while the panel shows what is happening now; pressing it goes back to now.'))
-      body.insertAdjacentHTML('beforeend', '<h4>Size</h4>')
-      for (const [kind, word, group] of [['row', 'Width', 'column'], ['col', 'Height', 'row']]) {
-        const z = SZ[kind]
-        if (z?.others) body.append(field(word, input('text', draft.size[kind], (t) => { draft.size[kind] = t; preview(600) }, z.text), `${z.shared ? `The ${word.toLowerCase()} of the ${group} this panel is in. ` : ''}Pixels (500 or 500px) hold it to that size; a share of the dashboard (50% or 0.5) lets it stretch.`))
-        else { const still = document.createElement('span'); still.style.color = '#6d778a'; still.textContent = z ? `${z.text} · takes what the others leave` : `100% · the whole dashboard's`; body.append(field(word, still)) }
-      }
-      if (v.options.length) body.insertAdjacentHTML('beforeend', '<h4>Options</h4>')
-      const leads = new Set((v.options ?? []).flatMap((o) => Object.keys(o.when ?? {}))) // options others depend on: the form is drawn again when one is set
-      for (const o of v.options ?? []) {
-        if (!offered(o, draft.config, v.options)) continue
-        const now = draft.config[o.key] ?? o.default ?? ''
-        if (o.type === 'note') body.append(field(o.title, Object.assign(document.createElement('span'), { textContent: o.says, style: 'color:#8d97a8' }))) // chosen on the panel itself, not here
-        else if (o.type === 'choice') body.append(field(o.title, select({ mode: o.values.length > 3 ? 'dropdown' : 'buttons', title: o.title, options: o.values.map((id, i) => ({ id, name: o.names?.[i] ?? id })), value: String(now), onPick: (to) => { draft.config[o.key] = to; if (leads.has(o.key)) draw(); else preview() } }).el, o.hint))
-        else if (o.type === 'color') body.append(field(o.title, swatch({ value: String(now), title: o.title, onPick: (to) => { draft.config[o.key] = to; preview() } }).el, o.hint))
-        else if (o.type === 'amount') { // held to what it can be: anything else is said to be wrong and not taken
-          const f = field(o.title, input('text', now, (t) => { const got = amount(t), box = f.querySelector('input'), says = f.querySelector('small'); box.toggleAttribute('aria-invalid', !got.ok); says.textContent = got.why ?? o.hint; says.style.color = got.ok ? '' : '#f2767a'; if (got.ok) { draft.config[o.key] = t.trim(); preview(500) } }, 'such as 3M'), o.hint)
-          body.append(f)
-        }
-        else if (o.type === 'side') body.append(field(o.title, side({ value: String(now), title: o.title, onPick: (to) => { draft.config[o.key] = to; preview() } }).el, o.hint))
-        else body.append(field(o.title, input(o.type === 'number' ? 'number' : 'text', now, (t) => { draft.config[o.key] = t.trim(); preview(500) }, o.type === 'number' ? String(o.default ?? '') : ''), o.hint))
-      }
-      body.insertAdjacentHTML('beforeend', '<h4>Looks at</h4>')
-      const withFleets = projects.filter((p) => p.fleet_runs)
-      body.append(field('Project', select({ mode: 'dropdown', title: 'project', options: [{ id: '', name: 'Follows the dashboard' }, { id: ALL, name: 'All projects' }, ...withFleets.map((p) => ({ id: p.id, name: `Pinned to ${p.name}` }))], value: draft.pin ?? '', onPick: (to) => { draft.pin = to || null; preview() } }).el, 'A pinned panel keeps to its project whatever is selected elsewhere on the dashboard.'))
+    /** which of the two screens is on: the views to choose from, or the chosen one */
+    function screen(which) {
+      const views = which === 'views'
+      one('.vl').hidden = !views; one('.pv').hidden = views; one('.back').hidden = views; go.hidden = views; err.hidden = true
+      one('.bar b').textContent = views ? 'Choose a view' : view().title
+      if (!views) return draw()
+      if (!list.children.length) cards(); for (const b of list.querySelectorAll('.vc')) b.classList.toggle('on', b.dataset.viz === draft.viz)
+      find.focus()
     }
-    list.addEventListener('click', (e) => { const to = e.target.closest('.vc')?.dataset.viz; if (!to || to === draft.viz) return; draft.viz = to; draft.config = {}; draft.bar = vizzes.find((x) => x.id === to)?.bare ? 'hidden' : draft.bar === 'hidden' ? 'over' : draft.bar; draw() }) // a strip comes without a title bar
+    const opened = (tab) => { pre.tab(tab); pre.open(view(), { fresh: true, was: draft.viz === c.m ? setUp() : null }) }
+    function choice(to) {
+      const other = to !== draft.viz, back = to === c.m // the view the panel has already is shown as the panel has it
+      if (other) Object.assign(draft, { viz: to, config: back ? { ...(c.params ?? {}) } : {}, memory: back ? c.memory ?? null : null, fresh: !back, bar: back ? c.bar ?? 'top' : vizzes.find((x) => x.id === to).bare ? 'none' : draft.bar === 'none' ? 'top' : draft.bar }) // a strip comes without a title bar
+      screen('one'); if (other) opened(back ? 'configure' : 'presets')
+    }
+    function draw() {
+      const v = view(), body = pre.form
+      body.replaceChildren(); cap.innerHTML = `<p>${esc(v.question ?? '')}</p><span>Preview · not interactive</span>`
+      preview()
+      const on = { change: preview, redraw: draw }
+      const size = [['row', 'Width', 'column'], ['col', 'Height', 'row']].map(([kind, word, group]) => {
+        const z = SZ[kind], i = input('text', z?.others ? draft.size[kind] : z?.text ?? '100%', (t) => { draft.size[kind] = t; preview(600) }, z?.text ?? '')
+        i.disabled = !z?.others
+        return field(word, boxed(i, word[0]), { hint: z?.others ? `${z.shared ? `The ${word.toLowerCase()} of the ${group} this panel is in. ` : ''}Pixels (500 or 500px) hold it to that size; a share of the dashboard (50% or 0.5) lets it stretch.` : z ? 'It takes what the others leave.' : "The whole dashboard's." })
+      })
+      const withFleets = projects.filter((p) => p.fleet_runs)
+      body.append(panelSection(v, draft, on, size), ...optionSections(v, draft, on), section('Looks at', [choose({ label: 'Project', options: [{ id: '', name: 'Follows the dashboard' }, { id: ALL, name: 'All projects' }, ...withFleets.map((p) => ({ id: p.id, name: `Pinned to ${p.name}` }))], value: draft.pin ?? '', pick: (to) => { draft.pin = to || null; preview() }, hint: 'A pinned panel keeps to its project whatever is selected elsewhere on the dashboard.' })]))
+    }
+    list.addEventListener('click', (e) => { const to = e.target.closest('.vc')?.dataset.viz; if (to) choice(to) })
     find.addEventListener('input', cards)
     const apply = async () => {
-      const v = vizzes.find((x) => x.id === draft.viz), config = {}
+      const v = vizzes.find((x) => x.id === draft.viz), config = ownConfig(v, draft.config) // only what differs from the view's own defaults is kept
       if (!v) return
-      for (const [k, val] of Object.entries(draft.config)) { const o = v?.options.find((x) => x.key === k); if (val !== '' && val != null && String(val) !== String(o?.default ?? '')) config[k] = String(val) } // only what differs from the view's own defaults is kept
-      const swapped = draft.viz !== c.m, next = { viz: draft.viz, config, title: draft.title.trim() || null, pin: draft.pin, bare: draft.bar === 'hidden' ? 1 : 0, clear: draft.bar === 'above' ? 1 : 0, live: draft.live ? 1 : 0, ...(swapped ? { picks: null, tags: null, memory: null } : null), by: ME }
+      const afresh = draft.viz !== c.m ? { picks: null, tags: null, memory: draft.memory } : draft.fresh ? { picks: null, memory: draft.memory } : null, next = { viz: draft.viz, config, title: draft.title.trim() || null, pin: draft.pin, bar: draft.bar, live: draft.live ? 1 : 0, ...afresh, by: ME }
       // a width or height that was typed over: the layout changes, and with it the page is drawn again
       const todo = []
       for (const kind of ['row', 'col']) {
@@ -571,19 +531,36 @@ export async function dashboard(root, top) {
       const r = await call('PATCH', `/api/panels/${c.id}`, next)
       if (!r.ok) { err.hidden = false; err.textContent = r.body?.error ?? 'Not saved: the monitor did not answer.'; return }
       if (moved) { const layout = shrink(tree); known = JSON.stringify(layout); await send(`/api/dashboards/${id}`, { layout, by: ME }); return location.reload() }
-      Object.assign(c, { m: next.viz, params: config, title: next.title, pin: next.pin, bare: !!next.bare, clear: !!next.clear, live: !!next.live }, swapped ? { picks: null, tags: null, memory: null } : null)
+      Object.assign(c, { m: next.viz, params: config, title: next.title, pin: next.pin, bar: next.bar, live: !!next.live }, afresh)
       provide() // another view may pick what the last one did not, or the other way round
       closeModal(); grid.refresh(c)
     }
-    el.addEventListener('click', (e) => { const what = e.target.closest('[data-do]')?.dataset.do; if (what === 'cancel') closeModal(); else if (what === 'apply') apply() })
+    el.addEventListener('click', (e) => { const what = e.target.closest('[data-do]')?.dataset.do; if (what === 'cancel') closeModal(); else if (what === 'apply') apply(); else if (what === 'back') screen('views') })
     scrim.addEventListener('pointerdown', () => closeModal())
-    const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); closeModal() } else if (e.key === 'Enter' && e.target.tagName === 'INPUT') apply() }
+    const onKey = (e) => { if (e.target.closest?.('.prs-name, .prs-menu')) return; if (e.key === 'Escape') { e.stopPropagation(); closeModal() } else if (e.key === 'Enter' && e.target.tagName === 'INPUT' && e.target.type !== 'checkbox' && !go.hidden) apply() }
     addEventListener('keydown', onKey, true)
     document.body.append(scrim, el)
     el.getBoundingClientRect() // the start of the transition is drawn before its end is asked for
     scrim.classList.add('in'); el.classList.add('in')
     modal = { scrim, el, onKey }
-    cards(); draw(); find.focus() // once it is on the page: the previews are sized from the boxes they sit in
+    movable(el, one('.bar'))
+    if (view()) { screen('one'); opened('configure') } else screen('views') // once it is on the page: the previews are sized from the boxes they sit in
+  }
+  /** a dialog taken by its bar. It opens in the middle; it can go partly off the screen, to see what is under it, but never so far that its bar is out of reach */
+  function movable(el, bar) {
+    let at = null, from = null
+    const place = () => {
+      if (!el.isConnected) return removeEventListener('resize', place)
+      if (!at) { el.style.left = el.style.top = el.style.margin = ''; return }
+      const IN = 160, x = Math.max(IN - el.offsetWidth, Math.min(innerWidth - IN, at.x)), y = Math.max(0, Math.min(innerHeight - bar.offsetHeight, at.y))
+      el.style.margin = '0'; el.style.left = `${Math.round(x)}px`; el.style.top = `${Math.round(y)}px`
+    }
+    const drop = () => { if (!from) return; from = null; el.classList.remove('held'); if (at) at = { x: el.offsetLeft, y: el.offsetTop } }
+    bar.addEventListener('pointerdown', (e) => { if (e.button !== 0 || e.target.closest('button')) return; from = { x: e.clientX, y: e.clientY, left: el.offsetLeft, top: el.offsetTop }; bar.setPointerCapture(e.pointerId); el.classList.add('held') })
+    bar.addEventListener('pointermove', (e) => { if (!from) return; at = { x: from.left + e.clientX - from.x, y: from.top + e.clientY - from.y }; place() })
+    bar.addEventListener('pointerup', drop); bar.addEventListener('lostpointercapture', drop)
+    bar.addEventListener('dblclick', (e) => { if (e.target.closest('button')) return; at = null; place() })
+    addEventListener('resize', place)
   }
   function closeModal(now = false) {
     if (!modal) return

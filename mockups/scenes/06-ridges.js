@@ -196,7 +196,6 @@ const stretch = (v, lo, hi, dim, k = 1) => (v < lo ? lo + rub((v - lo) * k, dim)
 // (each row then keeps to its own strip, so none is cut by the top edge). The scrolling is a real scroll position —
 // an unseen box over the chart, with the shared scroll bar (lib/scrollview.js) on it — so the bar can be dragged too.
 const MINROW = 38
-const under = () => { try { const f = window.frameElement, b = f?.titlebar?.el; return b ? Math.max(0, b.getBoundingClientRect().bottom - f.getBoundingClientRect().top) : 0 } catch { return 0 } } // how far a dashboard's title bar reaches down over this view (px)
 const scroller = document.createElement('div'), spacer = document.createElement('div')
 scroller.style.cssText = 'position:absolute;overflow-y:auto;overflow-x:hidden;pointer-events:none'
 scroller.append(spacer); pg.chart.after(scroller)
@@ -213,7 +212,7 @@ function layout() {
   dirty = false
   W = pg.chart.clientWidth; H = pg.chart.clientHeight
   const bottom = H - AXIS - 12, n = ROWS.length
-  const fits = (bottom - 10) / (n - 1 + OVER) >= MINROW, top = fits ? 10 : Math.max(10, under() - 8), room = bottom - top // strips start clear of a title bar lying over the view
+  const fits = (bottom - 10) / (n - 1 + OVER) >= MINROW, top = 10, room = bottom - top
   const over = fits ? OVER : 1, shownRows = fits ? n : Math.max(1, Math.min(n, Math.floor(room / MINROW))), row = Math.max(12, room / (shownRows - 1 + over))
   ROW = row; MAXS = (n - shownRows) * row
   RIX = Math.min(RIX, n - shownRows); S = RIX * row

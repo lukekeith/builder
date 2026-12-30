@@ -8,6 +8,7 @@ import { topBar } from './topbar.js'
 import { stage } from './stage.js'
 import { docsPanel } from './docs.js'
 import { meter } from './fps.js'
+import { presetsOf } from '../presets.js'
 import { h } from './ui.js'
 
 const FIRST = 340, LEAST = 240 // px: the list's width to begin with, and the narrowest it goes
@@ -31,7 +32,7 @@ export function mount(root) {
   const whose = kept('records', 'sample'), from = () => ({ sample: whose.get() !== 'mine' })
   const change = (c) => { const to = write({ ...state, ...c }); if (to !== location.hash) location.hash = to }
   const list = catalogList({ sample: from().sample, onRecords: (on) => { whose.set(on ? 'sample' : 'mine'); show() } })
-  const scene = stage({ onActions: (l) => bar.actions(l), onSize: (size) => change({ size }) }), docs = docsPanel({ onExample: (params) => change({ params }) })
+  const scene = stage({ onActions: (l) => bar.actions(l), onSize: (size) => change({ size }), onSet: change }), docs = docsPanel({ onExample: (params) => change({ params, preset: null }) })
   const bar = topBar({ meter: meter(() => scene.frames()), onSet: change, onApprove: () => list.refresh() })
   const shell = h('div', { class: 'shell' })
   shell.append(h('div', { class: 'shell-list' }, list.el, edge(shell)), h('main', { class: 'shell-main' }, bar.el, scene.el, docs.el))
@@ -40,9 +41,10 @@ export function mount(root) {
   let state = null
   async function show() {
     const s = state = read(location.hash), d = s.tab === 'viz' ? (await import(`../../docs/${s.id}.js`).catch((e) => { console.error(e); return { default: NONE } })).default : NONE
+    const own = s.tab === 'viz' ? (await presetsOf(s.id)).mine : []
     if (s !== state) return // another was chosen while its docs were read
     document.title = `${s.tab === 'viz' ? SCENES.find((x) => x.id === s.id).title : 'Dashboards'} — Builder viz catalog`
-    list.show(s); bar.show(s, d, from()); scene.show(s, from())
+    list.show(s); bar.show(s, d, { ...from(), own }); scene.show(s, from())
     docs.el.hidden = !(s.docs && s.tab === 'viz'); if (!docs.el.hidden) docs.show(s, d, from())
   }
   addEventListener('hashchange', show)
