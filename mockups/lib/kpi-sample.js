@@ -1,6 +1,6 @@
 // Made-up KPIs for the mockups (scenes/25-kpis.js, scenes/26-focus.js): the catalog as the design has it
 // (docs/specs/2026-12-29-kpi-panels-design.md) and a figure for every day of the last half year, the same each time.
-// Nothing here is read from this machine; the monitor's own catalog and daily summaries replace it when they exist.
+// Nothing here is read from this machine: a KPI's real figure, where the monitor has one, takes its place (REAL, lib/kpi-real.js).
 //
 //   CATALOG            every KPI: { id, group, title, about, unit, good, how, comparable?, alert?, sub? }
 //   SETS               ready-made lists for a panel: { overview, usage, quality, focus, compare, states }
@@ -21,26 +21,26 @@ export const CATALOG = [
   K('tokens-rate', 'motion', 'Tokens a second', 'count', 'none', 'last', 880, 0, 'Model output across every agent, as it is written.', { motion: { swing: 0.4, whole: true }, sub: () => 'a second' }),
   K('spend-rate', 'motion', 'Spend rate', 'money', 'down', 'last', 7.4, 0, 'What the work costs an hour at the pace of this minute.', { motion: { swing: 0.35 }, sub: () => 'an hour, at this pace' }),
   K('longest-step', 'motion', 'Longest-running step', 'duration', 'down', 'last', 4, 0, 'How long the slowest agent has been on the one step: a stuck agent shows here first.', { motion: { climb: 9 }, alert: { over: 8, as: 'warn' }, sub: () => 'on one step' }),
-  K('active-time', 'usage', 'Active time', 'hours', 'up', 'sum', 5.8, 0.35, 'Hours agents and sessions were at work.', { sub: (f) => `${(f.cur / f.days).toFixed(1)} h a day` }),
+  K('active-time', 'usage', 'Active time', 'hours', 'up', 'sum', 5.8, 0.35, 'Hours in which any agent or session was at work: work side by side counts once.', { sub: (f) => `${(f.cur / f.days).toFixed(1)} h a day` }),
   K('sessions', 'usage', 'Sessions', 'count', 'none', 'sum', 3.2, 0.1, 'Sessions started by hand.'),
   K('agent-runs', 'usage', 'Agent runs', 'count', 'up', 'sum', 24, 0.6, 'Headless runs, and agents sent out by a session or a run.'),
   K('fleet-runs', 'usage', 'Fleet runs', 'count', 'up', 'sum', 0.7, 0.5, 'Fleet runs started.'),
   K('tool-calls', 'usage', 'Tool calls', 'count', 'none', 'sum', 1450, 0.4, 'Every tool call made.'),
-  K('spend', 'usage', 'Spend', 'money', 'down', 'sum', 46, 0.45, 'What the work cost.', { sub: (f) => `$${(f.cur / f.days).toFixed(0)} a day` }),
+  K('spend', 'usage', 'Spend', 'money', 'down', 'sum', 46, 0.45, 'What headless runs cost, as they recorded it. A session at the keyboard records no cost, so it is not in this.', { sub: (f) => `$${(f.cur / f.days).toFixed(0)} a day · headless runs only` }),
   K('active-days', 'usage', 'Active days', 'count', 'up', 'days', 0.86, 0, 'Days with any work on record.', { sub: (f) => `of ${f.days}` }),
   K('peak-agents', 'usage', 'Peak concurrency', 'count', 'none', 'max', 5, 0.5, 'The most agents at work at once.'),
-  K('commits', 'output', 'Commits', 'count', 'up', 'sum', 14, 0.4, 'Commits made.'),
+  K('commits', 'output', 'Commits', 'count', 'up', 'sum', 14, 0.4, 'Commits under your name, your agents\' included.'),
   K('files-changed', 'output', 'Files changed', 'count', 'none', 'sum', 38, 0.3, 'Files edited or created.'),
   K('lines-added', 'output', 'Lines added', 'count', 'none', 'sum', 1180, 0.3, 'Lines written. Lines changed by shell commands are often not on record, so this runs low.'),
   K('features-landed', 'output', 'Features landed', 'count', 'up', 'sum', 0.9, 0.7, 'Fleet features merged.'),
-  K('tasks-done', 'output', 'Tasks completed', 'count', 'up', 'sum', 9.5, 0.6, 'Plan tasks built and closed.'),
+  K('tasks-done', 'output', 'Tasks completed', 'count', 'up', 'sum', 9.5, 0.6, 'Plan tasks built, each counted once.'),
   K('test-runs', 'output', 'Test runs', 'count', 'none', 'sum', 41, 0.4, 'Times a test suite was run.'),
   K('first-pass', 'quality', 'First-pass rate', 'percent', 'up', 'rate', 0.78, 0.08, 'Tasks that landed with no fix round, out of all tasks landed.', { comparable: true, alert: { under: 70, as: 'warn' } }),
   K('fix-rounds', 'quality', 'Fix rounds per task', 'ratio', 'down', 'rate', 0.34, -0.2, 'Fix rounds, for each task landed.', { comparable: true, plain: true }),
   K('failed-steps', 'quality', 'Failed steps', 'percent', 'down', 'rate', 0.046, 0.3, 'Steps that failed, out of all steps.', { comparable: true }),
   K('waiting', 'flow', 'Waiting on you', 'duration', 'down', 'sum', 38, -0.3, 'Time features sat parked for a person.'),
   K('open-waits', 'flow', 'Open waits', 'count', 'down', 'last', 1, 0, 'Features waiting on a person right now.', { alert: { over: 0, as: 'bad' }, sub: (f) => (f.cur ? 'needs you now' : 'nothing waiting') }),
-  K('lead-time', 'flow', 'Lead time', 'duration', 'down', 'mid', 262, -0.25, 'From a feature being queued to its merge: the median.', { comparable: true }),
+  K('lead-time', 'flow', 'Lead time', 'duration', 'down', 'mid', 262, -0.25, 'From a feature being picked up to its merge: the median.', { comparable: true }),
   K('forecast', 'flow', 'Forecast accuracy', 'percent', 'up', 'rate', 0.81, 0.1, 'How close the estimated merge time came to the real one.'),
   K('cost-per-feature', 'flow', 'Cost per feature', 'money', 'down', 'rate', 31, -0.15, 'Spend, for each feature landed.', { ratioOf: 'money' }),
   K('focus-share', 'focus', 'Focus', 'percent', 'none', 'rate', 0.44, 0.1, 'The share of active time that went to the one project with the most.'),

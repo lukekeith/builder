@@ -6,20 +6,21 @@
 // Tiles differ in importance — hero, standard, compact — and one across its line (a wait open now) calls for attention
 // with an edge in its colour. The same tiles are laid out as a grid, a row or a stack.
 //
-// A MOCKUP: the figures are made up (lib/kpi-sample.js), the same each time — all but Open waits, which is read from the
-// monitor's records and opens what is waiting, to be dealt with there (lib/waits.js). Which tiles: ?set=overview|usage|quality|
+// The figures are the monitor's own (lib/kpi-real.js). A KPI that has none yet is drawn with a made-up one
+// (lib/kpi-sample.js) and is marked as a sample. Open waits opens what is waiting (lib/waits.js). Which tiles: ?set=overview|usage|quality|
 // compare|score|compact, or ?kpis=<id>[:hero|compact],… ; ?layout=grid|row|stack ; ?period=1|7|30|90 (days).
 import { CATALOG, byId, SETS, GROUPS, REAL, figure } from '../lib/kpi-sample.js'
 import { fmt, change, status, alerted, fit } from '../lib/kpi.js'
 import { scrollView, SV_CSS } from '../lib/scrollview.js'
 import { hoverTip } from '../lib/hovertip.js'
-import { data } from '../lib/api.js'
-import { waits, openWaits } from '../lib/waits.js'
+import { data, records } from '../lib/api.js'
+import { openWaits } from '../lib/waits.js'
+import { real, made } from '../lib/kpi-real.js'
 import { parseKpis, write, fromSet, newKpi, card, chooser, marked, ACCENTS } from '../lib/kpiedit.js'
 
 const q = new URLSearchParams(location.search)
 const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
-const PERIODS = [[1, 'Today', 'yesterday'], [7, '7 days', 'the 7 days before'], [30, '30 days', 'the 30 days before'], [90, '90 days', 'the 90 days before']]
+const PERIODS = [[1, '24 hours', 'the 24 hours before'], [7, '7 days', 'the 7 days before'], [30, '30 days', 'the 30 days before'], [90, '90 days', 'the 90 days before']]
 const LAYOUTS = ['grid', 'row', 'stack'], COLOR = { good: '#3fb950', warn: '#d28e05', bad: '#e5484d', neutral: '#8d97a8' }
 const state = {
   set: q.get('set') in SETS || q.get('set') === 'states' ? q.get('set') : 'overview',
@@ -76,6 +77,7 @@ document.head.insertAdjacentHTML('beforeend', `<style id=kp-css>${SV_CSS}
   .kc-line[hidden], .kc-dot[hidden] { display: none; }
   .kp-tiles:not(.edit) .kt.opens { cursor: pointer; } .kp-tiles:not(.edit) .kt.opens .s { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgba(255, 255, 255, .35); } .kp-tiles:not(.edit) .kt.opens:hover .s, .kp-tiles:not(.edit) .kt.opens:focus-visible .s { color: var(--text); text-decoration-color: currentColor; }
   .kt .sp .plot { cursor: crosshair; } .kp-tiles.edit .kt .sp .plot { cursor: inherit; }
+  .kt .l .smp { margin-left: 7px; padding: 0 5px; border: 1px solid #454d5c; border-radius: 3px; font-style: normal; font-size: 10px; line-height: 14px; color: #8d97a8; white-space: nowrap; }
   @keyframes kt-mv { from { opacity: 1; } to { opacity: .3; } }
   @media (prefers-reduced-motion: reduce) { .kt .l .mv { animation: none; } }
   .kt:hover, .kt:focus-visible { background: #0b0e14; }
@@ -247,14 +249,14 @@ function tile(t, i) {
   const k = t.k, f = { ...figure(k.id, state.days), ...t.force }
   const show = (v) => (k.plain ? (+v).toFixed(v < 10 ? 2 : 1) : fmt(k.unit, v))
   const ch = change(f.cur, f.prev, k.unit), st = status(ch, k.good, k.alert, f.cur), hot = alerted(k.alert, f.cur)
-  const sub = t.sub === false ? '' : k.sub?.(f) ?? '', vs = PERIODS.find(([d]) => d === state.days)[2]
+  const sub = t.sub === false || f.cur == null ? '' : [k.sub?.(f), f.since ? `on record since ${when(new Date(f.since), 7)}` : ''].filter(Boolean).join(' · '), vs = PERIODS.find(([d]) => d === state.days)[2]
   const amt = ch ? (k.plain ? `${ch.amount > 0 ? '+' : ch.amount < 0 ? '−' : ''}${show(Math.abs(ch.amount))}` : ch.text) : ''
   const c = t.change === false ? '' : ch ? `<span class=c>${ARROW[ch.dir]}<b>${ch.dir === 'flat' ? 'no change' : ch.pctText}</b>${ch.dir === 'flat' ? '' : `<span class=amt>${amt}</span>`}</span>` : '<span class=c><span class=vs>nothing to compare</span></span>'
   const wrong = st === 'bad' ? COLOR.bad : COLOR.warn // the colour of the wrong side of a chart's line: red when the figure itself is badly off, else amber
   const says = { good: 'better', warn: 'a little worse', bad: hot ? 'across its line' : 'worse', neutral: '' }[st]
   const more = f.motion ? `${show(f.cur)} now · ${show(f.prev)} three minutes ago` : ch ? `${show(f.cur)} · was ${show(f.prev)} in ${vs}${says ? ` · ${says}` : ''}` : show(f.cur)
   return `<div class="kt ${t.as === 'compact' && t.details ? 'standard' : t.as === 'full' ? 'hero full' : t.as}${t.details ? ' det' : ''}${t.spark === false ? ' nosp' : ''}${t.as === 'compact' && t.spark !== false && (t.chart === 'line' || t.chart === 'bars') ? ' mini' : ''} ${st}${hot ? ' alert' : ''}${t.accent ? ' accent' : ''}${opens(k.id) ? ' opens' : ''}" tabindex=0 style="--st:${COLOR[st]}${t.accent ? `;--ac:${ACCENTS[t.accent]}` : ''}" data-i=${i}>`
-    + `<div class=in><span class=l>${esc(k.title)}${k.motion ? '<i class=mv title="a motion KPI: it moves by the second"></i>' : ''}</span><div class=m><b class=v>${esc(show(f.cur))}</b>${c}</div>${sub ? `<span class=s>${esc(sub)}</span>` : ''}${t.details ? `<p class=d>${esc(k.about)}<span>${esc(more)}</span></p>` : ''}${t.spark === false ? '' : spark(f.detail ?? f.series, { as: t.chart, axis: t.axis, f, show, sides: t.split && k.good !== 'none' ? { above: k.good === 'up' ? COLOR.good : wrong, below: k.good === 'up' ? wrong : COLOR.good } : null, base: t.base === 'target' && t.target != null ? { v: t.target, name: 'target' } : t.base === 'avg' || (t.split && t.base !== 'prev') ? { v: mean(f.detail ?? f.series), name: 'avg' } : t.base === 'prev' && f.before?.length ? { v: mean(f.before), name: 'before' } : null })}${t.note ? `<i class=note>${esc(t.note)}</i>` : ''}</div>${editing ? `<button class=x title="take it off the panel" aria-label="remove ${esc(k.title)}"><svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg></button>` : ''}</div>`
+    + `<div class=in><span class=l>${esc(k.title)}${k.motion ? '<i class=mv title="a motion KPI: it moves by the second"></i>' : ''}${made(k.id) ? '<i class=smp title="a made-up figure: this KPI is not connected to your records yet">sample</i>' : ''}</span><div class=m><b class=v>${esc(show(f.cur))}</b>${c}</div>${sub ? `<span class=s>${esc(sub)}</span>` : ''}${t.details ? `<p class=d>${esc(k.about)}<span>${esc(more)}</span></p>` : ''}${t.spark === false ? '' : spark(f.detail ?? f.series, { as: t.chart, axis: t.axis, f, show, sides: t.split && k.good !== 'none' ? { above: k.good === 'up' ? COLOR.good : wrong, below: k.good === 'up' ? wrong : COLOR.good } : null, base: t.base === 'target' && t.target != null ? { v: t.target, name: 'target' } : t.base === 'avg' || (t.split && t.base !== 'prev') ? { v: mean(f.detail ?? f.series), name: 'avg' } : t.base === 'prev' && f.before?.length ? { v: mean(f.before), name: 'before' } : null })}${t.note ? `<i class=note>${esc(t.note)}</i>` : ''}</div>${editing ? `<button class=x title="take it off the panel" aria-label="remove ${esc(k.title)}"><svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg></button>` : ''}</div>`
 }
 
 // Motion KPIs move all the time: their figure counts, and their chart slides a step to the left over each step and is
@@ -304,6 +306,7 @@ function draw() {
   // in a panel, the period and the layout are the title bar's to choose; and what calls for attention is said there
   const hot = ts.filter((t) => alerted(t.k.alert, figure(t.k.id, state.days).cur))
   bar?.set({
+    sample: ts.length > 0 && ts.every((t) => made(t.k.id)),
     controls: [
       { title: 'the period the figures are of', options: PERIODS.map(([, t]) => t), on: PERIODS.findIndex(([d]) => d === state.days), pick: (i) => { state.days = PERIODS[i][0]; draw() } },
       { title: 'how the tiles are laid out', options: LAYOUTS, on: LAYOUTS.indexOf(state.layout), pick: (i) => { state.layout = LAYOUTS[i]; draw() } },
@@ -327,7 +330,7 @@ const at = (i) => host.querySelector(`.kt[data-i="${i}"]`)
 // how the editor and the list of KPIs picture a tile: this view's own drawing of it, and the styles that go with it
 const PICTURES = {
   // the period's lowest, average and highest of a KPI, as its chart has them: what a target is offered from
-  range: (as) => { const xs = figure(as.id, state.days).detail ?? figure(as.id, state.days).series; return { lo: Math.min(...xs), avg: mean(xs), hi: Math.max(...xs) } },
+  range: (as) => { const f = figure(as.id, state.days), xs = (f.detail ?? f.series).length ? f.detail ?? f.series : [f.cur ?? 0]; return { lo: Math.min(...xs), avg: mean(xs), hi: Math.max(...xs) } },
   preview: (as) => tile({ ...as, k: byId[as.id], as: as.as ?? 'standard' }, -1),
   css: () => { const cs = getComputedStyle(document.documentElement); return `:host { ${['--bg', '--dim', '--text'].map((v) => `${v}: ${cs.getPropertyValue(v)}`).join('; ')} } ${document.getElementById('kp-css').textContent}` },
 }
@@ -406,13 +409,9 @@ function showWaits(el) {
 }
 host.addEventListener('click', (e) => showWaits(e.target.closest('.kt')))
 host.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('opens')) { e.preventDefault(); showWaits(e.target) } })
-async function readWaits() {
-  if (!(await waits.load())) return
-  REAL.set('open-waits', waits.figure)
-  if (!drag) draw()
-  waiting?.redraw()
-}
-readWaits(); data.on('work', readWaits)
+// the figures again when the records change, and each minute besides: what is counted is over the last so many days up to now
+async function reread() { await real.load(); if (!drag && !editing) draw(); waiting?.redraw() }
+data.on('work', reread); if (!records.base) setInterval(() => { if (!document.hidden) reread() }, 6e4)
 // what a tile measures, said under the pointer or the focus
 // Pointing at a tile's chart reads it: a thin white line at the point nearest the pointer, a dot on the chart there
 // (and one on its dotted line, when it has one), and a tooltip with that point — when, how much, and how it stands
@@ -443,8 +442,9 @@ function point() {
   // when: a point of a grouped bar stands for a few steps; a moving chart counts back from now
   const per = d.n / d.v.length, back = (d.n - 1 - (i + (d.bars && per > 1 ? 0.5 : 0)) * per) * d.step, was = new Date(d.last - back)
   const whenText = moving ? ago(Date.now() - (d.last - back)) : d.step >= 864e5 ? was.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }) : was.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: d.step < 36e5 ? '2-digit' : undefined })
+  const held = k.how === 'sum' ? (d.step * (d.bars ? per : 1)) / 864e5 : 1 // what is counted is drawn as its pace by the day: a point says what it holds
   const avg = mean(d.v), off = avg ? ((v - avg) / Math.abs(avg)) * 100 : 0, prev = i > 0 ? d.v[i - 1] : null
-  const rows = [[`<i style="background:${getComputedStyle(sp).color}"></i>${esc(k.title)}`, show(v)], ['against the average', `${off >= 0 ? '+' : '−'}${Math.abs(off).toFixed(Math.abs(off) < 10 ? 1 : 0)}% · avg ${show(avg)}`], ...(prev == null ? [] : [['from the point before', `${v - prev >= 0 ? '+' : '−'}${show(Math.abs(v - prev))}`]]), ...(d.base && d.base[0] !== 'avg' ? [[`<i class=dot></i>${esc(d.base[0])}`, show(d.base[1])]] : [])]
+  const rows = [[`<i style="background:${getComputedStyle(sp).color}"></i>${esc(k.title)}`, show(v * held)], ['against the average', `${off >= 0 ? '+' : '−'}${Math.abs(off).toFixed(Math.abs(off) < 10 ? 1 : 0)}% · avg ${show(avg * held)}`], ...(prev == null ? [] : [['from the point before', `${v - prev >= 0 ? '+' : '−'}${show(Math.abs(v - prev) * held)}`]]), ...(d.base && d.base[0] !== 'avg' ? [[`<i class=dot></i>${esc(d.base[0])}`, show(d.base[1] * held)]] : [])]
   tip.over(`<div class=kc-tip><b>${esc(whenText)}</b>${rows.map(([a, b]) => `<p><span>${a}</span><em>${esc(b)}</em></p>`).join('')}</div>`, { clientX: hov.x, clientY: hov.y })
 }
 host.addEventListener('pointermove', (e) => { const sp = editing || drag ? null : e.target.closest('.kt')?.querySelector('.sp .plot'), r = sp?.getBoundingClientRect(); if (r && e.clientX >= r.left - 4 && e.clientX <= r.right + 4 && e.clientY >= r.top - 6 && e.clientY <= r.bottom + 6) { hov = { i: +e.target.closest('.kt').dataset.i, x: e.clientX, y: e.clientY }; point() } else unpoint() })
@@ -453,5 +453,6 @@ host.addEventListener('pointerdown', () => { unpoint(); tip.off() })
 list.el?.addEventListener?.('scroll', unpoint, { passive: true })
 addEventListener('pagehide', () => tip.off())
 new ResizeObserver(() => cut()).observe(list.el)
+await real.load() // before anything is drawn: a sample figure is not to be seen in a real one's place
 void CATALOG; void GROUPS // the whole catalog and its groups: what a panel's settings will pick from
 draw()

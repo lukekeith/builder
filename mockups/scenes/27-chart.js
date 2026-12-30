@@ -11,14 +11,16 @@
 //   · counted   a figure that is counted (spend, commits) as its level through the period, or as its running total
 // Under the pointer: a line down the chart, the moment, and each line's value there.
 //
-// A MOCKUP: the figures are made up (lib/kpi-sample.js). ?kpi=<id> ; ?vs=<id> ; ?axes=simple|full ;
+// The figures are the monitor's own where there are any (lib/kpi-real.js), else made up (lib/kpi-sample.js) and marked so. ?kpi=<id> ; ?vs=<id> ; ?axes=simple|full ;
 // ?sections=none|usual|spans ; ?trends=none|average|fit|before|all ; ?as=level|total ; ?period=1|7|30|90
 import { CATALOG, byId, GROUPS, figure } from '../lib/kpi-sample.js'
 import { fmt, change, status } from '../lib/kpi.js'
+import { real, made } from '../lib/kpi-real.js'
+import { data, records } from '../lib/api.js'
 
 const q = new URLSearchParams(location.search)
 const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
-const PERIODS = [[1, 'Today', '1D'], [7, '7 days', '1W'], [30, '30 days', '1M'], [90, '90 days', '3M']]
+const PERIODS = [[1, '24 hours', '1D'], [7, '7 days', '1W'], [30, '30 days', '1M'], [90, '90 days', '3M']]
 const COLOR = { good: '#3fb950', warn: '#d28e05', bad: '#e5484d', neutral: '#aab3c2' }, SECOND = '#338ced', SPANS = ['#338ced', '#00a888', '#9887ef', '#d28e05', '#e24d8b', '#81c9fa']
 const pick = (key, values, d) => (values.includes(q.get(key)) ? q.get(key) : d)
 const state = {
@@ -85,6 +87,8 @@ function line(id) {
   const run = (xs) => { let a = 0; return xs.map((v) => (a += v / per)) } // a counted figure's steps are a rate by the day: summed, its running total
   const smooth = (xs) => { const w = Math.max(1, Math.round(per / 4)); return xs.map((_, i) => { let s = 0, n = 0; for (let j = Math.max(0, i - w); j <= Math.min(xs.length - 1, i + w); j++) { s += xs[j]; n++ } return s / n }) }
   const shape = (xs) => (total ? run(xs) : counted(k) ? smooth(xs) : xs)
+  if (!f.detail.length) f.detail = [0, 0] // nothing on record in the period
+  if (!f.before.length) f.before = f.detail.map(() => 0)
   const ch = change(f.cur, f.prev, k.unit), st = status(ch, k.good, k.alert, f.cur)
   const show = (v) => (k.plain ? (+v).toFixed(v < 10 ? 2 : 1) : fmt(k.unit, v))
   return { k, f, ch, st, show, total, xs: shape(f.detail), was: shape(f.before), unit: total || !counted(k) ? '' : ' a day' }
@@ -175,6 +179,7 @@ function draw() {
   S = { A, B, sa, sb, box, X, Y, W, H, dpr, full, hue }
   point(null)
   bar?.set({
+    sample: made(state.kpi),
     controls: [{ title: 'the period the chart is of', options: PERIODS.map(([, t]) => t), on: PERIODS.findIndex(([d]) => d === state.days), pick: (i) => { state.days = PERIODS[i][0]; draw() } }],
     stats: [[A.k.title, A.show(A.f.cur), col], ...(B ? [[B.k.title, B.show(B.f.cur), SECOND]] : [])],
   })
@@ -197,5 +202,7 @@ function point(px) {
 }
 plot.addEventListener('pointermove', (e) => point(e.clientX - plot.getBoundingClientRect().left))
 plot.addEventListener('pointerleave', () => point(null))
+await real.load()
+data.on('work', async () => { await real.load(); draw() }); if (!records.base) setInterval(async () => { if (!document.hidden) { await real.load(); draw() } }, 6e4)
 new ResizeObserver(() => draw()).observe(plot)
 draw()

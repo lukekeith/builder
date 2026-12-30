@@ -10,12 +10,14 @@
 //   /api/changes?since=<seq>&topics=a,b            the change log after a number
 //   /api/sessions                                  the Claude sessions open now, and which are at work (sessions.mjs)
 //   /api/waits                                     what is waiting on a person, and its choices (waits.mjs); POST { do: ignore|count|run, id, choice, message }
+//   /api/kpis                                      the KPIs' figures, for each period (kpis.mjs)
 //   /api/view/work · /api/view/fleet|activity|spend?project=   the shapes the views draw from (views.mjs)
 //   /api/dashboards (GET, POST) · /api/dashboards/:id (GET, PATCH, DELETE) · /api/panels/:id (PATCH) · /api/vizzes
 import * as V from './views.mjs'
 import * as D from './dashboards.mjs'
 import { detailOf } from './collect/transcripts.mjs'
 import { detailView, detailIds } from './detail.mjs'
+import { kpisView, commitsOf } from './kpis.mjs'
 import { waitsView, ignore, commandOf, openTerminal, ownPage } from './waits.mjs'
 
 const body = (req, max = 2e6) => new Promise((done, fail) => { let s = ''; req.on('data', (c) => { s += c; if (s.length > max) { fail(new Error('too large')); req.destroy() } }).on('end', () => { try { done(s ? JSON.parse(s) : {}) } catch { fail(new Error('not JSON')) } }).on('error', fail) })
@@ -78,6 +80,7 @@ export function api(db, { vizzes = [], presets = [], sessions = () => null, laun
       if (path === '/api/vizzes') return send(res, 200, vizzes)
       if (path === '/api/sessions') return send(res, 200, sessions())
       if (path === '/api/waits') return send(res, 200, view('waits', () => waitsView(db)))
+      if (path === '/api/kpis') { const commits = await commitsOf(db); return send(res, 200, view('kpis', () => kpisView(db, { commits }))) }
       if (path === '/api/projects') return send(res, 200, V.projects(db))
       if (path === '/api/focus') { const p = V.projectOf(db, null), run = db.get('select id, project_id, a from fleet_run where open = 1 order by a desc limit 1') ?? null; return send(res, 200, { project: p?.id ?? null, name: p?.name ?? null, running: run && { id: run.id, project: run.project_id, a: run.a } }) } // running: the fleet run going now (the newest, if several) — a dashboard moves to one it has not shown yet // where a dashboard looks when nothing has been picked: the fleet running now, else the last
       if (path === '/api/changes') { const since = num(q.get('since')); if (since == null || Number.isNaN(since)) return no(res, 400, 'since=<seq>'); return send(res, 200, { seq: db.lastSeq(), changes: db.changesSince(since, q.get('topics')?.split(',') ?? null) }) }

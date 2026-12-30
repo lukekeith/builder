@@ -475,7 +475,7 @@ export async function dashboard(root, top) {
       const barred = as && as.bar !== 'hidden'
       frame.src = `view.html?${new URLSearchParams({ m: viz.id, ...set, ...(barred && as.bar === 'above' ? { top: BAR } : null) })}&embed&widget`
       if (!barred) { frame.style.cssText = `width:${vw}px;height:${vh}px;transform:scale(${k})`; wrap.append(frame) } else {
-        const stage = document.createElement('div'), bar = titlebar({ title: as.title || viz.title })
+        const stage = document.createElement('div'), bar = titlebar({ title: as.title || viz.title, clock: 'now' })
         stage.inert = true; stage.style.cssText = `position:absolute;left:0;top:0;width:${vw}px;height:${vh}px;transform:scale(${k});transform-origin:0 0;pointer-events:none`
         frame.style.cssText = `width:${vw}px;height:${vh}px`; frame.titlebar = bar
         stage.append(frame, bar.el); wrap.append(stage)

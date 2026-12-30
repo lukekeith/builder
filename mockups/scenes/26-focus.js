@@ -108,6 +108,7 @@ function draw() {
   }
   const top = data[0]
   bar?.set({
+    sample: !new URLSearchParams(location.search).has('sample'), // the whole view is a mockup still
     controls: [
       { title: 'what a share is a share of', options: BY.map(([, t]) => t), on: BY.findIndex(([b]) => b === state.by), pick: (i) => { state.by = BY[i][0]; draw() } },
       { title: 'the period', options: PERIODS.map(([, t]) => t), on: PERIODS.findIndex(([d]) => d === state.days), pick: (i) => { state.days = PERIODS[i][0]; draw() } },

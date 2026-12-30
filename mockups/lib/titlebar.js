@@ -7,10 +7,14 @@
 //
 //   const bar = titlebar({ title, tags, gear })   bar.el goes in the cell; the cell's frame is given bar (frame.titlebar);
 //                                            gear: what the settings button does (without it there is no button)
+//                                            clock: the shared clock (lib/store.js) — right of the title the bar says whether the
+//                                            panel is live or how far behind it is, and a press goes back to live. 'now': a view
+//                                            that shows the latest whatever the clock says, so there is nothing to press
 //   bar.set({ controls, actions, stats })    controls: [{ label?, title, options: [name…], on: index or -1, pick(i) }]
 //                                            tools: [{ icon, title, on?, run() }…] — icon buttons at the far right, left of settings (on: pressed)
 //                                            actions: [{ icon (svg), title, text?, off?, run() }…] — icon buttons, after the choices
 //                                            (text: words before the icon, for one that must say what it does)
+//                                            sample: true — what the view shows is made up: the bar says Sample where it would say Live
 //                                            stats: [[name, value, colour?, hint?]…] — hint: said in full in a tooltip on hover or focus, for a name cut short
 import { select } from './select.js'
 
@@ -25,6 +29,11 @@ const CSS = `
 .tbar > * { flex: none; }
 .tbar .tt, .tbar .tg, .tbar .ts div, .tbar .tc > * { box-sizing: border-box; display: flex; align-items: center; gap: 8px; padding: 0 8px; border-right: 1px solid ${LINE}; }
 .tbar .tt { font-weight: 600; }
+.tbar .lv { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 8px; padding: 0 8px; border-right: 1px solid ${LINE}; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; color: rgba(255, 255, 255, .55); }
+.tbar .lv i { width: 8px; height: 8px; border-radius: 50%; background: rgba(255, 255, 255, .5); }
+.tbar button.lv { cursor: pointer; } .tbar button.lv:hover, .tbar button.lv:focus-visible { color: ${TEXT}; background: rgba(255, 255, 255, .1); }
+/* live, as the master timeline's own button has it (scenes/18-timeline.js) */
+.tbar .lv.on.on { color: #81c9fa; background: rgba(129, 201, 250, .1); } .tbar .lv.on i { background: #81c9fa; }
 .tbar .tc, .tbar .ts, .tbar .ta { display: flex; align-items: stretch; gap: 0; }
 .tbar .tc:empty, .tbar .ts:empty, .tbar .tg:empty, .tbar .ta:empty { display: none; }
 /* a choice: the whole cell is the button */
@@ -72,11 +81,36 @@ const tipEl = () => {
   if (!t) { t = document.createElement('div'); t.id = 'tbar-tip'; t.setAttribute('role', 'tooltip'); t.hidden = true; document.body.append(t) }
   return t
 }
-export function titlebar({ title, tags = [], picks = null, picked = null, gear = null }) {
+/** how far behind now, in a few characters: 40 s · 12 min · 3 h 05 min · 2 d 4 h */
+export const behind = (ms) => {
+  const s = Math.round(ms / 1000), m = Math.floor(s / 60), h = Math.floor(m / 60)
+  return s < 60 ? `${s} s` : m < 60 ? `${m} min` : h < 24 ? `${h} h ${String(m % 60).padStart(2, '0')} min` : `${Math.floor(h / 24)} d ${h % 24} h`
+}
+// Every bar's live cell is kept by one timer; a bar that has left the page is let go.
+const lives = new Set()
+let beat = null
+function tellLive(b) {
+  if (b.sample) { if (b.text !== 'Sample') { b.text = 'Sample'; b.el.classList.remove('on'); b.el.lastChild.textContent = 'Sample'; b.el.title = 'made-up figures: this panel is not connected to your records yet' } return }
+  const lag = b.clock === 'now' ? 0 : b.clock.live() - b.clock.now(), on = lag < 1500, text = on ? 'Live' : `Go live · ${behind(lag)} behind`
+  if (b.text === text) return
+  b.text = text; b.el.classList.toggle('on', on); b.el.lastChild.textContent = text
+  b.el.title = b.clock === 'now' ? 'this panel always shows the latest' : on ? 'live: this panel shows what is happening now' : 'the dashboard is showing an earlier moment — go back to now'
+}
+function liveCell(clock) {
+  const el = document.createElement(clock === 'now' ? 'span' : 'button'), b = { el, clock, text: null, seen: false }
+  el.className = 'lv'; el.append(document.createElement('i'), '')
+  if (clock !== 'now') el.addEventListener('click', () => { clock.viewEnd = null; clock.setPace(1); clock.seek(Infinity); clock.play(); for (const x of lives) tellLive(x); el.blur() }) // now, running at real time — and the timelines' window with it
+  lives.add(b); tellLive(b)
+  beat ??= setInterval(() => { for (const x of lives) { if (x.el.isConnected) { x.seen = true; tellLive(x) } else if (x.seen) lives.delete(x) } }, 500)
+  return b
+}
+export function titlebar({ title, tags = [], picks = null, picked = null, gear = null, clock = null }) {
   if (!document.getElementById('tbar-css')) document.head.insertAdjacentHTML('beforeend', `<style id="tbar-css">${CSS}</style>`)
   const el = document.createElement('div')
   el.className = 'tbar'
   el.innerHTML = `<b class=tt>${esc(title)}</b><div class=tc></div><div class=ta></div><div class=ts></div><span class=tg></span><i class=sp></i><div class=te></div><button class=gear tabindex=-1 title="settings for this view" aria-label="settings for ${esc(title)}">${GEAR}</button>`
+  const live = clock && liveCell(clock)
+  if (live) el.querySelector('.tt').after(live.el)
   const cog = el.querySelector('.gear')
   if (gear) cog.addEventListener('click', () => { gear(); cog.blur() }); else cog.hidden = true // no settings to open: no button
   const tc = el.querySelector('.tc'), ta = el.querySelector('.ta'), ts = el.querySelector('.ts'), tg = el.querySelector('.tg')
@@ -114,6 +148,7 @@ export function titlebar({ title, tags = [], picks = null, picked = null, gear =
   /** what the view under this bar has to show in it; drawn again only where it has changed, so an open dropdown is left alone */
   function set(v = {}) {
     controls = v.controls ?? []
+    if (live && live.sample !== !!v.sample) { live.sample = !!v.sample; tellLive(live) }
     const c = JSON.stringify(controls.map((x) => [x.label, x.title])), s = JSON.stringify(v.stats ?? [])
     if (c !== shown.c) { // other choices than before: the dropdowns are made again
       shown.c = c

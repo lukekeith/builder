@@ -16,6 +16,7 @@
 // settings(cell): what a cell's settings button does; without it the title bars have none.
 import { SCENES } from './scenes.js'
 import { titlebar, BAR } from './titlebar.js'
+import { store } from './store.js'
 import { tieSizes, tiedPart } from './ties.js'
 
 const CSS = `
@@ -91,7 +92,7 @@ export function gridView(root, layout, { changed = () => {}, settings = null } =
     frame.waiting = { start: wait.start, done: wait.done }
     el.append(frame, wait.el); wait.start()
     if (!c.bare) { // bare: a strip too thin to carry a bar
-      const bar = titlebar({ title: c.title || s.title, tags: c.tags, picks: c.picks, picked: (picks) => { c.picks = picks; changed('picks', c) }, gear: settings && (() => settings(c)) })
+      const bar = titlebar({ title: c.title || s.title, tags: c.tags, picks: c.picks, picked: (picks) => { c.picks = picks; changed('picks', c) }, gear: settings && (() => settings(c)), clock: s.latest ? 'now' : store.shared ? store : null })
       frame.titlebar = bar; el.append(bar.el)
       frame.addEventListener('load', () => bar.fresh()) // a view that loads again starts from its own defaults: what was chosen is put back
     } else if (settings) {
