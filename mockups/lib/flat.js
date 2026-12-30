@@ -29,6 +29,8 @@ const CSS = `
 .flat .stats b { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .flat .chart { flex: 1 1 0; min-height: 0; overflow: hidden; touch-action: none; cursor: grab; border: 1px solid var(--rule); border-radius: 10px; background: rgba(255, 255, 255, .012); }
 .flat .chart:active { cursor: grabbing; }
+.flat .chart, .flat .chart * { user-select: none; -webkit-user-select: none; }
+.flat .chart.onplay #playhead > path:first-child, .flat .chart.onplay #play { stroke: #338ced; stroke-opacity: 1; } .flat .chart.onplay #playhead rect, .flat .chart.onplay #playh rect { fill: #338ced; }
 .flat .chart svg { width: 100%; height: 100%; }
 .flat .span { position: relative; flex: none; height: 10px; border-radius: 5px; background: rgba(255, 255, 255, .08); cursor: pointer; touch-action: none; }
 .flat .span .win { position: absolute; top: 0; bottom: 0; border-radius: 5px; background: rgba(174, 188, 214, .45); cursor: grab; }
@@ -145,22 +147,38 @@ export function page(o) {
   // decides what that means — for a timeline, which stretch of time is on screen.
   const api = {}
   let grab = null
-  chart.addEventListener('pointerdown', (e) => { grab = { x: e.clientX, y: e.clientY }; api.grab?.(); chart.setPointerCapture(e.pointerId) })
-  chart.addEventListener('pointermove', (e) => { if (grab) api.drag?.(e.clientX - grab.x, e.clientY - grab.y) })
-  for (const ev of ['pointerup', 'pointercancel']) chart.addEventListener(ev, () => { if (grab) api.drop?.(); grab = null })
+  // The line that marks the moment on show can be taken by hand and moved through time, where a chart says where it
+  // is (api.play: { x() its place across the chart, at(px) the moment at a place, ms(t) that moment in epoch ms }).
+  // Under a shared clock that moves the clock for every view; alone, this page's own.
+  let scrub = false
+  const local = (e) => e.clientX - chart.getBoundingClientRect().left, onLine = (e) => !!api.play && Math.abs(local(e) - api.play.x()) <= 8
+  const take = (e) => { const to = api.play.at(local(e)); if (led()) store.seek(api.play.ms(to)); else seek(to) }
+  chart.addEventListener('pointerdown', (e) => {
+    chart.setPointerCapture(e.pointerId)
+    if (onLine(e)) { scrub = held = true; chart.style.cursor = 'ew-resize'; chart.classList.add('onplay'); return }
+    grab = { x: e.clientX, y: e.clientY }; api.grab?.()
+  })
+  chart.addEventListener('pointermove', (e) => {
+    if (scrub) return take(e)
+    if (grab) return api.drag?.(e.clientX - grab.x, e.clientY - grab.y)
+    const on = onLine(e)
+    chart.style.cursor = on ? 'ew-resize' : ''; chart.classList.toggle('onplay', on) // the line turns blue under the pointer: it can be taken
+  })
+  for (const ev of ['pointerup', 'pointercancel']) chart.addEventListener(ev, () => { if (scrub) { scrub = held = false; chart.style.cursor = ''; chart.classList.remove('onplay') } if (grab) api.drop?.(); grab = null })
 
   // hover tips: any element with data-tip="<key>" shows tips[key]()
   const tips = new Map()
   let tipAt = null
   const showTip = (e) => {
     tipAt = e
+    if (scrub) { tipEl.style.opacity = 0; return }
     const el = grab ? null : e.target.closest?.('[data-tip]'), own = el && tips.get(el.dataset.tip)?.(), html = grab ? null : api.tip ? api.tip(e, own) : own // a chart may build the whole tip itself (api.tip)
     tipEl.style.opacity = html ? 1 : 0
     if (html) { tipEl.innerHTML = html; layer.place(e) }
   }
   chart.addEventListener('pointermove', showTip)
   api.retip = () => tipAt && showTip(tipAt) // the tip can change under a still pointer, as time plays
-  chart.addEventListener('pointerleave', () => { tipAt = null; tipEl.style.opacity = 0; api.tip?.(null) })
+  chart.addEventListener('pointerleave', () => { if (!scrub) chart.classList.remove('onplay'); tipAt = null; tipEl.style.opacity = 0; api.tip?.(null) })
 
   // As a widget (?widget) the page is its chart alone: no title, no bar of its own. Its controls and figures are still
   // made, in the bar that is not shown, and from there they are handed to the title bar of the grid cell the page sits

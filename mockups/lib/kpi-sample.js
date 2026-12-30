@@ -14,6 +14,13 @@ const DAYS = 200
 // base: a usual day; drift: how much the usual day has changed over the half year (+0.4: 40% more now than then)
 const K = (id, group, title, unit, good, how, base, drift, about, more = {}) => ({ id, group, title, unit, good, how, base, drift, about, ...more })
 export const CATALOG = [
+  // Motion KPIs (motion: true): made to be watched. Every KPI is live; these are of what is running this minute, so
+  // their figure moves by the second and their line is the last three minutes, scrolling.
+  K('agents-now', 'motion', 'Agents working', 'count', 'none', 'last', 6, 0, 'Agents at work this second.', { motion: { swing: 0.45, whole: true }, sub: () => 'right now' }),
+  K('calls-rate', 'motion', 'Tool calls a minute', 'count', 'none', 'last', 42, 0, 'How fast tools are being called, over the last minute.', { motion: { swing: 0.5, whole: true }, sub: () => 'a minute' }),
+  K('tokens-rate', 'motion', 'Tokens a second', 'count', 'none', 'last', 880, 0, 'Model output across every agent, as it is written.', { motion: { swing: 0.4, whole: true }, sub: () => 'a second' }),
+  K('spend-rate', 'motion', 'Spend rate', 'money', 'down', 'last', 7.4, 0, 'What the work costs an hour at the pace of this minute.', { motion: { swing: 0.35 }, sub: () => 'an hour, at this pace' }),
+  K('longest-step', 'motion', 'Longest-running step', 'duration', 'down', 'last', 4, 0, 'How long the slowest agent has been on the one step: a stuck agent shows here first.', { motion: { climb: 9 }, alert: { over: 8, as: 'warn' }, sub: () => 'on one step' }),
   K('active-time', 'usage', 'Active time', 'hours', 'up', 'sum', 5.8, 0.35, 'Hours agents and sessions were at work.', { sub: (f) => `${(f.cur / f.days).toFixed(1)} h a day` }),
   K('sessions', 'usage', 'Sessions', 'count', 'none', 'sum', 3.2, 0.1, 'Sessions started by hand.'),
   K('agent-runs', 'usage', 'Agent runs', 'count', 'up', 'sum', 24, 0.6, 'Headless runs, and agents sent out by a session or a run.'),
@@ -52,7 +59,19 @@ export const CATALOG = [
   K('score-flow', 'score', 'Flow', 'score', 'up', 'score', 100, 0.12, 'Lead time and response time, against your usual.'),
 ]
 export const byId = Object.fromEntries(CATALOG.map((k) => [k.id, k]))
-export const GROUPS = { usage: 'Usage', output: 'Output', quality: 'Quality', flow: 'Flow', focus: 'Focus', compare: 'Comparable', score: 'Score' }
+// What a KPI is about, for finding it: a KPI may be about more than one thing
+export const TOPICS = {
+  Agents: ['agents-now', 'calls-rate', 'tokens-rate', 'longest-step', 'agent-runs', 'fleet-runs', 'tool-calls', 'peak-agents', 'parallelism', 'leverage', 'autonomy'],
+  Sessions: ['sessions', 'active-time', 'active-days', 'consistency', 'response', 'leverage'],
+  Spend: ['spend', 'spend-rate', 'cost-per-feature', 'cost-per-task'],
+  Output: ['commits', 'files-changed', 'lines-added', 'features-landed', 'tasks-done', 'test-runs', 'tasks-per-hour', 'score-output'],
+  Quality: ['first-pass', 'fix-rounds', 'failed-steps', 'test-runs', 'score-quality'],
+  Flow: ['waiting', 'open-waits', 'lead-time', 'forecast', 'response', 'longest-step', 'score-flow'],
+  Focus: ['focus-share', 'projects', 'switches'],
+  Score: ['score', 'score-output', 'score-quality', 'score-flow'],
+}
+export const topicsOf = (id) => Object.keys(TOPICS).filter((t) => TOPICS[t].includes(id))
+export const GROUPS = { motion: 'Real-time', usage: 'Usage', output: 'Output', quality: 'Quality', flow: 'Flow', focus: 'Focus', compare: 'Comparable', score: 'Score' }
 
 // a list for a panel: each { id, as?: 'hero' | 'standard' | 'compact' } — a bare id is a standard tile
 export const SETS = {
@@ -100,7 +119,23 @@ function fine(k, series, days, steps) {
   })
   return out
 }
+// a motion KPI's figure at a moment: made of slow and quick waves, the same for the same second — or, for one that
+// climbs (a step running long), a count up that starts over when the step ends
+const MOTION = { step: 2000, n: 90 } // a point every two seconds, three minutes of them
+const at = (k, ms) => {
+  const t = ms / 1000, m = k.motion, ph = k.base
+  if (m.climb) return ((t / 60 + ph) % m.climb) + 0.2 * Math.sin(t / 5)
+  const v = k.base * Math.max(0.05, 1 + m.swing * (0.55 * Math.sin(t / 47 + ph) + 0.3 * Math.sin(t / 13 + 2 * ph) + 0.15 * Math.sin(t / 2.9 + 3 * ph)))
+  return m.whole ? Math.round(v) : v
+}
+function moving(k, now = Date.now()) {
+  const end = Math.floor(now / MOTION.step) * MOTION.step, line = (to, n = MOTION.n) => Array.from({ length: n }, (_, i) => at(k, to - (n - 1 - i) * MOTION.step))
+  // the line runs one point past the step that has begun: the chart slides it in over that step, so it is drawn without a jump
+  const series = line(end + MOTION.step, MOTION.n + 1), span = MOTION.n * MOTION.step
+  return { days: 1, motion: true, end, cur: at(k, now), prev: at(k, now - span), series, detail: series, step: MOTION.step, before: line(end - span) }
+}
 export function figure(id, days) {
+  if (byId[id].motion) return moving(byId[id])
   const k = byId[id], all = SERIES[id], cur = all.slice(-days), prev = all.slice(-2 * days, -days)
   const series = cur.map((v) => (k.unit === 'percent' ? v * 100 : v))
   const f = { days, cur: over(k, cur), prev: over(k, prev), series, detail: fine(k, series, days) }

@@ -144,6 +144,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
   .chart path.area { fill: url(#fill); pointer-events: fill; }
   .chart path.area.done { fill: url(#fillDone); }
   .chart text.task.on, .chart text.task.on tspan { fill: #fff; font-weight: 600; }
+  .chart text.task.now { fill: #fff; font-weight: 600; }
   .chart path.seg.on { stroke: #fff; stroke-opacity: 1; }
   .chart .future * { pointer-events: none; }
   .rowsctl { display: flex; align-items: center; gap: 8px; color: var(--dim); font-size: 12px; white-space: nowrap; }
@@ -212,8 +213,33 @@ function layout() {
     // Task titles, in full at every zoom: each starts under its own stretch and runs to the right inside the fill.
     // Later tasks sit higher, so titles stack like a list; one is cut short only when the floor leaves it no row.
     const seenT = new Set(), tasks = f.segs.filter((g) => g.d?.k === 'implement' && x(g.b) > PADL && x(g.a) < W - 20 && !seenT.has(g.d.t) && seenT.add(g.d.t))
+    // Too many to read as a list: the plan's phases stand for them — one line a phase, where its first task starts —
+    // with the task going now (or the last one built) still written out. Zoomed in to a few, they are back in full.
+    const MANY = 8, many = tasks.length > MANY, esc2 = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;')
+    if (many) {
+      const groups = f.size?.groups?.length ? f.size.groups : Array.from({ length: Math.ceil(Math.max(...tasks.map((g) => g.d.t)) / 5) }, (_, n) => ({ n: null, from: n * 5 + 1, to: n * 5 + 5, goal: null }))
+      const latest = f.open ? tasks.at(-1) : null
+      let below = null
+      for (const p of [...groups].reverse()) {
+        const mine = tasks.filter((g) => g.d.t >= p.from && g.d.t <= p.to)
+        if (!mine.length) continue
+        const g = mine[0], x0 = Math.max(x(g.a), PADL) + 5, head = `${p.n ? `Phase ${p.n} · ` : ''}task${p.to > p.from ? 's' : ''} ${p.from}${p.to > p.from ? `–${p.to}` : ''}`, room = Math.floor((W - 12 - x0) / 6.1)
+        const fit = (n) => (p.goal && n > head.length + 12 ? ` · ${p.goal.length > n - head.length - 3 ? p.goal.slice(0, n - head.length - 4).trimEnd() + '…' : p.goal}` : '')
+        let goal = fit(room), yy = y.at(g.p0) + 14
+        // under its own stretch, inside the fill; where the phase after it is in its way it drops a row, or is cut short
+        if (below && x0 + (head.length + goal.length) * 6.1 > below.x0 - 8) {
+          if (Math.max(yy, below.y + 13) <= y.yb - 5) yy = Math.max(yy, below.y + 13)
+          else goal = fit(Math.floor((below.x0 - 8 - x0) / 6.1))
+        }
+        yy = Math.min(yy, y.yb - 5)
+        labels += `<text class="task phase" data-a="${g.a}" x="${x0}" y="${yy}"><tspan fill="#e8ecf2">${esc2(head)}</tspan>${esc2(goal)}</text>`
+        below = { x0, y: yy }
+        for (const t of mine) labels += `<path class=tick d="M${x(t.a)} ${y.at(t.p0) - 4}v8" stroke="#e8ecf2" stroke-opacity=".5" stroke-width="1"/>`
+      }
+      if (latest) { const x0 = Math.max(x(latest.a), PADL) + 5, title = `${latest.d.t} · ${(latest.d.d || '').replace(/^Implement Task \d+:\s*/i, '')}`, n = Math.floor((W - 12 - x0) / 6.1); labels += `<text class="task now" data-a="${latest.a}" text-anchor="end" x="${Math.max(x(latest.a) - 6, PADL + 60)}" y="${Math.max(y.at(latest.p1) - 8, y.yt + 12)}">${esc2(title.length > n ? title.slice(0, Math.max(1, n - 1)).trimEnd() + '…' : title)}</text>` }
+    }
     let nx = null
-    for (const g of tasks.reverse()) {
+    for (const g of many ? [] : tasks.reverse()) {
       const x0 = Math.max(x(g.a), PADL) + 5, num = String(g.d.t), cut = (t, w) => { const n = Math.floor(w / 6.1); return t.length <= n ? t : n >= 9 ? t.slice(0, n - 1).trimEnd() + '…' : num }
       let text = cut(`${num} · ${(g.d.d || '').replace(/^Implement Task \d+:\s*/i, '')}`, W - 12 - x0), yy = y.at(g.p0) + 14
       if (nx && x0 + text.length * 6.1 > nx.x0 - 8) {
@@ -230,7 +256,7 @@ function layout() {
     const y0 = 8, len = mainY - 22 - y0, th = Math.max(18, (len * Math.min(ROWS, FEATS.length)) / FEATS.length)
     s += `<rect x="${W - 5}" y="${y0}" width="3" height="${len}" rx="1.5" fill="#fff" fill-opacity=".07"/><rect id=vthumb data-y0="${y0 + len - th}" data-run="${len - th}" x="${W - 5}" y="${y0 + len - th}" width="3" height="${th}" rx="1.5" fill="${GREY}" fill-opacity=".5"/>`
   }
-  s += `<path id=hover d="M0 6V${H - AXIS}" stroke="#e8ecf2" stroke-opacity=".4" style="display:none;pointer-events:none"/><path id=playhead d="M0 0V${H - AXIS + 4}" stroke="#e8ecf2" stroke-opacity=".9"/></g></svg>`
+  s += `<path id=hover d="M0 6V${H - AXIS}" stroke="#e8ecf2" stroke-opacity=".4" style="display:none;pointer-events:none"/><rect id=dim y="0" height="${H - AXIS}" width="0" fill="#06080c" fill-opacity=".72" style="pointer-events:none"/><g id=playhead style="pointer-events:none"><path d="M0 0V${H - AXIS + 4}" stroke="#e8ecf2" stroke-opacity=".9"/><rect x="-6" y="${H - AXIS - 12}" width="12" height="16" rx="3" fill="#e8ecf2"/><path d="M-2 ${H - AXIS - 7.5}v7M2 ${H - AXIS - 7.5}v7" stroke="#06080c" stroke-width="1.2" stroke-linecap="round"/></g></g></svg>`
   pg.chart.innerHTML = s
   taskEls = [...pg.chart.querySelectorAll('text.task, path.seg')].map((el) => ({ el, a: +el.dataset.a, k: el.dataset.k }))
   futures = FEATS.map((f, i) => ({ area: pg.chart.querySelector('#area' + i), g: pg.chart.querySelector('#fut' + i), mark: pg.chart.querySelector('#mark' + i), head: pg.chart.querySelector('#head' + i), who: pg.chart.querySelector('#who' + i), name: pg.chart.querySelector('#name' + i), sw: pg.chart.querySelector('#sw' + i), meta: pg.chart.querySelector('#meta' + i).children }))
@@ -253,6 +279,7 @@ pg.chart.addEventListener('wheel', (e) => {
   loose = V0 < 0 || V0 > END - SPANM
 }, { passive: false })
 let held0 = 0, heldY = 0, loose = false, touched = 0, wasIn = true // loose: a zoom left the window past an edge, where it stays · touched: when the window was last moved by hand · wasIn: was the playhead on screen last frame
+pg.play = { x: () => drawn, at: (px) => V0 + (px - PADL) / PX, ms: (m) => A + m * 60000 } // the line of the moment on show, to take by hand
 pg.grab = () => { held0 = V0; heldY = VY; held = true }
 pg.drop = () => (held = false) // anything left stretched past an edge springs back, in the frame loop
 pg.drag = (dx, dy = 0) => { // the chart follows the pointer exactly, both ways
@@ -360,6 +387,8 @@ pg.onFrame((T, moving) => {
     drawn = px; drawnE = ex
     svg().querySelector('#pastRect').setAttribute('width', Math.max(0, ex - PADL))
     svg().querySelector('#playhead').setAttribute('transform', `translate(${px} 0)`)
+    // what the record holds past the moment on show has not happened yet, at that moment: it is dimmed
+    const dim = svg().querySelector('#dim'); dim.setAttribute('x', Math.max(px, PADL)); dim.setAttribute('width', Math.max(0, Math.min(ex, W) - Math.max(px, PADL)))
     for (const t of taskEls) if (t.a === t.a) t.el.style.display = E >= t.a ? '' : 'none' // a title appears whole when its task starts
     // A feature still in the queue is drawn too, as far as it can be known: it is next in line, so it should start
     // when the build lane frees up (free), and its stages take what they usually take. No task count, no real start.

@@ -124,6 +124,8 @@ pg.chart.addEventListener('wheel', (e) => {
 let away = false // moved back by hand so that the present is off the right of the window: it is not followed until it is in sight again
 const left = () => { away = edge() > V0 + SPAN + 1 / PX }
 let loose = false // a zoom left the window past an end of the session, where it stays until it is moved by hand
+let playX = -99
+pg.play = { x: () => playX, at: (px) => V0 + (px - PADL) / PX, ms: (m) => A + m * 60000 } // the line of the moment on show, to take by hand
 pg.grab = () => { held = true; held0 = V0 }
 pg.drop = () => (held = false) // stretched past an end, it springs back in the frame loop
 pg.drag = (dx) => { touched = performance.now(); const [lo, hi] = bounds(), to = held0 - dx / PX; look(loose ? to : stretch(to, lo, hi, plotW(), PX), SPAN, true); if (loose) loose = V0 < lo || V0 > hi; left() } // loose: it follows the pointer exactly until it is back inside
@@ -137,6 +139,7 @@ let lineY = 0
 const askedAt = (m) => ['Asked', ASKS.findLast((q) => q.a <= m + 0.001)?.text ?? '']
 const COL = 10, changed = (c) => (c.size ? c.size[1] + c.size[2] : 0) // px: a commit's column · the lines it changed
 const LANE = 19, WIDE = 74 // px: a lane with words on it, and the least from one bar of work to the next
+let DRAWN = {} // the chart's rows as last drawn: what a moment under the pointer is read from
 const ROWS = { agents: 21, ...Object.fromEntries(Object.keys(ACTS).map((k) => [k, 10])), commits: 19 } // each row's share of the height, of 100
 /** how many of these were going at once, at most: the lanes they need whatever the scale */
 const atOnce = (list) => { let most = 0; const ends = []; for (const it of list) { const k = ends.findIndex((t) => t <= it.a); ends[k < 0 ? ends.length : k] = it.b; most = Math.max(most, ends.length) } return most }
@@ -145,7 +148,7 @@ function plan(room, E) {
   const on = going(), key = [PX, room, on && Math.floor(E * PX / 24)].join()
   if (PLAN?.key === key) return PLAN
   const words = (t, most) => (t ? Math.min(t.length * 5.9 + 16, most) : 0), px = (it, b, want) => ({ ...it, b, x0: it.a * PX, x1: Math.max(b * PX, it.a * PX + 2), want })
-  const row = {}
+  const row = (DRAWN = {})
   let y = TOP
   for (const k in ROWS) { const h = (room * ROWS[k]) / 100; row[k] = { y, h }; y += h }
   const laid = (r, bars) => { const n = Math.max(1, Math.floor((r.h - 4) / LANE), atOnce(bars)); Object.assign(r, { lane: Math.min(LANE, (r.h - 4) / n), items: lanes(bars, n).items }) }
@@ -246,21 +249,27 @@ function layout() {
   // what the rows are, down the left
   for (const k in row) if (row[k].h >= 10) s += `<text class=lab x="6" y="${row[k].y + Math.min(row[k].h / 2 + 3.5, 15)}"${ACTS[k] ? ` style="fill:${ACTS[k][1]}"` : ''}>${ACTS[k]?.[0] ?? k}</text>`
   s += `<text class=lab x="6" y="${lineY + 3}">${D.kind === 'run' ? 'run' : 'session'}</text>`
-  s += `<g clip-path="url(#plot)"><line id=hover y1="${TOP}" y2="${lineY + 6}" stroke="#fff" stroke-opacity=".3" style="display:none"/><line id=play y1="${TOP}" y2="${lineY + 6}" stroke="${INK}" stroke-width="1.5"/></g></svg>`
+  s += `<g clip-path="url(#plot)"><line id=hover y1="${TOP}" y2="${lineY + 6}" stroke="#fff" stroke-opacity=".3" style="display:none"/><line id=play y1="${TOP}" y2="${lineY + 6}" stroke="${INK}" stroke-width="1.5"/><g id=playh style="pointer-events:none"><rect x="-6" y="${lineY - 4}" width="12" height="16" rx="3" fill="#e8ecf2"/><path d="M-2 ${lineY + 0.5}v7M2 ${lineY + 0.5}v7" stroke="#06080c" stroke-width="1.2" stroke-linecap="round"/></g></g></svg>`
   pg.chart.innerHTML = s
 }
 
 // ── hover: what it was doing then ──
-let hoverX = null
+let hoverX = null // DRAWN: the chart's rows as last drawn — what a moment is read from
 pg.tip = (e, own) => {
   const r = pg.chart.getBoundingClientRect(), px = e ? e.clientX - r.left : -1
   hoverX = px >= PADL && px <= W - PADR ? px : null
   const l = pg.chart.querySelector('#hover'); if (l) { l.style.display = hoverX == null ? 'none' : ''; l.setAttribute('x1', hoverX ?? 0); l.setAttribute('x2', hoverX ?? 0) }
-  if (own || hoverX == null) return own
+  if (hoverX == null) return own
+  // One card for the moment under the pointer, wherever on the chart it is: everything going on then, on every row.
+  // It changes only as the pointer moves through time, not as it crosses from one bar to the next.
   const m = V0 + (px - PADL) / PX
   if (m > edge()) return null
+  const near = 3 / PX, at = (g) => m >= g.a - near && m <= Math.max(g.b ?? g.a, g.a) + near, short = (t, n = 64) => (t.length > n ? t.slice(0, n - 1) + '…' : t)
   const out = AGENTS.filter((a) => m >= a.a && m <= a.b), busy = STRETCH.some((s) => m >= s.a && m <= s.b), q = ASKS.findLast((a) => a.a <= m), spent = SPEND.findLast(([t]) => t <= m)
-  return card(`${clock(m)} · ${date(m)}`, `${dur(Math.max(0, m))} in · ${busy ? 'working' : 'idle'}`, [['Last asked', q?.text ?? ''], ['Agents out', out.length || ''], ['Spent by then', spent ? usd(spent[1]) : '']])
+  const doing = Object.keys(ACTS).flatMap((act) => (DRAWN[act]?.items ?? []).filter(at).slice(0, 2).map((g) => { const bad = g.steps.filter((d) => d.how === 'failed').length; return [ACTS[act][0], short(g.text) + (bad ? ` · ${bad} failed` : '')] }))
+  const done = (DRAWN.commits?.items ?? []).filter(at).slice(0, 2).map((g) => ['Committed', short(g.text)])
+  const sent = out.slice(0, 6).map((a) => `${esc(a.role && a.role !== 'other' ? a.role : 'agent')}${a.task ? ` · ${esc(String(a.task))}` : ''} — ${esc(short(a.what || 'an agent it sent out', 56))}`).join('<br>') + (out.length > 6 ? `<br>and ${out.length - 6} more` : '')
+  return card(`${clock(m)} · ${date(m)}`, `${dur(Math.max(0, m))} in · ${busy ? 'working' : 'idle'}`, [['Last asked', q?.text ?? ''], ...doing, ...done, ['Agents out', out.length || ''], ['Spent by then', spent ? usd(spent[1]) : '']], sent)
 }
 
 // ── the figures, in the title bar on a dashboard ──
@@ -307,7 +316,7 @@ pg.onFrame((T, moving) => {
   pg.lastMs = performance.now()
   if (dirty) layout()
   const p = pg.chart.querySelector('#play'), X = PADL + (Math.min(T, E) - V0) * PX
-  if (p) { p.setAttribute('x1', X); p.setAttribute('x2', X) }
+  if (p) { p.setAttribute('x1', X); p.setAttribute('x2', X); pg.chart.querySelector('#playh')?.setAttribute('transform', `translate(${X} 0)`); playX = X }
   const past = pg.chart.querySelector('#past rect'), ahead = pg.chart.querySelector('#ahead rect')
   const lit = T >= E - 0.05 ? Math.max(W, X) : Math.max(0, X) // at the present there is nothing ahead: words that run on past it are not faint
   if (past) { past.setAttribute('width', lit); ahead.setAttribute('x', lit) }

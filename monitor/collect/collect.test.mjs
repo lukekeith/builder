@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { open } from '../store.mjs'
 import { pass, rollup } from './index.mjs'
 import { normalRemote, projectFor } from './projects.mjs'
-import { stages } from './fleet.mjs'
+import { stages, sizeOf } from './fleet.mjs'
 
 const T0 = Date.parse('2026-12-01T10:00:00.000Z'), at = (min) => new Date(T0 + min * 60000).toISOString(), NOW = T0 + 300 * 60000
 const line = (min, cwd, name = 'Read', id = `t${min}`) => JSON.stringify({ timestamp: at(min), type: 'assistant', cwd, message: { id: `m${min}`, model: 'claude-sonnet-5-6', content: [{ type: 'tool_use', id, name, input: {} }], usage: { input_tokens: 10, output_tokens: 5 } } }) + '\n'
@@ -113,6 +113,19 @@ test('a run whose process has died is not shown as going', () => {
   assert.equal(db.get('select count(*) n from run where open = 1').n, 1)
   pass(db, { ...m.opts, alive: () => false, now: NOW + 1000 })
   assert.equal(db.get('select count(*) n from run where open = 1').n, 0)
+})
+
+test('a feature planned and waiting to build has its plan\'s size, read from its worktree', () => {
+  const wt = realpathSync(mkdtempSync(join(tmpdir(), 'monitor-w-'))), dir = join(wt, 'docs', 'features', 'checkout')
+  try {
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(join(dir, 'MANIFEST.md'), '# checkout\n')
+    assert.equal(sizeOf(wt, 'checkout', { worktree: wt, facts: { size: null } }), null) // no plan yet
+    writeFileSync(join(dir, 'PLAN.md'), '## Phases\n\n| Phase | App | Tasks | Goal |\n|---|---|---|---|\n| 1 | api | 1–2 | The routes |\n| 2 | web | 3 | The `page` |\n\n### Task 1: a\n\n### Task 2: b\n\n### Task 3: c\n')
+    const groups = [{ n: 1, app: 'api', from: 1, to: 2, goal: 'The routes' }, { n: 2, app: 'web', from: 3, to: 3, goal: 'The page' }]
+    assert.deepEqual(sizeOf(wt, 'checkout', { worktree: wt, facts: { size: null } }), { tasks: 3, phases: 2, apps: 2, groups })
+    assert.deepEqual(sizeOf(wt, 'checkout', { worktree: wt, facts: { size: { tasks: 9, phases: 1, apps: 1 } } }), { tasks: 9, phases: 1, apps: 1, groups }) // what the fleet wrote down stands, with the plan's phases
+  } finally { rmSync(wt, { recursive: true, force: true }) }
 })
 
 test('what a run was for follows from what it sent out and where it sits', () => {

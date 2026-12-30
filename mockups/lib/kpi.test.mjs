@@ -1,7 +1,18 @@
 // node --test mockups/lib/kpi.test.mjs
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { fmt, change, status, alerted } from './kpi.js'
+import { fmt, change, status, alerted, entered } from './kpi.js'
+
+test('a figure typed in is held to its unit', () => {
+  assert.deepEqual(entered('percent', '85%'), { ok: true, v: 85 })
+  assert.equal(entered('percent', '120').ok, false)
+  assert.deepEqual(entered('money', '$1,250.499'), { ok: true, v: 1250.5 })
+  assert.equal(entered('count', '4.5').ok, false)
+  assert.deepEqual(entered('ratio', '4.2×'), { ok: true, v: 4.2 })
+  assert.equal(entered('ratio', '-1').ok, false)
+  assert.equal(entered('count', 'abc').ok, false)
+  assert.equal(entered('duration', '').ok, false)
+})
 
 test('a figure is written for its unit', () => {
   assert.deepEqual([fmt('count', 1204), fmt('count', 48213), fmt('hours', 41.25), fmt('hours', 212.4), fmt('money', 31.8), fmt('money', 1204.4)], ['1,204', '48.2k', '41.3 h', '212 h', '$31.80', '$1,204'])

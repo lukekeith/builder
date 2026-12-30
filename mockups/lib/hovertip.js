@@ -14,6 +14,11 @@ const CSS = `
 #hover-tip { position: fixed; z-index: 9500; left: 0; top: 0; box-sizing: border-box; max-width: 300px; padding: 6px 9px; border: 1px solid #454d5c; border-radius: 5px; background: #11151c; color: #e8ecf2; font: 12px/16px system-ui, sans-serif; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity .14s ease, visibility 0s .14s; will-change: transform; }
 #hover-tip.on { opacity: 1; visibility: visible; transition: opacity .14s ease; }
 #hover-tip span { display: block; color: #8d97a8; }
+/* a point of a chart: when it is, then a row for each thing known of it — a name and its figure */
+#hover-tip .kc-tip { min-width: 190px; } #hover-tip .kc-tip b { display: block; margin-bottom: 4px; font-weight: 600; }
+#hover-tip .kc-tip p { display: flex; justify-content: space-between; align-items: baseline; gap: 18px; margin: 2px 0 0; }
+#hover-tip .kc-tip p span { display: inline-flex; align-items: center; gap: 6px; } #hover-tip .kc-tip p em { font-style: normal; color: #e8ecf2; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#hover-tip .kc-tip p i { flex: none; width: 7px; height: 7px; border-radius: 50%; } #hover-tip .kc-tip p i.dot { box-sizing: border-box; border: 1px solid rgba(255, 255, 255, .8); }
 @media (prefers-reduced-motion: reduce) { #hover-tip, #hover-tip.on { transition: none; } }
 `
 const GAP = 14 // from the pointer to the tooltip's corner

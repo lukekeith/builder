@@ -60,6 +60,20 @@ document.head.insertAdjacentHTML('beforeend', `<style id=kp-css>${SV_CSS}
      units (cqw, cqh), so the same tile reads at any size. */
   .kt { position: relative; min-width: 0; min-height: 0; background: var(--bg); box-shadow: 0 0 0 1px #333945; outline: none; container-type: size; }
   .kp-tiles.min .kt { min-height: 64px; }
+  /* a motion KPI's mark beside its name: a small square that blinks, flat — no glow */
+  .kt .l .mv { display: inline-block; width: 6px; height: 6px; margin-left: 7px; border-radius: 1px; background: #338ced; vertical-align: 1px; animation: kt-mv 1.6s steps(2, jump-none) infinite; }
+  .kt .sp.moving .plot { overflow: hidden; } .kt .sp .slide { position: absolute; inset: 0; animation: kt-slide linear both; will-change: transform; }
+  .kt .sp .side { position: absolute; inset: 0; }
+  @keyframes kt-slide { from { transform: translateX(0); } to { transform: translateX(var(--dx)); } }
+  @media (prefers-reduced-motion: reduce) { .kt .sp .slide { animation: none; } }
+  /* pointing at a chart: the line through the point, and the dots on it */
+  .kc-line { position: absolute; z-index: 3; width: 1px; margin-left: -.5px; background: rgba(255, 255, 255, .85); pointer-events: none; }
+  .kc-dot { position: absolute; z-index: 4; width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; border-radius: 50%; box-shadow: 0 0 0 1.5px #fff; pointer-events: none; }
+  .kc-dot.kc-base { width: 5px; height: 5px; margin: -2.5px 0 0 -2.5px; background: #06080c; box-shadow: 0 0 0 1px rgba(255, 255, 255, .8); }
+  .kc-line[hidden], .kc-dot[hidden] { display: none; }
+  .kt .sp .plot { cursor: crosshair; } .kp-tiles.edit .kt .sp .plot { cursor: inherit; }
+  @keyframes kt-mv { from { opacity: 1; } to { opacity: .3; } }
+  @media (prefers-reduced-motion: reduce) { .kt .l .mv { animation: none; } }
   .kt:hover, .kt:focus-visible { background: #0b0e14; }
   .kt .in { position: absolute; inset: 0; box-sizing: border-box; display: flex; flex-direction: column; gap: clamp(1px, 2cqh, 6px); padding: 16px; overflow: hidden; }
   .kt .l { flex: none; color: var(--dim); font-size: clamp(10px, min(9cqh, 9cqw), 13px); line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -165,8 +179,8 @@ document.head.insertAdjacentHTML('beforeend', `<style id=kp-css>${SV_CSS}
 const app = document.getElementById('app')
 const bar = (() => { try { return q.has('widget') ? (window.frameElement?.titlebar ?? null) : null } catch { return null } })()
 app.innerHTML = `<div class=kp style="padding-top:${Math.max(+q.get('top') || 0, bar ? 32 : 0)}px"><div class=kp-body></div></div>`
-const list = scrollView(), host = document.createElement('div'), tip = hoverTip({ delay: 500 })
-app.querySelector('.kp-body').append(list.el); list.content.append(host)
+const list = scrollView(), host = document.createElement('div'), tip = hoverTip({ delay: 60 })
+app.querySelector('.kp-body').append(list.el); list.content.append(host); list.content.style.position = 'relative' // the chart's pointer line is placed in it
 
 // On a page of its own (the catalog): what a panel's settings would choose is chosen here instead.
 if (!q.has('widget')) {
@@ -188,31 +202,40 @@ const when = (d, days) => (days === 1 ? d.toLocaleTimeString(undefined, { hour: 
  * base: { v, name } — a dotted line across it at that value. axis: 'time' — when it starts, its middle and its end,
  * under it; 'both' — and its highest and lowest values beside it. f: the figure (its step, for the times); show: a value as text.
  */
-function spark(xs, { as = 'area', base = null, axis = 'none', f, show } = {}) {
+function spark(xs, { as = 'area', base = null, axis = 'none', f, show, sides = null } = {}) {
   if (xs.length < 2) return ''
-  const bars = as === 'bars' ? (() => { const n = Math.min(xs.length, 30), per = xs.length / n; return Array.from({ length: n }, (_, b) => { const part = xs.slice(Math.round(b * per), Math.max(Math.round(b * per) + 1, Math.round((b + 1) * per))); return part.reduce((a, v) => a + v, 0) / part.length }) })() : null
+  const mo = !!f?.motion, m = mo ? xs.length - 1 : xs.length // a motion chart's last point is off its right edge, on its way in
+  const bars = as === 'bars' && mo ? xs : as === 'bars' ? (() => { const n = Math.min(xs.length, 30), per = xs.length / n; return Array.from({ length: n }, (_, b) => { const part = xs.slice(Math.round(b * per), Math.max(Math.round(b * per) + 1, Math.round((b + 1) * per))); return part.reduce((a, v) => a + v, 0) / part.length }) })() : null
   const seen = bars ?? xs, W = 100, H = 28, PAD = 3
   let lo = Math.min(...seen, ...(base ? [base.v] : [])), hi = Math.max(...seen, ...(base ? [base.v] : []))
   if (bars) lo = Math.min(0, lo) // bars stand on nothing
-  const y = (v) => (hi === lo ? H / 2 : H - PAD - ((v - lo) / (hi - lo)) * (H - 2 * PAD)), x = (i) => (i / (xs.length - 1)) * (W - 4) + 1, pc = (v) => ((y(v) / H) * 100).toFixed(1)
+  // a motion chart keeps one scale as it moves — from nothing to a round figure above its highest — so it slides and does not jump
+  if (mo) { lo = 0; const top = Math.max(hi, base?.v ?? 0) * 1.15 || 1, p = 10 ** Math.floor(Math.log10(top)); hi = [1, 1.5, 2, 3, 4, 5, 7.5, 10].map((s) => s * p).find((s) => s >= top) }
+  const y = (v) => (hi === lo ? H / 2 : H - PAD - ((v - lo) / (hi - lo)) * (H - 2 * PAD)), x = (i) => (m > 1 ? (i / (m - 1)) * W : W / 2), // edge to edge: the chart is as wide as the tile's padding leaves it
+     pc = (v) => ((y(v) / H) * 100).toFixed(1)
   const svg = (inner) => `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${inner}</svg>`
   let drawn
   if (bars) { // a bar a step when there is room for them, else a bar for a few steps together
-    const n = bars.length, bw = (W - 2) / n
-    drawn = svg(bars.map((v, b) => { const top = y(v), h = Math.max(0.8, H - top); return `<rect x="${(1 + b * bw + bw * 0.14).toFixed(2)}" y="${(H - h).toFixed(1)}" width="${(bw * 0.72).toFixed(2)}" height="${h.toFixed(1)}" fill="currentColor" opacity="${b === n - 1 ? 0.45 : 0.8}"/>` }).join(''))
+    const n = mo ? m : bars.length, bw = W / (n - 0.28) // the first bar starts and the last ends at the edges: the gaps are only between them
+    drawn = svg(bars.map((v, b) => { const top = y(v), h = Math.max(0.8, H - top); return `<rect x="${(b * bw).toFixed(2)}" y="${(H - h).toFixed(1)}" width="${(bw * 0.72).toFixed(2)}" height="${h.toFixed(1)}" fill="currentColor" opacity="${b === n - 1 ? 0.45 : 0.8}"/>` }).join(''))
   } else {
     const pts = xs.map((v, i) => `${x(i).toFixed(2)},${y(v).toFixed(1)}`)
     const stroke = `<path d="M${pts.join('L')}" fill="none" stroke="currentColor" stroke-width="1.25" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>`
     // dots: a field of them under the line, fading as they fall away from it — not part of the stretched drawing, so they stay round
-    const dots = as === 'dots' ? `<i class=dots style="clip-path:polygon(${xs.map((v, i) => `${x(i).toFixed(2)}% ${pc(v)}%`).join(',')},${x(xs.length - 1).toFixed(2)}% 100%,1% 100%)"></i>` : ''
-    const wash = as === 'area' ? `<path d="M${pts.join('L')}L${x(xs.length - 1).toFixed(1)},${H}L1,${H}z" fill="currentColor" opacity=".14"/>` : ''
+    const dots = as === 'dots' ? `<i class=dots style="clip-path:polygon(${xs.map((v, i) => `${x(i).toFixed(2)}% ${pc(v)}%`).join(',')},${x(xs.length - 1).toFixed(2)}% 100%,0% 100%)"></i>` : ''
+    const wash = as === 'area' ? `<path d="M${pts.join('L')}L${x(xs.length - 1).toFixed(1)},${H}L0,${H}z" fill="currentColor" opacity=".14"/>` : ''
     drawn = dots + svg(wash + stroke)
   }
+  // moving: the drawing slides one step to the left over the length of a step, at an even pace, and is then drawn again one step on
+  if (mo) drawn = `<div class=slide style="--dx:${(-100 / (bars ? m - 0.28 : m - 1)).toFixed(4)}%;animation-duration:${f.step}ms;animation-delay:${-Math.max(0, Math.min(f.step, Date.now() - f.end))}ms">${drawn}</div>`
+  // either side of its line in its own colour: the drawing twice, each cut to its side
+  if (sides && base) { const at = pc(base.v); drawn = `<div class=side style="clip-path:inset(-4px -4px ${(100 - at).toFixed(1)}% -4px);color:${sides.above}">${drawn}</div><div class=side style="clip-path:inset(${at}% -4px -4px -4px);color:${sides.below}">${drawn}</div>` }
   const line = base ? `<i class=base style="top:${pc(base.v)}%"><em>${esc(base.name)} ${esc(show(base.v))}</em></i>` : ''
   const vals = axis === 'both' ? `<em class="yv hi">${esc(show(hi))}</em><em class="yv lo">${esc(show(lo))}</em>` : ''
-  const end = Date.now(), at = (i) => when(new Date(end - (xs.length - 1 - i) * (f?.step ?? 864e5)), f?.days ?? 7)
+  const end = Date.now(), ago = (i) => (xs.length - 1 - i) * (f?.step ?? 864e5), at = (i) => (f?.motion ? `${Math.round(ago(i) / 6e4 * 2) / 2} min ago` : when(new Date(end - ago(i)), f?.days ?? 7))
   const times = axis !== 'none' ? `<div class=ax><span>${esc(at(0))}</span><span>${esc(at((xs.length - 1) >> 1))}</span><span>${f?.days === 1 ? 'now' : 'today'}</span></div>` : ''
-  return `<div class="sp${axis === 'both' ? ' yax' : ''}"><div class=plot>${drawn}${line}${vals}</div>${times}</div>`
+  const facts = { v: seen.map((v) => +v.toPrecision(5)), lo, hi, bars: !!bars, n: xs.length, last: mo ? f.end + f.step : end, step: f?.step ?? 864e5, base: base ? [base.name, base.v] : null }
+  return `<div class="sp${axis === 'both' ? ' yax' : ''}${mo ? ' moving' : ''}"${mo ? ` data-end=${f.end}` : ''} data-facts='${esc(JSON.stringify(facts))}'><div class=plot>${drawn}${line}${vals}</div>${times}</div>`
 }
 const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length
 function tile(t, i) {
@@ -222,11 +245,33 @@ function tile(t, i) {
   const sub = t.sub === false ? '' : k.sub?.(f) ?? '', vs = PERIODS.find(([d]) => d === state.days)[2]
   const amt = ch ? (k.plain ? `${ch.amount > 0 ? '+' : ch.amount < 0 ? '−' : ''}${show(Math.abs(ch.amount))}` : ch.text) : ''
   const c = t.change === false ? '' : ch ? `<span class=c>${ARROW[ch.dir]}<b>${ch.dir === 'flat' ? 'no change' : ch.pctText}</b>${ch.dir === 'flat' ? '' : `<span class=amt>${amt}</span>`}</span>` : '<span class=c><span class=vs>nothing to compare</span></span>'
+  const wrong = st === 'bad' ? COLOR.bad : COLOR.warn // the colour of the wrong side of a chart's line: red when the figure itself is badly off, else amber
   const says = { good: 'better', warn: 'a little worse', bad: hot ? 'across its line' : 'worse', neutral: '' }[st]
-  const more = ch ? `${show(f.cur)} · was ${show(f.prev)} in ${vs}${says ? ` · ${says}` : ''}` : show(f.cur)
-  return `<div class="kt ${t.as === 'compact' && t.details ? 'standard' : t.as === 'full' ? 'hero full' : t.as}${t.details ? ' det' : ''}${t.spark === false ? ' nosp' : ''}${t.as === 'compact' && t.spark !== false && (t.chart === 'line' || t.chart === 'bars') ? ' mini' : ''} ${st}${hot ? ' alert' : ''}${t.accent ? ' accent' : ''}" tabindex=0 style="--st:${COLOR[st]}${t.accent ? `;--ac:${ACCENTS[t.accent]}` : ''}" data-i=${i}${t.details ? '' : ` data-tip="${esc(k.about)}" data-tip2="${esc(more)}"`}>`
-    + `<div class=in><span class=l>${esc(k.title)}</span><div class=m><b class=v>${esc(show(f.cur))}</b>${c}</div>${sub ? `<span class=s>${esc(sub)}</span>` : ''}${t.details ? `<p class=d>${esc(k.about)}<span>${esc(more)}</span></p>` : ''}${t.spark === false ? '' : spark(f.detail ?? f.series, { as: t.chart, axis: t.axis, f, show, base: t.base === 'avg' ? { v: mean(f.detail ?? f.series), name: 'avg' } : t.base === 'prev' && f.before?.length ? { v: mean(f.before), name: 'before' } : null })}${t.note ? `<i class=note>${esc(t.note)}</i>` : ''}</div>${editing ? `<button class=x title="take it off the panel" aria-label="remove ${esc(k.title)}"><svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg></button>` : ''}</div>`
+  const more = f.motion ? `${show(f.cur)} now · ${show(f.prev)} three minutes ago` : ch ? `${show(f.cur)} · was ${show(f.prev)} in ${vs}${says ? ` · ${says}` : ''}` : show(f.cur)
+  return `<div class="kt ${t.as === 'compact' && t.details ? 'standard' : t.as === 'full' ? 'hero full' : t.as}${t.details ? ' det' : ''}${t.spark === false ? ' nosp' : ''}${t.as === 'compact' && t.spark !== false && (t.chart === 'line' || t.chart === 'bars') ? ' mini' : ''} ${st}${hot ? ' alert' : ''}${t.accent ? ' accent' : ''}" tabindex=0 style="--st:${COLOR[st]}${t.accent ? `;--ac:${ACCENTS[t.accent]}` : ''}" data-i=${i}>`
+    + `<div class=in><span class=l>${esc(k.title)}${k.motion ? '<i class=mv title="a motion KPI: it moves by the second"></i>' : ''}</span><div class=m><b class=v>${esc(show(f.cur))}</b>${c}</div>${sub ? `<span class=s>${esc(sub)}</span>` : ''}${t.details ? `<p class=d>${esc(k.about)}<span>${esc(more)}</span></p>` : ''}${t.spark === false ? '' : spark(f.detail ?? f.series, { as: t.chart, axis: t.axis, f, show, sides: t.split && k.good !== 'none' ? { above: k.good === 'up' ? COLOR.good : wrong, below: k.good === 'up' ? wrong : COLOR.good } : null, base: t.base === 'target' && t.target != null ? { v: t.target, name: 'target' } : t.base === 'avg' || (t.split && t.base !== 'prev') ? { v: mean(f.detail ?? f.series), name: 'avg' } : t.base === 'prev' && f.before?.length ? { v: mean(f.before), name: 'before' } : null })}${t.note ? `<i class=note>${esc(t.note)}</i>` : ''}</div>${editing ? `<button class=x title="take it off the panel" aria-label="remove ${esc(k.title)}"><svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg></button>` : ''}</div>`
 }
+
+// Motion KPIs move all the time: their figure counts, and their chart slides a step to the left over each step and is
+// then drawn again a step on, so it reads as one smooth drawing. They are redrawn in place — the tile itself is
+// left as it is, so one being pointed at, picked or edited is not disturbed. Nothing moves while a tile is dragged.
+let numbered = 0
+requestAnimationFrame(function beat(now) {
+  requestAnimationFrame(beat)
+  if (drag?.moved || document.hidden) return
+  const figures = now - numbered > 250 // the figure counts four times a second; the chart is drawn again only when its step is over
+  if (figures) numbered = now
+  shown.forEach((t, i) => {
+    if (!t.k.motion) return
+    const el = host.querySelector(`.kt[data-i="${i}"]`), sp = el?.querySelector('.sp.moving')
+    if (!el) return
+    const due = sp && Date.now() - +sp.dataset.end >= figure(t.k.id, state.days).step
+    if (!figures && !due) return
+    const next = Object.assign(document.createElement('div'), { innerHTML: tile(t, i) }).firstElementChild
+    for (const part of figures ? ['.v', '.c', '.d', ...(due ? ['.sp'] : [])] : ['.sp']) { const a = el.querySelector(part), b = next.querySelector(part); if (a && b) a.replaceWith(b) }
+  })
+  if (hov && shown[hov.i]?.k.motion) point() // the line stays on its point as the chart moves under it
+})
 
 // The panel cut into cells for the tiles there are, again whenever its size changes: they always fill it exactly.
 let shown = []
@@ -274,18 +319,24 @@ let unmark = null
 function edit(on) { closeOpen?.(); if (on === editing) return; editing = on; unmark?.(); unmark = on ? marked(() => edit(false), addFrom) : null; if (on) mine(); tip.off(); draw() }
 const changed = () => { keep(); draw() }
 const at = (i) => host.querySelector(`.kt[data-i="${i}"]`)
+// how the editor and the list of KPIs picture a tile: this view's own drawing of it, and the styles that go with it
+const PICTURES = {
+  // the period's lowest, average and highest of a KPI, as its chart has them: what a target is offered from
+  range: (as) => { const xs = figure(as.id, state.days).detail ?? figure(as.id, state.days).series; return { lo: Math.min(...xs), avg: mean(xs), hi: Math.max(...xs) } },
+  preview: (as) => tile({ ...as, k: byId[as.id], as: as.as ?? 'standard' }, -1),
+  css: () => { const cs = getComputedStyle(document.documentElement); return `:host { ${['--bg', '--dim', '--text'].map((v) => `${v}: ${cs.getPropertyValue(v)}`).join('; ')} } ${document.getElementById('kp-css').textContent}` },
+}
 function openCard(i) {
   const k = own[i], el = at(i)
   if (!k || !el) return
   el.classList.add('picked')
   closeOpen = card(() => at(i), k, {
     change: () => { keep(); draw(); at(i)?.classList.add('picked') },
-    swap: () => { closeOpen = chooser(() => at(i), new Set(own.map((x) => x.id)), (id) => { k.id = id; changed() }, null, true) },
+    swap: () => { closeOpen = chooser(() => at(i), new Set(own.map((x) => x.id)), (id) => { k.id = id; changed(); openCard(i) }, null, true, PICTURES) }, // and back to its editor, now of the KPI it became
     remove: () => { own.splice(i, 1); changed() },
     closed: () => { at(i)?.classList.remove('picked') },
     // the editor's pictures of the layouts are this KPI's own tile, drawn here with its figures and shown there small
-    preview: (as) => tile({ ...as, k: byId[as.id], as: as.as ?? 'standard' }, -1),
-    css: () => { const cs = getComputedStyle(document.documentElement); return `:host { ${['--bg', '--dim', '--text'].map((v) => `${v}: ${cs.getPropertyValue(v)}`).join('; ')} } ${document.getElementById('kp-css').textContent}` },
+    ...PICTURES,
   })
 }
 // Adding is a button on the panel's bottom edge, over the tiles and not among them: the tiles stay laid out exactly as
@@ -293,7 +344,7 @@ function openCard(i) {
 const adder = document.createElement('button')
 adder.className = 'kp-add'; adder.hidden = true; adder.title = 'add a KPI from the catalog'; adder.innerHTML = `${PLUS}Add a KPI`
 app.querySelector('.kp-body').append(adder)
-function addFrom(button) { closeOpen?.(); closeOpen = chooser(() => button, new Set(own.map((x) => x.id)), (id) => { own.push(newKpi(id)); changed() }) }
+function addFrom(button) { closeOpen?.(); closeOpen = chooser(() => button, new Set(own.map((x) => x.id)), (id) => { own.push(newKpi(id)); changed(); openCard(own.length - 1) }, null, false, PICTURES) } // picked, it is on the panel and its editor opens where the list was
 adder.addEventListener('click', () => addFrom(adder))
 let drag = null
 host.addEventListener('pointerdown', (e) => {
@@ -341,14 +392,43 @@ const drop = (e) => {
 host.addEventListener('pointerup', drop); host.addEventListener('pointercancel', drop)
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && editing) edit(false) })
 // what a tile measures, said under the pointer or the focus
-// One tooltip for all the tiles, with the pointer (lib/hovertip.js): it shows once the pointer has been over the tiles
-// for half a second, then stays — only its words changing — as the pointer goes from tile to tile.
-const says = (el) => `${esc(el.dataset.tip)}<span>${esc(el.dataset.tip2)}</span>`
-host.addEventListener('pointermove', (e) => { const el = editing || drag ? null : e.target.closest('.kt[data-tip]'); if (el) tip.over(says(el), e); else tip.out() })
-host.addEventListener('pointerleave', () => tip.out())
-host.addEventListener('pointerdown', () => tip.off())
-host.addEventListener('focusin', (e) => { const el = editing ? null : e.target.closest('.kt[data-tip]'); if (el?.matches(':focus-visible')) { const r = el.getBoundingClientRect(); tip.over(says(el), { clientX: r.left + 8, clientY: r.bottom - 18 }) } })
-host.addEventListener('focusout', () => tip.out())
+// Pointing at a tile's chart reads it: a thin white line at the point nearest the pointer, a dot on the chart there
+// (and one on its dotted line, when it has one), and a tooltip with that point — when, how much, and how it stands
+// against the period's average. Nothing shows for a tile as a whole. The line and dots are the panel's, not the
+// chart's, so they stay while a moving chart is drawn again under them.
+host.insertAdjacentHTML('afterend', '<i class=kc-line hidden></i><i class=kc-dot hidden></i><i class="kc-dot kc-base" hidden></i>')
+const [cline, cdot, cbase] = [...host.parentElement.querySelectorAll('.kc-line, .kc-dot')]
+let hov = null // { i: the tile, x, y: where the pointer is }
+const unpoint = () => { hov = null; cline.hidden = cdot.hidden = cbase.hidden = true; tip.out() }
+const ago = (ms) => (ms < 1500 ? 'now' : ms < 9e4 ? `${Math.round(ms / 1000)} s ago` : `${(ms / 6e4).toFixed(1)} min ago`)
+function point() {
+  const el = hov && at(hov.i), sp = el?.querySelector('.sp'), plot = sp?.querySelector('.plot'), t = hov && shown[hov.i]
+  if (!plot || !t || !sp.dataset.facts) return unpoint()
+  const d = JSON.parse(sp.dataset.facts), r = plot.getBoundingClientRect(), box = host.parentElement.getBoundingClientRect(), k = t.k, moving = sp.classList.contains('moving')
+  const show = (v) => (k.plain ? (+v).toFixed(v < 10 ? 2 : 1) : fmt(k.unit, v)), frac = Math.max(0, Math.min(1, (hov.x - r.left) / r.width))
+  // which point, and where it is across the chart now (a moving chart's points are on their way left)
+  const phase = moving ? Math.max(0, Math.min(1, (Date.now() - +sp.dataset.end) / d.step)) : 0, m = moving ? d.v.length - 1 : d.v.length
+  let i, fx
+  if (d.bars) { const slots = m - 0.28; i = Math.max(0, Math.min(d.v.length - 1, Math.floor(frac * slots + phase))); fx = (i + 0.36 - phase) / slots }
+  else { i = Math.max(0, Math.min(d.v.length - 1, Math.round(frac * (m - 1) + phase))); fx = (i - phase) / (m - 1) }
+  if (fx < 0 || fx > 1) { i += fx < 0 ? 1 : -1; fx = d.bars ? (i + 0.36 - phase) / (m - 0.28) : (i - phase) / (m - 1) }
+  const H = 28, PAD = 3, py = (v) => (d.hi === d.lo ? 0.5 : (H - PAD - ((v - d.lo) / (d.hi - d.lo)) * (H - 2 * PAD)) / H)
+  const x = r.left - box.left + fx * r.width, v = d.v[i]
+  Object.assign(cline.style, { left: `${x}px`, top: `${r.top - box.top}px`, height: `${r.height}px` })
+  Object.assign(cdot.style, { left: `${x}px`, top: `${r.top - box.top + py(v) * r.height}px`, background: getComputedStyle(sp).color })
+  if (d.base) Object.assign(cbase.style, { left: `${x}px`, top: `${r.top - box.top + py(d.base[1]) * r.height}px` })
+  cline.hidden = cdot.hidden = false; cbase.hidden = !d.base
+  // when: a point of a grouped bar stands for a few steps; a moving chart counts back from now
+  const per = d.n / d.v.length, back = (d.n - 1 - (i + (d.bars && per > 1 ? 0.5 : 0)) * per) * d.step, was = new Date(d.last - back)
+  const whenText = moving ? ago(Date.now() - (d.last - back)) : d.step >= 864e5 ? was.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }) : was.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: d.step < 36e5 ? '2-digit' : undefined })
+  const avg = mean(d.v), off = avg ? ((v - avg) / Math.abs(avg)) * 100 : 0, prev = i > 0 ? d.v[i - 1] : null
+  const rows = [[`<i style="background:${getComputedStyle(sp).color}"></i>${esc(k.title)}`, show(v)], ['against the average', `${off >= 0 ? '+' : '−'}${Math.abs(off).toFixed(Math.abs(off) < 10 ? 1 : 0)}% · avg ${show(avg)}`], ...(prev == null ? [] : [['from the point before', `${v - prev >= 0 ? '+' : '−'}${show(Math.abs(v - prev))}`]]), ...(d.base && d.base[0] !== 'avg' ? [[`<i class=dot></i>${esc(d.base[0])}`, show(d.base[1])]] : [])]
+  tip.over(`<div class=kc-tip><b>${esc(whenText)}</b>${rows.map(([a, b]) => `<p><span>${a}</span><em>${esc(b)}</em></p>`).join('')}</div>`, { clientX: hov.x, clientY: hov.y })
+}
+host.addEventListener('pointermove', (e) => { const sp = editing || drag ? null : e.target.closest('.kt')?.querySelector('.sp .plot'), r = sp?.getBoundingClientRect(); if (r && e.clientX >= r.left - 4 && e.clientX <= r.right + 4 && e.clientY >= r.top - 6 && e.clientY <= r.bottom + 6) { hov = { i: +e.target.closest('.kt').dataset.i, x: e.clientX, y: e.clientY }; point() } else unpoint() })
+host.addEventListener('pointerleave', unpoint)
+host.addEventListener('pointerdown', () => { unpoint(); tip.off() })
+list.el?.addEventListener?.('scroll', unpoint, { passive: true })
 addEventListener('pagehide', () => tip.off())
 new ResizeObserver(() => cut()).observe(list.el)
 void CATALOG; void GROUPS // the whole catalog and its groups: what a panel's settings will pick from

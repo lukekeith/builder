@@ -10,6 +10,7 @@ import { openRun, fleetRuns } from './fleets.mjs'
 import { readStops } from './activity.mjs'
 import { projectFor } from './projects.mjs'
 import { rowProgress } from '../../scripts/fleet-core.mjs'
+import { planSize } from '../../scripts/profile.mjs'
 
 const dir = (root) => join(root, '.builder', 'fleet')
 const text = (file) => { try { return readFileSync(file, 'utf8') } catch { return null } }
@@ -23,6 +24,32 @@ function registryOf(base, feature, depth = 3, rel = '') {
   try { names = readdirSync(join(base, rel), { withFileTypes: true }).filter((d) => d.isDirectory() && !/^(node_modules|\.git|dist|build|\.builder)$/.test(d.name)).map((d) => d.name) } catch {}
   for (const n of names) { const got = registryOf(base, feature, depth - 1, join(rel, n)); if (got != null) return got }
   return null
+}
+/**
+ * How big an in-flight feature's plan is. The fleet writes it down only as it starts a run, so a feature that is
+ * planned and waiting its turn to build has none on record yet: its plan is read where it lies, in its worktree.
+ */
+export function sizeOf(project, feature, f) {
+  const said = f.facts?.size ?? null
+  try {
+    const base = f.worktree && existsSync(f.worktree) ? f.worktree : project, registry = registryOf(base, feature)
+    if (registry == null) return said
+    const plan = readFileSync(join(base, registry, feature, 'PLAN.md'), 'utf8'), size = said ?? planSize(plan), groups = phasesOf(plan)
+    return size.tasks > 0 ? (groups.length ? { ...size, groups } : size) : null
+  } catch { return said } // no plan to read
+}
+/** a plan's phases, from its Phases table: [{ n, app, from, to, goal }] — which tasks each takes in, and what it is for */
+export function phasesOf(plan) {
+  const at = String(plan ?? '').search(/^## Phases\s*$/m)
+  if (at < 0) return []
+  const out = []
+  for (const line of String(plan).slice(at).split('\n').slice(1)) {
+    if (/^## /.test(line)) break
+    const c = line.trim().replace(/^\||\|$/g, '').split('|').map((x) => x.trim()), m = /^(\d+)\s*(?:[–—-]\s*(\d+))?$/.exec(c[2] ?? '')
+    if (!/^\d+$/.test(c[0] ?? '') || !m) continue
+    out.push({ n: +c[0], app: c[1] || null, from: +m[1], to: +(m[2] ?? m[1]), goal: (c[3] ?? '').replace(/`/g, '') || null })
+  }
+  return out
 }
 /** how far along the fleet itself says an in-flight feature is, read as the fleet reads it; what it last wrote down if that cannot be read */
 export function progressOf(project, feature, f) {
@@ -92,7 +119,7 @@ export function readFleet(db, root, { now = Date.now(), alive } = {}) {
       if (!f) continue
       const run = openRun(f, now, alive), id = idFor(feature, 'open')
       open.add(id)
-      write(id, { feature, status: f.status ?? null, progress: progressOf(root, feature, f), timing: run ? [...(f.timing ?? []), run] : f.timing, size: f.facts?.size ?? null }, true)
+      write(id, { feature, status: f.status ?? null, progress: progressOf(root, feature, f), timing: run ? [...(f.timing ?? []), run] : f.timing, size: sizeOf(root, feature, f) }, true)
     }
     // a feature that was in flight and no longer is: it landed (and is on record above under its own row), or was dropped
     if (flying != null) for (const f of db.all('select id, name from feature where project_id = ? and open = 1', pid)) if (!open.has(f.id)) {

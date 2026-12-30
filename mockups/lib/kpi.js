@@ -10,6 +10,28 @@ const N = (v, d = 0) => v.toLocaleString('en-US', { minimumFractionDigits: d, ma
 const short = (v) => (Math.abs(v) >= 1e6 ? `${N(v / 1e6, 1)}M` : Math.abs(v) >= 1e4 ? `${N(v / 1e3, 1)}k` : N(v, Math.abs(v) < 10 && v % 1 ? 1 : 0))
 const span = (m) => { m = Math.round(Math.abs(m)); return m >= 1440 ? `${Math.floor(m / 1440)} d ${Math.round((m % 1440) / 60)} h` : m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} m` : `${m} min` }
 
+// What a figure typed in for a KPI of each unit must be: its least and most, how many decimal places it keeps, and how
+// to say so. A duration is typed in minutes.
+export const ENTRY = {
+  percent: { min: 0, max: 100, dp: 1, says: 'a percentage, 0 to 100' },
+  count: { min: 0, dp: 0, says: 'a whole number, 0 or more' },
+  score: { min: 0, dp: 0, says: 'a whole number, 0 or more' },
+  money: { min: 0, dp: 2, says: 'dollars, 0 or more' },
+  hours: { min: 0, dp: 1, says: 'hours, 0 or more' },
+  duration: { min: 0, dp: 0, says: 'whole minutes, 0 or more' },
+  ratio: { min: 0, dp: 2, says: 'a number, 0 or more' },
+}
+/** a figure as typed, held to what its unit allows: { ok, v } — or { ok: false, why } when it is not one */
+export function entered(unit, text) {
+  const rule = ENTRY[unit] ?? ENTRY.ratio, t = String(text ?? '').trim().replace(/^\$/, '').replace(/[%×x]$/i, '').replace(/,/g, '').trim()
+  if (!/^\d*\.?\d+$|^\d+\.$/.test(t)) return { ok: false, why: `Enter ${rule.says}.` }
+  const v = Number(t)
+  if (!Number.isFinite(v) || v < rule.min) return { ok: false, why: `Enter ${rule.says}.` }
+  if (rule.max != null && v > rule.max) return { ok: false, why: `No more than ${rule.max}: ${rule.says}.` }
+  if (rule.dp === 0 && !Number.isInteger(v)) return { ok: false, why: `No decimals: ${rule.says}.` }
+  return { ok: true, v: +v.toFixed(rule.dp) }
+}
+
 export function fmt(unit, v) {
   if (v == null || Number.isNaN(v)) return '—'
   if (unit === 'text') return String(v)
