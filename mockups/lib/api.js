@@ -39,6 +39,8 @@ class Records {
     if (!(Date.now() - (this.#asked.get(path) ?? 0) < 1000)) { this.#asked.set(path, Date.now()); this.#kept.delete(path) }
     return this.json(path)
   }
+  /** this page has just changed what a path shows: the next to ask gets it anew */
+  stale(path) { this.#asked.delete(path); this.#kept.delete(path) }
   /** hear a topic ('work', 'project:<id>', 'dashboard:<id>'); returns the way to stop hearing it */
   on(topic, fn) {
     if (this.base) return () => {} // sample records do not change: nothing to hear

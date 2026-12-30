@@ -134,7 +134,7 @@ const CSS = `
  * the dark puts el away. Without it el opens under the anchor. → { close(), place() — again, when the anchor has moved }
  */
 let keptAt = null // where the editor was last dragged to: it opens there again, not beside the next tile
-function open(anchor, el, closed, spot = false, floats = false) {
+export function open(anchor, el, closed, spot = false, floats = false) {
   const frame = (() => { try { return window.frameElement } catch { return null } })()
   const doc = frame?.ownerDocument ?? document, win = doc.defaultView
   if (!doc.getElementById('ke-css')) doc.head.insertAdjacentHTML('beforeend', `<style id="ke-css">${CSS}</style>`)

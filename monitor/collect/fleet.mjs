@@ -17,7 +17,7 @@ const text = (file) => { try { return readFileSync(file, 'utf8') } catch { retur
 const ms = (t) => { const n = Date.parse(t); return Number.isFinite(n) ? n : null }
 
 // The folder the project keeps its specs in is found by looking: <base>/…/<feature>/MANIFEST.md, a few folders deep.
-function registryOf(base, feature, depth = 3, rel = '') {
+export function registryOf(base, feature, depth = 3, rel = '') {
   if (existsSync(join(base, rel, feature, 'MANIFEST.md'))) return rel
   if (!depth) return null
   let names = []

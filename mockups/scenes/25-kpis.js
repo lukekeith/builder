@@ -6,12 +6,15 @@
 // Tiles differ in importance — hero, standard, compact — and one across its line (a wait open now) calls for attention
 // with an edge in its colour. The same tiles are laid out as a grid, a row or a stack.
 //
-// A MOCKUP: the figures are made up (lib/kpi-sample.js), the same each time. Which tiles: ?set=overview|usage|quality|
+// A MOCKUP: the figures are made up (lib/kpi-sample.js), the same each time — all but Open waits, which is read from the
+// monitor's records and opens what is waiting, to be dealt with there (lib/waits.js). Which tiles: ?set=overview|usage|quality|
 // compare|score|compact, or ?kpis=<id>[:hero|compact],… ; ?layout=grid|row|stack ; ?period=1|7|30|90 (days).
-import { CATALOG, byId, SETS, GROUPS, figure } from '../lib/kpi-sample.js'
+import { CATALOG, byId, SETS, GROUPS, REAL, figure } from '../lib/kpi-sample.js'
 import { fmt, change, status, alerted, fit } from '../lib/kpi.js'
 import { scrollView, SV_CSS } from '../lib/scrollview.js'
 import { hoverTip } from '../lib/hovertip.js'
+import { data } from '../lib/api.js'
+import { waits, openWaits } from '../lib/waits.js'
 import { parseKpis, write, fromSet, newKpi, card, chooser, marked, ACCENTS } from '../lib/kpiedit.js'
 
 const q = new URLSearchParams(location.search)
@@ -71,6 +74,7 @@ document.head.insertAdjacentHTML('beforeend', `<style id=kp-css>${SV_CSS}
   .kc-dot { position: absolute; z-index: 4; width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; border-radius: 50%; box-shadow: 0 0 0 1.5px #fff; pointer-events: none; }
   .kc-dot.kc-base { width: 5px; height: 5px; margin: -2.5px 0 0 -2.5px; background: #06080c; box-shadow: 0 0 0 1px rgba(255, 255, 255, .8); }
   .kc-line[hidden], .kc-dot[hidden] { display: none; }
+  .kp-tiles:not(.edit) .kt.opens { cursor: pointer; } .kp-tiles:not(.edit) .kt.opens .s { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgba(255, 255, 255, .35); } .kp-tiles:not(.edit) .kt.opens:hover .s, .kp-tiles:not(.edit) .kt.opens:focus-visible .s { color: var(--text); text-decoration-color: currentColor; }
   .kt .sp .plot { cursor: crosshair; } .kp-tiles.edit .kt .sp .plot { cursor: inherit; }
   @keyframes kt-mv { from { opacity: 1; } to { opacity: .3; } }
   @media (prefers-reduced-motion: reduce) { .kt .l .mv { animation: none; } }
@@ -238,6 +242,7 @@ function spark(xs, { as = 'area', base = null, axis = 'none', f, show, sides = n
   return `<div class="sp${axis === 'both' ? ' yax' : ''}${mo ? ' moving' : ''}"${mo ? ` data-end=${f.end}` : ''} data-facts='${esc(JSON.stringify(facts))}'><div class=plot>${drawn}${line}${vals}</div>${times}</div>`
 }
 const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length
+const opens = (id) => id === 'open-waits' && REAL.has(id) // a tile that opens what its figure counts
 function tile(t, i) {
   const k = t.k, f = { ...figure(k.id, state.days), ...t.force }
   const show = (v) => (k.plain ? (+v).toFixed(v < 10 ? 2 : 1) : fmt(k.unit, v))
@@ -248,7 +253,7 @@ function tile(t, i) {
   const wrong = st === 'bad' ? COLOR.bad : COLOR.warn // the colour of the wrong side of a chart's line: red when the figure itself is badly off, else amber
   const says = { good: 'better', warn: 'a little worse', bad: hot ? 'across its line' : 'worse', neutral: '' }[st]
   const more = f.motion ? `${show(f.cur)} now · ${show(f.prev)} three minutes ago` : ch ? `${show(f.cur)} · was ${show(f.prev)} in ${vs}${says ? ` · ${says}` : ''}` : show(f.cur)
-  return `<div class="kt ${t.as === 'compact' && t.details ? 'standard' : t.as === 'full' ? 'hero full' : t.as}${t.details ? ' det' : ''}${t.spark === false ? ' nosp' : ''}${t.as === 'compact' && t.spark !== false && (t.chart === 'line' || t.chart === 'bars') ? ' mini' : ''} ${st}${hot ? ' alert' : ''}${t.accent ? ' accent' : ''}" tabindex=0 style="--st:${COLOR[st]}${t.accent ? `;--ac:${ACCENTS[t.accent]}` : ''}" data-i=${i}>`
+  return `<div class="kt ${t.as === 'compact' && t.details ? 'standard' : t.as === 'full' ? 'hero full' : t.as}${t.details ? ' det' : ''}${t.spark === false ? ' nosp' : ''}${t.as === 'compact' && t.spark !== false && (t.chart === 'line' || t.chart === 'bars') ? ' mini' : ''} ${st}${hot ? ' alert' : ''}${t.accent ? ' accent' : ''}${opens(k.id) ? ' opens' : ''}" tabindex=0 style="--st:${COLOR[st]}${t.accent ? `;--ac:${ACCENTS[t.accent]}` : ''}" data-i=${i}>`
     + `<div class=in><span class=l>${esc(k.title)}${k.motion ? '<i class=mv title="a motion KPI: it moves by the second"></i>' : ''}</span><div class=m><b class=v>${esc(show(f.cur))}</b>${c}</div>${sub ? `<span class=s>${esc(sub)}</span>` : ''}${t.details ? `<p class=d>${esc(k.about)}<span>${esc(more)}</span></p>` : ''}${t.spark === false ? '' : spark(f.detail ?? f.series, { as: t.chart, axis: t.axis, f, show, sides: t.split && k.good !== 'none' ? { above: k.good === 'up' ? COLOR.good : wrong, below: k.good === 'up' ? wrong : COLOR.good } : null, base: t.base === 'target' && t.target != null ? { v: t.target, name: 'target' } : t.base === 'avg' || (t.split && t.base !== 'prev') ? { v: mean(f.detail ?? f.series), name: 'avg' } : t.base === 'prev' && f.before?.length ? { v: mean(f.before), name: 'before' } : null })}${t.note ? `<i class=note>${esc(t.note)}</i>` : ''}</div>${editing ? `<button class=x title="take it off the panel" aria-label="remove ${esc(k.title)}"><svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg></button>` : ''}</div>`
 }
 
@@ -391,6 +396,23 @@ const drop = (e) => {
 }
 host.addEventListener('pointerup', drop); host.addEventListener('pointercancel', drop)
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && editing) edit(false) })
+// Open waits is real, and its tile opens what is waiting: why each stopped, and what can be done about it from here
+let waiting = null
+function showWaits(el) {
+  if (editing || waiting || !el?.classList.contains('opens')) return
+  const i = el.dataset.i
+  unpoint(); tip.off()
+  waiting = openWaits(() => at(i), { changed: draw, closed: () => { waiting = null } })
+}
+host.addEventListener('click', (e) => showWaits(e.target.closest('.kt')))
+host.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('opens')) { e.preventDefault(); showWaits(e.target) } })
+async function readWaits() {
+  if (!(await waits.load())) return
+  REAL.set('open-waits', waits.figure)
+  if (!drag) draw()
+  waiting?.redraw()
+}
+readWaits(); data.on('work', readWaits)
 // what a tile measures, said under the pointer or the focus
 // Pointing at a tile's chart reads it: a thin white line at the point nearest the pointer, a dot on the chart there
 // (and one on its dotted line, when it has one), and a tooltip with that point — when, how much, and how it stands

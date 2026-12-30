@@ -39,7 +39,7 @@ export const CATALOG = [
   K('fix-rounds', 'quality', 'Fix rounds per task', 'ratio', 'down', 'rate', 0.34, -0.2, 'Fix rounds, for each task landed.', { comparable: true, plain: true }),
   K('failed-steps', 'quality', 'Failed steps', 'percent', 'down', 'rate', 0.046, 0.3, 'Steps that failed, out of all steps.', { comparable: true }),
   K('waiting', 'flow', 'Waiting on you', 'duration', 'down', 'sum', 38, -0.3, 'Time features sat parked for a person.'),
-  K('open-waits', 'flow', 'Open waits', 'count', 'down', 'last', 1, 0, 'Features waiting on a person right now.', { alert: { over: 0, as: 'bad' }, sub: () => 'needs you now' }),
+  K('open-waits', 'flow', 'Open waits', 'count', 'down', 'last', 1, 0, 'Features waiting on a person right now.', { alert: { over: 0, as: 'bad' }, sub: (f) => (f.cur ? 'needs you now' : 'nothing waiting') }),
   K('lead-time', 'flow', 'Lead time', 'duration', 'down', 'mid', 262, -0.25, 'From a feature being queued to its merge: the median.', { comparable: true }),
   K('forecast', 'flow', 'Forecast accuracy', 'percent', 'up', 'rate', 0.81, 0.1, 'How close the estimated merge time came to the real one.'),
   K('cost-per-feature', 'flow', 'Cost per feature', 'money', 'down', 'rate', 31, -0.15, 'Spend, for each feature landed.', { ratioOf: 'money' }),
@@ -134,7 +134,10 @@ function moving(k, now = Date.now()) {
   const series = line(end + MOTION.step, MOTION.n + 1), span = MOTION.n * MOTION.step
   return { days: 1, motion: true, end, cur: at(k, now), prev: at(k, now - span), series, detail: series, step: MOTION.step, before: line(end - span) }
 }
+// the KPIs whose figures are real: id → (days) => figure, set by the view once it has the records (lib/waits.js)
+export const REAL = new Map()
 export function figure(id, days) {
+  if (REAL.has(id)) return REAL.get(id)(days)
   if (byId[id].motion) return moving(byId[id])
   const k = byId[id], all = SERIES[id], cur = all.slice(-days), prev = all.slice(-2 * days, -days)
   const series = cur.map((v) => (k.unit === 'percent' ? v * 100 : v))
