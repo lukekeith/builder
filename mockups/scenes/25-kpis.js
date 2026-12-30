@@ -319,7 +319,9 @@ function draw() {
   })
 }
 // Edit mode: the tiles become things to arrange. Click one for its card, drag it to another's place, × takes it off,
-// and the last tile adds from the catalog. Every change is kept as it is made — there is nothing to save or lose.
+// and the last tile adds from the catalog. What is arranged is kept at once. In a tile's card each choice shows on
+// the tile as it is made, and is kept when the card is done with; Cancel puts the panel back as it was before the card —
+// a KPI swapped comes back, and one just added goes.
 const TILES = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1"/><rect x="13.5" y="3.5" width="7" height="7" rx="1"/><rect x="3.5" y="13.5" width="7" height="7" rx="1"/><rect x="13.5" y="13.5" width="7" height="7" rx="1"/></svg>'
 const PLUS = '<svg width="13" height="13" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M6 1.5v9M1.5 6h9"/></svg>'
 let closeOpen = null
@@ -334,15 +336,19 @@ const PICTURES = {
   preview: (as) => tile({ ...as, k: byId[as.id], as: as.as ?? 'standard' }, -1),
   css: () => { const cs = getComputedStyle(document.documentElement); return `:host { ${['--bg', '--dim', '--text'].map((v) => `${v}: ${cs.getPropertyValue(v)}`).join('; ')} } ${document.getElementById('kp-css').textContent}` },
 }
-function openCard(i) {
+const copy = () => own.map((x) => ({ ...x }))
+/** was: the list to go back to on Cancel — from before the KPI was added or swapped, when that is how the card came to open */
+function openCard(i, was = copy()) {
   const k = own[i], el = at(i)
   if (!k || !el) return
   el.classList.add('picked')
+  let touched = false
   closeOpen = card(() => at(i), k, {
-    change: () => { keep(); draw(); at(i)?.classList.add('picked') },
-    swap: () => { closeOpen = chooser(() => at(i), new Set(own.map((x) => x.id)), (id) => { k.id = id; changed(); openCard(i) }, null, true, PICTURES) }, // and back to its editor, now of the KPI it became
+    change: () => { touched = true; draw(); at(i)?.classList.add('picked') },
+    swap: () => { closeOpen = chooser(() => at(i), new Set(own.map((x) => x.id)), (id) => { k.id = id; changed(); openCard(i, was) }, null, true, PICTURES) }, // and back to its editor, now of the KPI it became
     remove: () => { own.splice(i, 1); changed() },
-    closed: () => { at(i)?.classList.remove('picked') },
+    closed: (cancelled) => { at(i)?.classList.remove('picked'); if (touched && !cancelled) keep() },
+    cancel: () => { own = was; if (MEMORY?.data?.kpis != null && MEMORY.data.kpis !== write(own)) keep(); draw() }, // kept again only if something was kept since
     // the editor's pictures of the layouts are this KPI's own tile, drawn here with its figures and shown there small
     ...PICTURES,
   })
@@ -352,7 +358,7 @@ function openCard(i) {
 const adder = document.createElement('button')
 adder.className = 'kp-add'; adder.hidden = true; adder.title = 'add a KPI from the catalog'; adder.innerHTML = `${PLUS}Add a KPI`
 app.querySelector('.kp-body').append(adder)
-function addFrom(button) { closeOpen?.(); closeOpen = chooser(() => button, new Set(own.map((x) => x.id)), (id) => { own.push(newKpi(id)); changed(); openCard(own.length - 1) }, null, false, PICTURES) } // picked, it is on the panel and its editor opens where the list was
+function addFrom(button) { closeOpen?.(); closeOpen = chooser(() => button, new Set(own.map((x) => x.id)), (id) => { const was = copy(); own.push(newKpi(id)); changed(); openCard(own.length - 1, was) }, null, false, PICTURES) } // picked, it is on the panel and its editor opens where the list was
 adder.addEventListener('click', () => addFrom(adder))
 let drag = null
 host.addEventListener('pointerdown', (e) => {

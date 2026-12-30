@@ -2,7 +2,7 @@
 // important it is, what it shows, its accent, swap it, take it off — and the catalog to add or swap from.
 //
 //   parseKpis(text) → [{ id, as, spark, change, sub, accent }]      write(list) → text      fromSet(name) → list
-//   card(anchor, k, { change(), swap(), remove() }) → close()      chooser(anchor, has, pick, closed, spot) → close()
+//   card(anchor, k, { change(), swap(), remove(), cancel(), closed(cancelled) }) → close()      chooser(anchor, has, pick, closed, spot) → close()
 //   anchor: () → the element it is about, asked again whenever that may have moved
 //
 // The list is kept as one line of text, so it travels like any other setting: 'lasting-code:hero,spend:hero:ns,commits' —
@@ -62,7 +62,8 @@ const CSS = `
 .ke .grab { cursor: grab; margin: -10px -12px 0; padding: 10px 12px 0; user-select: none; } .ke.dragging, .ke.dragging .grab { cursor: grabbing; }
 .ke .grab h4 { display: flex; align-items: center; gap: 7px; } .ke .grab h4 svg { color: #566074; flex: none; } .ke .grab:hover h4 svg { color: #c3cad6; }
 .ke .foot .ic { width: 30px; height: 28px; padding: 0; display: grid; place-items: center; }
-.ke .foot .go { height: 28px; padding: 0 14px; color: #0b0e14; background: #e8ecf2; border-color: #e8ecf2; font-weight: 600; } .ke .foot .go:hover { background: #fff; color: #0b0e14; }
+
+.ke .foot .no { height: 28px; padding: 0 14px; } .ke .foot .go { height: 28px; padding: 0 14px; color: #0b0e14; background: #e8ecf2; border-color: #e8ecf2; font-weight: 600; } .ke .foot .go:hover { background: #fff; color: #0b0e14; }
 .ke.card { width: 720px; max-width: calc(100vw - 12px); padding: 14px 16px 16px; gap: 12px; font-size: 13px; } .ke.card .grab { margin: -14px -16px 0; padding: 14px 16px 0; } .ke.card .size, .ke.card .lay { gap: 8px; } .ke.card .size button { font-size: 11px; padding-bottom: 6px; } .ke.card .lay button { font-size: 12px; line-height: 15px; padding: 6px 6px 7px; }
 .ke .more { align-self: flex-start; border: 0; padding: 0; color: #8d97a8; text-decoration: underline; text-underline-offset: 2px; } .ke .more:hover { background: none; color: #fff; }
 .ke .tgt { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px 16px; align-items: start; } .ke .tgt h5 { grid-column: 1 / -1; }
@@ -131,10 +132,10 @@ const CSS = `
 /**
  * el, opened beside what anchor() gives (an element of this page), over the page the panel is on.
  * spot: everything but the anchor goes dark, so what is being edited is the one thing lit — and a press anywhere on
- * the dark puts el away. Without it el opens under the anchor. → { close(), place() — again, when the anchor has moved }
+ * the dark puts el away; Esc does too, or whatever esc is. Without it el opens under the anchor. → { close(), place() — again, when the anchor has moved }
  */
 let keptAt = null // where the editor was last dragged to: it opens there again, not beside the next tile
-export function open(anchor, el, closed, spot = false, floats = false) {
+export function open(anchor, el, closed, spot = false, floats = false, esc = null) {
   const frame = (() => { try { return window.frameElement } catch { return null } })()
   const doc = frame?.ownerDocument ?? document, win = doc.defaultView
   if (!doc.getElementById('ke-css')) doc.head.insertAdjacentHTML('beforeend', `<style id="ke-css">${CSS}</style>`)
@@ -174,7 +175,7 @@ export function open(anchor, el, closed, spot = false, floats = false) {
   const close = () => { if (shut) return; shut = true; let_(); if (floats && el.isConnected) keptAt = { x: el.offsetLeft, y: el.offsetTop }; // what opens next opens where this was
  el.classList.remove('in'); hole?.classList.remove('in'); dark?.remove(); el.style.pointerEvents = 'none'; win.setTimeout(() => { el.remove(); hole?.remove() }, 180); win.removeEventListener('resize', place); for (const d of docs) { d.removeEventListener('pointerdown', out, true); d.removeEventListener('keydown', key, true) } closed?.() }
   const out = (e) => { if (!el.contains(e.target)) { if (e.target === dark) e.preventDefault(); close() } }
-  const key = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close() } }
+  const key = (e) => { if (e.key === 'Escape') { e.stopPropagation(); (esc ?? close)() } }
   const docs = new Set([doc, document])
   win.addEventListener('resize', place)
   setTimeout(() => { if (!shut) for (const d of docs) { d.addEventListener('pointerdown', out, true); d.addEventListener('keydown', key, true) } }) // not the press that opened it
@@ -259,8 +260,8 @@ const SIZES = [
   ['hero', 'lg', 'emphasized: a larger figure, and twice as wide in a grid', ROW + CUT(41.5) + MINE(8.5, 14.5, 33, 19)],
   ['full', 'full', 'emphasized, and a whole row of the grid to itself', MINE(8.5, 14.5, 47, 19)],
 ]
-/** the card of one KPI on the panel: k is changed in place, and change() told; swap() and remove() are the panel's */
-export function card(anchor, k, { change, swap, remove, closed, preview, css, range }) {
+/** the card of one KPI on the panel: k is changed in place, and change() told, so the tile shows every choice as it is made; swap(), remove() and cancel() — put it back as it was — are the panel's. closed(true): it was cancelled */
+export function card(anchor, k, { change, swap, remove, cancel, closed, preview, css, range }) {
   const el = document.createElement('div'), c = byId[k.id]
   el.className = 'ke card'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', `${c.title}: how it is shown`)
   // a target of the user's own: three to start from — the period's lowest, its average, its highest — or any figure
@@ -288,7 +289,7 @@ export function card(anchor, k, { change, swap, remove, closed, preview, css, ra
         + (small || k.spark === false ? '' : seg('Chart colour', 'split', [['0', 'By its change', 'one colour: how the figure changed against the period before'], ['1', 'Either side of its line', 'two colours about its dotted line: green on the good side, amber or red on the other']], k.split ? '1' : '0') + seg('Baseline', 'base', BASES, k.base ?? 'none') + (k.base === 'target' ? target() : '') + seg('Axis labels', 'axis', AXES, k.axis ?? 'none'))
         + (small ? '' : seg('KPI details', 'details', [['0', 'Hidden', 'the tile shows its figure alone'], ['1', 'Show in KPI', 'what it measures and what it was before, written in the tile']], k.details ? '1' : '0'))
         + SHOWS.filter(([key]) => !small || key === 'change').map(([key, name]) => seg(name, `flag-${key}`, [['1', 'Show'], ['0', 'Hide']], k[key] !== false ? '1' : '0')).join('') + '</div>')
-      + `<div class=foot><button data-do=remove class="ic del" title="take this KPI off the panel" aria-label="remove this KPI">${TRASH}</button><button data-do=swap class=ic title="swap it for another KPI, drawn the same way" aria-label="swap for another KPI">${SWAP}</button><i></i><button data-do=shut class=go title="done (Esc, or click anywhere off it)">Done</button></div>`
+      + `<div class=foot><button data-do=remove class="ic del" title="take this KPI off the panel" aria-label="remove this KPI">${TRASH}</button><button data-do=swap class=ic title="swap it for another KPI, drawn the same way" aria-label="swap for another KPI">${SWAP}</button><i></i><button data-do=cancel class=no title="put it back as it was (Esc)">Cancel</button><button data-do=shut class=go title="keep the changes (or click anywhere off it)">Done</button></div>`
   }
   // each layout's picture is the KPI's own tile in that layout, drawn at a readable size and shown small (zoom): it
   // is in a shadow root, so the view's styles for a tile come with it and nothing of the page's reaches it
@@ -313,12 +314,15 @@ export function card(anchor, k, { change, swap, remove, closed, preview, css, ra
   const drawn = draw
   draw = () => { const at = el.querySelector('.lay')?.scrollTop ?? 0; drawn(); if (el.isConnected) pictures(); const lay = el.querySelector('.lay'); if (lay) lay.scrollTop = at } // the list stays where it was scrolled to
   drawn()
-  const { close, place } = open(anchor, el, closed, true, true)
+  let undone = false
+  const undo = () => { undone = true; close(); cancel?.() }
+  const { close, place } = open(anchor, el, () => closed?.(undone), true, true, undo)
   pictures(); el.querySelector('.lay .on')?.scrollIntoView({ block: 'nearest' })
   el.addEventListener('click', (e) => {
     const b = e.target.closest('button')
     if (!b) return
     if (b.dataset.do === 'shut') return close()
+    if (b.dataset.do === 'cancel') return undo()
     if (b.dataset.tab) { tab = b.dataset.tab; draw(); return place() }
     if (b.dataset.chart) { k.spark = b.dataset.chart !== 'none'; if (k.spark) k.chart = b.dataset.chart }
     else if (b.dataset.flagChange) k.change = b.dataset.flagChange === '1'
