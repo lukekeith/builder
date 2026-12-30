@@ -44,6 +44,11 @@ test('the KPIs from the records', () => {
     assert.deepEqual(['active-time', 'leverage', 'spend', 'features-landed', 'lead-time', 'tasks-done', 'first-pass', 'commits'].map((id) => cur(id)), [4, 2.5, 2.5, 3, 240, 2, 50, 1])
     assert.equal(cur('commits', 7), 2)
     assert.equal(k['active-time'][7].prev, null) // read for a day: no saying what the week before held
+    const lasting = kpisView(db, { now: NOW, lasting: [[NOW - 9 * DAY, 0.4], [NOW - 2 * DAY, 1], [NOW - H, 0.5]] }).kpis['lasting-code']
+    assert.deepEqual([lasting[7].cur, lasting[7].prev, lasting[7].n, lasting[1].cur, lasting[1].n], [75, 40, 2, 50, 1]) // each commit the same, whatever its size
+    assert.equal(kpisView(db, { now: NOW, lasting: [] }).kpis['lasting-code'][7].cur, null)
+    assert.equal(kpisView(db, { now: NOW, lasting: null }).kpis['lasting-code'], undefined) // git could not be read
+    assert.deepEqual([kpisView(db, { now: NOW, lasting: 'reading' }).kpis['lasting-code'][7]].map((f) => [f.cur, f.reading]), [[null, true]])
     assert.equal(kpisView(db, { now: NOW }).kpis.commits, undefined) // no git to ask: no figure, rather than nought
   } finally { db.close() }
 })

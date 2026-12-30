@@ -203,6 +203,8 @@ function point(px) {
 plot.addEventListener('pointermove', (e) => point(e.clientX - plot.getBoundingClientRect().left))
 plot.addEventListener('pointerleave', () => point(null))
 await real.load()
-data.on('work', async () => { await real.load(); draw() }); if (!records.base) setInterval(async () => { if (!document.hidden) { await real.load(); draw() } }, 6e4)
+let again = 0
+const soon = () => { clearTimeout(again); if (real.reading) again = setTimeout(reread, 3000) }, reread = async () => { await real.load(); soon(); draw() }
+soon(); data.on('work', reread); if (!records.base) setInterval(() => { if (!document.hidden) reread() }, 6e4)
 new ResizeObserver(() => draw()).observe(plot)
 draw()

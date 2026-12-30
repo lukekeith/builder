@@ -2,7 +2,7 @@
 // (docs/specs/2026-12-29-kpi-panels-design.md) and a figure for every day of the last half year, the same each time.
 // Nothing here is read from this machine: a KPI's real figure, where the monitor has one, takes its place (REAL, lib/kpi-real.js).
 //
-//   CATALOG            every KPI: { id, group, title, about, unit, good, how, comparable?, alert?, sub? }
+//   CATALOG            every KPI: { id, group, title, about, unit, good, how, comparable?, alert?, sub?, none? } — none: said in place of sub when there is no figure
 //   SETS               ready-made lists for a panel: { overview, usage, quality, focus, compare, states }
 //   figure(id, days)   { cur, prev, series } for the last `days` days against the `days` before — series: one value a day
 //   focus(days, by)    [{ name, value, prev, parts: [{ name, value, prev }] }] — where the time (or spend, or commits) went
@@ -38,6 +38,7 @@ export const CATALOG = [
   K('first-pass', 'quality', 'First-pass rate', 'percent', 'up', 'rate', 0.78, 0.08, 'Tasks that landed with no fix round, out of all tasks landed.', { comparable: true, alert: { under: 70, as: 'warn' } }),
   K('fix-rounds', 'quality', 'Fix rounds per task', 'ratio', 'down', 'rate', 0.34, -0.2, 'Fix rounds, for each task landed.', { comparable: true, plain: true }),
   K('failed-steps', 'quality', 'Failed steps', 'percent', 'down', 'rate', 0.046, 0.3, 'Steps that failed, out of all steps.', { comparable: true }),
+  K('lasting-code', 'quality', 'Lasting code', 'percent', 'up', 'rate', 0.88, 0.03, 'How much of the code you write is still there 14 days later, whoever changes it. Each of your commits of 20 lines or more counts the same, once its 14 days are up. A change of mind counts like a mistake.', { comparable: true, sub: (f) => (f.n == null ? 'still there after 14 days' : `${f.n.toLocaleString('en-US')} commit${f.n === 1 ? '' : 's'}${f.n < 5 ? ' · provisional' : ''}`), none: (f) => (f.reading ? 'reading git history…' : 'no commits turned 14 days old') }),
   K('waiting', 'flow', 'Waiting on you', 'duration', 'down', 'sum', 38, -0.3, 'Time features sat parked for a person.'),
   K('open-waits', 'flow', 'Open waits', 'count', 'down', 'last', 1, 0, 'Features waiting on a person right now.', { alert: { over: 0, as: 'bad' }, sub: (f) => (f.cur ? 'needs you now' : 'nothing waiting') }),
   K('lead-time', 'flow', 'Lead time', 'duration', 'down', 'mid', 262, -0.25, 'From a feature being picked up to its merge: the median.', { comparable: true }),
@@ -53,10 +54,6 @@ export const CATALOG = [
   K('autonomy', 'compare', 'Autonomy', 'percent', 'up', 'rate', 0.71, 0.12, 'Tasks finished with no stop for a person, out of all tasks.', { comparable: true }),
   K('parallelism', 'compare', 'Parallelism', 'ratio', 'up', 'mid', 2.3, 0.4, 'Agents at work at once, on average, while anything is.', { comparable: true }),
   K('consistency', 'compare', 'Consistency', 'percent', 'up', 'rate', 0.86, 0.02, 'Active days, out of the days in the period.', { comparable: true }),
-  K('score', 'score', 'Developer score', 'score', 'up', 'score', 100, 0.18, 'This period against your own usual one: 100 is a typical period. Half output, three tenths quality, two tenths flow.', { sub: () => '100 is your usual' }),
-  K('score-output', 'score', 'Output', 'score', 'up', 'score', 100, 0.26, 'Features landed, tasks completed and commits, against your usual.'),
-  K('score-quality', 'score', 'Quality', 'score', 'up', 'score', 100, 0.07, 'First-pass rate and failed steps, against your usual.'),
-  K('score-flow', 'score', 'Flow', 'score', 'up', 'score', 100, 0.12, 'Lead time and response time, against your usual.'),
 ]
 export const byId = Object.fromEntries(CATALOG.map((k) => [k.id, k]))
 // What a KPI is about, for finding it: a KPI may be about more than one thing
@@ -64,22 +61,20 @@ export const TOPICS = {
   Agents: ['agents-now', 'calls-rate', 'tokens-rate', 'longest-step', 'agent-runs', 'fleet-runs', 'tool-calls', 'peak-agents', 'parallelism', 'leverage', 'autonomy'],
   Sessions: ['sessions', 'active-time', 'active-days', 'consistency', 'response', 'leverage'],
   Spend: ['spend', 'spend-rate', 'cost-per-feature', 'cost-per-task'],
-  Output: ['commits', 'files-changed', 'lines-added', 'features-landed', 'tasks-done', 'test-runs', 'tasks-per-hour', 'score-output'],
-  Quality: ['first-pass', 'fix-rounds', 'failed-steps', 'test-runs', 'score-quality'],
-  Flow: ['waiting', 'open-waits', 'lead-time', 'forecast', 'response', 'longest-step', 'score-flow'],
+  Output: ['commits', 'files-changed', 'lines-added', 'features-landed', 'tasks-done', 'test-runs', 'tasks-per-hour'],
+  Quality: ['first-pass', 'fix-rounds', 'failed-steps', 'test-runs', 'lasting-code'],
+  Flow: ['waiting', 'open-waits', 'lead-time', 'forecast', 'response', 'longest-step'],
   Focus: ['focus-share', 'projects', 'switches'],
-  Score: ['score', 'score-output', 'score-quality', 'score-flow'],
 }
 export const topicsOf = (id) => Object.keys(TOPICS).filter((t) => TOPICS[t].includes(id))
-export const GROUPS = { motion: 'Real-time', usage: 'Usage', output: 'Output', quality: 'Quality', flow: 'Flow', focus: 'Focus', compare: 'Comparable', score: 'Score' }
+export const GROUPS = { motion: 'Real-time', usage: 'Usage', output: 'Output', quality: 'Quality', flow: 'Flow', focus: 'Focus', compare: 'Comparable' }
 
 // a list for a panel: each { id, as?: 'hero' | 'standard' | 'compact' } — a bare id is a standard tile
 export const SETS = {
-  overview: [{ id: 'score', as: 'hero' }, { id: 'active-time', as: 'hero' }, { id: 'spend', as: 'hero' }, 'commits', 'features-landed', 'tasks-done', 'first-pass', 'open-waits', 'lead-time', 'leverage'],
+  overview: [{ id: 'lasting-code', as: 'hero' }, { id: 'active-time', as: 'hero' }, { id: 'spend', as: 'hero' }, 'commits', 'features-landed', 'tasks-done', 'first-pass', 'open-waits', 'lead-time', 'leverage'],
   usage: [{ id: 'active-time', as: 'hero' }, { id: 'spend', as: 'hero' }, 'sessions', 'agent-runs', 'fleet-runs', 'tool-calls', 'active-days', 'peak-agents'],
   quality: [{ id: 'first-pass', as: 'hero' }, { id: 'lead-time', as: 'hero' }, 'fix-rounds', 'failed-steps', 'waiting', 'open-waits', 'forecast', 'cost-per-feature'],
   compare: [{ id: 'tasks-per-hour', as: 'hero' }, { id: 'leverage', as: 'hero' }, 'cost-per-task', 'first-pass', 'autonomy', 'parallelism', 'response', 'consistency'],
-  score: [{ id: 'score', as: 'hero' }, 'score-output', 'score-quality', 'score-flow'],
   compact: ['active-time', 'spend', 'commits', 'tasks-done', 'first-pass', 'open-waits'].map((id) => ({ id, as: 'compact' })),
 }
 
@@ -90,7 +85,7 @@ const daily = (k) => {
     const age = (DAYS - 1 - d) / (DAYS - 1), level = k.base * (1 + k.drift * (0.5 - age)), dow = (d + 3) % 7, off = dow >= 5
     const wave = 1 + 0.18 * Math.sin(d / 9 + k.base), noise = 0.65 + r() * 0.7
     const quiet = k.how === 'sum' || k.how === 'days' ? (off ? 0.25 + r() * 0.3 : 1) : 1
-    out.push(k.how === 'days' ? (r() < (off ? 0.55 : 0.97) ? 1 : 0) : k.how === 'rate' || k.how === 'mid' || k.how === 'score' ? level * (0.9 + r() * 0.2) * (1 + 0.05 * Math.sin(d / 7)) : level * wave * noise * quiet)
+    out.push(k.how === 'days' ? (r() < (off ? 0.55 : 0.97) ? 1 : 0) : k.how === 'rate' || k.how === 'mid' ? level * (0.9 + r() * 0.2) * (1 + 0.05 * Math.sin(d / 7)) : level * wave * noise * quiet)
   }
   return out
 }
@@ -104,7 +99,7 @@ const over = (k, xs) => {
 // The line of a tile is finer than a day when the period is short enough to show it: how many steps a day is cut into
 // for each period — an hour for today, two hours for a week, six for a month, half a day for a quarter.
 const STEPS = { 1: 24, 7: 12, 30: 4, 90: 2 }
-/** the days of a period cut finer: what is counted is shared out over the hours people work; a rate or a score wanders about its day's value */
+/** the days of a period cut finer: what is counted is shared out over the hours people work; a rate wanders about its day's value */
 function fine(k, series, days, steps) {
   const n = steps ?? STEPS[days] ?? 4, r = rng(`fine:${k.id}:${days}`), counted = k.how === 'sum' || k.how === 'days' || k.how === 'max'
   const out = []

@@ -1,7 +1,7 @@
 // The KPIs' figures, from the records (docs/specs/2026-12-29-kpi-panels-design.md). A KPI that is not here has no real
 // figure yet: the dashboard shows its sample one, and says so on the tile.
 //
-//   kpisView(db, { now, commits })   { now, kpis: { id: { since, 1: figure, 7: …, 30: …, 90: … } } }
+//   kpisView(db, { now, commits, lasting })   { now, kpis: { id: { since, 1: figure, 7: …, 30: …, 90: … } } }
 //       figure: { days, cur, prev, step, detail, before } — cur: the last `days` × 24 hours; prev: as long before that, or
 //       null when the records do not reach back over all of it; detail and before: the line of each, a value a step —
 //       what is counted as its pace by the day, a rate or a median over the hours up to that step (WINDOW)
@@ -14,6 +14,8 @@
 //   features-landed  fleet features merged · lead-time: from picked up to merged, the median, in minutes
 //   tasks-done       plan tasks built, each counted once, when it was last worked on
 //   first-pass       of those, the share no fix was sent out for
+//   lasting-code     of the code in the person's own commits, the share still there 14 days later: each commit counts the
+//                    same, on the day its 14 were up (lasting.mjs); n: how many commits that is. reading: not known yet
 //   commits          the person's (git's user.email) in the projects on record, the same commit on two branches once
 import { execFile } from 'node:child_process'
 import { existsSync } from 'node:fs'
@@ -22,7 +24,7 @@ const DAY = 864e5, HOUR = 36e5, PERIODS = [1, 7, 30, 90]
 export const STEPS = { 1: 24, 7: 12, 30: 4, 90: 2 } // steps to a day, for each period
 const WINDOW = { 1: DAY, 7: 2 * DAY, 30: 3 * DAY, 90: 7 * DAY } // a rate at a step is over this long up to it: one step holds too few to be a rate of anything
 const KEPT = 30 * DAY // how long Claude Code keeps a transcript: before the monitor's first reading there is no more than this
-const THROWAWAY = /^\/(private\/)?(tmp|var\/folders)\// // copies made for a test or a benchmark
+export const THROWAWAY = /^\/(private\/)?(tmp|var\/folders)\// // copies made for a test or a benchmark
 
 /** events [t, v] in order of time → what they add up to in a stretch (a, b] */
 export function counted(events) {
@@ -56,10 +58,10 @@ export function figureOf(k, days, now) {
     return xs.map((v) => +(had = v ?? had).toPrecision(6))
   }
   const covered = k.since != null && k.since <= start - days * DAY
-  return { days, cur: k.at(start, now), prev: covered ? k.at(start - days * DAY, start) : null, step, detail: line(now), before: covered ? line(start) : [] }
+  return { days, cur: k.at(start, now), prev: covered ? k.at(start - days * DAY, start) : null, step, detail: line(now), before: covered ? line(start) : [], ...(k.n ? { n: k.n(start, now) } : k.reading ? { reading: true } : null) }
 }
 
-function kpis(db, now, commits) {
+function kpis(db, now, commits, lasting) {
   if (db.meta('first_read') == null) db.meta('first_read', db.get('select min(at) t from change')?.t ?? now) // kept: the change log does not go back for ever
   const first = +db.meta('first_read')
   const from = (t) => (t == null ? null : Math.max(t, first - KEPT)) // what comes from transcripts is whole only from here on
@@ -88,10 +90,12 @@ function kpis(db, now, commits) {
     'first-pass': { at: ratio(clean, all, 100), since: from(earliest(done)) },
   }
   if (commits) out.commits = { sum: true, at: counted(commits.map((t) => [t, 1])), since: now - 2 * PERIODS.at(-1) * DAY } // git has all of it
+  if (lasting === 'reading') out['lasting-code'] = { at: () => null, since: null, reading: true }
+  else if (lasting) { const n = counted(lasting.map(([t]) => [t, 1])); out['lasting-code'] = { at: ratio(counted(lasting), n, 100), n, since: now - 2 * PERIODS.at(-1) * DAY } }
   return out
 }
-export function kpisView(db, { now = Date.now(), commits = null } = {}) {
-  return { now, kpis: Object.fromEntries(Object.entries(kpis(db, now, commits)).map(([id, k]) => [id, { since: k.since, ...Object.fromEntries(PERIODS.map((d) => [d, figureOf(k, d, now)])) }])) }
+export function kpisView(db, { now = Date.now(), commits = null, lasting = null } = {}) {
+  return { now, kpis: Object.fromEntries(Object.entries(kpis(db, now, commits, lasting)).map(([id, k]) => [id, { since: k.since, ...Object.fromEntries(PERIODS.map((d) => [d, figureOf(k, d, now)])) }])) }
 }
 
 const git = (root, ...args) => new Promise((done) => execFile('git', ['-C', root, ...args], { timeout: 8000, maxBuffer: 32e6 }, (e, out) => done(e ? null : out)))

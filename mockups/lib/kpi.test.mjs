@@ -16,7 +16,7 @@ test('a figure typed in is held to its unit', () => {
 
 test('a figure is written for its unit', () => {
   assert.deepEqual([fmt('count', 1204), fmt('count', 48213), fmt('hours', 41.25), fmt('hours', 212.4), fmt('money', 31.8), fmt('money', 1204.4)], ['1,204', '48.2k', '41.3 h', '212 h', '$31.80', '$1,204'])
-  assert.deepEqual([fmt('percent', 87), fmt('percent', 4.25), fmt('ratio', 3.42), fmt('duration', 130), fmt('duration', 45), fmt('duration', 3000), fmt('score', 118.4)], ['87%', '4.3%', '3.4×', '2 h 10 m', '45 min', '2 d 2 h', '118'])
+  assert.deepEqual([fmt('percent', 87), fmt('percent', 4.25), fmt('ratio', 3.42), fmt('duration', 130), fmt('duration', 45), fmt('duration', 3000)], ['87%', '4.3%', '3.4×', '2 h 10 m', '45 min', '2 d 2 h'])
   assert.deepEqual([fmt('count', null), fmt('text', 'shop')], ['—', 'shop'])
 })
 

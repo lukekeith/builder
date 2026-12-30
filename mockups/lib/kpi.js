@@ -15,7 +15,6 @@ const span = (m) => { m = Math.round(Math.abs(m)); return m >= 1440 ? `${Math.fl
 export const ENTRY = {
   percent: { min: 0, max: 100, dp: 1, says: 'a percentage, 0 to 100' },
   count: { min: 0, dp: 0, says: 'a whole number, 0 or more' },
-  score: { min: 0, dp: 0, says: 'a whole number, 0 or more' },
   money: { min: 0, dp: 2, says: 'dollars, 0 or more' },
   hours: { min: 0, dp: 1, says: 'hours, 0 or more' },
   duration: { min: 0, dp: 0, says: 'whole minutes, 0 or more' },
@@ -40,7 +39,6 @@ export function fmt(unit, v) {
   if (unit === 'percent') return `${N(v, v < 10 && v % 1 ? 1 : 0)}%`
   if (unit === 'ratio') return `${N(v, 1)}×`
   if (unit === 'duration') return span(v) // minutes
-  if (unit === 'score') return N(Math.round(v))
   return short(v)
 }
 

@@ -8,7 +8,7 @@
 //
 // The figures are the monitor's own (lib/kpi-real.js). A KPI that has none yet is drawn with a made-up one
 // (lib/kpi-sample.js) and is marked as a sample. Open waits opens what is waiting (lib/waits.js). Which tiles: ?set=overview|usage|quality|
-// compare|score|compact, or ?kpis=<id>[:hero|compact],… ; ?layout=grid|row|stack ; ?period=1|7|30|90 (days).
+// compare|compact, or ?kpis=<id>[:hero|compact],… ; ?layout=grid|row|stack ; ?period=1|7|30|90 (days).
 import { CATALOG, byId, SETS, GROUPS, REAL, figure } from '../lib/kpi-sample.js'
 import { fmt, change, status, alerted, fit } from '../lib/kpi.js'
 import { scrollView, SV_CSS } from '../lib/scrollview.js'
@@ -193,7 +193,7 @@ if (!q.has('widget')) {
   const ex = document.createElement('div')
   ex.className = 'kp-ex'
   const group = (name, key, items) => `<div><span>${name}</span>${items.map(([v, t]) => `<button data-k=${key} data-v="${v}">${t}</button>`).join('')}</div>`
-  ex.innerHTML = group('example', 'set', [['overview', 'Overview'], ['usage', 'Usage'], ['quality', 'Quality and flow'], ['compare', 'Comparable'], ['score', 'Score'], ['compact', 'Compact'], ['states', 'Every state']])
+  ex.innerHTML = group('example', 'set', [['overview', 'Overview'], ['usage', 'Usage'], ['quality', 'Quality and flow'], ['compare', 'Comparable'], ['compact', 'Compact'], ['states', 'Every state']])
     + group('layout', 'layout', LAYOUTS.map((l) => [l, l])) + group('period', 'days', PERIODS.map(([d, t]) => [d, t]))
   ex.insertAdjacentHTML('beforeend', '<div><button data-k=edit title="change which KPIs are shown, their order and how each is drawn">Edit KPIs</button></div>')
   ex.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.k === 'edit') return edit(!editing); if (b.dataset.k === 'set') own = null; state[b.dataset.k] = b.dataset.k === 'days' ? +b.dataset.v : b.dataset.v; draw() })
@@ -249,7 +249,7 @@ function tile(t, i) {
   const k = t.k, f = { ...figure(k.id, state.days), ...t.force }
   const show = (v) => (k.plain ? (+v).toFixed(v < 10 ? 2 : 1) : fmt(k.unit, v))
   const ch = change(f.cur, f.prev, k.unit), st = status(ch, k.good, k.alert, f.cur), hot = alerted(k.alert, f.cur)
-  const sub = t.sub === false || f.cur == null ? '' : [k.sub?.(f), f.since ? `on record since ${when(new Date(f.since), 7)}` : ''].filter(Boolean).join(' · '), vs = PERIODS.find(([d]) => d === state.days)[2]
+  const sub = t.sub === false ? '' : f.cur == null ? k.none?.(f) ?? '' : [k.sub?.(f), f.since ? `on record since ${when(new Date(f.since), 7)}` : ''].filter(Boolean).join(' · '), vs = PERIODS.find(([d]) => d === state.days)[2]
   const amt = ch ? (k.plain ? `${ch.amount > 0 ? '+' : ch.amount < 0 ? '−' : ''}${show(Math.abs(ch.amount))}` : ch.text) : ''
   const c = t.change === false ? '' : ch ? `<span class=c>${ARROW[ch.dir]}<b>${ch.dir === 'flat' ? 'no change' : ch.pctText}</b>${ch.dir === 'flat' ? '' : `<span class=amt>${amt}</span>`}</span>` : '<span class=c><span class=vs>nothing to compare</span></span>'
   const wrong = st === 'bad' ? COLOR.bad : COLOR.warn // the colour of the wrong side of a chart's line: red when the figure itself is badly off, else amber
@@ -410,7 +410,9 @@ function showWaits(el) {
 host.addEventListener('click', (e) => showWaits(e.target.closest('.kt')))
 host.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('opens')) { e.preventDefault(); showWaits(e.target) } })
 // the figures again when the records change, and each minute besides: what is counted is over the last so many days up to now
-async function reread() { await real.load(); if (!drag && !editing) draw(); waiting?.redraw() }
+let again = 0
+const soon = () => { clearTimeout(again); if (real.reading) again = setTimeout(reread, 3000) }
+async function reread() { await real.load(); soon(); if (!drag && !editing) draw(); waiting?.redraw() }
 data.on('work', reread); if (!records.base) setInterval(() => { if (!document.hidden) reread() }, 6e4)
 // what a tile measures, said under the pointer or the focus
 // Pointing at a tile's chart reads it: a thin white line at the point nearest the pointer, a dot on the chart there
@@ -454,5 +456,6 @@ list.el?.addEventListener?.('scroll', unpoint, { passive: true })
 addEventListener('pagehide', () => tip.off())
 new ResizeObserver(() => cut()).observe(list.el)
 await real.load() // before anything is drawn: a sample figure is not to be seen in a real one's place
+soon()
 void CATALOG; void GROUPS // the whole catalog and its groups: what a panel's settings will pick from
 draw()

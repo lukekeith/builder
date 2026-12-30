@@ -21,7 +21,7 @@ decides how the figures are defined now.
 - A **period** for a whole dashboard — last 7 days, 30 days, 90 days — that every period-aware
   panel follows.
 - A **focus** view (`26-focus`): which projects and features took the time, as a treemap.
-- A **developer score**, never a black box: its parts are KPIs too.
+- **Lasting code** in place of a developer score: one plain measure, never a black box.
 - Figures that would **compare fairly between developers**, computed in a form that could be
   shared without sharing anything about the work itself.
 
@@ -38,7 +38,7 @@ One module, `monitor/kpis.mjs`, holds every KPI as an entry:
 ```js
 { id: 'first-pass-rate', v: 1, group: 'quality', title: 'First-pass rate', short: 'First pass',
   about: 'Tasks that landed with no fix round, out of all tasks landed.',
-  unit: 'percent',            // count · hours · money · percent · ratio · duration · score · text
+  unit: 'percent',            // count · hours · money · percent · ratio · duration · text
   good: 'up',                 // up · down · none — which way is better; decides the colour of a change
   comparable: true,           // a rate or a ratio: fair between developers
   spark: true,                // has a line over the period (see below for how fine), or false
@@ -56,11 +56,10 @@ The mockups read the catalog from the API (`GET /api/kpis`); nothing about a KPI
 |---|---|
 | Usage | active time · sessions · agent runs · fleet runs · tool calls · spend · active days and streak · peak concurrency · busiest hour |
 | Output | commits · files changed · lines added and removed · features landed · tasks completed · test runs |
-| Quality | first-pass rate · fix rounds per task · failed-step rate |
+| Quality | first-pass rate · fix rounds per task · failed-step rate · lasting code |
 | Flow | time waiting on a human · open waits now · lead time (queued to merged) · forecast accuracy · cost per landed feature · cost per commit |
 | Focus | top project · top feature · projects touched · focus concentration · context switches a day · kind-of-work mix |
 | Comparable | tasks landed per active hour · cost per landed task · response time · leverage · autonomy · parallelism · consistency |
-| Score | developer score, and its three parts |
 
 Every one of these reads tables the monitor already has (`agent`, `stretch`, `call`, `step`,
 `run`, `dispatch`, `stop`, `progress`, `spend`, `feature`, `fleet_run`). What is missing is under
@@ -82,22 +81,24 @@ a dearer model. The comparable KPIs are rates and ratios, where the size of the 
 Lines of code are shown but are never part of a comparison or a score beyond a small, capped
 weight: they are easy to inflate and depend on the language.
 
-### The developer score
+### Lasting code
 
-Two scores, because there is one developer today and may be several later:
+In place of a developer score: how much of the code a person writes is still there 14 days later,
+0 to 100%. It comes from git alone, so it needs nothing of builder's and is the same measure for
+anyone. Each commit counts the same, so more or bigger commits do not raise it; hours, spend and
+tokens are not in it.
 
-- **Personal score** — this period against the person's own trailing baseline (the eight periods
-  before it). 100 is a typical period; 130 is thirty percent more.
-  - Output, about half: features landed, tasks completed, commits; lines capped and light.
-  - Quality, about three tenths: first-pass rate, failed-step rate.
-  - Flow, about two tenths: lead time, response time.
-- **Comparable score** — built only from the comparable KPIs, each as a percentile within a group
-  of developers, shown as a profile on four axes (throughput, quality, flow, leverage) rather than
-  one rank. With no group it is not shown.
+- Counted: the person's own commits on a repository's main branch that write 20 lines of code or
+  more, on the day their 14 days are up. Moved, renamed or indented lines were not rewritten.
+- Left out: files that are not code, and generated or vendored ones (`monitor/lasting.mjs`).
+- Under five commits in the period it is marked provisional; with none there is no figure.
+- It is not a measure of ability: a change of mind counts like a mistake, so exploring lowers it,
+  and a bug nobody fixes does not show.
 
-The three parts of the personal score are KPIs in their own right, so a tile for the score can sit
-beside the tiles that explain it. The weights live in the catalog entry, versioned like any other
-definition.
+Looked at and left out: a weighted score of output, quality and flow (it rewards volume and speed);
+a handicap against one's own past (everybody drifts to 100); fix rounds and walk results (only
+builder records them); reuse of the design system, graded by an agent (more than a simple score
+should need).
 
 ## Daily summaries
 
@@ -250,7 +251,7 @@ It reads `GET /api/view/focus?period=…&by=…`, from the same daily summaries.
 3. The list setting, and the KPI panel's settings.
 4. The dashboard period.
 5. Focus.
-6. New data (tokens, task sizes, time by kind), then the comparable KPIs and the developer score
+6. New data (tokens, task sizes, time by kind), then the comparable KPIs
    that depend on them.
 
 ## Open

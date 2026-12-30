@@ -5,7 +5,7 @@
 //   card(anchor, k, { change(), swap(), remove() }) → close()      chooser(anchor, has, pick, closed, spot) → close()
 //   anchor: () → the element it is about, asked again whenever that may have moved
 //
-// The list is kept as one line of text, so it travels like any other setting: 'score:hero,spend:hero:ns,commits' —
+// The list is kept as one line of text, so it travels like any other setting: 'lasting-code:hero,spend:hero:ns,commits' —
 // an id, then optionally its importance (hero · compact; standard is not written) and how it is drawn: ns no line of
 // days (or c-line · c-dots · c-bars: how that chart is drawn; a solid wash is not written), nc no change, nb nothing
 // under the label, b-avg · b-prev a dotted line across the chart at the period's average or the period before's,
