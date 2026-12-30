@@ -8,7 +8,7 @@
 //   const bar = titlebar({ title, tags, gear })   bar.el goes in the cell; the cell's frame is given bar (frame.titlebar);
 //                                            gear: what the settings button does (without it there is no button)
 //                                            clock: the shared clock (lib/store.js) — at its left end the bar says whether the
-//                                            panel is live or how far behind it is, and a press goes back to live. 'now': a view
+//                                            panel is live (lit) or not — its tooltip how far behind — and a press goes back. 'now': a view
 //                                            that shows the latest whatever the clock says, so there is nothing to press
 //   bar.scope(name)                          whose records the view shows — a project, or all projects — said after the title
 //   bar.set({ controls, actions, stats })    controls: [{ label?, title, options: [name…], on: index or -1, pick(i) }]
@@ -119,12 +119,14 @@ const lives = new Set()
 let beat = null
 function tellLive(b) {
   if (b.sample) { if (b.text !== 'Sample') { const was = b.text; b.text = 'Sample'; b.el.classList.remove('on'); b.el.lastChild.textContent = 'Sample'; b.el.title = 'made-up figures: this panel is not connected to your records yet'; if (was != null) b.fit?.() } return }
-  const lag = b.clock === 'now' ? 0 : b.clock.live() - b.clock.now(), on = lag < 1500, text = on ? (b.small ? '' : 'Live') : b.small ? behind(lag) : `Go live · ${behind(lag)} behind`
+  // the same word either way, lit or not; how far behind it is, is in its tooltip
+  const lag = b.clock === 'now' ? 0 : b.clock.live() - b.clock.now(), on = lag < 1500, text = b.small ? '' : 'Live'
+  const says = b.clock === 'now' ? 'this panel always shows the latest' : on ? 'live: this panel shows what is happening now' : `Go live · ${behind(lag)} behind`
+  if (b.el.title !== says) { b.el.title = says; b.el.setAttribute('aria-label', on ? 'live' : says) }
+  b.el.classList.toggle('on', on)
   if (b.text === text) return
   const was = b.text
-  b.text = text; b.el.classList.toggle('on', on); b.el.lastChild.textContent = text
-  b.el.title = b.clock === 'now' ? 'this panel always shows the latest' : on ? 'live: this panel shows what is happening now' : `the dashboard is showing ${behind(lag)} ago — go back to now`
-  b.el.setAttribute('aria-label', on ? 'live' : `go live: ${behind(lag)} behind`)
+  b.text = text; b.el.lastChild.textContent = text
   if (was != null && !b.sizing) b.fit?.()
 }
 function liveCell(clock) {
