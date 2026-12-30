@@ -166,8 +166,10 @@ export function open(anchor, el, closed, spot = false, floats = false) {
   // dragged by its heading, anywhere on the page
   let from = null
   const move = (e) => { if (!from) return; el.style.left = `${Math.max(6, Math.min(e.clientX - from.x, win.innerWidth - el.offsetWidth - 6))}px`; el.style.top = `${Math.max(6, Math.min(e.clientY - from.y, win.innerHeight - el.offsetHeight - 6))}px` }
-  const let_ = () => { if (!from) return; from = null; keptAt = { x: el.offsetLeft, y: el.offsetTop }; el.classList.remove('dragging'); doc.removeEventListener('pointermove', move); doc.removeEventListener('pointerup', let_) }
-  if (floats) el.addEventListener('pointerdown', (e) => { if (e.button !== 0 || !e.target.closest('.grab') || e.target.closest('button')) return; e.preventDefault(); from = { x: e.clientX - el.offsetLeft, y: e.clientY - el.offsetTop }; el.classList.add('dragging'); doc.addEventListener('pointermove', move); doc.addEventListener('pointerup', let_) })
+  const let_ = () => { if (!from) return; from = null; keptAt = { x: el.offsetLeft, y: el.offsetTop }; el.classList.remove('dragging'); for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) el.removeEventListener(ev, let_); el.removeEventListener('pointermove', move) }
+  // the pointer is held by el for the length of the drag: over a panel, which is a page of its own, it would otherwise
+  // be that page's, and neither its moves nor its letting go would be heard here
+  if (floats) el.addEventListener('pointerdown', (e) => { if (e.button !== 0 || !e.target.closest('.grab') || e.target.closest('button')) return; e.preventDefault(); from = { x: e.clientX - el.offsetLeft, y: e.clientY - el.offsetTop }; el.classList.add('dragging'); el.setPointerCapture(e.pointerId); el.addEventListener('pointermove', move); for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(ev, let_) })
   let shut = false
   const close = () => { if (shut) return; shut = true; let_(); if (floats && el.isConnected) keptAt = { x: el.offsetLeft, y: el.offsetTop }; // what opens next opens where this was
  el.classList.remove('in'); hole?.classList.remove('in'); dark?.remove(); el.style.pointerEvents = 'none'; win.setTimeout(() => { el.remove(); hole?.remove() }, 180); win.removeEventListener('resize', place); for (const d of docs) { d.removeEventListener('pointerdown', out, true); d.removeEventListener('keydown', key, true) } closed?.() }
