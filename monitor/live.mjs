@@ -102,7 +102,7 @@ export function live(db, { limit = 5000, pingEvery = 30000, states = {}, settle 
       for (const t of fresh) if (states[t]) Promise.resolve().then(() => states[t].make()).then((state) => c.send({ topic: t, state }), () => {}) // where it stands
       if (msg.since == null || !fresh.length) return
       const last = db.lastSeq(), behind = db.get('select count(*) n from change where seq > ?', +msg.since).n
-      if (+msg.since > last || behind > limit) return c.send({ reset: true, seq: last })
+      if (+msg.since > last || behind > limit || db.cutOff(+msg.since)) return c.send({ reset: true, seq: last })
       for (const x of db.changesSince(+msg.since, fresh, limit)) c.send(x)
     }
   }

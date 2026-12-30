@@ -95,6 +95,8 @@ export function open(path = dbPath(), { migrations = MIGRATIONS() } = {}) {
     const rows = db.all('select seq, at, topic, entity, id, op, data from change where seq > ? order by seq limit ?', seq, limit + 1)
     return rows.filter((r) => wants(topics, r.topic)).map((r) => ({ ...r, data: r.data ? JSON.parse(r.data) : null }))
   }
+  /** is the log cut off after `seq`: were there changes since that it no longer has? (collect/index.mjs tidy) */
+  db.cutOff = (seq) => seq < (db.get('select min(seq) n from change').n ?? 1) - 1
   return db
 }
 /** does a listener on these topics want a change on that one? */

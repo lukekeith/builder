@@ -2,7 +2,7 @@
 //   · every transcript: its stretches of work and tool calls per half minute (work.mjs) — bytes, never parsed
 //   · in detail — each tool call with its kind (activity.mjs) and what the session cost, split by kind of agent
 //     (spend.mjs), and what it did step by step (detail.mjs): a fleet worktree's transcripts always; any other when it has changed within the last day (a session
-//     going now), or when it is asked for (detailOf: a session somebody opens)
+//     going now), when it is asked for (detailOf: a session somebody opens), or in its turn (tally.mjs keep): all are in the end
 // A session and the agents it sent out are read together, and only when one of their files has changed size or time.
 // One read in detail is then followed: what it says is kept in memory for as long as it keeps being written to, only the lines
 // added since are read, each parsed once, and only the rows they change are written.
@@ -31,7 +31,8 @@ export function readTranscripts(db, configDir, { since = 0, now = Date.now() } =
   let read = 0
   if (!existsSync(root)) return { read, roots }
   // steps read by an earlier way of reading them (summaries taken for requests, a pasted one left out, commits by the wrong line): read again when next looked at
-  if (db.meta('steps') !== '5') { db.run('update agent set steps = null where steps is not null'); db.meta('steps', 5) }
+  // — where there is still a transcript to read: the steps of one that is gone stay as they are
+  if (db.meta('steps') !== '5') { const tops = new Map(db.all('select path from source_pos').map((r) => [r.path.slice(r.path.lastIndexOf(sep) + 1, -6), r.path])); for (const { id } of db.all('select id from agent where steps is not null')) { const [sid, sub] = id.split('/'), top = tops.get(sid); if (top && existsSync(sub ? join(top.slice(0, -6), 'subagents', `${sub}.jsonl`) : top)) db.run('update agent set steps = null where id = ?', id) } db.meta('steps', 5) }
   // runs read before a running one's cost was estimated: read again, though nothing in them has changed
   if (db.meta('estimates') !== '1') { for (const { id } of db.all("select id from agent where kind = 'run' and parent_id is null and priced = 0")) db.run("delete from source_pos where path like ? escape '\\'", `%/${id.replace(/[\\%_]/g, '\\$&')}.jsonl`); db.meta('estimates', 1) }
   for (const dir of readdirSync(root)) {
@@ -53,7 +54,7 @@ export function look(db, top, { since = 0, now = Date.now(), roots = new Map() }
   const had = db.get('select sig from source_pos where path = ?', top)?.sig
   if (had === sig || (!had && !fleet && newest < since)) return false
   try {
-    db.tx(() => { session(db, { dir, top, sub, subs, fleet, named, roots, now, detail: fleet || newest > now - RECENT, live: !THROWAWAY.test(dir) }); db.run('insert or replace into source_pos (path, sig) values (?, ?)', top, sig) })
+    db.tx(() => { session(db, { dir, top, sub, subs, fleet, named, roots, now, detail: fleet || !!had || newest > now - RECENT, live: !THROWAWAY.test(dir) }); db.run('insert or replace into source_pos (path, sig) values (?, ?)', top, sig) })
     return true
   } catch (e) { followed(db).delete(top); if (process.env.MONITOR_DEBUG) console.error(top, e); return false /* unreadable this time: read from its start when it next changes */ }
 }
@@ -113,7 +114,7 @@ function store(db, id, row, r) {
   const from = r.x && !r.x.first ? r.x.f.work.fresh() : (r.x?.f.work.fresh(), 0)
   db.run('delete from stretch where agent_id = ? and idx >= ?', id, from)
   r.w.stretches.slice(from).forEach((s, i) => db.run('insert into stretch (agent_id, idx, a, b, n, bins) values (?, ?, ?, ?, ?, ?)', id, from + i, s.a, s.b, s.n, JSON.stringify(s.bins)))
-  if (!r.x) { db.run('update agent set tallied = 2 where id = ? and tallied is not null', id); return } // more of it than was counted: counted again (backfill)
+  if (!r.x) return // the rest of it is read later (tally.mjs keep)
   const c = r.x.f.call.fresh(), at = r.x.f.did.fresh()
   if (r.x.first) { db.run('delete from call where agent_id = ?', id); db.run('delete from call_minute where agent_id = ?', id) } else if (c) db.run('delete from call where agent_id = ? and at >= ?', id, c.from)
   for (const [t, band, ms] of c?.calls ?? []) db.run('insert into call (agent_id, at, band, ms) values (?, ?, ?, ?)', id, t, BANDS[band], ms)

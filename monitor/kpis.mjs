@@ -11,7 +11,7 @@
 //   active-time      hours in which anything was at work: overlapping work counts once
 //   leverage         hours of headless runs and agents, for each hour of the person's own sessions
 //   spend            what headless runs recorded as their cost, and one still going an estimate until it does; a session at
-//                    the keyboard records none, so it is not in it
+//                    the keyboard records one only when it ends, so none of them are in it
 //   features-landed  fleet features merged · lead-time: from picked up to merged, the median, in minutes
 //   tasks-done       plan tasks built, each counted once, when it was last worked on
 //   first-pass       of those, the share no fix was sent out for
@@ -97,7 +97,7 @@ function kpis(db, now, commits, lasting) {
   const spans = { session: [], work: [] }
   for (const s of db.all('select a.kind, s.a, s.b from stretch s join agent a on a.id = s.agent_id')) spans[s.kind === 'session' ? 'session' : 'work'].push([s.a, s.b])
   const every = [...spans.session, ...spans.work], seen = from(earliest(every))
-  const spend = db.all('select step, sum(usd) usd from spend group by step order by step').map((r) => [r.step * 6e5, r.usd])
+  const spend = db.all("select s.step, sum(s.usd) usd from spend s join agent a on a.id = s.agent_id where a.kind != 'session' group by s.step order by s.step").map((r) => [r.step * 6e5, r.usd])
   const landed = db.all('select landed_at t, picked_up p from feature where landed_at is not null order by landed_at')
   const spare = new Set(db.all('select project_id p, root from project_path').filter((r) => THROWAWAY.test(r.root)).map((r) => r.p))
   for (const r of db.all('select project_id p, root from project_path')) if (!THROWAWAY.test(r.root)) spare.delete(r.p)
@@ -205,7 +205,7 @@ export function focusOf(db, { now = Date.now(), commits = null } = {}) {
   const first = +(db.meta('first_read') ?? now) - KEPT, MOST = 9, PARTS = 8, NONE = 'no feature'
   const tree = (rows) => { const m = new Map(); for (const [p, f, x] of rows) { if (!names.has(p)) continue; const t = m.get(p) ?? m.set(p, new Map()).get(p), k = f ?? NONE; (t.get(k) ?? t.set(k, []).get(k)).push(x) } return m }
   const spans = tree(db.all('select a.project_id p, a.feature f, s.a, s.b from stretch s join agent a on a.id = s.agent_id').map((r) => [r.p, r.f, [r.a, r.b]]))
-  const usd = tree(db.all('select a.project_id p, a.feature f, s.step * 600000 t, sum(s.usd) n from spend s join agent a on a.id = s.agent_id group by 1, 2, 3 order by 3').map((r) => [r.p, r.f, [r.t, r.n]]))
+  const usd = tree(db.all("select a.project_id p, a.feature f, s.step * 600000 t, sum(s.usd) n from spend s join agent a on a.id = s.agent_id where a.kind != 'session' group by 1, 2, 3 order by 3").map((r) => [r.p, r.f, [r.t, r.n]]))
   const made = tree((commits ?? []).map(([t, p]) => [p, 'commits', [t, 1]])), long = commits ? 0 : first
   const kinds = { time: [spans, (l) => hours(l, true), first], spend: [usd, counted, first], commits: [made, counted, long] }
   const measured = Object.fromEntries(Object.entries(kinds).map(([k, [m, by, since]]) => [k, { since, list: [...m].map(([p, parts]) => ({ name: names.get(p), whole: by([...parts.values()].flat().sort((x, y) => x[0] - y[0])), parts: [...parts].map(([name, l]) => ({ name, at: by(l) })) })) }]))

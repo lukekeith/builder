@@ -26,7 +26,7 @@ export const CATALOG = [
   K('agent-runs', 'usage', 'Agent runs', 'count', 'up', 'sum', 24, 0.6, 'Headless runs, and agents sent out by a session or a run.'),
   K('fleet-runs', 'usage', 'Fleet runs', 'count', 'up', 'sum', 0.7, 0.5, 'Fleet runs started.'),
   K('tool-calls', 'usage', 'Tool calls', 'count', 'none', 'sum', 1450, 0.4, 'Every tool call made.'),
-  K('spend', 'usage', 'Spend', 'money', 'down', 'sum', 46, 0.45, 'What headless runs cost: as they recorded it, or an estimate from their tokens while they are still going. A session at the keyboard records no cost, so it is not in this.', { sub: (f) => `$${(f.cur / f.days).toFixed(0)} a day · headless runs only` }),
+  K('spend', 'usage', 'Spend', 'money', 'down', 'sum', 46, 0.45, 'What headless runs cost: as they recorded it, or an estimate from their tokens while they are still going. Sessions at the keyboard are not in this: they record a cost only when they end.', { sub: (f) => `$${(f.cur / f.days).toFixed(0)} a day · headless runs only` }),
   K('active-days', 'usage', 'Active days', 'count', 'up', 'days', 0.86, 0, 'Days with any work on record.', { sub: (f) => `of ${f.days}` }),
   K('peak-agents', 'usage', 'Peak concurrency', 'count', 'none', 'max', 5, 0.5, 'The most sessions and agents at work at once.'),
   K('commits', 'output', 'Commits', 'count', 'up', 'sum', 14, 0.4, 'Commits under your name, your agents\' included.'),

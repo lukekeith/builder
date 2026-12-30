@@ -178,7 +178,7 @@ export function activityView(db, project, now = Date.now()) {
  */
 export function spendView(db, project, now = Date.now()) {
   if (!project) return null
-  const ids = idsOf(db, project), top = `a.project_id in (${marks(ids)}) and a.parent_id is null` + (project.id === ALL.id ? '' : ' and a.fleet = 1'), own = `${top} and a.priced > 0`, round = (n) => Math.round(n * 1e4) / 1e4
+  const ids = idsOf(db, project), top = `a.project_id in (${marks(ids)}) and a.parent_id is null` + (project.id === ALL.id ? " and a.kind != 'session'" : ' and a.fleet = 1'), own = `${top} and a.priced > 0`, round = (n) => Math.round(n * 1e4) / 1e4
   const rows = db.all(`select s.step, case when a.fleet = 0 and s.role = 'orchestrator' then 'other' else s.role end role, s.model, sum(s.usd) usd, sum(case when a.priced = 2 then s.usd else 0 end) guess from spend s join agent a on a.id = s.agent_id where ${own} group by 1, 2, 3`, ...ids)
   const models = [...new Set(rows.map((r) => r.model))], flat = (rs, v) => rs.map((r) => [r.step, ROLES.indexOf(r.role), models.indexOf(r.model), round(v(r))]).sort((p, q) => p[0] - q[0] || p[1] - q[1] || p[2] - q[2]).flat()
   const named = namesOf(db, ids), runs = db.all(`select r.feature_id fid, r.lane, r.n, s.role, sum(s.usd) usd from spend s join agent a on a.id = s.agent_id join run r on r.id = a.run_id where ${own} group by 1, 2, 3, 4`, ...ids).flatMap((r) => [named.get(r.fid), r.lane, r.n, ROLES.indexOf(r.role), round(r.usd)])

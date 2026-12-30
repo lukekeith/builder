@@ -4,10 +4,8 @@
 //
 //   tallyOf(did)                 what readDetail gave → { cells: [[step, steps, failed, tests, added]], touched: [[step, file]], asked: [at] }
 //   writeTally(db, id, did, from)   keep it, in place of what was kept for that transcript; from: the first item that changed
-//   backfill(db, { ms })         transcripts read before there were tallies: as many as fit in ms, and those that have grown. Returns how many never were
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
-import { readDetail } from '../detail.mjs'
+//   keep(db, { ms })            read in full what was not, a little at a time, while its transcript is still there
+import { detailOf } from './transcripts.mjs'
 
 const STEP = 600000, SAID = new Set(['ask', 'say'])
 export function tallyOf(did) {
@@ -35,17 +33,17 @@ export function writeTally(db, id, did, from = 0) {
   for (const at of t.asked) db.run('insert into asked (agent_id, at) values (?, ?)', id, at)
   db.run('update agent set tallied = 1 where id = ?', id)
 }
-export function backfill(db, { ms = 250 } = {}) {
-  const todo = db.all('select id, tallied from agent where (tallied is null or tallied = 2) and b is not null order by b desc')
-  const began = Date.now(), tops = new Map(db.all("select path from source_pos where path like '%.jsonl'").map((r) => [r.path.slice(r.path.lastIndexOf('/') + 1, -6), r.path]))
-  let done = 0, left = todo.filter((r) => r.tallied == null).length
-  for (const { id, tallied } of todo) {
-    if (done && Date.now() - began > ms) break
-    const cut = id.indexOf('/'), top = tops.get(cut < 0 ? id : id.slice(0, cut)), file = !top || cut < 0 ? top : join(top.slice(0, -6), 'subagents', `${id.slice(cut + 1)}.jsonl`)
-    let did
-    try { did = file ? readDetail(readFileSync(file, 'utf8')) : undefined } catch { /* gone, or too big to hold */ }
-    if (did === undefined) db.run('update agent set tallied = 0 where id = ?', id); else db.tx(() => writeTally(db, id, did))
-    done++; if (tallied == null) left--
+/**
+ * Sessions known only by when they were at work (a first reading takes no more than that, to be quick) are read in full:
+ * their steps, their cost and these tallies, so that nothing is lost when Claude Code deletes the transcript. The oldest
+ * first, for they go first. As many as fit in ms; returns how many agents have not been counted yet.
+ */
+export function keep(db, { ms = 250 } = {}) {
+  const todo = db.all("select case when instr(id, '/') then substr(id, 1, instr(id, '/') - 1) else id end sid, max(b) t from agent where steps is null and lost is null and b is not null group by 1 order by t"), began = Date.now()
+  for (const { sid } of todo) {
+    try { detailOf(db, sid) } catch { /* too big to hold, or not to be read: as if it were gone */ }
+    db.run("update agent set lost = 1, tallied = coalesce(tallied, 0) where steps is null and (id = ? or substr(id, 1, ?) = ?)", sid, sid.length + 1, `${sid}/`)
+    if (Date.now() - began > ms) break
   }
-  return left
+  return db.get('select count(*) n from agent where tallied is null and b is not null').n
 }

@@ -4,7 +4,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, appendFileSync, rmSync, realpath
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { open } from '../store.mjs'
-import { pass, rollup } from './index.mjs'
+import { pass, rollup, tidy } from './index.mjs'
 import { normalRemote, projectFor } from './projects.mjs'
 import { stages, sizeOf } from './fleet.mjs'
 
@@ -151,6 +151,18 @@ test('old tool calls become counts per minute, and nothing is lost in the sum', 
   assert.equal(rollup(db, 1, NOW + 2 * 86400000), before.n)
   assert.equal(db.get('select count(*) n from call').n, 0)
   assert.deepEqual({ ...db.get('select sum(n) n, sum(ms) ms from call_minute') }, { ...before })
+})
+
+test('once an hour: old changes and old single calls are let go of, and a page away for longer than the log is told', () => {
+  const db = open(':memory:'), DAY = 86400000
+  db.put('project', { id: 'p', identity: 'n:p', name: 'p' }); db.put('agent', { id: 'a', project_id: 'p', kind: 'session', a: NOW, b: NOW })
+  for (const at of [NOW - 91 * DAY, NOW - 91 * DAY + 5, NOW - DAY]) db.run("insert into call (agent_id, at, band, ms) values ('a', ?, 'read', 7)", at)
+  db.run('update change set at = ?', NOW - 5 * DAY); const seq = db.lastSeq()
+  tidy(db, NOW)
+  assert.deepEqual([db.lastSeq(), db.get('select count(*) n from change').n, +db.meta('first_read')], [seq, 1, NOW - 5 * DAY])
+  assert.deepEqual([db.cutOff(seq - 2), db.cutOff(seq - 1), db.cutOff(seq)], [true, false, false])
+  assert.deepEqual([db.all('select at from call'), db.all('select n, ms from call_minute')], [[{ at: NOW - DAY }], [{ n: 2, ms: 14 }]])
+  db.close()
 })
 
 test('a fleet session still going is priced by an estimate, and by its own cost once it records one', () => {

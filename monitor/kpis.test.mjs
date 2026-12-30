@@ -39,7 +39,7 @@ test('the KPIs from the records', () => {
     agent('i3', 'agent', NOW - H, NOW, { role: 'implement', task: 'T3', feature: 'cart' }) // still at it
     db.put('agent', { id: 'x', project_id: 't', kind: 'agent', role: 'implement', task: 'T1', a: NOW - 2 * H, b: NOW - H }) // in a throwaway copy
     for (const [n, h] of [['a', 2], ['b', 4], ['c', 9]]) db.put('feature', { id: n, project_id: 'p', name: n, picked_up: NOW - (h + 1) * H, landed_at: NOW - H })
-    db.run("insert into spend values ('s', ?, 'implement', 'opus', 2.5)", Math.floor((NOW - H) / 6e5))
+    db.run("insert into spend values ('i1', ?, 'implement', 'opus', 2.5)", Math.floor((NOW - H) / 6e5))
     const { kpis: k } = kpisView(db, { now: NOW, commits: [NOW - 2 * DAY, NOW - H] }), cur = (id, d = 1) => k[id][d].cur
     assert.deepEqual(['active-time', 'leverage', 'spend', 'features-landed', 'lead-time', 'tasks-done', 'first-pass', 'commits'].map((id) => cur(id)), [4, 2.5, 2.5, 3, 240, 2, 50, 1])
     assert.equal(cur('commits', 7), 2)

@@ -104,9 +104,10 @@ class Records {
     this.#poll = setInterval(async () => {
       try {
         const r = await fetch(`/api/changes?since=${this.#seq ?? 0}`, { cache: 'no-store' }); if (!r.ok) return
-        const { seq, changes } = await r.json(), first = this.#seq == null
+        const { seq, changes, reset } = await r.json(), first = this.#seq == null
         this.#seq = seq
-        if (!first) for (const c of changes) this.#heard(c)
+        if (reset && !first) this.#heard({ reset: true, seq })
+        else if (!first) for (const c of changes) this.#heard(c)
         for (const t of this.#states.keys()) this.#ask(t)
       } catch { /* next time */ }
     }, 5000)
