@@ -28,9 +28,6 @@ document.title = '24 Run detail — Builder viz'
 document.head.insertAdjacentHTML('beforeend', `<style>${SV_CSS}
   .dt { position: absolute; inset: 0; display: flex; flex-direction: column; min-width: 0; font-size: 12px; line-height: 1.45; color: var(--text); background: var(--bg); }
   .dt-body { flex: 1 1 0; min-height: 0; position: relative; display: flex; flex-direction: column; }
-  .dt-ex { flex: none; display: flex; align-items: center; gap: 6px; padding: 6px 12px; border-bottom: 1px solid #333945; color: var(--dim); font-size: 11px; }
-  .dt-ex button { font: inherit; color: var(--dim); background: none; border: 1px solid #333945; border-radius: 4px; padding: 2px 8px; cursor: pointer; }
-  .dt-ex button.on { color: var(--text); background: #1a1f29; }
   .dt-none { padding: 28px 16px; color: var(--dim); text-align: center; }
   .dt-win { position: absolute; left: 0; right: 0; top: 0; will-change: transform; }
   .dt-pin { position: absolute; left: 0; right: 0; top: 0; z-index: 2; }
@@ -49,7 +46,6 @@ document.head.insertAdjacentHTML('beforeend', `<style>${SV_CSS}
   /* whatever a click does something to says so under the pointer: a row that opens, the examples' buttons */
   .dt-it.ask, .dt-it.say, .dt-it.agent, .dt-it.read { cursor: pointer; }
   .dt-it.ask:hover, .dt-it.say:hover, .dt-it.agent:hover, .dt-it.read:hover { background: rgba(255, 255, 255, .06); }
-  .dt-ex button:hover { color: var(--text); background: rgba(255, 255, 255, .06); }
   .dt-it > i { position: relative; }
   .dt-it > i::before { content: ''; position: absolute; left: 6px; top: -3px; bottom: -3px; width: 1px; background: #333945; }
   .dt-it > i::after { content: ''; position: absolute; left: 3px; top: 6px; width: 7px; height: 7px; border-radius: 50%; background: var(--c); }
@@ -81,21 +77,15 @@ const list = scrollView()
 app.querySelector('.dt-body').append(list.el)
 const bar = (() => { try { return q.has('widget') ? (window.frameElement?.titlebar ?? null) : null } catch { return null } })()
 
-// On a page of its own (the catalog) nothing is picked, so it shows examples from the records: the latest session,
-// fleet run and agent run with enough in them to read, one at a time.
+// On a page of its own (the catalog) nothing is picked, so it shows the latest of the kind asked for (?kind=session|run|
+// fleet) that has enough in it to read, or of the first kind there is one of.
 let EX = null
 if (!store.shared && !q.get('ids') && !q.get('fleet')) {
   const w = await data.work().catch(() => null), last = (k) => (w?.units ?? []).filter((u) => u.k === k && u.id && u.n >= 15).sort((x, y) => y.b - x.b)[0]
-  const fleet = (w?.fleets ?? []).slice().sort((x, y) => y.a - x.a)[0], ses = last('session'), run = last('run')
-  const list = [ses && ['Latest session', `/api/view/detail?ids=${encodeURIComponent(ses.id)}`], fleet && ['Latest fleet run', `/api/view/detail?fleet=${encodeURIComponent(fleet.id)}`], run && ['Latest agent run', `/api/view/detail?ids=${encodeURIComponent(run.id)}`]].filter(Boolean)
-  if (list.length) {
-    EX = { src: list[0][1] }
-    const tabs = document.createElement('div')
-    tabs.className = 'dt-ex'
-    tabs.innerHTML = `<span>example</span>${list.map(([name], i) => `<button data-i=${i}${i ? '' : ' class=on'}>${name}</button>`).join('')}`
-    tabs.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; EX.src = list[+b.dataset.i][1]; for (const x of tabs.querySelectorAll('button')) x.classList.toggle('on', x === b); load(true) })
-    app.querySelector('.dt').prepend(tabs)
-  }
+  const fleet = (w?.fleets ?? []).slice().sort((x, y) => y.a - x.a)[0], by = (u) => u && `/api/view/detail?ids=${encodeURIComponent(u.id)}`
+  const all = { session: by(last('session')), run: by(last('run')), fleet: fleet && `/api/view/detail?fleet=${encodeURIComponent(fleet.id)}` }
+  const src = all[q.get('kind')] ?? (q.get('kind') ? null : all.session ?? all.fleet ?? all.run)
+  if (src) EX = { src }
 }
 /** which run to show: asked for in the address, or picked on the dashboard — as the address of its record, or null */
 const source = () => {

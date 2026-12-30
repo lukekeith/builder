@@ -10,6 +10,9 @@ import { store } from './store.js'
 import { records } from './api.js'
 import { gridView } from './gridview.js'
 import { select } from './select.js'
+import { side } from './side.js'
+import { swatch } from './swatch.js'
+import { amount, offered } from './kpi.js'
 import { scrollView } from './scrollview.js'
 import { designer, floatbar, leave, arrive, matrix, lay, readSize, LAYOUT_ICON } from './designer.js'
 import { SCENES } from './scenes.js'
@@ -102,6 +105,7 @@ const CSS = `
   .pm .f small { grid-column: 2; margin-top: -4px; color: #6d778a; }
   .pm input[type=text], .pm input[type=number] { box-sizing: border-box; width: 100%; height: 28px; padding: 0 8px; border: 1px solid rgba(255, 255, 255, .14); border-radius: 8px; outline: none; background: transparent; color: #e8ecf2; font: inherit; }
   .pm input:hover { border-color: rgba(255, 255, 255, .26); } .pm input:focus { border-color: rgba(255, 255, 255, .55); }
+  .pm input[aria-invalid] { border-color: #e5484d !important; }
   .pm input::placeholder { color: #6d778a; }
   .pm .q { margin: 2px 0 0; color: #6d778a; line-height: 1.4; }
   /* panel settings: wide — the views to choose from on the left (searched, each drawn small in this panel's own shape,
@@ -167,19 +171,19 @@ export async function dashboard(root, top) {
   let focus = d.focus?.project && projects.some((p) => p.id === d.focus.project) ? d.focus : null
   const at = (await call('GET', '/api/focus')).body ?? {}
   focus ??= { project: at.project ?? null, fleetRun: null }
-  store.setFocus({ project: focus.project, fleetRun: focus.fleetRun ?? null, run: d.focus?.run ?? null, seen: d.focus?.seen ?? null })
+  store.setFocus({ project: focus.project, fleetRun: focus.fleetRun ?? null, run: d.focus?.run ?? null, more: d.focus?.more ?? [], seen: d.focus?.seen ?? null })
   // A fleet run that starts is looked at, at once and with no reload of the page: the dashboard moves to it the first
   // time it hears of it (`seen` is the last one it moved to — so picking other work afterwards is not undone).
   const follow = (running) => { if (running?.id && running.id !== store.focus.seen && projects.some((p) => p.id === running.project)) store.setFocus({ project: running.project, fleetRun: running.id, run: { kind: 'fleet', id: running.id }, seen: running.id }) }
   // What is picked in the work list is in the address — ?run=fleet:<fleet run> · session:<session>:<when> · run:<agent
-  // run>:<when> — so the address can be copied and opens on the same thing (the work list reads it: scenes/21-worklist.js).
+  // run>:<when>, once for each — so the address can be copied and opens on the same thing (the work list reads it: scenes/21-worklist.js).
   const linked = new URLSearchParams(location.search).get('run')
   if (linked) store.setFocus({ seen: at.running?.id ?? store.focus.seen }) // a link is to what it names: a fleet running now does not take its place
   else follow(at.running)
   const linkOf = (r) => (!r ? null : r.kind === 'fleet' ? `fleet:${r.id}` : `${r.kind}:${r.ids?.[0] ?? ''}:${r.at ?? ''}`)
-  const address = (r) => { const u = new URL(location.href), k = linkOf(r); if (k) u.searchParams.set('run', k); else u.searchParams.delete('run'); if (u.href !== location.href) history.replaceState(null, '', u) }
-  if (!linked || !store.provided.length) address(store.context.run)
-  store.mobx.reaction(() => linkOf(store.context.run), () => address(store.context.run))
+  const address = (l) => { const u = new URL(location.href); u.searchParams.delete('run'); for (const r of l) u.searchParams.append('run', linkOf(r)); if (u.href !== location.href) history.replaceState(null, '', u) }
+  if (!linked || !store.provided.length) address(store.context.runs)
+  store.mobx.reaction(() => store.context.runs.map(linkOf).join(), () => address(store.context.runs))
   records.on('work', async () => {
     const r = await call('GET', '/api/focus')
     if (r.ok && r.body?.running && !projects.some((p) => p.id === r.body.running.project)) projects.push(...((await call('GET', '/api/projects')).body ?? []).filter((p) => !projects.some((x) => x.id === p.id))) // a project first heard of with this run
@@ -200,7 +204,7 @@ export async function dashboard(root, top) {
     if (what === 'sizes') later('layout', () => { const layout = shrink(tree); known = JSON.stringify(layout); return dash({ layout }) })
     else if (node.id) later(`${what}:${node.id}`, () => ({ path: `/api/panels/${node.id}`, body: { [what]: node[what] ?? null, by: ME } }))
   }
-  store.mobx.reaction(() => store.focus, (f) => later('focus', () => dash({ focus: { project: f.project, fleetRun: f.fleetRun ?? null, run: f.run ?? null, seen: f.seen ?? null } })))
+  store.mobx.reaction(() => store.focus, (f) => later('focus', () => dash({ focus: { project: f.project, fleetRun: f.fleetRun ?? null, run: f.run ?? null, more: f.more ?? [], seen: f.seen ?? null } })))
   // leaving with a change not yet written: it is sent on the way out
   addEventListener('pagehide', () => { for (const [, w] of waits) { clearTimeout(w.timer); const x = w.make(); navigator.sendBeacon?.(x.path, new Blob([JSON.stringify(x.path.includes('/dashboards/') ? { ...x.body, rev } : x.body)], { type: 'application/json' })) } waits.clear() })
 
@@ -425,8 +429,9 @@ export async function dashboard(root, top) {
     scrim.className = 'scrim'; el.className = 'pm big'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'panel settings')
     // the panel's own size and shape: every view is shown in it, and the ones that suit it come first
     const size = grid.box(c) ?? { width: 800, height: 450 }, PW = Math.max(40, size.width), PH = Math.max(40, size.height), shape = PW / PH
+    // only the views approved for dashboards are offered (lib/scenes.js), and the one the panel already has
     const off = (v) => { const [lo, hi] = v.fit ?? [0, Infinity]; return shape < lo ? -Math.log(lo / shape) : shape > hi ? Math.log(shape / hi) : 0 } // 0: it suits; under: the panel is too narrow for it; over: too wide
-    const ranked = vizzes.map((v, i) => ({ v, i, off: off(v) })).sort((p, n) => Math.abs(p.off) - Math.abs(n.off) || p.i - n.i)
+    const ranked = vizzes.filter((v) => v.approved || v.id === c.m).map((v, i) => ({ v, i, off: off(v) })).sort((p, n) => Math.abs(p.off) - Math.abs(n.off) || p.i - n.i)
     // The panel's width and height, as the layout editor has them: each is the size of a part of the split it sits in —
     // the panel itself, or the row or column it is in. One can be set when it is not the whole dashboard's and there
     // is another part beside it to take up or give the room.
@@ -526,10 +531,18 @@ export async function dashboard(root, top) {
         else { const still = document.createElement('span'); still.style.color = '#6d778a'; still.textContent = z ? `${z.text} · takes what the others leave` : `100% · the whole dashboard's`; body.append(field(word, still)) }
       }
       if (v.options.length) body.insertAdjacentHTML('beforeend', '<h4>Options</h4>')
+      const leads = new Set((v.options ?? []).flatMap((o) => Object.keys(o.when ?? {}))) // options others depend on: the form is drawn again when one is set
       for (const o of v.options ?? []) {
+        if (!offered(o, draft.config, v.options)) continue
         const now = draft.config[o.key] ?? o.default ?? ''
         if (o.type === 'note') body.append(field(o.title, Object.assign(document.createElement('span'), { textContent: o.says, style: 'color:#8d97a8' }))) // chosen on the panel itself, not here
-        else if (o.type === 'choice') body.append(field(o.title, select({ mode: o.values.length > 3 ? 'dropdown' : 'buttons', title: o.title, options: o.values.map((id, i) => ({ id, name: o.names?.[i] ?? id })), value: String(now), onPick: (to) => { draft.config[o.key] = to; preview() } }).el, o.hint))
+        else if (o.type === 'choice') body.append(field(o.title, select({ mode: o.values.length > 3 ? 'dropdown' : 'buttons', title: o.title, options: o.values.map((id, i) => ({ id, name: o.names?.[i] ?? id })), value: String(now), onPick: (to) => { draft.config[o.key] = to; if (leads.has(o.key)) draw(); else preview() } }).el, o.hint))
+        else if (o.type === 'color') body.append(field(o.title, swatch({ value: String(now), title: o.title, onPick: (to) => { draft.config[o.key] = to; preview() } }).el, o.hint))
+        else if (o.type === 'amount') { // held to what it can be: anything else is said to be wrong and not taken
+          const f = field(o.title, input('text', now, (t) => { const got = amount(t), box = f.querySelector('input'), says = f.querySelector('small'); box.toggleAttribute('aria-invalid', !got.ok); says.textContent = got.why ?? o.hint; says.style.color = got.ok ? '' : '#f2767a'; if (got.ok) { draft.config[o.key] = t.trim(); preview(500) } }, 'such as 3M'), o.hint)
+          body.append(f)
+        }
+        else if (o.type === 'side') body.append(field(o.title, side({ value: String(now), title: o.title, onPick: (to) => { draft.config[o.key] = to; preview() } }).el, o.hint))
         else body.append(field(o.title, input(o.type === 'number' ? 'number' : 'text', now, (t) => { draft.config[o.key] = t.trim(); preview(500) }, o.type === 'number' ? String(o.default ?? '') : ''), o.hint))
       }
       body.insertAdjacentHTML('beforeend', '<h4>Looks at</h4>')

@@ -18,7 +18,7 @@
 import { weigh } from './collect/spend.mjs'
 
 export const STEP = 2000, POINTS = 184 // six minutes, and a little for the chart to be behind by
-const MINUTE = 60000, KEEP = STEP * POINTS + 2 * MINUTE
+const MINUTE = 60000, KEEP = STEP * POINTS + 2 * MINUTE + 3 * MINUTE // and what the agents at work wrote in ten minutes (tokens.mjs)
 const FRESH = 60 * MINUTE, QUIET = 10 * MINUTE // what a transcript has open is kept this long · one no open session answers for is over after this
 const APART = new Set(['Agent', 'Task']), ASKS = new Set(['AskUserQuestion', 'ExitPlanMode'])
 
@@ -74,12 +74,16 @@ export function trimLive(db, now = Date.now()) {
   for (const { id } of gone) { for (const t of ['live_turn', 'live_step']) db.run(`delete from ${t} where agent_id = ?`, id); db.run('delete from live_agent where id = ?', id) }
 }
 
+/** (agent id) => is it at work? Its session says it is, or none answers for it (a headless run, or one that ended without a word) and it was heard from just now */
+export function aliveOf(db, now, agents = new Map(db.all('select * from live_agent').map((a) => [a.id, a]))) {
+  const on = new Map(db.all('select id, busy from live_session').map((s) => [s.id, !!s.busy])), heard = new Map()
+  for (const a of agents.values()) heard.set(a.session, Math.max(heard.get(a.session) ?? 0, a.heard))
+  return (id) => { const s = agents.get(id)?.session; return on.has(s) ? on.get(s) : now - (heard.get(s) ?? 0) < QUIET }
+}
+
 export function paceView(db, now = Date.now()) {
   const end = Math.floor(now / STEP) * STEP
-  const on = new Map(db.all('select id, busy from live_session').map((s) => [s.id, !!s.busy])), agents = new Map(db.all('select * from live_agent').map((a) => [a.id, a])), heard = new Map()
-  for (const a of agents.values()) heard.set(a.session, Math.max(heard.get(a.session) ?? 0, a.heard))
-  // its session says it is at work, or none answers for it (a headless run, or one that ended without a word) and it was heard from just now
-  const alive = (id) => { const s = agents.get(id)?.session; return on.has(s) ? on.get(s) : now - (heard.get(s) ?? 0) < QUIET }
+  const agents = new Map(db.all('select * from live_agent').map((a) => [a.id, a])), alive = aliveOf(db, now, agents)
   const said = db.all('select max(at) at, max(out) out, max(usd) usd from live_reply group by id') // a session taken up again starts with a copy of what it was
   const calls = db.all('select at, n from live_call'), turns = db.all('select agent_id id, a, b from live_turn').map((t) => [t.a, t.b ?? (alive(t.id) ? Infinity : agents.get(t.id)?.heard ?? t.a)])
   const open = db.all('select agent_id id, min(at) at from live_step group by 1').filter((s) => alive(s.id)).map((s) => s.at)

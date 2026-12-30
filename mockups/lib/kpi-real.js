@@ -5,14 +5,13 @@
 //                   fn() is called each time. Wait for it before the first drawing, so a sample figure is never shown for a real one
 //   real.follow(on)  the real-time KPIs (monitor/pace.mjs): sent every two seconds for as long as on() says one is shown and
 //                   the page is in view
-//   await real.focus(fn)   where the time, spend or commits went, the same way; focus(days, by) then gives it
 //   made(id)        is this KPI's figure made up? (false in the catalog's sample records, where everything is)
 import { records } from './api.js'
 import { REAL, MOTION } from './kpi-sample.js'
 import { waits } from './waits.js'
 
 const NONE = { cur: null, prev: null, detail: [], before: [] }
-let kpis = null, now = null, went = null
+let kpis = null, now = null
 // What is read is up to a few seconds old, so a moving chart is drawn that far behind: its next point is always known
 // by the time it slides in. The figure itself is the latest there is.
 const BEHIND = 3 * MOTION.step
@@ -51,8 +50,5 @@ export const real = {
     document.addEventListener('visibilitychange', look)
     addEventListener('pagehide', () => off?.())
   },
-  get went() { return went },
-  async focus(fn) { if (records.base) return; let ready = false; await hear('kpis:focus', '/api/kpis/focus', (d) => { went = d; if (ready) fn() }); ready = true },
 }
 export const made = (id) => !records.base && !REAL.has(id)
-export const focus = (days, by) => went?.[days]?.[by] ?? null

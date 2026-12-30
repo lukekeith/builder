@@ -205,6 +205,22 @@ test('dashboards: made, copied, changed with a revision, and the last one is kep
   } finally { s.close() }
 })
 
+test('only an approved view can be given to a panel; the one it already has stays', async () => {
+  const db = open(':memory:'), handle = api(db, { allowed: (v) => v === 'empty' || v === '16-run' })
+  const server = createServer((req, res) => handle(req, res, new URL(req.url, 'http://x')))
+  await new Promise((r) => server.listen(0, '127.0.0.1', r))
+  const send = async (method, path, body) => { const r = await fetch(`http://127.0.0.1:${server.address().port}${path}`, { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }); return { status: r.status, body: await r.json() } }
+  try {
+    const old = D.create(db, { title: 'Old', tree: { m: '18-timeline', params: {} } }), pid = Object.keys(old.panels)[0]
+    const kept = await send('PATCH', `/api/panels/${pid}`, { viz: '18-timeline', config: { span: '6h' } })
+    assert.deepEqual([kept.status, kept.body.config], [200, { span: '6h' }])
+    assert.equal((await send('PATCH', `/api/panels/${pid}`, { viz: '26-focus' })).status, 400)
+    assert.equal((await send('PATCH', `/api/panels/${pid}`, { viz: '16-run' })).status, 200)
+    assert.equal((await send('PATCH', `/api/panels/${pid}`, { viz: '18-timeline' })).status, 400)
+    assert.equal((await send('POST', '/api/dashboards', { layout: { split: 'row', parts: [{ m: '16-run' }, { m: '26-focus' }] } })).status, 400)
+    assert.equal((await send('POST', '/api/dashboards', { layout: { split: 'row', parts: [{ m: '16-run' }, { m: 'empty' }] } })).status, 201)
+  } finally { server.close(); db.close() }
+})
 test('a dashboard added blank has no layout until one is designed; each panel of that layout starts empty', async () => {
   const s = await served()
   try {

@@ -1,6 +1,7 @@
 // The monitor's API: everything a page reads, under /api, as JSON, on this machine only.
 //   /api/projects                                  every project, busiest first
 //   /api/view/detail?ids= | ?fleet=               what a session, an agent run or a fleet run did, step by step (detail.mjs)
+//   /api/view/selection?of=fleet:<id>&of=agents:<id>,…   some fleet runs, sessions and agent runs, as one (views.mjs)
 //   /api/view/session?ids=                      one session or agent run over time: its work, the agents it sent, its spend
 //   /api/focus                                     the project a dashboard looks at when none has been picked
 //   /api/work?from&to&project&kind                 fleet runs and the agents that worked, in a stretch of time
@@ -25,7 +26,8 @@ import { ignore, commandOf, openTerminal, ownPage } from './waits.mjs'
 const body = (req, max = 2e6) => new Promise((done, fail) => { let s = ''; req.on('data', (c) => { s += c; if (s.length > max) { fail(new Error('too large')); req.destroy() } }).on('end', () => { try { done(s ? JSON.parse(s) : {}) } catch { fail(new Error('not JSON')) } }).on('error', fail) })
 const num = (v) => (v == null || v === '' ? undefined : Number.isFinite(+v) ? +v : NaN)
 
-export function api(db, { vizzes = [], presets = [], sessions = () => null, states = statesOf(db), launch = openTerminal, onState = () => {} } = {}) {
+export function api(db, { vizzes = [], presets = [], allowed = () => true, sessions = () => null, states = statesOf(db), launch = openTerminal, onState = () => {} } = {}) {
+  const UNAPPROVED = 'that view is not approved for dashboards yet', fits = (n) => (n?.split ? (n.parts ?? []).every(fits) : allowed(n?.m ?? n?.viz ?? 'empty')) // every view of a layout sent whole
   const cache = new Map(), detailed = new Set(), stepped = new Set()
   /** a view's JSON, built once for as long as nothing has changed (and never older than five seconds: a run going now has no end written) */
   const view = (key, make) => {
@@ -48,7 +50,7 @@ export function api(db, { vizzes = [], presets = [], sessions = () => null, stat
       let x
       if (path === '/api/dashboards') {
         if (read) return send(res, 200, D.list(db))
-        if (m === 'POST') { const b = await body(req), made = D.create(db, { title: b.title, from: b.from, tree: b.layout, blank: b.blank === true, by: b.by }); return made ? send(res, 201, made) : no(res, 404, 'no dashboard to copy') }
+        if (m === 'POST') { const b = await body(req); if (b.layout && !fits(b.layout)) return no(res, 400, UNAPPROVED); const made = D.create(db, { title: b.title, from: b.from, tree: b.layout, blank: b.blank === true, by: b.by }); return made ? send(res, 201, made) : no(res, 404, 'no dashboard to copy') }
         if (m === 'PATCH') { const r = D.order(db, (await body(req)).order); return r ? send(res, 200, r) : no(res, 400, 'order: the ids of the dashboards, first to last') } // the order of the tabs
         return no(res, 405, 'GET, POST or PATCH')
       }
@@ -64,7 +66,9 @@ export function api(db, { vizzes = [], presets = [], sessions = () => null, stat
       }
       if ((x = /^\/api\/panels\/([\w-]+)$/.exec(path))) {
         if (m !== 'PATCH' && m !== 'POST') return no(res, 405, 'PATCH') // POST: a page on its way out can only send that
-        const r = D.patchPanel(db, x[1], await body(req))
+        const b = await body(req)
+        if (typeof b.viz === 'string' && /^[\w-]+$/.test(b.viz) && !allowed(b.viz)) { const had = db.get('select viz from panel where id = ?', x[1]); if (had && had.viz !== b.viz) return no(res, 400, UNAPPROVED) } // the view a panel already has stays, approved or not
+        const r = D.patchPanel(db, x[1], b)
         return r === 'bad' ? no(res, 400, 'no such kind of view') : r ? send(res, 200, r) : no(res, 404, 'no such panel')
       }
       if (path === '/api/waits' && m === 'POST') { // the one thing here that starts something: only for a page of this monitor
@@ -100,6 +104,12 @@ export function api(db, { vizzes = [], presets = [], sessions = () => null, stat
         for (const id of ids) if (!detailed.has(id) && detailed.add(id) && db.get('select 1 x from agent where id = ? and steps is null', id)) { try { detailOf(db, id) } catch { /* unreadable: its stretches are still shown */ } }
         const text = ids.length ? view(`session:${ids.join()}`, () => V.sessionView(db, ids)) : 'null'
         return text === 'null' ? no(res, 404, 'no such session') : send(res, 200, text)
+      }
+      if (path === '/api/view/selection') { // what is picked: ?of=fleet:<fleet run id>&of=agents:<agent id>[,<agent id>…]
+        const of = q.getAll('of').slice(0, 20), picks = of.map((o) => { const i = o.indexOf(':'), kind = o.slice(0, i), id = o.slice(i + 1); return kind === 'fleet' && id ? { kind, id } : kind === 'agents' && id ? { kind, ids: id.split(',').filter(Boolean).slice(0, 200) } : null })
+        if (!picks.length || picks.includes(null)) return no(res, 400, 'of is fleet:<id> or agents:<id>[,<id>…]')
+        const text = view(`selection:${of.join('|')}`, () => V.selectionView(db, picks))
+        return text === 'null' ? no(res, 404, 'nothing of it is on record') : send(res, 200, text)
       }
       if ((x = /^\/api\/view\/(fleet|activity|spend)$/.exec(path))) {
         const p = q.get('project') === V.ALL.id ? V.ALL : project()

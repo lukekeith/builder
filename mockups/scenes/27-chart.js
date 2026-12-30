@@ -13,7 +13,7 @@
 //
 // The figures are the monitor's own where there are any (lib/kpi-real.js), else made up (lib/kpi-sample.js) and marked so. ?kpi=<id> ; ?vs=<id> ; ?axes=simple|full ;
 // ?sections=none|usual|spans ; ?trends=none|average|fit|before|all ; ?as=level|total ; ?period=1|7|30|90
-import { CATALOG, byId, GROUPS, figure } from '../lib/kpi-sample.js'
+import { byId, figure } from '../lib/kpi-sample.js'
 import { fmt, change, status } from '../lib/kpi.js'
 import { real, made } from '../lib/kpi-real.js'
 import { records } from '../lib/api.js'
@@ -35,12 +35,6 @@ const state = {
 document.title = '27 KPI chart — Builder viz'
 document.head.insertAdjacentHTML('beforeend', `<style>
   .kc { position: absolute; inset: 0; display: flex; flex-direction: column; min-width: 0; color: var(--text); background: var(--bg); font-size: 12px; line-height: 16px; }
-  .kc-ex { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 10px 14px; border-bottom: 1px solid #333945; color: var(--dim); font-size: 11px; }
-  .kc-ex div { display: flex; align-items: center; gap: 6px; }
-  .kc-ex button, .kc-ex select { font: inherit; color: var(--dim); background: none; border: 1px solid #333945; border-radius: 4px; padding: 2px 8px; cursor: pointer; }
-  .kc-ex select { background: #0b0e14; color: var(--text); }
-  .kc-ex button:hover { color: var(--text); background: rgba(255, 255, 255, .06); }
-  .kc-ex button.on { color: var(--text); background: #1a1f29; }
   .kc-body { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; container-type: size; }
   .kc-head { flex: none; display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 14px; padding: clamp(6px, 4cqh, 18px) clamp(10px, 2.4cqw, 28px) 0; min-width: 0; }
   .kc-head .l { flex: 0 0 100%; color: var(--dim); font-size: clamp(11px, 3.4cqh, 13px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -62,24 +56,6 @@ const app = document.getElementById('app')
 const bar = (() => { try { return q.has('widget') ? (window.frameElement?.titlebar ?? null) : null } catch { return null } })()
 app.innerHTML = `<div class=kc style="padding-top:${Math.max(+q.get('top') || 0, bar ? 32 : 0)}px"><div class=kc-body><div class=kc-head></div><div class=kc-plot><canvas class=base></canvas><canvas class=over></canvas><div class=kc-when hidden></div></div></div></div>`
 const head = app.querySelector('.kc-head'), plot = app.querySelector('.kc-plot'), base = plot.querySelector('.base'), over = plot.querySelector('.over'), when = plot.querySelector('.kc-when')
-
-const CHOICES = [
-  ['axes', 'axes', [['simple', 'simple'], ['full', 'full']]],
-  ['sections', 'sections', [['none', 'none'], ['usual', 'above · below usual'], ['spans', 'by span']]],
-  ['trends', 'trends', [['none', 'none'], ['average', 'average'], ['fit', 'straight fit'], ['before', 'period before'], ['all', 'all']]],
-  ['as', 'counted as', [['level', 'level'], ['total', 'running total']]],
-  ['days', 'period', PERIODS.map(([d, t]) => [d, t])],
-]
-// On a page of its own (the catalog): what a panel's settings would choose is chosen here instead.
-if (!q.has('widget')) {
-  const ex = document.createElement('div'), opts = (sel, none) => (none ? '<option value="">none</option>' : '') + Object.entries(GROUPS).map(([g, name]) => `<optgroup label="${esc(name)}">${CATALOG.filter((k) => k.group === g && k.unit !== 'text').map((k) => `<option value="${k.id}"${k.id === sel ? ' selected' : ''}>${esc(k.title)}</option>`).join('')}</optgroup>`).join('')
-  ex.className = 'kc-ex'
-  ex.innerHTML = `<div><span>figure</span><select data-k=kpi>${opts(state.kpi)}</select></div><div><span>against</span><select data-k=vs>${opts(state.vs, true)}</select></div>`
-    + CHOICES.map(([key, name, items]) => `<div><span>${name}</span>${items.map(([v, t]) => `<button data-k=${key} data-v="${v}">${t}</button>`).join('')}</div>`).join('')
-  ex.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; state[b.dataset.k] = b.dataset.k === 'days' ? +b.dataset.v : b.dataset.v; draw() })
-  ex.addEventListener('change', (e) => { if (e.target.dataset.k) { state[e.target.dataset.k] = e.target.value; draw() } })
-  app.querySelector('.kc').prepend(ex)
-}
 
 const ARROW = { up: '<svg viewBox="0 0 10 10"><path d="M5 1.5 9 8H1z" fill="currentColor"/></svg>', down: '<svg viewBox="0 0 10 10"><path d="M5 8.5 1 2h8z" fill="currentColor"/></svg>', flat: '<svg viewBox="0 0 10 10"><path d="M1.5 5h7" stroke="currentColor" stroke-width="1.6"/></svg>' }
 const counted = (k) => k.how === 'sum'
@@ -106,7 +82,6 @@ const stamp = (L, t, long) => (L.f.motion ? at(L, t).toLocaleTimeString() : long
 
 let S = null // what is drawn: the lines, the box of the plot, the scales
 function draw() {
-  for (const b of app.querySelectorAll('.kc-ex button')) b.classList.toggle('on', String(state[b.dataset.k]) === b.dataset.v)
   const A = line(state.kpi), B = state.vs && state.vs !== state.kpi ? line(state.vs) : null
   A.end = Date.now(); if (B) B.end = A.end
   const col = COLOR[A.st]

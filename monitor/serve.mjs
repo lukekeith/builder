@@ -25,6 +25,8 @@ import { statesOf } from './states.mjs'
 import { sampleDb } from './sample.mjs'
 import { live } from './live.mjs'
 import { ensureFirst } from './dashboards.mjs'
+import { approve, using } from './approval.mjs'
+import { ownPage } from './waits.mjs'
 
 const pages = join(import.meta.dirname, '..', 'mockups'), args = process.argv.slice(2), port = +args.find((a) => /^\d+$/.test(a)) || 4517, url = `http://localhost:${port}/`
 const holder = () => { try { return execFileSync('lsof', ['-ti', `tcp:${port}`, '-sTCP:LISTEN'], { encoding: 'utf8' }).trim().split('\n').filter(Boolean).map(Number) } catch { return [] } }
@@ -46,9 +48,10 @@ const { SCENES } = await import('../mockups/lib/scenes.js'), { GRIDS } = await i
 let kept = null
 try { kept = JSON.parse(readFileSync(join(pages, 'data', 'dashboard.json'), 'utf8')) } catch { /* this machine kept none */ }
 if (ensureFirst(db, { kept, start: GRIDS[0].layout })) console.log(kept ? 'the dashboard this machine had (mockups/data/dashboard.json) is now in the database' : 'made the first dashboard')
-const vizOf = (scenes) => scenes.filter((s) => s.options).map(({ id, title, scope, question, options, fit, bare, live }) => ({ id, title, scope, question, options, fit, bare: !!bare, live: !!live }))
+const vizOf = (scenes) => scenes.filter((s) => s.options).map(({ id, title, scope, question, options, fit, bare, live, approved }) => ({ id, title, scope, question, options, fit, bare: !!bare, live: !!live, approved: !!approved }))
+const allowed = (viz) => viz === 'empty' || vizzes.some((v) => v.id === viz && v.approved) // what a panel can be given
 const vizzes = vizOf(SCENES), presets = [...GRIDS]
-const states = statesOf(db), sockets = live(db, { states }), handle = api(db, { vizzes, presets, sessions: () => openSessions(configDir()), states, onState: sockets.push })
+const states = statesOf(db), sockets = live(db, { states }), handle = api(db, { vizzes, presets, allowed, sessions: () => openSessions(configDir()), states, onState: sockets.push })
 
 // --dev: every page is told of each file saved under mockups/, over one long answer that stays open (/dev/changes)
 const DEV = args.includes('--dev'), told = new Set()
@@ -77,9 +80,27 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '
 // The sample records are made when first asked for and again every few minutes, so what is "running now" in them stays so.
 let sample = null
 const sampled = () => {
-  if (!sample || Date.now() - sample.at > 180000) { try { sample?.db.close() } catch { /* already closed */ } const sdb = sampleDb(); sample = { at: Date.now(), db: sdb, handle: api(sdb, { vizzes, presets }) } }
+  if (!sample || Date.now() - sample.at > 180000) { try { sample?.db.close() } catch { /* already closed */ } const sdb = sampleDb(); sample = { at: Date.now(), db: sdb, handle: api(sdb, { vizzes, presets, allowed }) } }
   return sample.handle
 }
+// Approving a view from the catalog (approval.mjs): asked for, how many panels have the view; sent by a page of this
+// monitor, the mark is written in lib/scenes.js — and the list read again at once, so a panel can be given the view.
+async function approval(req, res, at) {
+  const say = (status, d) => res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify(d))
+  if (req.method === 'GET') { const id = at.searchParams.get('id') ?? '', v = (await scenes()).find((s) => s.id === id); return v ? say(200, { approved: !!v.approved, ...using(db, id) }) : say(404, { error: 'no such view' }) }
+  if (req.method !== 'POST') return say(405, { error: 'GET or POST' })
+  if (!ownPage(req)) return say(403, { error: 'only from the catalog' })
+  let text = ''
+  for await (const part of req) { text += part; if (text.length > 1000) return say(413, { error: 'too much' }) }
+  let b
+  try { b = JSON.parse(text) } catch { return say(400, { error: 'JSON' }) }
+  if (typeof b?.id !== 'string' || typeof b.approved !== 'boolean') return say(400, { error: 'id and approved' })
+  const { status = 200, ...said } = await approve(join(pages, 'lib', 'scenes.js'), b.id, b.approved)
+  if (status === 200) vizzes.splice(0, vizzes.length, ...vizOf(await scenes()))
+  say(status, said)
+}
+const scenes = async () => (await import(`../mockups/lib/scenes.js?at=${Date.now()}`)).SCENES
+
 const serve = async (req, res) => {
   const at = new URL(req.url, 'http://x'), path = normalize(decodeURIComponent(at.pathname)).replace(/^(\.\.[/\\])+/, '')
   if (path.startsWith('/sample/api')) { // the catalog's sample records: the same API over a made-up machine (sample.mjs), read only
@@ -89,6 +110,7 @@ const serve = async (req, res) => {
     return res.writeHead(404).end('not found')
   }
   if (path.startsWith('/api')) { if ((await handle(req, res, at)) !== false) return; return res.writeHead(404).end('not found') }
+  if (DEV && path === '/dev/approval') return approval(req, res, at)
   if (req.method !== 'GET' && req.method !== 'HEAD') return res.writeHead(405).end()
   if (DEV && path === '/dev/changes') { res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' }); res.write(`retry: 400\nevent: boot\ndata: ${BOOT}\n\n`); told.add(res); req.on('close', () => told.delete(res)); return }
   const file = join(pages, path === '/' || /^\/d\/[\w-]+\/?$/.test(path) ? 'index.html' : /^\/catalog\/?$/.test(path) ? 'catalog.html' : path)

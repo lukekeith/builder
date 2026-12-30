@@ -59,3 +59,11 @@ test('a panel is cut into equal cells that its tiles fill exactly', async () => 
   assert.equal(fit(ten, 300, 90).min, true) // too many for the room: they are not squeezed past reading, they scroll
   assert.deepEqual(fit([], 100, 100), { cols: 1, rows: 1, spans: [], min: false })
 })
+
+test('a large count can be typed short, and what is not one is turned away', async () => {
+  const { amount, offered } = await import('./kpi.js')
+  assert.deepEqual(['3M', '800k', '2,500,000', ' 1.25 m ', ''].map((t) => amount(t).v), [3e6, 8e5, 25e5, 125e4, null])
+  for (const t of ['-3M', '0', 'lots', '3MM', '1.2.3']) assert.equal(amount(t).ok, false, t)
+  const all = [{ key: 'base', default: 'average' }, { key: 'target', when: { base: ['target'] } }]
+  assert.deepEqual([offered(all[0], {}, all), offered(all[1], {}, all), offered(all[1], { base: 'target' }, all)], [true, false, true])
+})

@@ -33,8 +33,8 @@ const MODELS = ['opus-5-6', 'sonnet-5-6', 'haiku-5-5']
 function rng(seed) { let s = seed >>> 0; return () => { s = (s + 0x6d2b79f5) >>> 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 } }
 
 export function sampleDb(now = Date.now()) {
-  const db = open(':memory:'), R = rng(20261229)
-  const pick = (list) => list[Math.floor(R() * list.length)], between = (a, b) => a + R() * (b - a), int = (a, b) => Math.floor(between(a, b + 1))
+  const db = open(':memory:'), R = rng(20261229), R2 = rng(7) // the tokens have a run of numbers of their own, so what was made before them stays as it was
+  const pick = (list) => list[Math.floor(R() * list.length)], between = (a, b) => a + R() * (b - a), int = (a, b) => Math.floor(between(a, b + 1)), between2 = (a, b) => a + R2() * (b - a)
   let serial = 0
   const uid = () => { const h = (n) => Math.floor(R() * 16 ** n).toString(16).padStart(n, '0'); serial++; return `${h(8)}-${h(4)}-${h(4)}-${h(4)}-${h(8)}${serial.toString(16).padStart(4, '0')}` }
   const pid = (name) => `sample-${name}`
@@ -52,6 +52,16 @@ export function sampleDb(now = Date.now()) {
       db.put('agent', { id, ...row, a, b, calls: calls.length, conf: 'recorded', ...(steps ? { steps: 0 } : null) }, { log: false })
       db.run('insert into stretch (agent_id, idx, a, b, n, bins) values (?, 0, ?, ?, ?, ?)', id, a, b, calls.length, JSON.stringify([...bins].flat()))
       for (const [t, band, ms] of calls) db.run('insert into call (agent_id, at, band, ms) values (?, ?, ?, ?)', id, t, band, ms)
+      // what it wrote, a reply for each call; one still going has its last minutes in the live tables, and the next few with
+      // them, for what is asked for a little later (the sample is made again every three minutes)
+      const model = row.model ?? 'sonnet-5-6', wrote = new Map(), replies = calls.map(([t]) => [t, Math.round(90 + R2() ** 3 * 2600)])
+      for (const [t, n] of replies) wrote.set(Math.floor(t / MIN), (wrote.get(Math.floor(t / MIN)) ?? 0) + n)
+      for (const [m, n] of wrote) db.run('insert into tokens (agent_id, minute, model, out, input, written, read) values (?, ?, ?, ?, ?, ?, ?)', id, m, model, n, 40, n * 4, n * 60)
+      db.run('update agent set counted = 1 where id = ?', id)
+      if (going) {
+        db.run('insert into live_agent values (?, ?, ?)', id, id.split('/')[0], now); db.run('insert into live_turn values (?, ?, null)', id, a)
+        for (let t = Math.max(a, now - 11 * MIN); t < now + 4 * MIN; t += between2(4, 40) * 1000) db.run('insert or replace into live_reply values (?, ?, ?, ?, 0)', id, `${id}:${Math.round(t)}`, Math.round(t), Math.round(120 + R2() ** 2 * 2400))
+      }
       if (usd > 0) {
         const n = Math.max(1, Math.ceil((b - a) / 600000))
         for (let i = 0; i < n; i++) db.run('insert or replace into spend (agent_id, step, role, model, usd) values (?, ?, ?, ?, ?)', id.split('/')[0], Math.floor(a / 600000) + i, role, row.model ?? 'sonnet-5-6', usd / n)
@@ -146,5 +156,6 @@ export function sampleDb(now = Date.now()) {
     // going right now: two sessions and an agent run
     for (const [project, kind, mins, title] of [['shop', 'session', 95, 'Add a running total to the cart'], ['docs', 'session', 22, 'Rewrite the getting-started page'], ['mobile', 'run', 9, 'Nightly dependency check']]) work(uid(), { project_id: pid(project), kind, title, model: pick(MODELS), priced: 1 }, now - mins * MIN, now - 20000, { rate: 1.3, steps: true, usd: mins * 0.05, going: true })
   })
+  db.commits = db.all("select s.at, a.project_id p from step s join agent a on a.id = s.agent_id where s.kind = 'commit' order by s.at").map((r) => [r.at, r.p]) // in place of asking git (kpis.mjs commitsBy)
   return db
 }

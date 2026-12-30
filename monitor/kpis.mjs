@@ -38,10 +38,13 @@ import { execFile } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { stretches } from './waits.mjs'
 import { bucketsOf, startOf } from '../mockups/lib/buckets.js'
+import { workOf, ACT, ACTS } from '../mockups/lib/work.js'
+import { modelOf } from './collect/tokens.mjs'
+import { about, projectNames, THROWAWAY } from './tokens.mjs'
 
 const DAY = 864e5, HOUR = 36e5, PERIODS = [1, 7, 30, 90]
 const KEPT = 30 * DAY // how long Claude Code keeps a transcript: before the monitor's first reading there is no more than this
-export const THROWAWAY = /^\/(private\/)?(tmp|var\/folders)\// // copies made for a test or a benchmark
+export { THROWAWAY }
 
 /** events [t, v] in order of time → what they add up to in a stretch (a, b] */
 export function counted(events) {
@@ -203,30 +206,61 @@ function forecasts(db) {
 }
 
 /**
- * Where the time, the spend or the commits of a period went: { now, 1: { time, spend, commits }, 7: … }, each the projects
- * with the most, [{ name, value, prev, parts: [{ name, value, prev }] }]. prev: the period before, null where the records
- * do not reach back over it. Hours of a project count once; its features' side by side share them out.
+ * Where the time, spend, tokens and commits of each period went, for the treemap (mockups/lib/treemap.js puts them
+ * together any way it is asked): { now, 1: { had, rows }, 7: … }, a row for each project, feature, kind of work and model
+ * that had some: { project, feature, work, model, time, spend, tokens, commits, was: { the same, in the period before }, act }.
+ *   had    is the period before on record: { time, spend, tokens, commits }
+ *   time   hours, shared out: where several are at work at once an hour is one hour, the projects' an equal part each, and
+ *          in a project its agents' — so any grouping of the rows adds up to the time something was being worked on
+ *   act    how its hours went, in the order of ACTS (mockups/lib/work.js)
+ * Spend is that of headless runs, as the KPI's is; commits are known by their project alone.
  */
 export function focusOf(db, { now = Date.now(), commits = null } = {}) {
-  const names = new Map(db.all('select p.id, p.name, group_concat(r.root, char(10)) roots from project p left join project_path r on r.project_id = p.id group by p.id').filter((p) => !p.roots || p.roots.split('\n').some((r) => !THROWAWAY.test(r))).map((p) => [p.id, p.name]))
-  const first = +(db.meta('first_read') ?? now) - KEPT, MOST = 9, PARTS = 8, NONE = 'no feature'
-  const tree = (rows) => { const m = new Map(); for (const [p, f, x] of rows) { if (!names.has(p)) continue; const t = m.get(p) ?? m.set(p, new Map()).get(p), k = f ?? NONE; (t.get(k) ?? t.set(k, []).get(k)).push(x) } return m }
-  const spans = tree(db.all('select a.project_id p, a.feature f, s.a, s.b from stretch s join agent a on a.id = s.agent_id').map((r) => [r.p, r.f, [r.a, r.b]]))
-  const usd = tree(db.all("select a.project_id p, a.feature f, s.step * 600000 t, sum(s.usd) n from spend s join agent a on a.id = s.agent_id where a.kind != 'session' group by 1, 2, 3 order by 3").map((r) => [r.p, r.f, [r.t, r.n]]))
-  const made = tree((commits ?? []).map(([t, p]) => [p, 'commits', [t, 1]])), long = commits ? 0 : first
-  const kinds = { time: [spans, (l) => hours(l, true), first], spend: [usd, counted, first], commits: [made, counted, long] }
-  const measured = Object.fromEntries(Object.entries(kinds).map(([k, [m, by, since]]) => [k, { since, list: [...m].map(([p, parts]) => ({ name: names.get(p), whole: by([...parts.values()].flat().sort((x, y) => x[0] - y[0])), parts: [...parts].map(([name, l]) => ({ name, at: by(l) })) })) }]))
-  const top = (list, n, rest) => { list = list.filter((x) => x.value > 0).sort((x, y) => y.value - x.value); if (list.length <= n) return list; const tail = list.slice(n - 1), sum = (k) => tail.reduce((s, x) => s + (x[k] ?? 0), 0); return [...list.slice(0, n - 1), { name: `${tail.length} ${rest}`, value: sum('value'), prev: tail[0].prev == null ? null : sum('prev'), ...(tail[0].parts ? { parts: tail.map(({ name, value, prev }) => ({ name, value, prev })) } : null) }] }
-  const of = ({ since, list }, days) => {
-    const b = bucketsOf(days, now), a = b.at[0] - 1, before = b.before[0] - 1, then = now - (b.at[0] - b.before[0]) - 1, covered = since <= b.before[0] // as the KPIs' (figureOf)
-    return top(list.map((p) => {
-      const value = p.whole(a, now), prev = covered ? p.whole(before, then) : null, share = (x, y, all) => { const v = p.parts.map((f) => f.at(x, y)), s = v.reduce((m, n) => m + n, 0); return v.map((n) => (s ? (n / s) * all : 0)) }
-      const cur = share(a, now, value), was = covered ? share(before, then, prev) : null
-      return { name: p.name, value, prev, parts: top(p.parts.map((f, i) => ({ name: f.name, value: cur[i], prev: was ? was[i] : null })), PARTS, 'more') }
-    }), MOST, 'other projects')
+  const who = about(db), names = projectNames(db), first = +(db.meta('first_read') ?? now) - KEPT, day = 6e4
+  const spans = PERIODS.map((d) => { const b = bucketsOf(d, now), a = b.at[0] - 1, before = b.before[0] - 1; return { d, a, before, then: now - (b.at[0] - b.before[0]) - 1 } })
+  const cuts = spans.flatMap((p) => [[p.a, now], [p.before, p.then]]), oldest = Math.min(...cuts.map((c) => c[0]))
+  const all = spans.map(() => new Map()), KEYS = ['project', 'feature', 'work', 'model']
+  const row = (i, x) => { const k = KEYS.map((n) => x[n] ?? '').join('\n'), m = all[i]; return m.get(k) ?? m.set(k, { ...Object.fromEntries(KEYS.map((n) => [n, x[n] ?? null])), was: {} }).get(k) }
+  /** v of a measure, for the i-th of cuts: an even one is a period, the odd one after it the period before */
+  const add = (i, x, key, v) => { const r = row(i >> 1, x), o = i & 1 ? r.was : r; o[key] = (o[key] ?? 0) + v; return r }
+  const events = (key, t, x, v) => { for (let i = 0; i < cuts.length; i++) if (t > cuts[i][0] && t <= cuts[i][1]) add(i, x, key, v) }
+
+  for (const r of db.all('select agent_id id, minute, model, out from tokens where minute >= ? and out > 0', Math.floor(oldest / day))) { const a = who.get(r.id); if (a) events('tokens', r.minute * day, { ...a, model: r.model }, r.out) }
+  for (const r of db.all("select s.agent_id id, s.step, s.role, s.model, s.usd, a.kind, run.stage from spend s join agent a on a.id = s.agent_id left join run on run.id = a.run_id where a.kind != 'session' and s.step >= ?", Math.floor(oldest / 6e5))) { const a = who.get(r.id); if (a) events('spend', r.step * 6e5, { ...a, work: workOf(r), model: modelOf(r.model) }, r.usd) }
+  for (const [t, p] of commits ?? []) if (names.has(p)) events('commits', t, { project: names.get(p) }, 1)
+
+  // the hours: from one moment something started or stopped to the next, shared among those at work in between
+  const edges = db.all('select agent_id id, a, b from stretch where b > ? and b > a', oldest).filter((s) => who.has(s.id)).flatMap((s) => [[s.a, 1, s.id], [Math.min(s.b, now), -1, s.id]]).sort((x, y) => x[0] - y[0])
+  const on = new Map(), shared = new Map(), own = new Map() // project → agent → how many stretches of it are under way
+  let last = 0
+  for (const [t, d, id] of edges) {
+    if (t > last && on.size) for (let i = 0; i < cuts.length; i++) {
+      const len = Math.min(t, cuts[i][1]) - Math.max(last, cuts[i][0]); if (len <= 0) continue
+      for (const agents of on.values()) for (const a of agents.keys()) { const s = shared.get(a) ?? shared.set(a, new Float64Array(cuts.length)).get(a), o = own.get(a) ?? own.set(a, new Float64Array(cuts.length)).get(a); s[i] += len / on.size / agents.size; o[i] += len }
+    }
+    last = t
+    const p = who.get(id).pid, agents = on.get(p) ?? on.set(p, new Map()).get(p), n = (agents.get(id) ?? 0) + d
+    if (n > 0) agents.set(id, n); else { agents.delete(id); if (!agents.size) on.delete(p) }
   }
-  return { now, ...Object.fromEntries(PERIODS.map((d) => [d, Object.fromEntries(Object.entries(measured).map(([k, m]) => [k, of(m, d)]))])) }
+  const calls = new Map() // agent → for each period, the time of its calls by what they were
+  for (const r of db.all(`select agent_id id, band, ${spans.map((_, i) => `sum(case when at > ? then ms else 0 end) p${i}`).join(', ')} from call where at > ? group by 1, 2`, ...spans.map((p) => p.a), Math.min(...spans.map((p) => p.a)))) if (ACT[r.band]) { const c = calls.get(r.id) ?? calls.set(r.id, spans.map(() => new Array(ACTS.length).fill(0))).get(r.id); spans.forEach((_, i) => { c[i][ACT[r.band]] += r[`p${i}`] }) }
+  for (const [id, s] of shared) for (let i = 0; i < cuts.length; i++) {
+    if (!s[i]) continue
+    const r = add(i, who.get(id), 'time', s[i] / HOUR)
+    if (i & 1) continue
+    const c = [...(calls.get(id)?.[i >> 1] ?? ACTS.map(() => 0))], used = c.reduce((x, y) => x + y, 0), mine = own.get(id)[i] // calls made side by side can come to more than the time there was
+    c[0] = Math.max(0, mine - used)
+    const sum = c.reduce((x, y) => x + y, 0) || 1
+    r.act ??= ACTS.map(() => 0); c.forEach((v, k) => { r.act[k] += (s[i] / HOUR) * (v / sum) })
+  }
+  const since = { time: first, spend: first, tokens: db.get('select 1 x from agent where counted is null limit 1') ? Infinity : first, commits: commits ? 0 : Infinity }, round = (v) => +v.toPrecision(5)
+  return { now, ...Object.fromEntries(spans.map((p, i) => [p.d, {
+    had: Object.fromEntries(Object.entries(since).map(([k, t]) => [k, t <= p.before + 1])),
+    rows: [...all[i].values()].map((r) => ({ ...r, ...Object.fromEntries(MEASURES.filter((k) => r[k]).map((k) => [k, round(r[k])])), was: Object.fromEntries(Object.entries(r.was).map(([k, v]) => [k, round(v)])), ...(r.act ? { act: r.act.map((v) => +v.toPrecision(3)) } : null) })),
+  }])) }
 }
+const MEASURES = ['time', 'spend', 'tokens', 'commits']
+
 export function kpisView(db, { now = Date.now(), commits = null, lasting = null } = {}) {
   const buckets = Object.fromEntries(PERIODS.map((d) => [d, bucketsOf(d, now)]))
   return { now, buckets: Object.fromEntries(PERIODS.map((d) => [d, { by: buckets[d].by, at: buckets[d].at }])), kpis: Object.fromEntries(Object.entries(kpis(db, now, commits, lasting)).map(([id, k]) => [id, { since: k.since, ...Object.fromEntries(PERIODS.map((d) => [d, figureOf(k, d, now, buckets[d])])) }])) }
@@ -238,6 +272,7 @@ const read = new WeakMap()
 export const commitsOf = async (db, now) => (await commitsBy(db, now))?.map(([t]) => t) ?? null
 /** the same, each with the project it is in: [[ms, project id], …] */
 export function commitsBy(db, now = Date.now()) {
+  if (db.commits) return Promise.resolve(db.commits) // the sample records'
   const had = read.get(db)
   if (had && now - had.at < 6e4) return had.list
   const list = (async () => {

@@ -7,6 +7,7 @@ import { readTranscripts, readTitles, look } from './transcripts.mjs'
 import { trimLive, writeSessions } from '../pace.mjs'
 import { openSessions } from '../sessions.mjs'
 import { keep } from './tally.mjs'
+import { keepTokens, foldTokens } from './tokens.mjs'
 import { readFleet, link } from './fleet.mjs'
 import { fleetRoots } from './fleets.mjs'
 
@@ -25,6 +26,7 @@ export function pass(db, { configDir, now = Date.now(), since = now - FIRST_DAYS
   for (const p of db.all('select distinct project_id id from run')) link(db, p.id, now)
   readTitles(db, { now }) // sessions read before titles were kept, a few each pass
   db.meta('untallied', keep(db)) // and those not read in full yet: Claude Code deletes a transcript after some weeks
+  keepTokens(db, { now })
   trimLive(db, now); writeSessions(db, openSessions(configDir)) // what the real-time KPIs are made of (pace.mjs)
   if (!(now - db.meta('tidied') < 3600000)) tidy(db, now)
   db.meta('last_pass', now)
@@ -40,6 +42,7 @@ export function tidy(db, now = Date.now()) {
     db.meta('tidied', now)
   })
   rollup(db, undefined, now)
+  foldTokens(db, now)
 }
 /** individual tool calls older than `days` become a count per minute; the calls themselves are let go */
 export function rollup(db, days = +(db.meta('rollup_days') ?? 90), now = Date.now()) {
@@ -88,6 +91,6 @@ export function watch(db, opts, { every = 15000, onPass = () => {} } = {}) {
   for (const r of db.all('select root from project_path')) if (existsSync(join(r.root, '.builder', 'fleet'))) on(join(r.root, '.builder', 'fleet'), false)
   const tick = setInterval(run, every)
   // what is left to read in full: a fifth of a second's worth every second, until there is none
-  const rest = setInterval(() => { try { if (db.get('select 1 x from agent where steps is null and lost is null and b is not null limit 1')) db.meta('untallied', keep(db, { ms: 200 })) } catch (e) { console.error('monitor: a transcript could not be read —', e.message) } }, 1000)
+  const rest = setInterval(() => { try { if (db.get('select 1 x from agent where steps is null and lost is null and b is not null limit 1')) db.meta('untallied', keep(db, { ms: 200 })); if (db.get('select 1 x from agent where counted is null limit 1')) keepTokens(db) } catch (e) { console.error('monitor: a transcript could not be read —', e.message) } }, 1000)
   return () => { clearInterval(tick); clearInterval(rest); clearTimeout(timer); clearTimeout(due); for (const w of watchers) w.close() }
 }

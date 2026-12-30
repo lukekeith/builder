@@ -16,6 +16,7 @@ import { projectFor } from './projects.mjs'
 import { detailReader, writeSteps } from '../detail.mjs'
 import { paceReader, writeLive } from '../pace.mjs'
 import { writeTally } from './tally.mjs'
+import { tokenReader, writeTokens } from './tokens.mjs'
 
 export const BANDS = ['read', 'edit', 'shell', 'tests', 'agents', 'think'] // as the database names them, in the order activity.mjs numbers them
 const STEP = 600000, RECENT = 86400000
@@ -66,7 +67,7 @@ const followed = (db) => following.get(db) ?? following.set(db, new Map()).get(d
 function follow(files, path) {
   let f = files.get(path)
   const st = statSync(path)
-  if (!f || st.size < f.pos || st.ino !== f.ino) files.set(path, f = { ino: st.ino, pos: 0, part: Buffer.alloc(0), work: workReader(), call: callReader(), usage: usageReader(), did: detailReader(), pace: paceReader() })
+  if (!f || st.size < f.pos || st.ino !== f.ino) files.set(path, f = { ino: st.ino, pos: 0, part: Buffer.alloc(0), work: workReader(), call: callReader(), usage: usageReader(), did: detailReader(), pace: paceReader(), tokens: tokenReader() })
   const first = f.pos === 0, from = f.pos, fd = openSync(path, 'r')
   try {
     for (;;) {
@@ -78,7 +79,7 @@ function follow(files, path) {
       if (to < 0) continue
       const lines = all.subarray(0, to + 1)
       f.work.push(lines)
-      for (const o of linesOf(lines.toString('utf8'))) for (const r of [f.call, f.usage, f.did, f.pace]) r.take(o)
+      for (const o of linesOf(lines.toString('utf8'))) for (const r of [f.call, f.usage, f.did, f.pace, f.tokens]) r.take(o)
     }
   } finally { closeSync(fd) }
   return { f, first, more: f.pos > from }
@@ -118,6 +119,7 @@ function store(db, id, row, r) {
   const c = r.x.f.call.fresh(), at = r.x.f.did.fresh()
   if (r.x.first) { db.run('delete from call where agent_id = ?', id); db.run('delete from call_minute where agent_id = ?', id) } else if (c) db.run('delete from call where agent_id = ? and at >= ?', id, c.from)
   for (const [t, band, ms] of c?.calls ?? []) db.run('insert into call (agent_id, at, band, ms) values (?, ?, ?, ?)', id, t, BANDS[band], ms)
+  writeTokens(db, id, r.x.f.tokens, r.x.first)
   if (r.did) { writeSteps(db, id, r.did, r.x.first ? 0 : at); writeTally(db, id, r.did, r.x.first ? 0 : at) } // what it did, step by step (detail.mjs), and what that comes to (tally.mjs)
 }
 

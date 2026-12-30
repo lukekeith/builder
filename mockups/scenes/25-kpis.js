@@ -52,11 +52,6 @@ const STATES = [
 document.title = '25 KPIs — Builder viz'
 document.head.insertAdjacentHTML('beforeend', `<style id=kp-css>${SV_CSS}
   .kp { position: absolute; inset: 0; display: flex; flex-direction: column; min-width: 0; color: var(--text); background: var(--bg); font-size: 12px; line-height: 16px; }
-  .kp-ex { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 10px 14px; border-bottom: 1px solid #333945; color: var(--dim); font-size: 11px; }
-  .kp-ex div { display: flex; align-items: center; gap: 6px; }
-  .kp-ex button { font: inherit; color: var(--dim); background: none; border: 1px solid #333945; border-radius: 4px; padding: 2px 8px; cursor: pointer; }
-  .kp-ex button:hover { color: var(--text); background: rgba(255, 255, 255, .06); }
-  .kp-ex button.on { color: var(--text); background: #1a1f29; }
   .kp-body { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
   /* The panel is cut into equal cells that the tiles fill exactly (lib/kpi.js fit): a line round every tile, shared
      with its neighbours — the 1px gaps of the cut are where they show. */
@@ -190,17 +185,9 @@ app.innerHTML = `<div class=kp style="padding-top:${Math.max(+q.get('top') || 0,
 const list = scrollView(), host = document.createElement('div'), tip = hoverTip({ delay: 60 })
 app.querySelector('.kp-body').append(list.el); list.content.append(host); list.content.style.position = 'relative' // the chart's pointer line is placed in it
 
-// On a page of its own (the catalog): what a panel's settings would choose is chosen here instead.
-if (!q.has('widget')) {
-  const ex = document.createElement('div')
-  ex.className = 'kp-ex'
-  const group = (name, key, items) => `<div><span>${name}</span>${items.map(([v, t]) => `<button data-k=${key} data-v="${v}">${t}</button>`).join('')}</div>`
-  ex.innerHTML = group('example', 'set', [['overview', 'Overview'], ['usage', 'Usage'], ['quality', 'Quality and flow'], ['compare', 'Comparable'], ['compact', 'Compact'], ['states', 'Every state']])
-    + group('layout', 'layout', LAYOUTS.map((l) => [l, l])) + group('period', 'days', PERIODS.map(([d, t]) => [d, t]))
-  ex.insertAdjacentHTML('beforeend', '<div><button data-k=edit title="change which KPIs are shown, their order and how each is drawn">Edit KPIs</button></div>')
-  ex.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.k === 'edit') return edit(!editing); if (b.dataset.k === 'set') own = null; state[b.dataset.k] = b.dataset.k === 'days' ? +b.dataset.v : b.dataset.v; draw() })
-  app.querySelector('.kp').prepend(ex)
-}
+// In the catalog, which has no title bar over the view, editing is a button of its top bar (lib/catalog/stage.js: host).
+const hosted = (() => { try { return window.frameElement?.host ?? null } catch { return null } })()
+const tellHost = () => { if (!bar) hosted?.actions?.([{ name: editing ? 'Done editing' : 'Edit KPIs', title: 'change which KPIs are shown, their order and how each is drawn', on: editing, run: () => edit(!editing) }]) }
 
 const ARROW = { up: '<svg viewBox="0 0 10 10" width="9" height="9"><path d="M5 1.5 9 8H1z" fill="currentColor"/></svg>', down: '<svg viewBox="0 0 10 10" width="9" height="9"><path d="M5 8.5 1 2h8z" fill="currentColor"/></svg>', flat: '<svg viewBox="0 0 10 10" width="9" height="9"><path d="M1.5 5h7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>' }
 /** the figure day by day: a line, what is under it at low strength, and today's point open — the day is not over */
@@ -302,7 +289,7 @@ function cut() {
   list.refresh?.()
 }
 function draw() {
-  for (const b of app.querySelectorAll('.kp-ex button')) { b.classList.toggle('on', b.dataset.k === 'edit' ? editing : b.dataset.k === 'set' ? !own && state.set === b.dataset.v : String(state[b.dataset.k]) === b.dataset.v); if (b.dataset.k === 'edit') b.textContent = editing ? 'Done editing' : 'Edit KPIs' }
+  tellHost()
   const ts = tiles()
   host.className = `kp-tiles ${state.layout}${editing ? ' edit' : ''}`
   host.innerHTML = ts.map(tile).join('')

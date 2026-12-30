@@ -25,11 +25,19 @@ import { data } from '../lib/api.js'
 import { levels, rate, quiet, counts, inCall, spent } from '../lib/eq.js'
 import { scrollBar } from '../lib/scrollview.js'
 
-const [DATA, ACT] = await Promise.all([data.fleet(), data.activity()])
+// On a dashboard it shows what is picked there (store.context.runs) — some fleet runs, sessions and agent runs, alone or
+// several at once — whatever else is running. When nothing is, or the clock has been taken back to a moment outside what
+// is, it shows the fleet run of the clock's moment, as it always has.
+const PICKS = store.shared && !data.pinned ? store.context.runs.filter((r) => r.kind === 'fleet' || r.ids?.length) : []
+const PICKED = PICKS.length ? await data.selection(PICKS) : null
+const within = () => { const s = PICKED?.fleet.sessions[0], t = store.now(); return !!s && t >= s.a - 1000 && (s.open || t <= s.b || store.live() - t < 5000) }
+const MINE = within()
+const [DATA, ACT] = MINE ? [PICKED.fleet, PICKED.activity] : await Promise.all([data.fleet(), data.activity()])
 if (!DATA?.sessions.length || !ACT) throw new Error('No fleet has run in this project yet — or the monitor is not running (npm run dev:all).')
 const q = new URLSearchParams(location.search)
 // which fleet run: the one asked for (?s); on a grid, the one the grid's clock is in; else the one the export marked
 const START = (() => { let k = -1; if (store.shared) DATA.sessions.forEach((x, i) => { if (x.a <= store.now()) k = i }); return k < 0 ? DATA.default : k })()
+if (MINE) q.delete('s')
 const SI = q.has('s') && DATA.sessions[Number(q.get('s'))] ? Number(q.get('s')) : START, SES = DATA.sessions[SI], FEATS = SES.features
 for (const f of FEATS) if (f.open) f.b = Infinity // still in flight: not merged at any moment
 const AGENTS = ACT.sessions[SI] ?? [], A = SES.a, END = (SES.b - SES.a) / 60000
@@ -41,10 +49,11 @@ const AGENTS = ACT.sessions[SI] ?? [], A = SES.a, END = (SES.b - SES.a) / 60000
 //     they should come. Fix rounds and repeat walks cannot be known ahead, so none are drawn until they happen.
 const READ = Date.parse(ACT.exported), LATER = 1e15
 for (const f of FEATS) {
-  if (!f.open) continue
+  if (!f.open || (MINE && !f.runs.some((r) => r.open))) continue // picked by itself, a run that is over has nothing to come
   const mine = AGENTS.filter((a) => a.feature === f.name), has = (re) => mine.some((a) => re.test(a.what)), going = f.runs.some((r) => r.open)
   const run = f.runs.find((r) => r.open) // the fleet run going now: its own agent is working for as long as it is, however long since its last call
   for (const a of mine) if (going && (READ - a.b < 150000 || (a.role === 'orchestrator' && a.a >= run.a - 60000))) { a.live = true; a.b = Infinity }
+  if (f.alone) continue // a session or an agent run: nothing says what it will do next
   const next = [], add = (role, what) => next.push({ id: `next-${f.name}-${next.length}`, feature: f.name, role, what, model: '', a: LATER + AGENTS.length + next.length, b: Infinity, ev: [], future: true })
   for (let t = 1; t <= (f.size?.tasks ?? 0); t++) {
     if (!has(new RegExp(`^implement · T${t}$`))) add('implement', `implement · T${t}`)
@@ -175,7 +184,8 @@ function paint(el, c, full, o) {
 const MOSTK = Math.max(1, ...CELLS.flatMap((r) => counts(r.a.ev, Infinity)))
 const heatK = (n) => (n ? 0.14 + 0.86 * Math.sqrt(n / MOSTK) : 0)
 const EMPTY = () => `<text class=b x=${W / 2} y=${H / 2} text-anchor=middle>no transcripts kept for this session</text><text x=${W / 2} y=${H / 2 + 18} text-anchor=middle>the fleet records have its totals, but not when each call was made</text>`
-const cut = (s, px, f = 6.2) => (px < 24 ? '' : s.length > px / f ? s.slice(0, Math.max(2, Math.floor(px / f) - 1)) + '…' : s)
+const esc = (t) => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;') // a session is named by whoever asked for it
+const cut = (s, px, f = 6.2) => esc(px < 24 ? '' : s.length > px / f ? s.slice(0, Math.max(2, Math.floor(px / f) - 1)) + '…' : s)
 
 // Small heatmap: grid + heatmap when the window is too small for readable cells. No titles, dots, feature
 // names or strip — one cell per agent, in the same order, sized so the whole grid fills the chart exactly.
@@ -245,7 +255,7 @@ function grid() {
   s += `<g mask="url(#gmeter)">${all}</g>`
   let y = PAD + ALL, id = 0
   for (const g of BY) {
-    s += `<text class=b x=${PAD} y=${y + 13}>${g.f.name}</text><text id=fm${BY.indexOf(g)} x=${PAD + g.f.name.length * 7.4 + 12} y=${y + 13}></text>`
+    s += `<text class=b x=${PAD} y=${y + 13}>${esc(g.f.name)}</text><text id=fm${BY.indexOf(g)} x=${PAD + g.f.name.length * 7.4 + 12} y=${y + 13}></text>`
     y += NAME
     g.list.forEach((r, j) => {
       const x = PAD + (j % cols) * (cw + GAP), cy = y + Math.floor(j / cols) * (ch + GAP), c = color(r.a)
@@ -388,7 +398,7 @@ function featTip(g) {
 }
 function tip(a) {
   const halt = stopped(a, A + NOW * 60000), ms = A + NOW * 60000, on = a.a <= ms && ms < a.b, t = Math.min(sec(a), (a.b - a.a) / 1000), n = t > 0 ? counts(a.ev, t) : [], call = on && inCall(a.ev, t), still = on ? quiet(a.ev, t) : 0
-  return card(a.what, `${a.feature} · ${a.role === 'orchestrator' ? 'fleet run' : 'agent'} · ${a.future ? 'expected · not started' : ms < a.a ? 'not started yet' : on ? 'running' : halt ? `${halt.status} after this run` : 'finished'}`, [...why(halt), ['Model', a.model], [ms < a.a ? 'Starts' : 'Started', clock((a.a - A) / 60000)], [on ? 'Running' : 'Ran', ms < a.a ? '' : dur(t / 60)],
+  return card(a.what, `${a.feature} · ${a.role !== 'orchestrator' ? 'agent' : a.what === 'session' || a.what === 'agent run' ? a.what : 'fleet run'} · ${a.future ? 'expected · not started' : ms < a.a ? 'not started yet' : on ? 'running' : halt ? `${halt.status} after this run` : 'finished'}`, [...why(halt), ['Model', a.model], [ms < a.a ? 'Starts' : 'Started', clock((a.a - A) / 60000)], [on ? 'Running' : 'Ran', ms < a.a ? '' : dur(t / 60)],
     ['Last minute', on ? `${rate(a.ev, t)} calls` : ''], ['In a call', call ? `${BANDS[call.band]} · ${dur(call.for / 60)}` : ''], ['Quiet for', still >= 30 ? dur(still / 60) : ''], ...BANDS.map((b, k) => [b[0].toUpperCase() + b.slice(1), n[k] || ''])])
 }
 
@@ -403,11 +413,26 @@ let wantRun = SI, wantSince = 0
 // The monitor says when this project's records have changed (lib/api.js). When this run has other agents on record than the page was drawn
 // with — an agent began, a run ended, the plan was written — the page takes the new.
 const stamp = (act, fleet) => (act?.sessions?.[SI] ?? []).filter((a) => !a.future).map((a) => `${a.id}:${a.role !== 'orchestrator' && Date.parse(act.exported) - a.b < 150000 ? 1 : 0}`).join(',') + '|' + (fleet?.sessions?.[SI]?.features ?? []).map((f) => `${f.name}:${f.open ? 1 : 0}:${f.size?.tasks ?? ''}:${f.runs.length}`).join(',')
-if (store.shared && FEATS.some((f) => f.open)) {
-  const STAMP = stamp(ACT, DATA)
-  data.on('project', async () => { const [f, a] = await Promise.all([data.fleet(), data.activity()]); if (f && a && stamp(a, f) !== STAMP) location.reload() })
+if (MINE || (store.shared && FEATS.some((f) => f.open))) {
+  const STAMP = stamp(ACT, DATA), again = async () => { if (!MINE) return Promise.all([data.fleet(), data.activity()]); const d = await data.selection(PICKS); return [d?.fleet, d?.activity] }
+  data.on(MINE ? 'work' : 'project', async () => {
+    const [f, a] = await again()
+    if (!f || !a) return
+    if (stamp(a, f) !== STAMP) return location.reload()
+    const now = new Map((a.sessions[SI] ?? []).map((x) => [`${x.parent}/${x.id}`, x.ev])) // the same agents: what they have done since
+    for (const r of CELLS) { const ev = r.a.future ? null : now.get(`${r.a.parent}/${r.a.id}`); if (ev && r.state === 'on') r.a.ev = ev }
+  })
 }
+// something else is picked: this view is drawn again for that
+if (store.shared && !data.pinned) { const off = store.mobx.reaction(() => JSON.stringify(store.context.runs), () => fresh()); addEventListener('pagehide', off) }
+const fresh = () => { q.delete('s'); location.replace('?' + q.toString().replace(/=(&|$)/g, '$1')) }
+let inside = MINE, since = 0 // is the clock where what is picked was at work? When that has changed for good, not in passing, the view follows
 function followRun() {
+  if (PICKED) {
+    if (within() !== inside) { inside = !inside; since = performance.now() }
+    if (inside !== MINE && since && performance.now() - since > 350) { since = 0; return fresh() }
+    if (MINE || inside) return
+  }
   const k = runAt(store.now())
   if (k !== wantRun) { wantRun = k; wantSince = performance.now() }
   if (wantRun === SI || performance.now() - wantSince < 350) return
@@ -488,7 +513,7 @@ pg.onFrame((T, moving) => {
   // when some have gone quiet. On a page of its own, the longer set.
   if (q.has('widget')) pg.stats(VIEW === 'fleet' ? [['calls/min', calls]] // the meters are about tempo; the counts are the agents view's, beside it
     : [['running', live, live ? C.st.running : undefined], ['done', finished], ['to come', CELLS.length - finished - live], ...(still ? [['quiet', still, C.st.waiting]] : [])])
-  else pg.stats([['agents running', `${live} of ${CELLS.length}`], ['agents done', finished], ['calls / min', calls], ['busiest', top ? `${top.a.feature} · ${top.a.what} · ${top.n}/min` : '—'], ['gone quiet', still, still ? C.st.waiting : undefined],
+  else pg.stats([['agents running', `${live} of ${CELLS.length}`], ['agents done', finished], ['calls / min', calls], ['busiest', top ? `${esc(top.a.feature)} · ${esc(top.a.what)} · ${top.n}/min` : '—'], ['gone quiet', still, still ? C.st.waiting : undefined],
     ['features in flight', FEATS.filter((f) => f.a <= ms && ms < f.b).length + ' of ' + FEATS.length]])
   if (TOTALS?.[0] && TOTALS[0].isConnected) { // time gone into each kind of work, over every agent, up to the playhead
     const all = [0, 0, 0, 0, 0, 0]

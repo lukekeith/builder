@@ -98,9 +98,11 @@ test('the KPIs of the fleet, of steps and of attention', () => {
     assert.deepEqual(Object.fromEntries(Object.keys(want).map((id) => [id, cur(id)])), want)
     assert.equal(k.forecast[1].cur, null) // nothing had landed before it to go by
     const f = focusOf(db, { now: NOW, commits: [[NOW - H, 'q']] })[1]
-    assert.deepEqual(f.time.map((p) => [p.name, p.value]), [['p', 3], ['q', 1]])
-    assert.ok(Math.abs(f.time[0].parts.reduce((n, x) => n + x.value, 0) - 3) < 1e-9)
-    assert.deepEqual([f.spend.map((p) => p.value), f.commits.map((p) => p.name)], [[6], ['q']])
+    // three hours in all: for one of them both projects were at work, half of it each's; the rows of any grouping add up to it
+    const sum = (key, of) => { const m = {}; for (const r of f.rows) if (r[of]) m[r[key]] = +((m[r[key]] ?? 0) + r[of]).toFixed(3); return m }
+    assert.deepEqual(sum('project', 'time'), { p: 2.5, q: 0.5 }); assert.ok(Math.abs(Object.values(sum('work', 'time')).reduce((a, b) => a + b, 0) - 3) < 0.002)
+    assert.ok(f.rows.every((r) => !r.act || Math.abs(r.act.reduce((a, b) => a + b, 0) - r.time) < 0.01))
+    assert.deepEqual([sum('work', 'spend'), sum('project', 'commits'), f.had.time], [{ building: 6 }, { q: 1 }, true])
     db.meta('untallied', 3)
     const again = kpisView(db, { now: NOW }).kpis
     assert.deepEqual([again.switches[1].cur, again.switches[1].reading, again.sessions[1].cur], [null, true, 2]) // still being counted: said so, never nought

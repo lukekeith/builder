@@ -140,13 +140,15 @@ function take(w) {
   }
   ITEMS = units.concat(fleets).sort((x, y) => y.a - x.a)
   SEL = (SELKEY && ITEMS.find((it) => it.key === SELKEY)) ?? chosenRun() // the same one, in the records as they now are
+  if (!LINK.length) also()
   // opened from a link to one run (?run= in the dashboard's address): go to it, once the records are in
-  if (LINK) { const it = ITEMS.find((x) => x.key === LINK); LINK = null; if (it) { SEL = it; SELKEY = it.key; apply(); go(it); return requestAnimationFrame(() => reveal(SHOWN.indexOf(it))) } }
+  if (LINK.length) { const [it, ...rest] = LINK.map((k) => ITEMS.find((x) => x.key === k)).filter(Boolean); LINK = []; if (it) { SEL = it; SELKEY = it.key; apply(); go(it, rest); return requestAnimationFrame(() => reveal(SHOWN.indexOf(it))) } }
   apply()
 }
 
 // ── what is on show ───────────────────────────────────────────────────────────────────────────────────────────────
-let LINK = (() => { try { return store.shared && window.parent !== window ? new URLSearchParams(window.parent.location.search).get('run') : null } catch { return null } })()
+let LINK = (() => { try { return store.shared && window.parent !== window ? new URLSearchParams(window.parent.location.search).getAll('run') : [] } catch { return [] } })()
+let MORE = new Set() // the keys of those picked besides SEL, the one picked last
 let Q = '', SHOWN = [], SEL = null, SELKEY = null, WINDOW = [] // WINDOW: the items there are to choose from (before now, inside the limit) · SHOWN: those the search and filters leave
 const blank = () => ({ kinds: new Set(), projects: new Set(), when: new Set() }) // nothing chosen in a group: all of it · when: NOW what is running, or the last so many days — several: what all of them take
 const NOW = -1, QUIET = 5 * 60000
@@ -169,7 +171,7 @@ function remember() {
   if (JSON.stringify(data) !== remembered) { remembered = JSON.stringify(data); MEMORY.save(data) }
 }
 /** the items of the window a set of filters and the search leave */
-const pass = (f) => { const T = now(), days = Math.max(0, ...f.when), since = T - days * DAY, live = f.when.has(NOW), words = Q.toLowerCase().split(/\s+/).filter(Boolean); return WINDOW.filter((it) => (!f.kinds.size || f.kinds.has(it.k)) && (!f.projects.size || f.projects.has(it.p)) && (it === SEL || ((!days || it.b >= since) && (!live || going(it, T)))) && words.every((wd) => it.text.includes(wd))) }
+const pass = (f) => { const T = now(), days = Math.max(0, ...f.when), since = T - days * DAY, live = f.when.has(NOW), words = Q.toLowerCase().split(/\s+/).filter(Boolean); return WINDOW.filter((it) => (!f.kinds.size || f.kinds.has(it.k)) && (!f.projects.size || f.projects.has(it.p)) && (it === SEL || MORE.has(it.key) || ((!days || it.b >= since) && (!live || going(it, T)))) && words.every((wd) => it.text.includes(wd))) }
 function apply() {
   if (wanted && PROJECTS.length) { PICK.projects = new Set(wanted.map((n) => PROJECTS.indexOf(n)).filter((p) => p >= 0)); wanted = null }
   if (!wanted) remember()
@@ -218,8 +220,8 @@ function rows() {
   for (let i = i0; i < i1; i++) {
     // two lines: what it is and whose on the left; on the right, when — a run still going its clock over what it is
     // (1 feature), a past one its day over how long it took
-    const it = SHOWN[i], on = going(it, T), over = it === SEL && !on && PICK.when.has(NOW), what = it.sub.join(' · '), full = `${what} · started ${when(it)} · ${on ? 'still going' : `took ${dur(it.b - it.a)}`}`
-    s += `<div class="wl-row${it.k === 'fleet' ? ' fleet' : ''}${it === SEL ? ' sel' : ''}${over ? ' over' : ''}" data-i=${i} style="top:${i * ROW}px" title="${esc(full)}"><i style="background:${COLOR[it.p]}"></i><div class=wl-a><b>${esc(title(it))}</b>${on ? `<span class=wl-up data-a=${it.a}>${since(T - it.a)}</span>` : `<span>${over ? 'done · ' : ''}${day(it)}</span>`}</div><div class=wl-b><em>${esc(PROJECTS[it.p])}</em><span>${on ? esc(what) : took(it.b - it.a)}</span></div></div>`
+    const it = SHOWN[i], on = going(it, T), over = (it === SEL || MORE.has(it.key)) && !on && PICK.when.has(NOW), what = it.sub.join(' · '), full = `${what} · started ${when(it)} · ${on ? 'still going' : `took ${dur(it.b - it.a)}`}${store.shared ? ` · ${CMD}click to pick several` : ''}`
+    s += `<div class="wl-row${it.k === 'fleet' ? ' fleet' : ''}${it === SEL || MORE.has(it.key) ? ' sel' : ''}${over ? ' over' : ''}" data-i=${i} style="top:${i * ROW}px" title="${esc(full)}"><i style="background:${COLOR[it.p]}"></i><div class=wl-a><b>${esc(title(it))}</b>${on ? `<span class=wl-up data-a=${it.a}>${since(T - it.a)}</span>` : `<span>${over ? 'done · ' : ''}${day(it)}</span>`}</div><div class=wl-b><em>${esc(PROJECTS[it.p])}</em><span>${on ? esc(what) : took(it.b - it.a)}</span></div></div>`
   }
   list.content.innerHTML = s
 }
@@ -230,13 +232,26 @@ new ResizeObserver(() => { drawn = ''; rows() }).observe(list.viewport)
 function chosenRun() {
   const r = store.shared ? store.context.run : null
   if (!r) return null
-  const it = r.kind === 'fleet' ? ITEMS.find((x) => x.k === 'fleet' && x.id === r.id) : ITEMS.find((x) => x.k !== 'fleet' && x.a === r.at && x.ids.some((id) => r.ids?.includes(id))) ?? ITEMS.find((x) => x.k !== 'fleet' && x.ids.some((id) => r.ids?.includes(id)))
+  const it = itemOf(r)
   if (it) SELKEY = it.key
   return it ?? null
 }
+const CMD = /Mac/.test(navigator.platform) ? '⌘-' : 'Ctrl-'
+const asRun = (it) => (it.k === 'fleet' ? { kind: 'fleet', id: it.id } : { kind: it.k, ids: it.ids, at: it.a })
+const itemOf = (r) => (r.kind === 'fleet' ? ITEMS.find((x) => x.k === 'fleet' && x.id === r.id) : ITEMS.find((x) => x.k !== 'fleet' && x.a === r.at && x.ids.some((id) => r.ids?.includes(id))) ?? ITEMS.find((x) => x.k !== 'fleet' && x.ids.some((id) => r.ids?.includes(id))))
+/** the others the dashboard says are picked */
+function also() { MORE = new Set(store.shared ? store.context.runs.slice(1).map((r) => itemOf(r)?.key).filter((k) => k && k !== SELKEY) : []) }
+/** with ⌘ (or Ctrl): one more, or, when it is picked already, one less — the last one stays */
+function toggle(it) {
+  const others = [...MORE].map((k) => ITEMS.find((x) => x.key === k)).filter(Boolean)
+  if (it === SEL) return others.length ? go(others[0], others.slice(1)) : undefined
+  if (!MORE.has(it.key)) return go(it, SEL ? [SEL, ...others] : others)
+  MORE.delete(it.key); drawn = ''; rows()
+  store.setFocus({ more: others.filter((x) => x !== it).map(asRun) })
+}
 /** to a run: the grid's clock goes to its middle, the timelines' window round it — and every view follows the clock */
-function go(it) {
-  SEL = it; SELKEY = it.key; drawn = ''; rows()
+function go(it, more = []) {
+  SEL = it; SELKEY = it.key; MORE = new Set(store.shared ? more.map((x) => x.key) : []); drawn = ''; rows()
   if (!store.shared) return
   // Still going: to now, where it is. And a dashboard that is live stays live when what is picked reaches the present
   // or nearly — a session between two turns is not "going", but it is not the past either; only a run that ended a
@@ -249,11 +264,11 @@ function go(it) {
   }
   // and the dashboard looks at that run's project: the views of one project's fleet load it (a project no fleet has run in has nothing for them to show)
   // and what was picked, by kind: a panel that shows a run draws a fleet run or a session as that kind is drawn (scenes/23-run.js)
-  const run = it.k === 'fleet' ? { kind: 'fleet', id: it.id } : { kind: it.k, ids: it.ids, at: it.a }
-  if (FLEETS.has(it.p) && IDS[it.p]) store.setFocus({ project: IDS[it.p], fleetRun: it.k === 'fleet' ? it.id ?? null : store.focus?.fleetRun ?? null, run })
-  else store.setFocus({ run })
+  const run = asRun(it), picks = { run, more: more.map(asRun) }
+  if (FLEETS.has(it.p) && IDS[it.p]) store.setFocus({ project: IDS[it.p], fleetRun: it.k === 'fleet' ? it.id ?? null : store.focus?.fleetRun ?? null, ...picks })
+  else store.setFocus(picks)
 }
-list.content.addEventListener('click', (e) => { const r = e.target.closest('.wl-row'); if (r) go(SHOWN[+r.dataset.i]) })
+list.content.addEventListener('click', (e) => { const r = e.target.closest('.wl-row'); if (r) (store.shared && (e.metaKey || e.ctrlKey) ? toggle : go)(SHOWN[+r.dataset.i]) })
 // what was running and has stopped leaves the list of what is running, with no news from the records needed
 setInterval(() => { if (PICK.when.size && ITEMS.length && !document.querySelector('.wl-modal, .fm')) apply() }, 30000)
 /** bring a row on screen */

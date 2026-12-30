@@ -4,94 +4,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Builder viz catalog</title>
 <link rel="icon" type="image/svg+xml" href="/logo.svg">
-<style>
-  :root { color-scheme: dark; --bg: #06080c; --text: #e8ecf2; --dim: #8d97a8; --rule: rgba(255, 255, 255, .09); }
-  * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 13px/1.45 ui-sans-serif, -apple-system, "SF Pro Text", "Inter", system-ui, sans-serif; }
-  body { display: grid; grid-template-columns: 340px 1fr; }
-  nav { border-right: 1px solid var(--rule); display: flex; flex-direction: column; min-height: 0; } /* it scrolls in a scroll view of our own (lib/scrollview.js) */
-  nav .sv-content { padding: 22px 14px 30px; }
-  nav .sv-content > p { margin: 0 8px 16px; color: var(--dim); }
-  nav .sv-content > p a { color: inherit; display: inline; padding: 0; border: 0; text-decoration: underline; text-decoration-color: var(--rule); }
-  nav .tabs { display: flex; gap: 2px; margin: 0 8px 16px; padding: 2px; border: 1px solid var(--rule); border-radius: 9px; width: max-content; }
-  nav .tabs a { display: block; padding: 5px 12px; border-radius: 7px; color: var(--dim); font-weight: 600; border: 0; }
-  nav .tabs a.on { background: rgba(255, 255, 255, .09); color: var(--text); border: 0; }
-  nav h1 { font-size: 17px; margin: 0 8px 2px; letter-spacing: -.01em; }
-  nav > p { margin: 0 8px 16px; color: var(--dim); }
-  nav h2 { margin: 18px 8px 6px; font-size: 10.5px; letter-spacing: .09em; text-transform: uppercase; color: var(--dim); font-weight: 600; }
-  nav a { display: grid; grid-template-columns: 64px 1fr; gap: 2px 8px; padding: 9px 8px; border-radius: 8px; color: inherit; text-decoration: none; border: 1px solid transparent; }
-  nav a:hover { background: rgba(255, 255, 255, .04); }
-  nav a.on { background: rgba(92, 200, 255, .08); border-color: rgba(92, 200, 255, .35); }
-  /* a small live picture of the view, drawn large and scaled down; only while its row is in sight */
-  nav a span { grid-row: span 2; position: relative; width: 64px; height: 40px; margin-top: 2px; overflow: hidden; border-radius: 4px; border: 1px solid rgba(255, 255, 255, .12); background: #06080c; }
-  nav a span iframe { position: absolute; left: 0; top: 0; width: 640px; height: 400px; border: 0; transform: scale(.1); transform-origin: 0 0; pointer-events: none; }
-  nav a b { font-weight: 600; }
-  nav a b em { font-style: normal; color: #0aac23; }
-  nav > p a { color: inherit; display: inline; padding: 0; border: 0; text-decoration: underline; text-decoration-color: var(--rule); }
-  nav a i { grid-column: 2; font-style: normal; color: var(--dim); font-size: 12px; }
-  main { position: relative; }
-  iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: var(--bg); }
-  .open { position: absolute; right: 24px; bottom: 74px; z-index: 2; color: var(--dim); font-size: 11px; text-decoration: none; border: 1px solid var(--rule); border-radius: 999px; padding: 4px 10px; background: rgba(10, 14, 22, .8); }
-  .open:hover { color: var(--text); }
-</style>
-<nav>
-  <div class="tabs"><a href="#" data-tab="viz">Visualizations</a><a href="#grid:" data-tab="grids">Grids</a></div>
-  <div class="tabs" id="which" title="which records the views are drawn from"><a href="#" data-records="sample">Sample data</a><a href="#" data-records="mine">This machine</a></div>
-  <h1>Builder viz catalog</h1>
-  <p id="about">Where visualizations are built and polished before they go on the <a href="/">dashboard</a>; ✓ marks the ones approved for it. Nineteen so far: nine in Three.js on sample data, and Pipeline, Spend ridges, Needs-you radar, Agent activity, Fleet run, Time tunnel, Master timeline, Agent timeline and Time trends drawn flat on real fleet records, and Work list, the same records as a list to search. Drag to move, scroll to zoom, hover for details. Each view has a scrubber: drag it, space plays or pauses, R restarts. ↑ ↓ to switch.</p>
-  <div id="list"></div>
-</nav>
-<main><iframe id="view" title="mockup"></iframe><a class="open" id="open" target="_blank">open full screen ↗</a></main>
+<link rel="stylesheet" href="lib/catalog/catalog.css">
+<body></body>
 <script type="module">
-  import { SCENES } from './lib/scenes.js'
-  import { GRIDS } from './lib/grids.js'
-  import { scrollView } from './lib/scrollview.js'
-  { const nav = document.querySelector('nav'), sv = scrollView(); sv.content.append(...nav.childNodes); nav.append(sv.el) }
-  const GROUPS = { machine: 'Whole machine', fleet: 'A fleet run', project: 'One project', feature: 'One feature' }
-  const list = document.getElementById('list'), view = document.getElementById('view'), open = document.getElementById('open'), about = document.getElementById('about')
-  const tabs = document.querySelectorAll('.tabs a[data-tab]'), ABOUT = { viz: about.innerHTML, grids: 'Layouts of several visualizations together, as examples for the <a href="/">dashboard</a>. Drag the line between two cells to resize them.' }
-  const title = (s) => `<a href="#${s.id}" data-id="${s.id}"><span data-src="view.html?m=${s.id}&embed" title="${s.n}"></span><b>${s.title}${s.approved ? ' <em title="approved for the dashboard">✓</em>' : ''}</b><i>${s.question}</i></a>`
-  const LISTS = {
-    viz: Object.entries(GROUPS).map(([scope, name]) => `<h2>${name}</h2>` + SCENES.filter((s) => s.scope === scope).map(title).join('')).join(''),
-    grids: '<h2>Layouts</h2>' + GRIDS.map((g, i) => `<a href="#grid:${g.id}" data-id="grid:${g.id}"><span data-src="grid.html?g=${g.id}"></span><b>${g.title}</b><i>${g.about}</i></a>`).join(''),
-  }
-  // thumbnails: a row's picture is loaded when the row comes into sight and dropped when it leaves, so only a few views run at once
-  const sight = new IntersectionObserver((es) => { for (const e of es) {
-    const box = e.target
-    if (!e.isIntersecting) { box.replaceChildren(); continue }
-    if (box.firstChild) continue
-    const f = document.createElement('iframe')
-    f.src = box.dataset.src + SAMPLE(); f.tabIndex = -1; f.inert = true; f.loading = 'lazy'; f.setAttribute('aria-hidden', 'true')
-    box.append(f)
-  } }, { rootMargin: '120px' })
-  const thumbs = () => { sight.disconnect(); for (const box of list.querySelectorAll('span[data-src]')) sight.observe(box) }
-  // Which records the views are drawn from: sample ones (a made-up machine with something of every kind in it, the
-  // default here) or this machine's own. The views in Three.js have sample data of their own either way.
-  const which = document.getElementById('which')
-  let sample = localStorage.getItem('builder.catalog.records') !== 'mine'
-  const SAMPLE = () => (sample ? '&sample' : '')
-  const told = () => { for (const b of which.querySelectorAll('a')) b.classList.toggle('on', (b.dataset.records === 'sample') === sample) }
-  which.addEventListener('click', (e) => { const b = e.target.closest('a'); if (!b) return; e.preventDefault(); sample = b.dataset.records === 'sample'; localStorage.setItem('builder.catalog.records', sample ? 'sample' : 'mine'); told(); for (const box of list.querySelectorAll('span[data-src]')) box.replaceChildren(); thumbs(); show() })
-  told()
-  let tab = null
-  function show() {
-    const h = decodeURIComponent(location.hash.slice(1)), grids = h.startsWith('grid:')
-    if (tab !== (grids ? 'grids' : 'viz')) { tab = grids ? 'grids' : 'viz'; list.innerHTML = LISTS[tab]; thumbs(); about.innerHTML = ABOUT[tab]; for (const a of tabs) a.classList.toggle('on', a.dataset.tab === tab) }
-    const id = grids ? 'grid:' + (GRIDS.find((g) => 'grid:' + g.id === h) ?? GRIDS[0]).id : SCENES.some((s) => s.id === h) ? h : SCENES[0].id
-    const src = grids ? `grid.html?g=${id.slice(5)}` : `view.html?m=${id}`
-    view.src = (grids ? src : src + '&embed') + SAMPLE()
-    open.href = src + SAMPLE()
-    for (const a of list.querySelectorAll('a')) a.classList.toggle('on', a.dataset.id === id)
-  }
-  addEventListener('hashchange', show)
-  addEventListener('keydown', (e) => {
-    const d = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0
-    if (!d) return
-    e.preventDefault()
-    const links = [...list.querySelectorAll('a')], i = links.findIndex((a) => a.classList.contains('on'))
-    const next = links[(i + d + links.length) % links.length]
-    location.hash = next.dataset.id; next.scrollIntoView({ block: 'nearest' })
-  })
-  show()
+  import { mount } from './lib/catalog/shell.js'
+  mount(document.body)
 </script>
 </html>

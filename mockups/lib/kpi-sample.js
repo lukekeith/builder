@@ -1,11 +1,10 @@
-// Made-up KPIs for the mockups (scenes/25-kpis.js, scenes/26-focus.js): the catalog as the design has it
+// Made-up KPIs for the mockups (scenes/25-kpis.js, scenes/27-chart.js): the catalog as the design has it
 // (docs/specs/2026-12-29-kpi-panels-design.md) and a figure for every day of the last half year, the same each time.
 // Nothing here is read from this machine: a KPI's real figure, where the monitor has one, takes its place (REAL, lib/kpi-real.js).
 //
 //   CATALOG            every KPI: { id, group, title, about, unit, good, how, comparable?, alert?, sub?, none? } — none: said in place of sub when there is no figure
 //   SETS               ready-made lists for a panel: { overview, usage, quality, focus, compare, states }
 //   figure(id, days)   { cur, prev, series } for the last `days` days against the `days` before — series: one value a day
-//   focus(days, by)    [{ name, value, prev, parts: [{ name, value, prev }] }] — where the time (or spend, or commits) went
 import { bucketsOf, daysSoFar, daysIn } from './buckets.js'
 const rng = (seed) => { let s = [...String(seed)].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619), 2166136261) >>> 0; return () => ((s = Math.imul(s ^ (s >>> 15), 2246822507) ^ Math.imul(s ^ (s >>> 13), 3266489909), (s ^= s >>> 16) >>> 0) / 4294967296) }
 const DAYS = 200
@@ -134,15 +133,4 @@ export function figure(id, days) {
   const { by, at: starts } = bucketsOf(days), f = { days, by, at: starts, cur: over(k, cur), prev: over(k, prev), series, detail: cut(k, all, days, 0), before: cut(k, all, days, 1) }
   if (id === 'open-waits') { f.cur = 1; f.prev = 0; f.detail = f.detail.map((_, i, l) => (i > l.length - 3 || (i * 7) % 11 === 3 ? 1 : 0)); f.series = f.detail; f.before = f.detail.map(() => 0) }
   return f
-}
-
-// where the attention went: five made-up projects, each with a few features
-const WHERE = [['shop', 0.36, ['checkout', 'catalog search', 'returns', 'gift cards']], ['billing', 0.24, ['invoices', 'tax rules', 'refunds']], ['mobile', 0.18, ['offline mode', 'push notices', 'sign-in']], ['docs', 0.13, ['api reference', 'guides']], ['blog', 0.09, ['editor', 'comments']]]
-export function focus(days, by = 'time') {
-  const total = figure(by === 'spend' ? 'spend' : by === 'commits' ? 'commits' : 'active-time', days), r = rng(`focus:${days}:${by}`)
-  return WHERE.map(([name, share, feats]) => {
-    const now = share * (0.85 + r() * 0.3), was = share * (0.7 + r() * 0.6), w = feats.map(() => 0.4 + r())
-    const ws = w.reduce((a, b) => a + b, 0)
-    return { name, value: total.cur * now, prev: total.prev * was, parts: feats.map((f, i) => ({ name: f, value: (total.cur * now * w[i]) / ws, prev: (total.prev * was * (0.4 + r())) / feats.length / 0.9 })) }
-  }).sort((a, b) => b.value - a.value)
 }

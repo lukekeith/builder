@@ -61,17 +61,22 @@ class Records {
     if (!s) {
       let there
       this.#states.set(topic, s = { path, value: null, fns: new Set(), first: new Promise((done) => { there = done }), there: () => there() })
-      this.#say({ sub: [topic] })
-      this.#open()
-      setTimeout(() => { if (s.value == null) this.#ask(topic) }, this.state === 'polling' ? 0 : 1500) // no socket yet: asked for once meanwhile
+      if (this.base) { // sample records: no socket tells of them, so what is happening now is asked for again and again
+        this.#ask(topic)
+        if (topic.endsWith(':now') || topic.endsWith(':agents')) s.timer = setInterval(() => this.#ask(topic), topic.endsWith(':now') ? 2000 : 5000)
+      } else {
+        this.#say({ sub: [topic] })
+        this.#open()
+        setTimeout(() => { if (s.value == null) this.#ask(topic) }, this.state === 'polling' ? 0 : 1500) // no socket yet: asked for once meanwhile
+      }
     }
     s.fns.add(fn)
     if (s.value != null) fn(s.value)
-    return Object.assign(() => { if (s.fns.delete(fn) && !s.fns.size && this.#states.get(topic) === s) { this.#states.delete(topic); this.#say({ unsub: [topic] }) } }, { first: s.first })
+    return Object.assign(() => { if (s.fns.delete(fn) && !s.fns.size && this.#states.get(topic) === s) { this.#states.delete(topic); clearInterval(s.timer); if (!this.base) this.#say({ unsub: [topic] }) } }, { first: s.first })
   }
   async #ask(topic) {
     const s = this.#states.get(topic)
-    try { const r = await fetch(s.path, { cache: 'no-store' }); if (r.ok) this.#put(topic, await r.json()) } catch { /* no monitor to ask */ }
+    try { const r = await fetch(this.base + s.path, { cache: 'no-store' }); if (r.ok) this.#put(topic, await r.json()) } catch { /* no monitor to ask */ }
     s.there() // nothing to be had: whoever waits goes on without
   }
   #put(topic, state, part) {
@@ -118,7 +123,7 @@ class Records {
     if (m.reset) { this.#seq = m.seq; this.#kept.clear(); for (const t of this.#subs.keys()) this.#tell(t, null); return } // too far behind: everything is read again
     if (m.seq == null) return
     this.#seq = Math.max(this.#seq ?? 0, m.seq)
-    if (m.topic.startsWith('project:')) { const id = m.topic.slice(8); for (const k of [...this.#kept.keys()]) if (k.startsWith('/api/view/work') || k.startsWith('/api/view/detail') || k.startsWith('/api/view/session') || k === '/api/projects' || k.includes(`project=${id}`) || k.includes(`project=${ALL}`) || k.endsWith('project=')) this.#kept.delete(k) }
+    if (m.topic.startsWith('project:')) { const id = m.topic.slice(8); for (const k of [...this.#kept.keys()]) if (k.startsWith('/api/view/work') || k.startsWith('/api/view/detail') || k.startsWith('/api/view/session') || k.startsWith('/api/view/selection') || k === '/api/projects' || k.includes(`project=${id}`) || k.includes(`project=${ALL}`) || k.endsWith('project=')) this.#kept.delete(k) }
     this.#tell(m.topic, m)
     if (m.topic.startsWith('project:')) this.#tell('work', m)
   }
@@ -162,6 +167,13 @@ tell('')
 export const data = {
   work: () => records.json('/api/view/work'),
   fleet: scoped('fleet'), activity: scoped('activity'), spend: scoped('spend'),
+  /** only what is picked (store.context.runs), in the shapes of fleet() and activity(): { fleet, activity } — null when none of it is on record */
+  async selection(runs) {
+    const d = await records.json(`/api/view/selection?${runs.map((r) => `of=${r.kind === 'fleet' ? `fleet:${encodeURIComponent(r.id)}` : `agents:${r.ids.map(encodeURIComponent).join(',')}`}`).join('&')}`)
+    if (d) tell(d.fleet.project)
+    return d
+  },
+  pinned: PIN != null, // held to a project: what is picked elsewhere is not for it
   projects: () => records.json('/api/projects'),
   sessions: () => records.fresh('/api/sessions'), // the Claude sessions open now, and which are at work
   /** fn() when the records have changed: 'work' (any project's) or 'project' (the one this view is looking at) */

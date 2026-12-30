@@ -4,6 +4,7 @@
 //                 (the three below: of one project, or of every project together — ALL)
 //   fleetView     its fleet sessions → features → runs → what each run sent out
 //   activityView  each fleet agent's tool calls, by session; and its parks and failures
+//   selectionView the same two for what is picked in the work list alone: some fleet runs, sessions and agent runs, as one
 //   spendView     what each kind of agent cost, by ten minutes and by run
 import { THROWAWAY } from './kpis.mjs'
 
@@ -169,6 +170,51 @@ export function activityView(db, project, now = Date.now()) {
   }
   const stops = db.all(`select f.id fid, s.feature, s.at, s.status, s.why, s.next from stop s left join feature f on f.project_id = s.project_id and f.name = s.feature where ${within('s.project_id')} order by s.at`, ...ids).map(({ fid, ...s }) => ({ ...s, feature: named.get(fid) ?? s.feature }))
   return { ...none(project), exported: new Date(now).toISOString(), bands: SHOWN, sessions: out, stops }
+}
+
+/**
+ * What is picked, whatever it is, in the shapes of fleetView and activityView: one stretch of work holding only that.
+ * picks: [{ kind: 'fleet', id } | { kind: 'agents', ids }] — a fleet run gives its features, with the runs and agents
+ * that were part of it; a session or an agent run is one row of its own (alone: true — nothing is planned or merged in
+ * it), with the agents it sent out. null when none of them is on record.
+ */
+export function selectionView(db, picks, now = Date.now()) {
+  const feats = new Map(), agents = new Map(), stops = [], projects = new Map(), read = new Map(), names = new Map()
+  const of = (pid) => { if (!read.has(pid)) { const p = db.get('select id, name from project where id = ?', pid); projects.set(pid, p?.name ?? ''); read.set(pid, { sessions: sessionsOf(db, [pid], now).sessions, act: activityView(db, p, now) }) } return read.get(pid) }
+  const nameFor = (key, name, project) => { const n = names.has(name) && names.get(name) !== key ? `${name} · ${project}` : name, own = names.has(n) && names.get(n) !== key ? `${n} (${names.size + 1})` : n; names.set(own, key); return own } // a row is known by its name
+  for (const p of picks) {
+    if (p.kind === 'fleet') {
+      const run = db.get('select * from fleet_run where id = ?', p.id)
+      if (!run) continue
+      const { sessions, act } = of(run.project_id), end = run.b ?? now, inIt = (a, b) => a <= end && b >= run.a, wanted = new Set(parse(run.feats, []))
+      for (const f of sessions.flatMap((s) => s.features)) {
+        const runs = f.runs.filter((r) => inIt(r.a, r.b)), had = feats.get(f.id)
+        if (!wanted.has(f.name) || !runs.length) continue
+        const all = had ? [...had.runs, ...runs.filter((r) => !had.runs.some((x) => x.id === r.id))].sort((x, y) => x.a - y.a) : runs, name = had?.name ?? nameFor(f.id, f.name, projects.get(run.project_id))
+        feats.set(f.id, { ...f, name, runs: all, a: all[0].a, open: run.open ? f.open : had?.open, b: run.open && f.open ? f.b : Math.max(...all.map((r) => r.b), f.open ? 0 : Math.min(f.b, end)) })
+        for (const a of Object.values(act.sessions).flat()) if (a.feature === f.name && inIt(a.a, a.b)) agents.set(`${a.parent}/${a.id}`, { ...a, feature: name })
+        stops.push(...act.stops.filter((s) => s.feature === f.name && s.at >= run.a && s.at <= end + 900000).map((s) => ({ ...s, feature: name })))
+      }
+      continue
+    }
+    const own = p.ids.map((id) => db.get('select a.*, p.name project from agent a join project p on p.id = a.project_id where a.id = ?', id)).filter((a) => a?.a != null).sort((x, y) => x.a - y.a)
+    if (!own.length) continue
+    projects.set(own[0].project_id, own[0].project)
+    const sent = db.all(`select * from agent where parent_id in (${marks(own)}) and a is not null order by a`, ...own.map((a) => a.id)), all = [...own, ...sent], last = Math.max(...all.map((a) => a.b ?? a.a)), open = now - last < 5 * 60000 // as the work list has it
+    const title = (own.at(-1).title ?? own.at(-1).named ?? own.at(-1).feature ?? (own[0].kind === 'run' ? 'Agent run' : 'Session')).split('\n')[0].slice(0, 70), key = own[0].id, name = nameFor(key, title, own[0].project)
+    feats.set(key, { alone: true, ...(open ? { open: true } : null), id: key, name, project: own[0].project_id, a: own[0].a, b: last, size: null, cost: 0, fix: 0, parks: 0, runs: own.map((a, i) => ({ id: a.id, n: i + 1, a: a.a, b: a.b ?? a.a, ...(open && i === own.length - 1 ? { open: true } : null), disp: [] })) })
+    const ev = new Map(all.map((a) => [a.id, []])), start = new Map(all.map((a) => [a.id, a.a])), put = (c, t) => ev.get(c.agent_id).push(Math.round((t - start.get(c.agent_id)) / 100) / 10, BANDS.indexOf(c.band), Math.round(c.ms / 100) / 10)
+    for (let i = 0; i < all.length; i += 500) {
+      const ids = all.slice(i, i + 500).map((a) => a.id)
+      for (const c of db.all(`select agent_id, minute, band, ms from call_minute where agent_id in (${marks(ids)}) order by agent_id, minute`, ...ids)) put(c, c.minute * 60000)
+      for (const c of db.all(`select agent_id, at, band, ms from call where agent_id in (${marks(ids)}) order by agent_id, at`, ...ids)) put(c, c.at)
+    }
+    for (const a of all) agents.set(a.id, { id: a.id, parent: a.parent_id, role: a.parent_id ? a.role : 'orchestrator', what: a.parent_id ? (a.task ? `${a.role} · ${a.task}` : a.what ?? a.role ?? 'agent') : a.kind === 'run' ? 'agent run' : 'session', feature: name, lane: 'build', model: a.model, a: a.a, b: a.b ?? a.a, ev: ev.get(a.id) })
+  }
+  if (!feats.size) return null
+  const features = [...feats.values()].sort((x, y) => x.a - y.a), exported = new Date(now).toISOString(), head = { project: [...projects.values()].join(', '), id: projects.size === 1 ? [...projects.keys()][0] : null, exported }
+  const open = features.some((f) => f.runs.some((r) => r.open))
+  return { fleet: { ...head, default: 0, sessions: [{ a: features[0].a, b: Math.max(...features.map((f) => f.b)), features, ...(open ? { open } : null) }] }, activity: { ...head, bands: SHOWN, sessions: { 0: [...agents.values()].sort((x, y) => x.a - y.a) }, stops } }
 }
 
 /**

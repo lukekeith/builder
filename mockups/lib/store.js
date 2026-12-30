@@ -12,7 +12,7 @@
 //                             in real time whatever the scrubber does; the clock can sit on it or behind it, never past it
 //   store.viewEnd             where the timelines' window of time ends, if it has been dragged back from now (else null)
 //   store.viewSpan            how long that window is (ms), as the master timeline has it — for a view that marks the window on its own axis
-//   store.context             what every panel is to show: { scope: 'all' | 'project', project, fleetRun, run } (lib/context.js).
+//   store.context             what every panel is to show: { scope: 'all' | 'project', project, fleetRun, run, runs } (lib/context.js).
 //                             The one thing a view reads; all projects where nothing on the dashboard selects anything
 //   store.setFocus(f)         something was picked: a view that `provides` it (lib/scenes.js) says so here, and the context follows
 //   store.setProvided(list)   what the dashboard's views can select between them (lib/dashboard.js); null: not a dashboard
@@ -34,7 +34,7 @@ class Store {
   liveSetAt = 0
   viewEnd = null // where a timeline's window of time ends (epoch ms), when it has been dragged back from now; null: it ends at now (not observed)
   viewSpan = null // how long that window is (ms): set by the master timeline; null while there is none (not observed)
-  focus = { project: null, fleetRun: null, run: null } // run: what was picked in the work list, by kind — { kind: 'fleet', id } or { kind: 'session' | 'run', ids, at } · what was picked last (observed). Not for a view to read: what it means here is the context
+  focus = { project: null, fleetRun: null, run: null } // run: what was picked in the work list, by kind — { kind: 'fleet', id } or { kind: 'session' | 'run', ids, at } · more: the others picked with it · what was picked last (observed). Not for a view to read: what it means here is the context
   provided = null // what can be picked on this dashboard: ['project', …], [] for nothing; null: this is not a dashboard
   loaded = {} // url → when it was fetched (epoch ms); the records themselves are kept outside MobX, untouched
   mobx = mobx
@@ -60,7 +60,7 @@ class Store {
   pause() { this.anchor = this.now(); this.playing = false }
   play() { this.setAt = Date.now(); this.playing = true }
   /** look at another project, or another fleet run of it */
-  setFocus(f) { this.focus = { ...this.focus, ...f } }
+  setFocus(f) { this.focus = { ...this.focus, ...('run' in f ? { more: [] } : null), ...f } } // a run picked is the only one, unless more come with it
   setProvided(list) { if (this.provided?.join() !== list?.join()) this.provided = list }
   /** back to no shared clock: every view on its own time */
   release() { this.anchor = this.liveAt = this.viewEnd = null }

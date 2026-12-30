@@ -7,7 +7,8 @@
 //                   { reset: true, seq }               too far behind to catch up change by change: read it all again
 //                   { topic, state, part? }            what a state is now (states.mjs): on subscribing, and when it moves;
 //                                                      part: only the entries of it that did
-// Topics: 'work' (every project), 'project:<id>', 'dashboard:<id>', and the states: 'kpis', 'kpis:now', 'kpis:focus', 'waits'.
+// Topics: 'work' (every project), 'project:<id>', 'dashboard:<id>', and the states: 'kpis', 'kpis:now', 'kpis:focus',
+// 'kpis:agents', 'tokens', 'tokens:now', 'waits'.
 import { createHash } from 'node:crypto'
 import { wants } from './store.mjs'
 

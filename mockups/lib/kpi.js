@@ -93,3 +93,13 @@ export function fit(spans, w, h, layout = 'grid') {
   }
   return { ...best, min: w / best.cols < (layout === 'row' ? 64 : LEAST.w) || h / best.rows < (layout === 'stack' ? 30 : LEAST.h) }
 }
+
+/** a large count as typed — 3500000, 3.5M, 800k — or nothing: { ok, v } (v null for nothing), or { ok: false, why } */
+export function amount(text) {
+  const m = /^(\d*\.?\d+)\s*([kmb]?)$/i.exec(String(text ?? '').trim().replace(/,/g, ''))
+  if (!String(text ?? '').trim()) return { ok: true, v: null }
+  const v = m && Math.round(+m[1] * { '': 1, k: 1e3, m: 1e6, b: 1e9 }[m[2].toLowerCase()])
+  return v > 0 ? { ok: true, v } : { ok: false, why: 'Enter a number above 0, such as 3M or 800k.' }
+}
+/** is an option of a view (lib/scenes.js) one to offer, with the others set as they are? when: { key: [values it is for] } */
+export const offered = (o, params, all) => !o.when || Object.entries(o.when).every(([k, vs]) => vs.includes(String(params[k] ?? all.find((x) => x.key === k)?.default ?? '')))

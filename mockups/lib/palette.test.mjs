@@ -18,7 +18,7 @@ test('the theme is what the charts are drawn in', () => {
   const fleet = Object.fromEntries([...from('./kit.js').match(/st: \{(.*?)\}/)[1].matchAll(/(\w+): '(#\w+)'/g)].map((m) => [m[1], m[2]]))
   assert.equal(Object.keys(fleet).length, 6)
   for (const [k, hex] of Object.entries(fleet)) assert.equal(colorOf(k), hex, k)
-  for (const hex of from('../scenes/26-focus.js').match(/HUES = \[(.*?)\]/)[1].match(/#\w+/g)) assert.ok(Object.values(THEME).some(([c]) => c === hex), hex)
+  for (const hex of from('./work.js').match(/HUES = \[(.*?)\]/)[1].match(/#\w+/g)) assert.ok(Object.values(THEME).some(([c]) => c === hex), hex)
 })
 test('polarity: what more or less of is neither good nor bad has none, unless a tile says so', () => {
   const [a, b, c, d] = parseKpis('features-landed:b-avg:t-split,features-landed:b-avg:t-split:g-up,lead-time,lead-time:g-none')
