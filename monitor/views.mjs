@@ -36,7 +36,8 @@ export function workView(db, { days = 35, now = Date.now() } = {}) {
   const name = new Map(db.all('select id, name from project').map((r) => [r.id, r.name]))
   const units = db.all(`select s.a, s.b, s.n, s.bins, a.id, a.project_id, a.kind, a.role, a.what, a.feature, a.model, a.title from stretch s join agent a on a.id = s.agent_id where s.b >= ? order by s.a`, since)
     .map((u) => ({ id: u.id, p: p(u.project_id, name.get(u.project_id)), k: u.kind, role: u.kind === 'agent' ? u.role : null, what: u.what, feature: u.feature, title: u.kind === 'agent' ? null : u.title, model: u.model, a: u.a, b: u.b, n: u.n, bins: parse(u.bins, []) }))
-  const fleets = db.all('select id, project_id, a, b, open, feats from fleet_run order by a').map((r) => ({ p: p(r.project_id, name.get(r.project_id)), id: r.id, a: r.a, b: r.b ?? now, feats: parse(r.feats, []), ...(r.open ? { open: true } : null) }))
+  const going = new Set(db.all('select distinct project_id id from run where open = 1').map((r) => r.id)) // between: the fleet is at work, and no run of it is going just now
+  const fleets = db.all('select id, project_id, a, b, open, feats from fleet_run order by a').map((r) => ({ p: p(r.project_id, name.get(r.project_id)), id: r.id, a: r.a, b: r.b ?? now, feats: parse(r.feats, []), ...(r.open ? { open: true, ...(going.has(r.project_id) ? null : { between: true }) } : null) }))
   return { exported: new Date(now).toISOString(), days, bin: 30000, projects: names, ids, units, fleets, untimed: db.get('select coalesce(sum(untimed), 0) n from project').n }
 }
 

@@ -1,12 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, mkdirSync, writeFileSync, appendFileSync, rmSync, realpathSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, writeFileSync, appendFileSync, rmSync, realpathSync, utimesSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { open } from '../store.mjs'
 import { pass, rollup, tidy } from './index.mjs'
 import { normalRemote, projectFor } from './projects.mjs'
 import { stages, sizeOf } from './fleet.mjs'
+import { workView } from '../views.mjs'
 
 const T0 = Date.parse('2026-12-01T10:00:00.000Z'), at = (min) => new Date(T0 + min * 60000).toISOString(), NOW = T0 + 300 * 60000
 const line = (min, cwd, name = 'Read', id = `t${min}`) => JSON.stringify({ timestamp: at(min), type: 'assistant', cwd, message: { id: `m${min}`, model: 'claude-sonnet-5-6', content: [{ type: 'tool_use', id, name, input: {} }], usage: { input_tokens: 10, output_tokens: 5 } } }) + '\n'
@@ -104,6 +105,47 @@ test('a run going now is open, its progress is kept each time it moves, and it c
   flying(m, {}); pass(db, { ...m.opts, alive, now: NOW + 4000 })
   assert.deepEqual(db.all("select id, open, status from feature where name = 'search'"), [{ id: feat.id, open: 0, status: 'landed' }])
   assert.equal(db.get('select count(*) n from progress where feature_id = ?', feat.id).n, 2)
+})
+
+/** the fleet's own process: the lock it holds from its launch (at a minute of the test's clock) to its end */
+const locked = (m, min, pid = process.pid) => { const f = join(m.proj, '.builder', 'fleet', 'lock'); writeFileSync(f, String(pid)); utimesSync(f, new Date(at(min)), new Date(at(min))) }
+const fleetRunsOf = (db) => db.all('select a, b, open from fleet_run order by a').map((r) => [(r.a - T0) / 60000, r.b == null ? null : (r.b - T0) / 60000, r.open])
+
+test('a fleet run stays open between two runs, while the fleet that made them is at work', () => {
+  const m = machine(), db = open(':memory:'), go = (n) => pass(db, { ...m.opts, alive: () => true, now: NOW + n * 1000 })
+  const built = { status: 'awaiting-walk', runStartedAt: at(200), timing: [{ n: 1, lane: 'build', start: at(200), end: at(290) }] }
+  // one feature is built; the walk of another is being made ready, and has no run yet
+  const next = { status: 'walking', runStartedAt: at(210), timing: [{ n: 1, lane: 'build', start: at(210), end: at(280) }] }
+  locked(m, 195); flying(m, { search: built, cart2: next }); go(0)
+  assert.deepEqual(fleetRunsOf(db).at(-1), [200, null, 1])
+  assert.equal(db.get('select count(*) n from run where open = 1').n, 0) // no run is made up for it
+  assert.equal(workView(db, { days: 9999, now: NOW }).fleets.at(-1).between, true)
+  // the walk starts: the same fleet run, and nothing was written of it in between
+  const seq = db.lastSeq()
+  flying(m, { search: built, cart2: { ...next, runStartedAt: at(299), pgid: 1 } }); go(1)
+  assert.deepEqual(fleetRunsOf(db).at(-1), [200, null, 1])
+  assert.equal(db.get("select count(*) n from change where entity = 'fleet_run' and seq > ?", seq).n, 0)
+  assert.equal(workView(db, { days: 9999, now: NOW }).fleets.at(-1).between, undefined)
+})
+
+test('a fleet run is over when its fleet is gone, or has only features that wait for a person', () => {
+  const m = machine(), db = open(':memory:'), go = (n) => pass(db, { ...m.opts, now: NOW + n * 1000 })
+  const f = (status) => ({ search: { status, runStartedAt: at(200), timing: [{ n: 1, lane: 'build', start: at(200), end: at(290) }] } })
+  locked(m, 195); flying(m, f('queued')); go(0)
+  assert.deepEqual(fleetRunsOf(db).at(-1), [200, null, 1])
+  flying(m, f('parked')); go(1)
+  assert.deepEqual(fleetRunsOf(db).at(-1), [200, 290, 0])
+  flying(m, f('queued')); go(2)
+  assert.equal(fleetRunsOf(db).at(-1)[2], 1)
+  locked(m, 195, 99999999); go(3) // killed: its lock is still there, its process is not
+  assert.deepEqual(fleetRunsOf(db).at(-1), [200, 290, 0])
+})
+
+test('a fleet just launched does not open the fleet run of the launch before it', () => {
+  const m = machine(), db = open(':memory:')
+  locked(m, 295); flying(m, { search: { status: 'queued', runStartedAt: at(200), timing: [{ n: 1, lane: 'build', start: at(200), end: at(290) }] } })
+  pass(db, m.opts)
+  assert.deepEqual(fleetRunsOf(db).at(-1), [200, 290, 0])
 })
 
 test('a run whose process has died is not shown as going', () => {

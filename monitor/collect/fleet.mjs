@@ -9,7 +9,7 @@ import { join, basename } from 'node:path'
 import { openRun, fleetRuns } from './fleets.mjs'
 import { readStops } from './activity.mjs'
 import { projectFor } from './projects.mjs'
-import { rowProgress } from '../../scripts/fleet-core.mjs'
+import { rowProgress, fleetAlive } from '../../scripts/fleet-core.mjs'
 import { planSize } from '../../scripts/profile.mjs'
 
 const dir = (root) => join(root, '.builder', 'fleet')
@@ -66,6 +66,16 @@ export function progressOf(project, feature, f) {
 export function stages(runs, said = null) {
   const impl = (r) => r.disp.some((d) => d.kind === 'implement'), first = runs.findIndex(impl), lastWalk = runs.findLastIndex((r) => r.lane === 'walk')
   return runs.map((r, i) => (r.open && said ? said : r.lane === 'walk' ? 'walk' : impl(r) ? 'build' : r.disp.some((d) => d.kind === 'audit') ? 'audit' : first < 0 || i < first ? 'plan' : i === runs.length - 1 && lastWalk >= 0 ? 'ship' : 'fixes'))
+}
+
+const RESTING = new Set(['done', 'parked', 'failed', 'held', 'unrequested']) // nothing more happens to it until somebody, or another feature, moves it
+/**
+ * When the fleet that is at work now was launched (ms), or null when none is. Between two runs — a queue, a merge, an
+ * environment being brought up — no run is going and yet the fleet is: it holds a lock from its launch to its end.
+ */
+export function atWorkSince(root, inflight) {
+  if (!Object.values(inflight).some((f) => f?.status && !RESTING.has(f.status)) || !fleetAlive(root)) return null
+  try { return statSync(join(dir(root), 'lock')).mtimeMs } catch { return null /* it ended just now */ }
 }
 
 /** one project's fleet records into the database. Returns false if it keeps none. */
@@ -126,17 +136,18 @@ export function readFleet(db, root, { now = Date.now(), alive } = {}) {
       if (f.id.endsWith('@open')) { for (const t of ['progress', 'run']) db.run(`delete from ${t === 'run' ? 'dispatch where run_id in (select id from run where feature_id = ?)' : 'progress where feature_id = ?'}`, f.id); db.run('delete from run where feature_id = ?', f.id); db.del('feature', { id: f.id, project_id: pid }) } else if (!ids.has(f.id)) db.put('feature', { id: f.id, open: false, status: 'dropped' })
     }
     for (const s of readStops(text(out) ?? '')) db.put('stop', { id: `${pid}/${s.feature}/${s.at}/${s.status}`, project_id: pid, feature: s.feature, at: s.at, status: s.status, why: s.why, next: s.next })
-    derive(db, pid, now)
+    derive(db, pid, now, atWorkSince(root, inflight))
     db.run('insert or replace into source_pos (path, sig) values (?, ?)', dir(root), sig)
   })
   return true
 }
 
-/** a project's fleet runs, worked out from every run of it on record: stretches of them with no gap over twenty minutes */
-export function derive(db, pid, now = Date.now()) {
+/** a project's fleet runs, worked out from every run of it on record: stretches of them with no gap over twenty minutes. since: when the fleet at work now was launched (atWorkSince) */
+export function derive(db, pid, now = Date.now(), since = null) {
   const feats = db.all('select id, name from feature where project_id = ?', pid), by = new Map(feats.map((f) => [f.id, { feature: f.name, timing: [] }]))
   for (const r of db.all('select feature_id, a, b, open from run where project_id = ?', pid)) by.get(r.feature_id)?.timing.push({ start: new Date(r.a).toISOString(), end: new Date(r.b ?? now).toISOString(), open: !!r.open })
-  const { runs, untimed } = fleetRuns([...by.values()]), keep = new Set()
+  const { runs, untimed } = fleetRuns([...by.values()]), keep = new Set(), last = runs.at(-1)
+  if (since != null && last?.b >= since) last.open = true // between two runs of the fleet at work now; one that ended before it was launched is another's
   for (const r of runs) { const id = `${pid}@${r.a}`; keep.add(id); db.put('fleet_run', { id, project_id: pid, a: r.a, b: r.open ? null : r.b, open: !!r.open, feats: r.feats, conf: 'inferred' }) }
   for (const r of db.all('select id from fleet_run where project_id = ?', pid)) if (!keep.has(r.id)) db.del('fleet_run', { id: r.id, project_id: pid })
   db.put('project', { id: pid, untimed })

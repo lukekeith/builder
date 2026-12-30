@@ -126,7 +126,7 @@ let PROJECTS = [], IDS = [], FLEETS = new Set(), COLOR = [], ITEMS = [], SUM = [
 /** take an export: one item per fleet run and per agent run, newest first, each with the text a search looks in */
 function take(w) {
   exported = w.exported; PROJECTS = w.projects ?? []; IDS = w.ids ?? []; FLEETS = new Set((w.fleets ?? []).map((f) => f.p)); COLOR = projectColors(w).color
-  const fleets = (w.fleets ?? []).map((f) => ({ k: 'fleet', id: f.id, key: `fleet:${f.id}`, p: f.p, a: f.a, b: f.b, open: !!f.open, title: null, sub: [count(f.feats.length, 'feature')], feats: f.feats, text: `${PROJECTS[f.p]} fleet run ${f.feats.join(' ')} ${f.feats.map(words).join(' ')}`.toLowerCase() }))
+  const fleets = (w.fleets ?? []).map((f) => ({ k: 'fleet', id: f.id, key: `fleet:${f.id}`, p: f.p, a: f.a, b: f.b, open: !!f.open, title: null, sub: [count(f.feats.length, 'feature'), ...(f.between ? ['between runs'] : [])], feats: f.feats, text: `${PROJECTS[f.p]} fleet run ${f.feats.join(' ')} ${f.feats.map(words).join(' ')}`.toLowerCase() }))
   // a headless run inside a fleet run of its project, for a feature of that run, is a slice of it: not a row
   const slice = (u) => fleets.some((f) => f.p === u.p && u.a < f.b + GAP && u.b > f.a - GAP && (!u.feature || f.feats.includes(u.feature)))
   const top = (w.units ?? []).filter((u) => isWork(u) && u.k !== 'agent' && !(u.k === 'run' && slice(u))).sort((x, y) => x.a - y.a) // an agent sent out by a run is a task of it: not a row
