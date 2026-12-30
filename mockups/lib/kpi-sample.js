@@ -6,12 +6,15 @@
 //   SETS               ready-made lists for a panel: { overview, usage, quality, focus, compare, states }
 //   figure(id, days)   { cur, prev, series } for the last `days` days against the `days` before — series: one value a day
 //   focus(days, by)    [{ name, value, prev, parts: [{ name, value, prev }] }] — where the time (or spend, or commits) went
+import { bucketsOf, daysSoFar, daysIn } from './buckets.js'
 const rng = (seed) => { let s = [...String(seed)].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619), 2166136261) >>> 0; return () => ((s = Math.imul(s ^ (s >>> 15), 2246822507) ^ Math.imul(s ^ (s >>> 13), 3266489909), (s ^= s >>> 16) >>> 0) / 4294967296) }
 const DAYS = 200
 
 // how: 'sum' — a count added up over the days; 'rate' — a share or a ratio, numerator over denominator, each added up;
 // 'mid' — a median of the days' own; 'max' — the most on any day; 'last' — as it is now
 // base: a usual day; drift: how much the usual day has changed over the half year (+0.4: 40% more now than then)
+// good: the KPI's polarity — 'up' or 'down', whichever way is better, or 'none' for one that has none: more or less of it
+// (work done, features landed) is neither good nor bad, so it is never green or red. A tile can be given another (kpiedit.js)
 const K = (id, group, title, unit, good, how, base, drift, about, more = {}) => ({ id, group, title, unit, good, how, base, drift, about, ...more })
 export const CATALOG = [
   // Motion KPIs (motion: true): made to be watched. Every KPI is live; these are of what is running this minute, so
@@ -21,19 +24,19 @@ export const CATALOG = [
   K('tokens-rate', 'motion', 'Tokens a second', 'count', 'none', 'last', 880, 0, 'Model output across every session and agent, over the last minute. A reply counts when it is finished, so this moves as replies land.', { motion: { swing: 0.4, whole: true }, sub: () => 'a second' }),
   K('spend-rate', 'motion', 'Spend rate', 'money', 'down', 'last', 7.4, 0, 'What the work costs an hour at the pace of the last minute: an estimate from its tokens, sessions at the keyboard included.', { motion: { swing: 0.35 }, sub: () => 'an hour, at this pace · estimate' }),
   K('longest-step', 'motion', 'Longest-running step', 'duration', 'down', 'last', 4, 0, 'How long the slowest agent has been on the one step: a stuck agent shows here first. Waiting on you, or on another agent, does not count.', { motion: { climb: 9 }, alert: { over: 8, as: 'warn' }, sub: (f) => (f.cur ? 'on one step' : 'no step under way') }),
-  K('active-time', 'usage', 'Active time', 'hours', 'up', 'sum', 5.8, 0.35, 'Hours in which any agent or session was at work: work side by side counts once.', { sub: (f) => `${(f.cur / f.days).toFixed(1)} h a day` }),
+  K('active-time', 'usage', 'Active time', 'hours', 'none', 'sum', 5.8, 0.35, 'Hours in which any agent or session was at work: work side by side counts once.', { sub: (f) => `${(f.cur / daysSoFar(f.at)).toFixed(1)} h a day` }),
   K('sessions', 'usage', 'Sessions', 'count', 'none', 'sum', 3.2, 0.1, 'Sessions started by hand.'),
-  K('agent-runs', 'usage', 'Agent runs', 'count', 'up', 'sum', 24, 0.6, 'Headless runs, and agents sent out by a session or a run.'),
-  K('fleet-runs', 'usage', 'Fleet runs', 'count', 'up', 'sum', 0.7, 0.5, 'Fleet runs started.'),
+  K('agent-runs', 'usage', 'Agent runs', 'count', 'none', 'sum', 24, 0.6, 'Headless runs, and agents sent out by a session or a run.'),
+  K('fleet-runs', 'usage', 'Fleet runs', 'count', 'none', 'sum', 0.7, 0.5, 'Fleet runs started.'),
   K('tool-calls', 'usage', 'Tool calls', 'count', 'none', 'sum', 1450, 0.4, 'Every tool call made.'),
-  K('spend', 'usage', 'Spend', 'money', 'down', 'sum', 46, 0.45, 'What headless runs cost: as they recorded it, or an estimate from their tokens while they are still going. Sessions at the keyboard are not in this: they record a cost only when they end.', { sub: (f) => `$${(f.cur / f.days).toFixed(0)} a day · headless runs only` }),
-  K('active-days', 'usage', 'Active days', 'count', 'up', 'days', 0.86, 0, 'Days with any work on record.', { sub: (f) => `of ${f.days}` }),
+  K('spend', 'usage', 'Spend', 'money', 'down', 'sum', 46, 0.45, 'What headless runs cost: as they recorded it, or an estimate from their tokens while they are still going. Sessions at the keyboard are not in this: they record a cost only when they end.', { sub: (f) => `$${(f.cur / daysSoFar(f.at)).toFixed(0)} a day · headless runs only` }),
+  K('active-days', 'usage', 'Active days', 'count', 'none', 'days', 0.86, 0, 'Days with any work on record.', { sub: (f) => `of ${daysIn(f)}` }),
   K('peak-agents', 'usage', 'Peak concurrency', 'count', 'none', 'max', 5, 0.5, 'The most sessions and agents at work at once.'),
-  K('commits', 'output', 'Commits', 'count', 'up', 'sum', 14, 0.4, 'Commits under your name, your agents\' included.'),
+  K('commits', 'output', 'Commits', 'count', 'none', 'sum', 14, 0.4, 'Commits under your name, your agents\' included.'),
   K('files-changed', 'output', 'Files changed', 'count', 'none', 'sum', 38, 0.3, 'Different files edited or created. Files changed by shell commands are often not on record, so this runs low.'),
   K('lines-added', 'output', 'Lines added', 'count', 'none', 'sum', 1180, 0.3, 'Lines written. Lines changed by shell commands are often not on record, so this runs low.'),
-  K('features-landed', 'output', 'Features landed', 'count', 'up', 'sum', 0.9, 0.7, 'Fleet features merged.'),
-  K('tasks-done', 'output', 'Tasks completed', 'count', 'up', 'sum', 9.5, 0.6, 'Plan tasks built, each counted once.'),
+  K('features-landed', 'output', 'Features landed', 'count', 'none', 'sum', 0.9, 0.7, 'Fleet features merged.'),
+  K('tasks-done', 'output', 'Tasks completed', 'count', 'none', 'sum', 9.5, 0.6, 'Plan tasks built, each counted once.'),
   K('test-runs', 'output', 'Test runs', 'count', 'none', 'sum', 41, 0.4, 'Times a test suite was run.'),
   K('first-pass', 'quality', 'First-pass rate', 'percent', 'up', 'rate', 0.78, 0.08, 'Tasks that landed with no fix round, out of all tasks landed.', { comparable: true, alert: { under: 70, as: 'warn' } }),
   K('fix-rounds', 'quality', 'Fix rounds per task', 'ratio', 'down', 'rate', 0.34, -0.2, 'Fixes sent out for a task, for each task landed.', { comparable: true, plain: true }),
@@ -52,7 +55,7 @@ export const CATALOG = [
   K('response', 'compare', 'Response time', 'duration', 'down', 'mid', 14, -0.3, 'How long a stopped feature waited before it was taken up again: the median.', { comparable: true }),
   K('leverage', 'compare', 'Leverage', 'ratio', 'up', 'rate', 3.4, 0.5, 'Agent hours, for each hour of your own session time.', { comparable: true }),
   K('autonomy', 'compare', 'Autonomy', 'percent', 'up', 'rate', 0.71, 0.12, 'Fleet tasks landed with no stop for a person on the way to them, out of all fleet tasks.', { comparable: true }),
-  K('parallelism', 'compare', 'Parallelism', 'ratio', 'up', 'mid', 2.3, 0.4, 'Sessions and agents at work at once, on average, while anything is.', { comparable: true }),
+  K('parallelism', 'compare', 'Parallelism', 'ratio', 'none', 'mid', 2.3, 0.4, 'Sessions and agents at work at once, on average, while anything is.', { comparable: true }),
   K('consistency', 'compare', 'Consistency', 'percent', 'up', 'rate', 0.86, 0.02, 'Active days, out of the days in the period that are on record.', { comparable: true }),
 ]
 export const byId = Object.fromEntries(CATALOG.map((k) => [k.id, k]))
@@ -96,24 +99,16 @@ const over = (k, xs) => {
   const v = k.how === 'sum' || k.how === 'days' ? sum : k.how === 'max' ? Math.max(...xs) : k.how === 'mid' ? mid(xs) : k.how === 'last' ? xs.at(-1) : sum / xs.length
   return k.unit === 'percent' ? v * 100 : k.unit === 'count' ? Math.round(v) : v
 }
-// The line of a tile is finer than a day when the period is short enough to show it: how many steps a day is cut into
-// for each period — an hour for today, two hours for a week, six for a month, half a day for a quarter.
-const STEPS = { 1: 24, 7: 12, 30: 4, 90: 2 }
-/** the days of a period cut finer: what is counted is shared out over the hours people work; a rate wanders about its day's value */
-function fine(k, series, days, steps) {
-  const n = steps ?? STEPS[days] ?? 4, r = rng(`fine:${k.id}:${days}`), counted = k.how === 'sum' || k.how === 'days' || k.how === 'max'
-  const out = []
+// The line of a tile has a value for each bucket of the period (buckets.js), as the real ones do: a day's hours, days, or weeks.
+/** a day cut into its hours: what is counted is shared out over the hours people work; a rate wanders about its day's value */
+function hourly(k, v) {
+  const r = rng(`fine:${k.id}`), counted = k.how === 'sum' || k.how === 'max' || k.how === 'days'
   let drift = 0
-  series.forEach((v, d) => {
-    const w = Array.from({ length: n }, (_, h) => { const hour = ((h + 0.5) / n) * 24; return counted ? Math.max(0.02, Math.exp(-((hour - 11) ** 2) / 14) + 0.8 * Math.exp(-((hour - 16) ** 2) / 10) + (r() < 0.12 ? 0.5 : 0)) * (0.45 + r() * 1.1) : 1 })
-    const sum = w.reduce((a, b) => a + b, 0)
-    for (let h = 0; h < n; h++) {
-      if (counted) out.push(k.how === 'max' ? v * Math.min(1, (w[h] / Math.max(...w)) * 1.05) : (v * w[h] * n) / sum)
-      else { drift = drift * 0.7 + (r() - 0.5) * 0.09; const next = series[Math.min(d + 1, series.length - 1)], t = (h + 0.5) / n; out.push((v + (next - v) * t * 0.5) * (1 + drift)) }
-    }
-  })
-  return out
+  const w = Array.from({ length: 24 }, (_, hour) => Math.max(0.02, Math.exp(-((hour - 11) ** 2) / 14) + 0.8 * Math.exp(-((hour - 16) ** 2) / 10) + (r() < 0.12 ? 0.5 : 0)) * (0.45 + r() * 1.1)), sum = w.reduce((a, b) => a + b, 0), top = Math.max(...w)
+  return w.map((x) => (k.how === 'days' ? (x > 0.3 ? 1 : 0) : k.how === 'max' ? Math.round((v * x) / top) : counted ? (v * x) / sum : v * (1 + (drift = drift * 0.7 + (r() - 0.5) * 0.09))))
 }
+const weekly = (k, xs) => Array.from({ length: Math.floor(xs.length / 7) }, (_, w) => { const l = xs.slice(w * 7, w * 7 + 7), sum = l.reduce((a, b) => a + b, 0); return k.how === 'sum' || k.how === 'days' ? sum : k.how === 'max' ? Math.max(...l) : sum / 7 })
+const cut = (k, all, days, back) => { const n = days === 90 ? 91 : days, xs = all.slice(all.length - n * (back + 1), all.length - n * back); return (days === 1 ? hourly(k, xs[0]) : days === 90 ? weekly(k, xs) : xs).map((v) => (k.unit === 'percent' ? v * 100 : v)) }
 // a motion KPI's figure at a moment: made of slow and quick waves, the same for the same second — or, for one that
 // climbs (a step running long), a count up that starts over when the step ends
 export const MOTION = { step: 2000, n: 90 } // a point every two seconds, three minutes of them
@@ -134,13 +129,10 @@ export const REAL = new Map()
 export function figure(id, days) {
   if (REAL.has(id)) return REAL.get(id)(days)
   if (byId[id].motion) return moving(byId[id])
-  const k = byId[id], all = SERIES[id], cur = all.slice(-days), prev = all.slice(-2 * days, -days)
+  const k = byId[id], all = SERIES[id], n = days === 90 ? 91 : days, cur = all.slice(-n), prev = all.slice(-2 * n, -n)
   const series = cur.map((v) => (k.unit === 'percent' ? v * 100 : v))
-  const f = { days, cur: over(k, cur), prev: over(k, prev), series, detail: fine(k, series, days) }
-  // for a chart of the one figure (scenes/27-chart.js): how long a step of the line is, and the period before, as fine
-  f.step = (24 / (STEPS[days] ?? 4)) * 3600e3
-  f.before = fine(k, prev.map((v) => (k.unit === 'percent' ? v * 100 : v)), `${days}b`, STEPS[days] ?? 4)
-  if (id === 'open-waits') { f.cur = 1; f.prev = 0; f.series = series.map((_, i) => (i > series.length - 3 ? 1 : (i * 7) % 11 === 0 ? 1 : 0)); const n = STEPS[days] ?? 4; f.detail = f.series.flatMap((v, i) => Array.from({ length: n }, (_, h) => (v && (i > series.length - 3 ? i > series.length - 2 || h >= n / 2 : h >= n / 3 && h < (2 * n) / 3) ? 1 : 0))) } // one waiting now: the tile that calls for attention
+  const { by, at: starts } = bucketsOf(days), f = { days, by, at: starts, cur: over(k, cur), prev: over(k, prev), series, detail: cut(k, all, days, 0), before: cut(k, all, days, 1) }
+  if (id === 'open-waits') { f.cur = 1; f.prev = 0; f.detail = f.detail.map((_, i, l) => (i > l.length - 3 || (i * 7) % 11 === 3 ? 1 : 0)); f.series = f.detail; f.before = f.detail.map(() => 0) }
   return f
 }
 

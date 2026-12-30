@@ -11,7 +11,7 @@ import { records } from './api.js'
 import { REAL, MOTION } from './kpi-sample.js'
 import { waits } from './waits.js'
 
-const NONE = { cur: null, prev: null, detail: [], before: [], step: 36e5 }
+const NONE = { cur: null, prev: null, detail: [], before: [] }
 let kpis = null, now = null, went = null
 // What is read is up to a few seconds old, so a moving chart is drawn that far behind: its next point is always known
 // by the time it slides in. The figure itself is the latest there is.
@@ -26,7 +26,7 @@ const take = {
   now(d) { now = d; for (const id of Object.keys(d.values)) REAL.set(id, () => moving(id)) },
   kpis(d) {
     kpis = d.kpis
-    for (const id of Object.keys(kpis)) REAL.set(id, (days) => { const f = kpis[id]?.[days] ?? NONE, from = kpis[id]?.since; return { days, ...f, series: f.detail, since: from > d.now - days * 864e5 ? from : null } })
+    for (const id of Object.keys(kpis)) REAL.set(id, (days) => { const f = kpis[id]?.[days] ?? NONE, from = kpis[id]?.since; return { days, ...f, ...d.buckets[days], series: f.detail, since: from > d.now - days * 864e5 ? from : null } })
   },
 }
 /** hear a state until this frame goes away; resolves once it has been heard */

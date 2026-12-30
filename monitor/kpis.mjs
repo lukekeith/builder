@@ -1,10 +1,11 @@
 // The KPIs' figures, from the records (docs/specs/2026-12-29-kpi-panels-design.md). Those of this minute are pace.mjs's.
 // A KPI that has none is shown with its sample figure, and the tile says so.
 //
-//   kpisView(db, { now, commits, lasting })   { now, kpis: { id: { since, 1: figure, 7: …, 30: …, 90: … } } }
-//       figure: { days, cur, prev, step, detail, before } — cur: the last `days` × 24 hours; prev: as long before that, or
-//       null when the records do not reach back over all of it; detail and before: the line of each, a value a step —
-//       what is counted as its pace by the day, a rate or a median over the hours up to that step (WINDOW)
+//   kpisView(db, { now, commits, lasting })   { now, buckets, kpis: { id: { since, 1: figure, 7: …, 30: …, 90: … } } }
+//       figure: { days, cur, prev, detail, before, look } — cur: over the buckets of the period, up to now; prev: over
+//       as many before them, up to the same point of the last; or
+//       null when the records do not reach back over all of it; detail and before: the line of each, a value for each bucket
+//       of the period (figureOf) — buckets: { 1: { by, at }, … }, when each began: by the hour, the day or the week
 //   commitsOf(db)                    the person's own commits, from git: [ms, …]; read again at most once a minute
 //
 // What each is, and what it leaves out:
@@ -19,7 +20,7 @@
 //                    same, on the day its 14 were up (lasting.mjs); n: how many commits that is. reading: not known yet
 //   commits          the person's (git's user.email) in the projects on record, the same commit on two branches once
 //   sessions · agent-runs · fleet-runs · tool-calls   how many were started, or made
-//   active-days · consistency   of the 24-hour days back from now, those with any work: how many, and what share (of those on record)
+//   active-days · consistency   of the days of the period, those with any work: how many, and what share (of those on record)
 //   peak-agents · parallelism   sessions and agents at work at once: the most, and on average while anything was
 //   files-changed    different files edited or created · lines-added · test-runs · failed-steps: from the transcripts' steps
 //                    (collect/tally.mjs). reading: they are still being counted for the first time
@@ -36,10 +37,9 @@
 import { execFile } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { stretches } from './waits.mjs'
+import { bucketsOf, startOf } from '../mockups/lib/buckets.js'
 
 const DAY = 864e5, HOUR = 36e5, PERIODS = [1, 7, 30, 90]
-export const STEPS = { 1: 24, 7: 12, 30: 4, 90: 2 } // steps to a day, for each period
-const WINDOW = { 1: DAY, 7: 2 * DAY, 30: 3 * DAY, 90: 7 * DAY } // a rate at a step is over this long up to it: one step holds too few to be a rate of anything
 const KEPT = 30 * DAY // how long Claude Code keeps a transcript: before the monitor's first reading there is no more than this
 export const THROWAWAY = /^\/(private\/)?(tmp|var\/folders)\// // copies made for a test or a benchmark
 
@@ -71,22 +71,29 @@ export function most(spans) {
   for (const [, d] of edges) on.push((n += d))
   return (a, b) => { let lo = 0, hi = ts.length; while (lo < hi) { const m = (lo + hi) >> 1; if (ts[m] <= a) lo = m + 1; else hi = m } let top = lo ? on[lo - 1] : 0; for (let i = lo; i < ts.length && ts[i] <= b; i++) top = Math.max(top, on[i]); return top }
 }
-/** the last 24 hours before b, the 24 before those, … back to a */
-const daysOf = (a, b) => Array.from({ length: Math.max(1, Math.round((b - a) / DAY)) }, (_, i) => [b - (i + 1) * DAY, b - i * DAY])
+const midnight = (a) => startOf('day', a + 1) >= a
+/** the days from a to b: those of the calendar when a is a midnight, else the 24 hours before b, the 24 before those, … (the last of them what is left) */
+const daysOf = (a, b) => { if (midnight(a)) { const out = []; for (let s = startOf('day', a + 1); s < b;) { const e = startOf('day', s, 1); out.push([s, Math.min(e, b)]); s = e } return out } const n = Math.max(1, Math.ceil((b - a) / DAY - 0.05)); return Array.from({ length: n }, (_, i) => [i === n - 1 ? a : b - (i + 1) * DAY, b - i * DAY]) }
 const middle = (xs) => { const s = [...xs].sort((x, y) => x - y); return s.length ? (s[(s.length - 1) >> 1] + s[s.length >> 1]) / 2 : null }
 
-/** a KPI { at(a, b), sum: is it counted?, over: how long a step of its line looks back (0: the step itself), since } over the last `days` days */
-export function figureOf(k, days, now) {
-  const step = DAY / STEPS[days], n = days * STEPS[days], start = now - days * DAY
-  const line = (end) => {
-    const xs = Array.from({ length: n }, (_, i) => { const b = end - (n - 1 - i) * step; return k.sum ? (k.at(b - step, b) / step) * DAY : k.at(b - (k.over === 0 ? step : k.over ?? WINDOW[days]), b) })
+/**
+ * A KPI { at(a, b), sum: is it counted?, over: how far back a point of its line looks at least, since } over the last `days`
+ * days. Its line has a value for each bucket of the period (mockups/lib/buckets.js): what is counted, as much as fell in
+ * it; the most of anything, the most in it; a rate or a median, that of the bucket — but an hour holds too few for that, so
+ * by the hour it is over the day up to then. look: how far back a point does look, when that is further than its bucket.
+ */
+export function figureOf(k, days, now, buckets = bucketsOf(days, now)) {
+  const start = buckets.at[0] - 1, over = k.sum ? 0 : k.over ?? (buckets.by === 'hour' ? DAY : 0)
+  const line = (at, end) => {
+    // what is counted is counted after a and up to b: a millisecond back, so that what is on the hour itself is in the hour it begins
+    const xs = at.map((a, i) => { const e = Math.min(at[i + 1] ?? end, now), b = e === now ? e : e - 1; return k.at(over ? Math.min(a - 1, b - over) : a - 1, b) })
     const first = xs.find((v) => v != null)
     if (first === undefined) return []
     let had = first // nothing to take a rate of: it stands where it stood
     return xs.map((v) => +(had = v ?? had).toPrecision(6))
   }
-  const covered = k.since != null && k.since <= start - days * DAY
-  return { days, cur: k.at(start, now), prev: covered ? k.at(start - days * DAY, start) : null, step, detail: line(now), before: covered ? line(start) : [], ...(k.n ? { n: k.n(start, now) } : k.reading ? { reading: true } : null) }
+  const covered = k.since != null && k.since <= buckets.before[0], width = buckets.at[1] - buckets.at[0]
+  return { days, cur: k.at(start, now), prev: covered ? k.at(buckets.before[0] - 1, now - (buckets.at[0] - buckets.before[0]) - 1) : null, detail: line(buckets.at, now), before: covered ? line(buckets.before, buckets.at[0]) : [], ...(over > width * 1.1 ? { look: over } : null), ...(k.n ? { n: k.n(start, now) } : k.reading ? { reading: true } : null) }
 }
 
 function kpis(db, now, commits, lasting) {
@@ -118,9 +125,9 @@ function kpis(db, now, commits, lasting) {
     'first-pass': { at: ratio(clean, all, 100), since: from(earliest(done)) },
   }
   Object.assign(out, more(db, { now, from, earliest, spans, every, seen, landed, spare, tasks, all }))
-  if (commits) out.commits = { sum: true, at: counted(commits.map((t) => [t, 1])), since: now - 2 * PERIODS.at(-1) * DAY } // git has all of it
+  if (commits) out.commits = { sum: true, at: counted(commits.map((t) => [t, 1])), since: now - 183 * DAY } // git has all of it
   if (lasting === 'reading') out['lasting-code'] = { at: () => null, since: null, reading: true }
-  else if (lasting) { const n = counted(lasting.map(([t]) => [t, 1])); out['lasting-code'] = { at: ratio(counted(lasting), n, 100), n, since: now - 2 * PERIODS.at(-1) * DAY } }
+  else if (lasting) { const n = counted(lasting.map(([t]) => [t, 1])); out['lasting-code'] = { at: ratio(counted(lasting), n, 100), n, since: now - 183 * DAY } }
   return out
 }
 /** the rest of them: see the list at the top */
@@ -148,10 +155,10 @@ function more(db, { now, from, earliest, spans, every, seen, landed, spare, task
     'agent-runs': { sum: true, at: ones(started.filter((r) => r.k !== 'session')), since: seen },
     'fleet-runs': { sum: true, at: ones(fleets), since: fleets[0]?.t ?? null },
     'tool-calls': { sum: true, at: ones(calls), since: seen },
-    'active-days': { at: active, over: 7 * DAY, since: seen },
-    consistency: { at: (a, b) => { const of = daysOf(Math.max(a, Math.min(seen ?? a, b - DAY)), b).length; return Math.min(1, active(a, b) / of) * 100 }, over: 7 * DAY, since: seen },
+    'active-days': { at: active, over: 0, since: seen },
+    consistency: { at: (a, b) => { const t = Math.max(a, Math.min(seen ?? a, b - DAY)), of = daysOf(midnight(a) ? startOf('day', t + 1) : t, b).length; return Math.min(1, active(a, b) / of) * 100 }, over: 7 * DAY, since: seen },
     'peak-agents': { at: most(every), over: 0, since: seen },
-    parallelism: { at: ratio(hours(every), busy), since: seen },
+    parallelism: { at: ratio(hours(every), busy), over: 0, since: seen },
     'fix-rounds': { at: ratio(ones(fixes), all), since: from(earliest([...tasks].map(([, t]) => [t]))) },
     waiting: { sum: true, at: (a, b) => stood(a, b) * 60, since: earliest(waits) },
     response: { at: median(answered), since: earliest(waits) },
@@ -161,7 +168,7 @@ function more(db, { now, from, earliest, spans, every, seen, landed, spare, task
     'tasks-per-hour': { at: ratio(all, busy), since: seen },
     autonomy: { at: ratio(ones(made.filter((m) => !held.has(m.k))), built, 100), since: from(made[0]?.t ?? null) },
     'focus-share': { at: (a, b) => { const s = shares(a, b); return s.length ? (Math.max(...s) / s.reduce((x, y) => x + y, 0)) * 100 : null }, since: seen },
-    projects: { at: (a, b) => shares(a, b).length, over: DAY, since: seen },
+    projects: { at: (a, b) => shares(a, b).length, over: 0, since: seen },
   }
   // from the steps in the transcripts (collect/tally.mjs): the first time, all of them have to be read again for these
   const steps = ['files-changed', 'lines-added', 'test-runs', 'failed-steps', 'switches']
@@ -211,17 +218,18 @@ export function focusOf(db, { now = Date.now(), commits = null } = {}) {
   const measured = Object.fromEntries(Object.entries(kinds).map(([k, [m, by, since]]) => [k, { since, list: [...m].map(([p, parts]) => ({ name: names.get(p), whole: by([...parts.values()].flat().sort((x, y) => x[0] - y[0])), parts: [...parts].map(([name, l]) => ({ name, at: by(l) })) })) }]))
   const top = (list, n, rest) => { list = list.filter((x) => x.value > 0).sort((x, y) => y.value - x.value); if (list.length <= n) return list; const tail = list.slice(n - 1), sum = (k) => tail.reduce((s, x) => s + (x[k] ?? 0), 0); return [...list.slice(0, n - 1), { name: `${tail.length} ${rest}`, value: sum('value'), prev: tail[0].prev == null ? null : sum('prev'), ...(tail[0].parts ? { parts: tail.map(({ name, value, prev }) => ({ name, value, prev })) } : null) }] }
   const of = ({ since, list }, days) => {
-    const a = now - days * DAY, before = a - days * DAY, covered = since <= before
+    const b = bucketsOf(days, now), a = b.at[0] - 1, before = b.before[0] - 1, then = now - (b.at[0] - b.before[0]) - 1, covered = since <= b.before[0] // as the KPIs' (figureOf)
     return top(list.map((p) => {
-      const value = p.whole(a, now), prev = covered ? p.whole(before, a) : null, share = (x, y, all) => { const v = p.parts.map((f) => f.at(x, y)), s = v.reduce((m, n) => m + n, 0); return v.map((n) => (s ? (n / s) * all : 0)) }
-      const cur = share(a, now, value), was = covered ? share(before, a, prev) : null
+      const value = p.whole(a, now), prev = covered ? p.whole(before, then) : null, share = (x, y, all) => { const v = p.parts.map((f) => f.at(x, y)), s = v.reduce((m, n) => m + n, 0); return v.map((n) => (s ? (n / s) * all : 0)) }
+      const cur = share(a, now, value), was = covered ? share(before, then, prev) : null
       return { name: p.name, value, prev, parts: top(p.parts.map((f, i) => ({ name: f.name, value: cur[i], prev: was ? was[i] : null })), PARTS, 'more') }
     }), MOST, 'other projects')
   }
   return { now, ...Object.fromEntries(PERIODS.map((d) => [d, Object.fromEntries(Object.entries(measured).map(([k, m]) => [k, of(m, d)]))])) }
 }
 export function kpisView(db, { now = Date.now(), commits = null, lasting = null } = {}) {
-  return { now, kpis: Object.fromEntries(Object.entries(kpis(db, now, commits, lasting)).map(([id, k]) => [id, { since: k.since, ...Object.fromEntries(PERIODS.map((d) => [d, figureOf(k, d, now)])) }])) }
+  const buckets = Object.fromEntries(PERIODS.map((d) => [d, bucketsOf(d, now)]))
+  return { now, buckets: Object.fromEntries(PERIODS.map((d) => [d, { by: buckets[d].by, at: buckets[d].at }])), kpis: Object.fromEntries(Object.entries(kpis(db, now, commits, lasting)).map(([id, k]) => [id, { since: k.since, ...Object.fromEntries(PERIODS.map((d) => [d, figureOf(k, d, now, buckets[d])])) }])) }
 }
 
 const git = (root, ...args) => new Promise((done) => execFile('git', ['-C', root, ...args], { timeout: 8000, maxBuffer: 32e6 }, (e, out) => done(e ? null : out)))

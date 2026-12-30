@@ -180,12 +180,47 @@ catalog entry says so in its `about`.
   spend — or its description).
 - **Change** against the period before: the amount, the percent, and an arrow. Its colour comes
   from the KPI's `good` direction: spend going up is not green.
-- **Sparkline**: one value a day across the period, a flat line with the area under it at low
+- **Sparkline**: one value for each bucket of the period (*Buckets*, below), a flat line with the area under it at low
   opacity; today's point is open, not filled, since the day is not over.
 - **Status**: good, neutral, warning or bad. From the change by default; from a threshold if the
   panel sets one.
 
 Flat, as every view here: solid colour and transparency, no glow, nothing pulsing.
+
+### Buckets
+
+A chart breaks its period down by the clock and the calendar (`mockups/lib/buckets.js`, used by the
+monitor and the pages alike): a day by the hour, 7 and 30 days by the day, 90 days by the week, from
+Monday. A point is what happened in its bucket, not a pace. The last bucket is not over: it is drawn
+fainter, and a usual value leaves it out of what is counted. A rate by the hour is over the 24 hours
+up to then, since an hour holds too little for one. The tooltip gives the time its point covers
+("3 PM – 4 PM", a whole day, "Mon – Sun", or those 24 hours). Real-time KPIs have their own points,
+seconds apart. The figure is over the same buckets, so the bars of what is counted add up to it, and the period
+before is as many buckets up to the same point of the last. A target on a KPI that adds up is so much
+**a day**, whatever the period: its line is drawn at what that comes to in an hour, a day or a week.
+
+### The Customize tab
+
+A row for each setting: its name and what it does on the left, its choices on the right. A palette or a
+target opens under the choices it belongs to. A chart style is picked by its picture, drawn from the
+KPI's own figures in the tile's colour.
+
+### Polarity
+
+Each KPI says whether it has a good direction: higher is better (first-pass rate), lower is better
+(lead time, spend), or none. What one simply does more or less of — active time, agent and fleet runs,
+active days, commits, features landed, tasks completed, parallelism — has none: a quiet week is not a
+failing, so it is grey, never green or red. A tile can be given another polarity in its settings. With
+none it is not offered the colours that need one (by change, by baseline).
+
+### Colours
+
+A chart is coloured by the KPI's change, by the side of its baseline it is on, **Neutral** (grey) or
+**Custom**. The change beside the figure keeps its own colour, since that one has a meaning. An accent —
+the line along the top and the label — is Neutral (none) or Custom. Custom is a colour of the palette
+(`mockups/lib/palette.js`): one of the theme's own, which the charts and the fleet's states are drawn
+in, or of 18 families in 11 steps, 50 to 950, as Tailwind has them. It is kept by name
+in the panel's line of text: `spend:t-blue-500:a-rose-300`.
 
 ### Importance, and attention
 

@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import { open } from './store.mjs'
 import { counted, hours, figureOf, kpisView, commitsOf, commitsBy, focusOf, most } from './kpis.mjs'
 
+process.env.TZ = 'UTC' // the buckets are of this machine's days
 const H = 36e5, DAY = 24 * H, NOW = Date.parse('2026-12-29T12:00:00.000Z')
 
 test('what is counted, and hours of stretches: overlapping ones once or each', () => {
@@ -18,9 +19,13 @@ test('what is counted, and hours of stretches: overlapping ones once or each', (
 
 test('a figure: the period before only where the records reach back over all of it', () => {
   const k = { sum: true, at: counted([[NOW - 8 * DAY, 4], [NOW - 6 * DAY, 2], [NOW - H, 1]]), since: NOW - 20 * DAY }, f = figureOf(k, 7, NOW)
-  assert.deepEqual([f.cur, f.prev, f.detail.length, f.before.length], [3, 4, 84, 84])
-  assert.equal(f.detail.at(-1), 12) // one in two hours is a pace of twelve a day
-  assert.ok(Math.abs(f.detail.reduce((a, b) => a + b, 0) * (2 / 24) - 3) < 1e-9)
+  assert.deepEqual([f.cur, f.prev, f.detail.length, f.before.length], [3, 4, 7, 7])
+  assert.deepEqual([f.detail, f.before], [[2, 0, 0, 0, 0, 0, 1], [0, 0, 0, 0, 0, 4, 0]]) // each day holds what fell in it
+  const late = { sum: true, at: counted([[NOW - 13 * DAY, 1], [NOW - 7 * DAY - H, 2], [NOW - 7 * DAY + H, 8], [NOW - 6.6 * DAY, 16]]), since: 0 }, g = figureOf(late, 7, NOW)
+  assert.deepEqual([g.cur, g.detail.reduce((a, b) => a + b, 0), g.prev, g.before.reduce((a, b) => a + b, 0)], [0, 0, 3, 27]) // today and the six days before; those before them up to this time of day
+  assert.deepEqual(figureOf(k, 1, NOW).detail.slice(-3), [0, 1, 0]) // by the hour: the one at 11 is in the hour from 11
+  const rate = (a, b) => (b - a) / H
+  assert.deepEqual([figureOf({ at: rate, since: 0 }, 1, NOW).detail[5], figureOf({ at: rate, since: 0 }, 7, NOW).detail, figureOf({ at: rate, since: 0 }, 1, NOW).look], [24, [24, 24, 24, 24, 24, 24, 12], DAY]) // a rate by the hour is over the day up to then
   assert.deepEqual([figureOf(k, 30, NOW).prev, figureOf(k, 30, NOW).before], [null, []])
   assert.deepEqual(figureOf({ at: () => null, since: null }, 7, NOW).detail, []) // nothing on record: no line, not a line of noughts
 })

@@ -14,14 +14,16 @@ import { fmt, change, status, alerted, fit } from '../lib/kpi.js'
 import { scrollView, SV_CSS } from '../lib/scrollview.js'
 import { hoverTip } from '../lib/hovertip.js'
 import { records } from '../lib/api.js'
+import { colorOf, THEME } from '../lib/palette.js'
+import { nameOf, rangeOf, usual, NOW as NOWS, DAYS_IN } from '../lib/buckets.js'
 import { openWaits } from '../lib/waits.js'
 import { real, made } from '../lib/kpi-real.js'
-import { parseKpis, write, fromSet, newKpi, card, chooser, marked, ACCENTS } from '../lib/kpiedit.js'
+import { parseKpis, write, fromSet, newKpi, card, chooser, marked } from '../lib/kpiedit.js'
 
 const q = new URLSearchParams(location.search)
 const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
 const PERIODS = [[1, '24 hours', 'the 24 hours before'], [7, '7 days', 'the 7 days before'], [30, '30 days', 'the 30 days before'], [90, '90 days', 'the 90 days before']]
-const LAYOUTS = ['grid', 'row', 'stack'], COLOR = { good: '#3fb950', warn: '#d28e05', bad: '#e5484d', neutral: '#8d97a8' }
+const LAYOUTS = ['grid', 'row', 'stack'], COLOR = { good: THEME.green[0], warn: THEME.amber[0], bad: THEME.red[0], neutral: THEME.grey[0] }
 const state = {
   set: q.get('set') in SETS || q.get('set') === 'states' ? q.get('set') : 'overview',
   layout: LAYOUTS.includes(q.get('layout')) ? q.get('layout') : 'grid',
@@ -90,7 +92,7 @@ document.head.insertAdjacentHTML('beforeend', `<style id=kp-css>${SV_CSS}
   .kt .c .amt, .kt .c .vs { color: #6d778a; }
   .kt .c svg { flex: none; width: .8em; height: .8em; }
   .kt .s { flex: none; color: #6d778a; font-size: clamp(10px, min(8cqh, 7cqw), 12px); line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .kt .sp { flex: 1 1 0; min-height: 0; width: 100%; margin-top: clamp(2px, 3cqh, 10px); color: var(--st); display: flex; flex-direction: column; }
+  .kt .sp { flex: 1 1 0; min-height: 0; width: 100%; margin-top: clamp(2px, 3cqh, 10px); color: var(--ch, var(--st)); display: flex; flex-direction: column; }
   .kt .sp .plot { position: relative; flex: 1 1 0; min-height: 0; } .kt .sp svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; overflow: visible; }
   /* a line across the chart at a value to read it against, named at its right end */
   .kt .sp .base { position: absolute; left: 0; right: 0; height: 0; border-top: 1px dotted rgba(232, 236, 242, .75); }
@@ -204,29 +206,31 @@ const ARROW = { up: '<svg viewBox="0 0 10 10" width="9" height="9"><path d="M5 1
 /** the figure day by day: a line, what is under it at low strength, and today's point open — the day is not over */
 const when = (d, days) => (days === 1 ? d.toLocaleTimeString(undefined, { hour: 'numeric' }) : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }))
 /**
- * A tile's chart: xs over the period, drawn `as` area · line · dots · bars.
+ * A tile's chart: xs, a value for each bucket of the period (lib/buckets.js), drawn `as` area · line · dots · bars. counted: its
+ * last bucket is not over, so there is less in it for that alone — drawn fainter, and dashed where it is a line.
  * base: { v, name } — a dotted line across it at that value. axis: 'time' — when it starts, its middle and its end,
  * under it; 'both' — and its highest and lowest values beside it. f: the figure (its step, for the times); show: a value as text.
  */
-function spark(xs, { as = 'area', base = null, axis = 'none', f, show, sides = null } = {}) {
+function spark(xs, { as = 'area', base = null, axis = 'none', f, show, sides = null, counted = false } = {}) {
   if (xs.length < 2) return ''
   const mo = !!f?.motion, m = mo ? xs.length - 1 : xs.length // a motion chart's last point is off its right edge, on its way in
-  const bars = as === 'bars' && mo ? xs : as === 'bars' ? (() => { const n = Math.min(xs.length, 30), per = xs.length / n; return Array.from({ length: n }, (_, b) => { const part = xs.slice(Math.round(b * per), Math.max(Math.round(b * per) + 1, Math.round((b + 1) * per))); return part.reduce((a, v) => a + v, 0) / part.length }) })() : null
+  const bars = as === 'bars' ? xs : null
   const seen = bars ?? xs, W = 100, H = 28, PAD = 3
   let lo = Math.min(...seen, ...(base ? [base.v] : [])), hi = Math.max(...seen, ...(base ? [base.v] : []))
   if (bars) lo = Math.min(0, lo) // bars stand on nothing
   // a motion chart keeps one scale as it moves — from nothing to a round figure above its highest — so it slides and does not jump
   if (mo) { lo = 0; const top = Math.max(hi, base?.v ?? 0) * 1.15 || 1, p = 10 ** Math.floor(Math.log10(top)); hi = [1, 1.5, 2, 3, 4, 5, 7.5, 10].map((s) => s * p).find((s) => s >= top) }
-  const y = (v) => (hi === lo ? H / 2 : H - PAD - ((v - lo) / (hi - lo)) * (H - 2 * PAD)), x = (i) => (m > 1 ? (i / (m - 1)) * W : W / 2), // edge to edge: the chart is as wide as the tile's padding leaves it
+  const y = (v) => (bars ? H - ((v - lo) / (hi - lo || 1)) * (H - PAD) : hi === lo ? H / 2 : H - PAD - ((v - lo) / (hi - lo)) * (H - 2 * PAD)), x = (i) => (m > 1 ? (i / (m - 1)) * W : W / 2), // edge to edge: the chart is as wide as the tile's padding leaves it
      pc = (v) => ((y(v) / H) * 100).toFixed(1)
   const svg = (inner) => `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${inner}</svg>`
   let drawn
-  if (bars) { // a bar a step when there is room for them, else a bar for a few steps together
+  if (bars) { // a bar a bucket
     const n = mo ? m : bars.length, bw = W / (n - 0.28) // the first bar starts and the last ends at the edges: the gaps are only between them
-    drawn = svg(bars.map((v, b) => { const top = y(v), h = Math.max(0.8, H - top); return `<rect x="${(b * bw).toFixed(2)}" y="${(H - h).toFixed(1)}" width="${(bw * 0.72).toFixed(2)}" height="${h.toFixed(1)}" fill="currentColor" opacity="${b === n - 1 ? 0.45 : 0.8}"/>` }).join(''))
+    drawn = svg(bars.map((v, b) => { const top = y(v), h = Math.max(v ? 0.8 : 0.25, H - top); return `<rect x="${(b * bw).toFixed(2)}" y="${(H - h).toFixed(1)}" width="${(bw * 0.72).toFixed(2)}" height="${h.toFixed(1)}" fill="currentColor" opacity="${b === n - 1 ? 0.45 : 0.8}"/>` }).join(''))
   } else {
     const pts = xs.map((v, i) => `${x(i).toFixed(2)},${y(v).toFixed(1)}`)
-    const stroke = `<path d="M${pts.join('L')}" fill="none" stroke="currentColor" stroke-width="1.25" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>`
+    const part = counted && !mo && pts.length > 2 ? 1 : 0, stroked = (l, more = '') => `<path d="M${l.join('L')}" fill="none" stroke="currentColor" stroke-width="1.25" vector-effect="non-scaling-stroke" stroke-linejoin="round"${more}/>`
+    const stroke = stroked(part ? pts.slice(0, -1) : pts) + (part ? stroked(pts.slice(-2), ' stroke-dasharray="2 3" opacity=".6"') : '')
     // dots: a field of them under the line, fading as they fall away from it — not part of the stretched drawing, so they stay round
     const dots = as === 'dots' ? `<i class=dots style="clip-path:polygon(${xs.map((v, i) => `${x(i).toFixed(2)}% ${pc(v)}%`).join(',')},${x(xs.length - 1).toFixed(2)}% 100%,0% 100%)"></i>` : ''
     const wash = as === 'area' ? `<path d="M${pts.join('L')}L${x(xs.length - 1).toFixed(1)},${H}L0,${H}z" fill="currentColor" opacity=".14"/>` : ''
@@ -236,27 +240,29 @@ function spark(xs, { as = 'area', base = null, axis = 'none', f, show, sides = n
   if (mo) drawn = `<div class=slide style="--dx:${(-100 / (bars ? m - 0.28 : m - 1)).toFixed(4)}%;animation-duration:${f.step}ms;animation-delay:${-Math.max(0, Math.min(f.step, Date.now() - f.end))}ms">${drawn}</div>`
   // either side of its line in its own colour: the drawing twice, each cut to its side
   if (sides && base) { const at = pc(base.v); drawn = `<div class=side style="clip-path:inset(-4px -4px ${(100 - at).toFixed(1)}% -4px);color:${sides.above}">${drawn}</div><div class=side style="clip-path:inset(${at}% -4px -4px -4px);color:${sides.below}">${drawn}</div>` }
-  const line = base ? `<i class=base style="top:${pc(base.v)}%"><em>${esc(base.name)} ${esc(show(base.v))}</em></i>` : ''
+  const line = base ? `<i class=base style="top:${pc(base.v)}%"><em>${esc(base.name)} ${esc(base.says ?? show(base.v))}</em></i>` : ''
   const vals = axis === 'both' ? `<em class="yv hi">${esc(show(hi))}</em><em class="yv lo">${esc(show(lo))}</em>` : ''
-  const end = Date.now(), ago = (i) => (xs.length - 1 - i) * (f?.step ?? 864e5), at = (i) => (f?.motion ? `${Math.round(ago(i) / 6e4 * 2) / 2} min ago` : when(new Date(end - ago(i)), f?.days ?? 7))
-  const times = axis !== 'none' ? `<div class=ax><span>${esc(at(0))}</span><span>${esc(at((xs.length - 1) >> 1))}</span><span>${f?.days === 1 ? 'now' : 'today'}</span></div>` : ''
-  const facts = { v: seen.map((v) => +v.toPrecision(5)), lo, hi, bars: !!bars, n: xs.length, last: mo ? f.end + f.step : end, step: f?.step ?? 864e5, base: base ? [base.name, base.v] : null }
+  const at = (i) => (mo ? `${Math.round((((xs.length - 1 - i) * f.step) / 6e4) * 2) / 2} min ago` : nameOf(f.by, f.at[i]))
+  const times = axis !== 'none' ? `<div class=ax><span>${esc(at(0))}</span><span>${esc(at((xs.length - 1) >> 1))}</span><span>${mo ? 'now' : NOWS[f.by]}</span></div>` : ''
+  const facts = { v: seen.map((v) => +v.toPrecision(5)), lo, hi, bars: !!bars, base: base ? [base.name, base.v, base.says] : null, avg: usual(xs, counted), counted, ...(mo ? { n: xs.length, last: f.end + f.step, step: f.step } : { by: f.by, at: f.at, look: f.look ?? 0 }) }
   return `<div class="sp${axis === 'both' ? ' yax' : ''}${mo ? ' moving' : ''}"${mo ? ` data-end=${f.end}` : ''} data-facts='${esc(JSON.stringify(facts))}'><div class=plot>${drawn}${line}${vals}</div>${times}</div>`
 }
 const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length
+/** is it a figure that adds up over time? then a target for it is so much a day, whatever the period: its line is drawn at what that comes to in a bucket */
+const daily = (k) => k.how === 'sum' && !k.motion
 const opens = (id) => id === 'open-waits' && REAL.has(id) // a tile that opens what its figure counts
 function tile(t, i) {
   const k = t.k, f = { ...figure(k.id, state.days), ...t.force }
   const show = (v) => (k.plain ? (+v).toFixed(v < 10 ? 2 : 1) : fmt(k.unit, v))
-  const ch = change(f.cur, f.prev, k.unit), st = status(ch, k.good, k.alert, f.cur), hot = alerted(k.alert, f.cur)
+  const good = t.good ?? k.good, ch = change(f.cur, f.prev, k.unit), st = status(ch, good, k.alert, f.cur), hot = alerted(k.alert, f.cur)
   const sub = t.sub === false ? '' : f.cur == null ? k.none?.(f) ?? (f.reading ? 'counting, for the first time…' : 'nothing on record') : [k.sub?.(f), f.since ? `on record since ${when(new Date(f.since), 7)}` : ''].filter(Boolean).join(' · '), vs = PERIODS.find(([d]) => d === state.days)[2]
   const amt = ch ? (k.plain ? `${ch.amount > 0 ? '+' : ch.amount < 0 ? '−' : ''}${show(Math.abs(ch.amount))}` : ch.text) : ''
   const c = t.change === false ? '' : ch ? `<span class=c>${ARROW[ch.dir]}<b>${ch.dir === 'flat' ? 'no change' : ch.pctText}</b>${ch.dir === 'flat' ? '' : `<span class=amt>${amt}</span>`}</span>` : '<span class=c><span class=vs>nothing to compare</span></span>'
   const wrong = st === 'bad' ? COLOR.bad : COLOR.warn // the colour of the wrong side of a chart's line: red when the figure itself is badly off, else amber
   const says = { good: 'better', warn: 'a little worse', bad: hot ? 'across its line' : 'worse', neutral: '' }[st]
   const more = f.motion ? `${show(f.cur)} now · ${show(f.prev)} three minutes ago` : ch ? `${show(f.cur)} · was ${show(f.prev)} in ${vs}${says ? ` · ${says}` : ''}` : show(f.cur)
-  return `<div class="kt ${t.as === 'compact' && t.details ? 'standard' : t.as === 'full' ? 'hero full' : t.as}${t.details ? ' det' : ''}${t.spark === false ? ' nosp' : ''}${t.as === 'compact' && t.spark !== false && (t.chart === 'line' || t.chart === 'bars') ? ' mini' : ''} ${st}${hot ? ' alert' : ''}${t.accent ? ' accent' : ''}${opens(k.id) ? ' opens' : ''}" tabindex=0 style="--st:${COLOR[st]}${t.accent ? `;--ac:${ACCENTS[t.accent]}` : ''}" data-i=${i}>`
-    + `<div class=in><span class=l>${esc(k.title)}${k.motion ? '<i class=mv title="a motion KPI: it moves by the second"></i>' : ''}${made(k.id) ? '<i class=smp title="a made-up figure: this KPI is not connected to your records yet">sample</i>' : ''}</span><div class=m><b class=v>${esc(show(f.cur))}</b>${c}</div>${sub ? `<span class=s>${esc(sub)}</span>` : ''}${t.details ? `<p class=d>${esc(k.about)}<span>${esc(more)}</span></p>` : ''}${t.spark === false ? '' : spark(f.detail ?? f.series, { as: t.chart, axis: t.axis, f, show, sides: t.split && k.good !== 'none' ? { above: k.good === 'up' ? COLOR.good : wrong, below: k.good === 'up' ? wrong : COLOR.good } : null, base: t.base === 'target' && t.target != null ? { v: t.target, name: 'target' } : t.base === 'avg' || (t.split && t.base !== 'prev') ? { v: mean(f.detail ?? f.series), name: 'avg' } : t.base === 'prev' && f.before?.length ? { v: mean(f.before), name: 'before' } : null })}${t.note ? `<i class=note>${esc(t.note)}</i>` : ''}</div>${editing ? `<button class=x title="take it off the panel" aria-label="remove ${esc(k.title)}"><svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg></button>` : ''}</div>`
+  return `<div class="kt ${t.as === 'compact' && t.details ? 'standard' : t.as === 'full' ? 'hero full' : t.as}${t.details ? ' det' : ''}${t.spark === false ? ' nosp' : ''}${t.as === 'compact' && t.spark !== false && (t.chart === 'line' || t.chart === 'bars') ? ' mini' : ''} ${st}${hot ? ' alert' : ''}${t.accent ? ' accent' : ''}${opens(k.id) ? ' opens' : ''}" tabindex=0 style="--st:${COLOR[st]}${t.accent ? `;--ac:${colorOf(t.accent)}` : ''}${t.tint && !t.split ? `;--ch:${t.tint === 'neutral' ? COLOR.neutral : colorOf(t.tint)}` : ''}" data-i=${i}>`
+    + `<div class=in><span class=l>${esc(k.title)}${k.motion ? '<i class=mv title="a motion KPI: it moves by the second"></i>' : ''}${made(k.id) ? '<i class=smp title="a made-up figure: this KPI is not connected to your records yet">sample</i>' : ''}</span><div class=m><b class=v>${esc(show(f.cur))}</b>${c}</div>${sub ? `<span class=s>${esc(sub)}</span>` : ''}${t.details ? `<p class=d>${esc(k.about)}<span>${esc(more)}</span></p>` : ''}${t.spark === false ? '' : spark(f.detail ?? f.series, { as: t.chart, axis: t.axis, f, show, counted: k.how === 'sum', sides: t.split && good !== 'none' ? { above: good === 'up' ? COLOR.good : wrong, below: good === 'up' ? wrong : COLOR.good } : null, base: t.base === 'target' && t.target != null ? (daily(k) ? { v: t.target * DAYS_IN[f.by], name: 'target', says: `${show(t.target)} a day` } : { v: t.target, name: 'target' }) : t.base === 'avg' ? { v: usual(f.detail ?? f.series, k.how === 'sum'), name: 'avg' } : t.base === 'prev' && f.before?.length ? { v: mean(f.before), name: 'before' } : null })}${t.note ? `<i class=note>${esc(t.note)}</i>` : ''}</div>${editing ? `<button class=x title="take it off the panel" aria-label="remove ${esc(k.title)}"><svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg></button>` : ''}</div>`
 }
 
 // Motion KPIs move all the time: their figure counts, and their chart slides a step to the left over each step and is
@@ -332,7 +338,8 @@ const at = (i) => host.querySelector(`.kt[data-i="${i}"]`)
 // how the editor and the list of KPIs picture a tile: this view's own drawing of it, and the styles that go with it
 const PICTURES = {
   // the period's lowest, average and highest of a KPI, as its chart has them: what a target is offered from
-  range: (as) => { const f = figure(as.id, state.days), xs = (f.detail ?? f.series).length ? f.detail ?? f.series : [f.cur ?? 0]; return { lo: Math.min(...xs), avg: mean(xs), hi: Math.max(...xs) } },
+  // for one that adds up, of its days: there is no telling a day from one hour
+  range: (as) => { const sum = daily(byId[as.id]), f = figure(as.id, sum ? Math.max(7, state.days) : state.days), got = f.detail ?? f.series, by = sum ? DAYS_IN[f.by] : 1, xs = (got.length ? got : [f.cur ?? 0]).map((v) => v / by), whole = sum && xs.length > 1 ? xs.slice(0, -1) : xs; return { lo: Math.min(...whole), avg: mean(whole), hi: Math.max(...whole) } },
   preview: (as) => tile({ ...as, k: byId[as.id], as: as.as ?? 'standard' }, -1),
   css: () => { const cs = getComputedStyle(document.documentElement); return `:host { ${['--bg', '--dim', '--text'].map((v) => `${v}: ${cs.getPropertyValue(v)}`).join('; ')} } ${document.getElementById('kp-css').textContent}` },
 }
@@ -439,18 +446,16 @@ function point() {
   if (d.bars) { const slots = m - 0.28; i = Math.max(0, Math.min(d.v.length - 1, Math.floor(frac * slots + phase))); fx = (i + 0.36 - phase) / slots }
   else { i = Math.max(0, Math.min(d.v.length - 1, Math.round(frac * (m - 1) + phase))); fx = (i - phase) / (m - 1) }
   if (fx < 0 || fx > 1) { i += fx < 0 ? 1 : -1; fx = d.bars ? (i + 0.36 - phase) / (m - 0.28) : (i - phase) / (m - 1) }
-  const H = 28, PAD = 3, py = (v) => (d.hi === d.lo ? 0.5 : (H - PAD - ((v - d.lo) / (d.hi - d.lo)) * (H - 2 * PAD)) / H)
+  const H = 28, PAD = 3, py = (v) => (d.bars ? (H - ((v - d.lo) / (d.hi - d.lo || 1)) * (H - PAD)) / H : d.hi === d.lo ? 0.5 : (H - PAD - ((v - d.lo) / (d.hi - d.lo)) * (H - 2 * PAD)) / H)
   const x = r.left - box.left + fx * r.width, v = d.v[i]
   Object.assign(cline.style, { left: `${x}px`, top: `${r.top - box.top}px`, height: `${r.height}px` })
   Object.assign(cdot.style, { left: `${x}px`, top: `${r.top - box.top + py(v) * r.height}px`, background: getComputedStyle(sp).color })
   if (d.base) Object.assign(cbase.style, { left: `${x}px`, top: `${r.top - box.top + py(d.base[1]) * r.height}px` })
   cline.hidden = cdot.hidden = false; cbase.hidden = !d.base
-  // when: a point of a grouped bar stands for a few steps; a moving chart counts back from now
-  const per = d.n / d.v.length, back = (d.n - 1 - (i + (d.bars && per > 1 ? 0.5 : 0)) * per) * d.step, was = new Date(d.last - back)
-  const whenText = moving ? ago(Date.now() - (d.last - back)) : d.step >= 864e5 ? was.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }) : was.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: d.step < 36e5 ? '2-digit' : undefined })
-  const held = k.how === 'sum' ? (d.step * (d.bars ? per : 1)) / 864e5 : 1 // what is counted is drawn as its pace by the day: a point says what it holds
-  const avg = mean(d.v), off = avg ? ((v - avg) / Math.abs(avg)) * 100 : 0, prev = i > 0 ? d.v[i - 1] : null
-  const rows = [[`<i style="background:${getComputedStyle(sp).color}"></i>${esc(k.title)}`, show(v * held)], ['against the average', `${off >= 0 ? '+' : '−'}${Math.abs(off).toFixed(Math.abs(off) < 10 ? 1 : 0)}% · avg ${show(avg * held)}`], ...(prev == null ? [] : [['from the point before', `${v - prev >= 0 ? '+' : '−'}${show(Math.abs(v - prev) * held)}`]]), ...(d.base && d.base[0] !== 'avg' ? [[`<i class=dot></i>${esc(d.base[0])}`, show(d.base[1] * held)]] : [])]
+  // when: the bucket, by name; a moving chart counts back from now
+  const whenText = moving ? ago(Date.now() - (d.last - (d.n - 1 - i) * d.step)) : rangeOf(d, i)
+  const avg = d.avg, off = avg ? ((v - avg) / Math.abs(avg)) * 100 : 0, prev = i > 0 ? d.v[i - 1] : null
+  const rows = [[`<i style="background:${getComputedStyle(sp).color}"></i>${esc(k.title)}`, show(v)], ['against the average', `${off >= 0 ? '+' : '−'}${Math.abs(off).toFixed(Math.abs(off) < 10 ? 1 : 0)}% · avg ${show(avg)}`], ...(prev == null ? [] : [[moving ? 'from the point before' : `from the ${d.by} before`, `${v - prev >= 0 ? '+' : '−'}${show(Math.abs(v - prev))}`]]), ...(d.base && d.base[0] !== 'avg' ? [[`<i class=dot></i>${esc(d.base[0])}`, d.base[2] ? `${d.base[2]}${d.by === 'day' ? '' : ` · ${show(d.base[1])} in the ${d.by}`}` : show(d.base[1])]] : [])]
   tip.over(`<div class=kc-tip><b>${esc(whenText)}</b>${rows.map(([a, b]) => `<p><span>${a}</span><em>${esc(b)}</em></p>`).join('')}</div>`, { clientX: hov.x, clientY: hov.y })
 }
 host.addEventListener('pointermove', (e) => { const sp = editing || drag ? null : e.target.closest('.kt')?.querySelector('.sp .plot'), r = sp?.getBoundingClientRect(); if (r && e.clientX >= r.left - 4 && e.clientX <= r.right + 4 && e.clientY >= r.top - 6 && e.clientY <= r.bottom + 6) { hov = { i: +e.target.closest('.kt').dataset.i, x: e.clientX, y: e.clientY }; point() } else unpoint() })

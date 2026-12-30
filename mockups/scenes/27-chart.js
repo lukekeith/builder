@@ -17,11 +17,13 @@ import { CATALOG, byId, GROUPS, figure } from '../lib/kpi-sample.js'
 import { fmt, change, status } from '../lib/kpi.js'
 import { real, made } from '../lib/kpi-real.js'
 import { records } from '../lib/api.js'
+import { THEME } from '../lib/palette.js'
+import { nameOf, rangeOf, usual as usualOf } from '../lib/buckets.js'
 
 const q = new URLSearchParams(location.search)
 const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
 const PERIODS = [[1, '24 hours', '1D'], [7, '7 days', '1W'], [30, '30 days', '1M'], [90, '90 days', '3M']]
-const COLOR = { good: '#3fb950', warn: '#d28e05', bad: '#e5484d', neutral: '#aab3c2' }, SECOND = '#338ced', SPANS = ['#338ced', '#00a888', '#9887ef', '#d28e05', '#e24d8b', '#81c9fa']
+const COLOR = { good: THEME.green[0], warn: THEME.amber[0], bad: THEME.red[0], neutral: THEME.silver[0] }, SECOND = THEME.blue[0], SPANS = ['blue', 'teal', 'purple', 'amber', 'pink', 'sky'].map((n) => THEME[n][0])
 const pick = (key, values, d) => (values.includes(q.get(key)) ? q.get(key) : d)
 const state = {
   kpi: byId[q.get('kpi')] ? q.get('kpi') : 'spend', vs: byId[q.get('vs')] ? q.get('vs') : '',
@@ -83,15 +85,14 @@ const ARROW = { up: '<svg viewBox="0 0 10 10"><path d="M5 1.5 9 8H1z" fill="curr
 const counted = (k) => k.how === 'sum'
 /** a line of the chart: the points of a figure over the period, and of the period before */
 function line(id) {
-  const k = byId[id], f = figure(id, state.days), total = state.as === 'total' && counted(k), per = 24 / (f.step / 3600e3)
-  const run = (xs) => { let a = 0; return xs.map((v) => (a += v / per)) } // a counted figure's steps are a rate by the day: summed, its running total
-  const smooth = (xs) => { const w = Math.max(1, Math.round(per / 4)); return xs.map((_, i) => { let s = 0, n = 0; for (let j = Math.max(0, i - w); j <= Math.min(xs.length - 1, i + w); j++) { s += xs[j]; n++ } return s / n }) }
-  const shape = (xs) => (total ? run(xs) : counted(k) ? smooth(xs) : xs)
-  if (!f.detail.length) f.detail = [0, 0] // nothing on record in the period
+  const k = byId[id], f = figure(id, state.days), total = state.as === 'total' && counted(k)
+  const run = (xs) => { let a = 0; return xs.map((v) => (a += v)) } // what fell in each bucket, summed: its running total
+  const shape = (xs) => (total ? run(xs) : xs)
+  if (!f.detail.length) f.detail = (f.at ?? [0, 0]).map(() => 0) // nothing on record in the period
   if (!f.before.length) f.before = f.detail.map(() => 0)
   const ch = change(f.cur, f.prev, k.unit), st = status(ch, k.good, k.alert, f.cur)
   const show = (v) => (k.plain ? (+v).toFixed(v < 10 ? 2 : 1) : fmt(k.unit, v))
-  return { k, f, ch, st, show, total, xs: shape(f.detail), was: shape(f.before), unit: total || !counted(k) ? '' : ' a day' }
+  return { k, f, ch, st, show, total, xs: shape(f.detail), was: shape(f.before), unit: total || !counted(k) ? '' : ` in the ${f.by}` }
 }
 const nice = (lo, hi, n) => { // round values across lo…hi, about n of them
   const span = hi - lo || Math.abs(hi) || 1, raw = span / n, mag = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= raw) ?? raw
@@ -99,8 +100,9 @@ const nice = (lo, hi, n) => { // round values across lo…hi, about n of them
   for (let v = Math.ceil(lo / step) * step; v <= hi + step * 1e-6; v += step) out.push(Math.abs(v) < step * 1e-6 ? 0 : v)
   return out
 }
-const at = (L, t) => new Date(L.end - (L.xs.length - 1 - t) * L.f.step) // a real-time figure's points are seconds apart
-const stamp = (d, long) => (byId[state.kpi].motion ? d.toLocaleTimeString() : long ? d.toLocaleString(undefined, state.days <= 7 ? { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric' } : { weekday: 'short', month: 'short', day: 'numeric' }) : state.days === 1 ? d.toLocaleTimeString(undefined, { hour: 'numeric' }) : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }))
+const moment = (L, t) => (L.f.motion ? L.end - (L.xs.length - 1 - t) * L.f.step : L.f.at[t]) // when a bucket began; a real-time figure's points are seconds apart
+const at = (L, t) => new Date(moment(L, t))
+const stamp = (L, t, long) => (L.f.motion ? at(L, t).toLocaleTimeString() : long ? rangeOf(L.f, t) : nameOf(L.f.by, moment(L, t)))
 
 let S = null // what is drawn: the lines, the box of the plot, the scales
 function draw() {
@@ -135,9 +137,9 @@ function draw() {
   box.w = W - box.l - box.r; box.h = H - box.t - box.b
   const X = (i, n = A.xs.length) => box.l + (i / (n - 1)) * box.w, Y = (v, sc) => box.t + box.h - ((v - sc.lo) / (sc.hi - sc.lo)) * box.h
   // the colour of each stretch of the line
-  const usual = A.was.reduce((a, b) => a + b, 0) / A.was.length, better = (v) => (A.k.good === 'down' ? v <= usual : v >= usual)
+  const usual = A.f.before.some(Boolean) ? usualOf(A.was, false) : usualOf(A.xs, counted(A.k) && !A.total), better = (v) => (A.k.good === 'down' ? v <= usual : v >= usual)
   const spanOf = (i) => { const d = at(A, i); return state.days === 1 ? Math.floor(d.getHours() / 6) : state.days === 7 ? d.getDay() : Math.floor((A.end - d) / (7 * 864e5)) }
-  const hue = (i) => (state.sections === 'usual' && !A.total ? (better(A.xs[i]) ? COLOR.good : COLOR.bad) : state.sections === 'spans' ? SPANS[((spanOf(i) % SPANS.length) + SPANS.length) % SPANS.length] : col)
+  const hue = (i) => (state.sections === 'usual' && !A.total && A.k.good !== 'none' ? (better(A.xs[i]) ? COLOR.good : COLOR.bad) : state.sections === 'spans' ? SPANS[((spanOf(i) % SPANS.length) + SPANS.length) % SPANS.length] : col)
   // faint lines across and the values up the side
   g.textBaseline = 'middle'
   if (full) {
@@ -149,7 +151,7 @@ function draw() {
   if (labels) {
     const n = full ? Math.max(3, Math.min(9, Math.floor(box.w / 96))) : 3
     g.fillStyle = '#8d97a8'; g.textBaseline = 'alphabetic'
-    for (let j = 0; j < n; j++) { const i = Math.round((j / (n - 1)) * (A.xs.length - 1)), x = X(i); g.textAlign = j === 0 ? 'left' : j === n - 1 ? 'right' : 'center'; g.fillText(stamp(at(A, i)), x, H - 6); if (full) { g.strokeStyle = 'rgba(255,255,255,.14)'; g.beginPath(); g.moveTo(Math.round(x) + 0.5, box.t + box.h); g.lineTo(Math.round(x) + 0.5, box.t + box.h + 4); g.stroke() } }
+    for (let j = 0; j < n; j++) { const i = Math.round((j / (n - 1)) * (A.xs.length - 1)), x = X(i); g.textAlign = j === 0 ? 'left' : j === n - 1 ? 'right' : 'center'; g.fillText(stamp(A, i), x, H - 6); if (full) { g.strokeStyle = 'rgba(255,255,255,.14)'; g.beginPath(); g.moveTo(Math.round(x) + 0.5, box.t + box.h); g.lineTo(Math.round(x) + 0.5, box.t + box.h + 4); g.stroke() } }
   }
   // under the line, a field of dots on a grid: full size against the line, thinning out as they fall away from it
   const lineY = (px) => { const t = ((px - box.l) / box.w) * (A.xs.length - 1), i = Math.max(0, Math.min(A.xs.length - 2, Math.floor(t))), u = t - i; return [Y(A.xs[i] + (A.xs[i + 1] - A.xs[i]) * u, sa), Math.round(t)] }
@@ -196,7 +198,7 @@ function point(px) {
   if (B) dot(Y(B.xs[i], sb), SECOND)
   dot(Y(A.xs[i], sa), hue(i))
   if (!full && W > 220) { g.font = '11px system-ui, sans-serif'; g.textAlign = 'right'; g.textBaseline = 'middle'; for (const v of sa.ticks) { const y = Y(v, sa); if (y < box.t + 6 || y > box.t + box.h - 4) continue; const t = A.show(v), w = g.measureText(t).width; g.fillStyle = 'rgba(6,8,12,.8)'; g.fillRect(box.l + box.w - w - 8, y - 8, w + 8, 16); g.fillStyle = '#8d97a8'; g.fillText(t, box.l + box.w - 2, y) } }
-  when.innerHTML = `${esc(stamp(at(A, i), true))} · <b>${esc(A.show(A.xs[i]))}</b>${esc(A.unit)}${B ? ` · <u>${esc(B.show(B.xs[i]))}</u>` : ''}`
+  when.innerHTML = `${esc(stamp(A, i, true))} · <b>${esc(A.show(A.xs[i]))}</b>${esc(A.unit)}${B ? ` · <u>${esc(B.show(B.xs[i]))}</u>` : ''}`
   when.hidden = false
   when.style.left = `${Math.max(when.offsetWidth / 2 + 2, Math.min(W - when.offsetWidth / 2 - 2, x))}px`
 }

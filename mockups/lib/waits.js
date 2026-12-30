@@ -9,22 +9,22 @@
 // sends which wait and which choice, never a command.
 import { records } from './api.js'
 import { open } from './kpiedit.js'
+import { bucketsOf } from './buckets.js'
 
-const DAY = 864e5, STEPS = { 1: 24, 7: 12, 30: 4, 90: 2 } // steps to a day, as the other KPIs' lines have them
+const DAY = 864e5
 const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
 
-/** how many waited at once, at most, in each step of a line of n that ends at `end`; the last is `now` */
-export function line(past, end, step, n) {
-  return Array.from({ length: n }, (_, i) => {
-    const b = end - (n - 1 - i) * step, a = b - step, on = past.map(([x, y]) => [x, y ?? Infinity]).filter(([x, y]) => x <= b && y > a)
+/** how many waited at once, at most, in each bucket: at, when each began; the last ends at `end` */
+export function line(past, at, end) {
+  return at.map((a, i) => {
+    const b = at[i + 1] ?? end, on = past.map(([x, y]) => [x, y ?? Infinity]).filter(([x, y]) => x <= b && y > a)
     return Math.max(0, ...on.map(([x]) => { const t = Math.max(x, a); return on.filter(([p, q]) => p <= t && q > t).length }))
   })
 }
 export function figureOf(d, days, now = Date.now()) {
-  const per = STEPS[days] ?? 4, step = DAY / per, n = days * per, cur = d.open.length
-  const detail = line(d.past, now, step, n), before = line(d.past, now - days * DAY, step, n), then = now - days * DAY
-  detail[n - 1] = cur
-  return { days, cur, prev: d.past.filter(([a, b]) => a <= then && (b ?? Infinity) > then).length, series: detail, detail, step, before }
+  const { by, at, before } = bucketsOf(days, now), cur = d.open.length, detail = line(d.past, at, now), then = now - days * DAY
+  detail[detail.length - 1] = cur
+  return { days, cur, prev: d.past.filter(([a, b]) => a <= then && (b ?? Infinity) > then).length, series: detail, detail, by, at, before: line(d.past, before, at[0]) }
 }
 
 let data = null

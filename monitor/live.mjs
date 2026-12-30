@@ -35,9 +35,9 @@ export function live(db, { limit = 5000, pingEvery = 30000, states = {}, settle 
     try { state = await states[t].make() } catch (e) { console.error(`monitor: ${t} could not be worked out —`, e.message); return }
     const key = states[t].parts, was = sent.get(t), now = key ? null : bare(state)
     if (key) {
-      const parts = new Map(Object.entries(state[key]).map(([k, v]) => [k, JSON.stringify(v)])), diff = Object.fromEntries(Object.entries(state[key]).filter(([k]) => was?.parts.get(k) !== parts.get(k)))
-      sent.set(t, { parts })
-      if (Object.keys(diff).length) for (const c of hearing(t)) c.send({ topic: t, state: { ...state, [key]: diff }, part: key })
+      const rest = bare({ ...state, [key]: 0 }), parts = new Map(Object.entries(state[key]).map(([k, v]) => [k, JSON.stringify(v)])), diff = Object.fromEntries(Object.entries(state[key]).filter(([k]) => was?.parts.get(k) !== parts.get(k)))
+      sent.set(t, { parts, rest })
+      if (Object.keys(diff).length || rest !== was?.rest) for (const c of hearing(t)) c.send({ topic: t, state: { ...state, [key]: diff }, part: key })
       if (Object.values(state[key]).some((k) => k[1]?.reading)) setTimeout(() => push(t), 3000).unref?.() // still being worked out: nothing in the records says when it is done
     } else if (was?.all !== now) { sent.set(t, { all: now }); for (const c of hearing(t)) c.send({ topic: t, state }) }
   }

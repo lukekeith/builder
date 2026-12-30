@@ -9,30 +9,39 @@
 // an id, then optionally its importance (hero · compact; standard is not written) and how it is drawn: ns no line of
 // days (or c-line · c-dots · c-bars: how that chart is drawn; a solid wash is not written), nc no change, nb nothing
 // under the label, b-avg · b-prev a dotted line across the chart at the period's average or the period before's,
-// x-time · x-both marks of time under the chart (and its highest and lowest values beside it), det its details written in the tile (not in a tooltip), a-<name> an accent colour.
+// x-time · x-both marks of time under the chart (and its highest and lowest values beside it), det its details written in the tile (not in a tooltip), a-<name> an accent colour,
+// t-split · t-neutral · t-<name> its chart coloured by the side of its line it is on, grey, or in that colour (not by its
+// change). A colour's name is the palette's: blue-500, or the theme's: green (palette.js). g-up · g-down · g-none a polarity other than the KPI's own.
 //
 // Both open over the page the panel is on, not inside the panel: a panel one tile high still has room for them.
 import { CATALOG, byId, GROUPS, SETS, TOPICS, topicsOf } from './kpi-sample.js'
 import { fmt, entered, ENTRY } from './kpi.js'
+import { colorOf, palette, steer, FIRST } from './palette.js'
 
-export const ACCENTS = { blue: '#338ced', teal: '#00a888', purple: '#9887ef', amber: '#d28e05', pink: '#e24d8b', sky: '#81c9fa' }
 // how a tile's chart is drawn: the line with a solid wash under it, the line alone, the line over a field of dots, bars — or no chart
-const SHOWS = [['change', 'Change from the period before'], ['sub', 'Line under the figure']]
+const SHOWS = [['change'], ['sub']]
 const CHARTS = [['area', 'Solid'], ['line', 'Line'], ['dots', 'Dots'], ['bars', 'Bars'], ['none', 'None']]
 const BASES = [['none', 'None', 'no line across the chart'], ['avg', 'Average', 'a dotted line at the average of the period shown'], ['prev', 'Previous', 'a dotted line at the average of the period before'], ['target', 'Target', 'a dotted line at a figure of your own: what the KPI is meant to reach']]
+const TINTS = [['change', 'By change', 'one colour: how the figure changed against the period before'], ['split', 'By baseline', 'two colours about its dotted line: green on the good side, amber or red on the other'], ['neutral', 'Neutral', 'grey, whatever the figure does'], ['custom', 'Custom', 'a colour of your own']]
+const POLES = [['none', 'None', 'more or less of it is neither good nor bad: never green or red'], ['up', 'Higher is better', 'up is green, down is amber or red'], ['down', 'Lower is better', 'down is green, up is amber or red']]
+/** the polarity of a tile: its own, or its KPI's */
+export const goodOf = (k) => k.good ?? byId[k.id].good
+const tintOf = (k) => (goodOf(k) === 'none' && (k.split || !k.tint) ? 'neutral' : k.split ? 'split' : k.tint === 'neutral' ? 'neutral' : k.tint ? 'custom' : 'change')
 const AXES = [['none', 'None', 'the chart alone'], ['time', 'Time', 'when the chart starts, its middle and its end'], ['both', 'Time + values', 'the same, with its highest and lowest values']]
 const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
-const blank = (id, as = 'standard') => ({ id, as, spark: true, chart: 'area', change: true, sub: true, accent: null, details: false, base: 'none', axis: 'none' })
+const blank = (id, as = 'standard') => ({ id, as, spark: true, chart: 'area', change: true, sub: true, accent: null, tint: null, good: null, details: false, base: 'none', axis: 'none' })
 
 export function parseKpis(text) {
   return String(text ?? '').split(',').map((s) => s.trim()).filter(Boolean).map((s) => {
     const [id, ...rest] = s.split(':'), k = blank(id)
-    for (const r of rest) { if (r === 'hero' || r === 'compact' || r === 'standard' || r === 'full') k.as = r; else if (r === 'ns') k.spark = false; else if (r === 'c-line' || r === 'c-dots' || r === 'c-bars') k.chart = r.slice(2); else if (r === 'nc') k.change = false; else if (r === 'det') k.details = true; else if (r === 'b-avg' || r === 'b-prev') k.base = r.slice(2); else if (/^b-t\d*\.?\d+$/.test(r)) { k.base = 'target'; k.target = +r.slice(3) } else if (r === 'x-time' || r === 'x-both') k.axis = r.slice(2); else if (r === 'nb') k.sub = false; else if (r === 't-split') k.split = true; else if (r.startsWith('a-') && ACCENTS[r.slice(2)]) k.accent = r.slice(2) }
+    for (const r of rest) { if (r === 'hero' || r === 'compact' || r === 'standard' || r === 'full') k.as = r; else if (r === 'ns') k.spark = false; else if (r === 'c-line' || r === 'c-dots' || r === 'c-bars') k.chart = r.slice(2); else if (r === 'nc') k.change = false; else if (r === 'det') k.details = true; else if (r === 'b-avg' || r === 'b-prev') k.base = r.slice(2); else if (/^b-t\d*\.?\d+$/.test(r)) { k.base = 'target'; k.target = +r.slice(3) } else if (r === 'x-time' || r === 'x-both') k.axis = r.slice(2); else if (r === 'nb') k.sub = false; else if (r === 't-split') k.split = true; else if (r === 't-neutral' || (r.startsWith('t-') && colorOf(r.slice(2)))) k.tint = r.slice(2); else if (r === 'g-up' || r === 'g-down' || r === 'g-none') k.good = r.slice(2); else if (r.startsWith('a-') && colorOf(r.slice(2))) k.accent = r.slice(2) }
+    if (k.good === byId[k.id]?.good) k.good = null
+    if (k.base === 'none' || (byId[k.id] && goodOf(k) === 'none')) k.split = false // no line to be either side of, or no good side
     if (k.details && k.as === 'compact') k.as = 'standard' // details in the tile need a tile with room for them
     return k
   }).filter((k) => byId[k.id])
 }
-export const write = (list) => list.map((k) => [k.id, k.as !== 'standard' ? k.as : '', k.spark === false ? 'ns' : k.chart && k.chart !== 'area' ? `c-${k.chart}` : '', k.change === false ? 'nc' : '', k.details ? 'det' : '', k.base === 'target' ? (k.target != null ? `b-t${k.target}` : '') : k.base && k.base !== 'none' ? `b-${k.base}` : '', k.axis && k.axis !== 'none' ? `x-${k.axis}` : '', k.sub === false ? 'nb' : '', k.split ? 't-split' : '', k.accent ? `a-${k.accent}` : ''].filter(Boolean).join(':')).join(',')
+export const write = (list) => list.map((k) => [k.id, k.as !== 'standard' ? k.as : '', k.spark === false ? 'ns' : k.chart && k.chart !== 'area' ? `c-${k.chart}` : '', k.change === false ? 'nc' : '', k.details ? 'det' : '', k.base === 'target' ? (k.target != null ? `b-t${k.target}` : '') : k.base && k.base !== 'none' ? `b-${k.base}` : '', k.axis && k.axis !== 'none' ? `x-${k.axis}` : '', k.sub === false ? 'nb' : '', k.split ? 't-split' : k.tint ? `t-${k.tint}` : '', k.accent ? `a-${k.accent}` : '', k.good ? `g-${k.good}` : ''].filter(Boolean).join(':')).join(',')
 export const fromSet = (name) => (SETS[name] ?? SETS.overview).map((x) => blank(x.id ?? x, x.as))
 export const newKpi = blank
 
@@ -47,8 +56,9 @@ const CSS = `
 .ke button:disabled { opacity: .35; pointer-events: none; }
 .ke .seg button:first-child { border-radius: 6px 0 0 6px; margin-left: 0; } .ke .seg button:last-child { border-radius: 0 6px 6px 0; }
 .ke label { display: flex; align-items: center; gap: 6px; padding: 2px 0; cursor: pointer; color: #c3cad6; } .ke label:hover { color: #fff; }
-.ke .sw { display: flex; gap: 6px; align-items: center; } .ke .sw button { width: 20px; height: 20px; padding: 0; border-radius: 5px; background: var(--c, none); line-height: 1; }
-.ke .sw button.on { outline: 2px solid #fff; outline-offset: 1px; }
+/* the colours: a column a family, a row a step */
+.ke .pal { grid-column: 1 / -1; display: grid; grid-template-columns: 40px repeat(18, minmax(0, 1fr)); gap: 2px; align-items: center; } .ke .pal small { color: #8d97a8; font-size: 10px; line-height: 1; font-variant-numeric: tabular-nums; }
+.ke .pal button { height: 15px; padding: 0; border: 0; border-radius: 3px; background: var(--c); } .ke .pal > :nth-child(-n+19) { margin-bottom: 8px; } .ke .pal > button:nth-child(-n+19) { height: 20px; } .ke .pal button:hover { background: var(--c); outline: 1px solid #c3cad6; outline-offset: 1px; } .ke .pal button.on, .ke .pal button:focus-visible { outline: 2px solid #fff; outline-offset: 1px; z-index: 1; }
 .ke .foot { display: flex; gap: 6px; padding-top: 9px; border-top: 1px solid rgba(255, 255, 255, .1); } .ke .foot i { flex: 1; }
 .ke .del:hover { color: #ff7b7f; border-color: rgba(229, 72, 77, .6); background: rgba(229, 72, 77, .1); }
 /* editing one KPI: the page goes dark but for that tile, and a press on the dark is done */
@@ -74,9 +84,14 @@ const CSS = `
 .ke .tabs { display: flex; gap: 20px; margin: 0 -16px; padding: 0 16px; border-bottom: 1px solid rgba(255, 255, 255, .1); }
 .ke .tabs button { height: 32px; padding: 0; border: 0; border-radius: 0; background: none; color: #8d97a8; font-size: 13px; font-weight: 500; box-shadow: inset 0 -2px 0 transparent; } .ke .tabs button:hover { background: none; color: #e8ecf2; }
 .ke .tabs button.on { color: #fff; background: none; box-shadow: inset 0 -2px 0 #338ced; }
-.ke.card .cust { gap: 22px 28px; padding: 6px 0 8px; } .ke.card .cust h5, .ke.card .cust-top h5 { margin-bottom: 8px; } .ke.card .cust .seg button { height: 32px; } .ke.card .cust .tgt { gap: 8px 28px; } .ke.card .cust .tgt .seg button { height: auto; padding: 6px 8px; } .ke.card .cust .tgt .own input { height: 34px; }
-.ke.card .acc { padding: 10px 0 12px; border-bottom: 1px solid rgba(255, 255, 255, .08); } .ke.card .acc h5 { margin-bottom: 8px; } .ke.card .tabs { margin-bottom: 4px; }
-.ke .cust { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; align-items: start; }
+.ke.card .cust { margin: 0 -4px; padding: 0 4px; max-height: min(760px, calc(100vh - 210px)); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #454d5c transparent; } .ke.card .cust .seg button { height: 32px; } .ke.card .cust .tgt { gap: 8px 16px; } .ke.card .cust .tgt .seg button { height: auto; padding: 6px 8px; } .ke.card .cust .tgt .own input { height: 34px; }
+/* a setting: what it is and does on the left, its choices on the right */
+.ke .row { display: grid; grid-template-columns: minmax(0, 200px) minmax(0, 1fr); gap: 6px 28px; align-items: start; padding: 14px 0; } .ke .row + .row { border-top: 1px solid rgba(255, 255, 255, .08); }
+.ke .row .what h5 { margin: 0; font-size: 13px; line-height: 18px; letter-spacing: normal; text-transform: none; color: #e8ecf2; } .ke .row .what p { margin: 2px 0 0; font-size: 12px; line-height: 16px; } .ke .row .how { display: grid; gap: 12px; min-width: 0; }
+.ke .charts { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; } .ke .charts button { display: grid; gap: 5px; padding: 5px 5px 6px; font-size: 12px; line-height: 15px; }
+.ke .pc { display: block; height: 46px; overflow: hidden; border-radius: 3px; background: #06080c; } .ke .pc i { display: block; width: 18px; height: 1px; margin: 23px auto 0; background: #6d778a; }
+@media (max-width: 560px) { .ke .row { grid-template-columns: minmax(0, 1fr); } }
+.ke.card .tabs { margin-bottom: 4px; }
 .ke .lay .pv { display: block; border-radius: 3px; background: #06080c; }
 .ke .lay { display: grid; grid-template-columns: repeat(var(--cols, 1), minmax(0, 1fr)); align-content: start; gap: 8px; max-height: min(480px, 44vh); overflow-y: auto; overscroll-behavior: contain; margin-right: -8px; padding-right: 8px; scrollbar-width: thin; scrollbar-color: #454d5c transparent; }
 .ke .lay button { flex: none; }
@@ -249,7 +264,7 @@ const FOR = {
   hero: { ids: ['area', 'figure', 'line', 'dots-avg', 'dots-split', 'line-split', 'area-split', 'bars-split', 'line-prev', 'area-axes', 'bars', 'details', 'details-avg', 'details-split', 'details-only'], w: 540, h: 180, cols: 2 },
   full: { ids: ['area-axes', 'dots-avg', 'dots-split', 'line-split', 'bars-split', 'line-prev', 'bars', 'area', 'details', 'details-avg', 'details-split'], w: 980, h: 190, cols: 1 },
 }
-const offered = (k) => FOR[k.as].ids.map((id) => LAYOUTS.find((l) => l.id === id))
+const offered = (k) => FOR[k.as].ids.map((id) => LAYOUTS.find((l) => l.id === id)).filter((l) => !l.set.split || goodOf(k) !== 'none') // no good side: none in two colours
 const same = (k, set) => (k.spark !== false) === set.spark && !!k.details === set.details && (k.change !== false) === set.change && (!set.spark || ((k.chart ?? 'area') === set.chart && (k.base ?? 'none') === set.base && (k.axis ?? 'none') === set.axis && !!k.split === set.split))
 const layoutOf = (k) => offered(k).find((l) => same(k, l.set))?.id ?? null // null: drawn some way no layout is (an older setting)
 // The sizes a tile comes in, drawn side by side to scale with each other: [importance, name, what it is, its share of the row]
@@ -270,13 +285,28 @@ export function card(anchor, k, { change, swap, remove, cancel, closed, preview,
   const target = () => {
     const r = range?.(k) ?? {}, u = c.plain ? 'ratio' : c.unit, near = (v) => (v == null ? null : entered(u, String(+v.toFixed(ENTRY[u]?.dp ?? 2))).v ?? null)
     const picks = [['Low', near(r.lo)], ['Average', near(r.avg)], ['High', near(r.hi)]].filter(([, v]) => v != null)
-    return `<div class=tgt><h5>Target</h5><div class=seg>${picks.map(([name, v]) => `<button data-target="${v}"${k.target === v ? ' class=on' : ''} title="the period's ${name.toLowerCase()}">${name}<small>${esc(c.plain ? String(v) : fmt(c.unit, v))}</small></button>`).join('')}</div>`
+    return `<div class=tgt><h5>Target${c.how === 'sum' && !c.motion ? ', a day' : ''}</h5><div class=seg>${picks.map(([name, v]) => `<button data-target="${v}"${k.target === v ? ' class=on' : ''} title="the period's ${name.toLowerCase()}">${name}<small>${esc(c.plain ? String(v) : fmt(c.unit, v))}</small></button>`).join('')}</div>`
       + `<label class=own>Custom<input data-own inputmode="decimal" autocomplete="off" value="${k.target ?? ''}" aria-invalid="${bad ? 'true' : 'false'}" aria-describedby="ke-tgt-says"><span id="ke-tgt-says" class="${bad ? 'err' : ''}">${esc(bad || (ENTRY[u] ?? ENTRY.ratio).says)}</span></label></div>`
   }
+  const last = { accent: k.accent ?? FIRST, tint: k.tint && k.tint !== 'neutral' ? k.tint : FIRST } // Custom again is the colour it was
   let tab = 'layout' // which side of the editor is open: the layouts to pick from, or every lever
+  // every lever, a row each: what it is and does on the left, its choices on the right
+  const pick = (key, items, now) => `<div class=seg>${items.map(([v, t, says]) => `<button data-${key}=${v}${now === v ? ' class=on' : ''}${says ? ` title="${esc(says)}"` : ''}>${t}</button>`).join('')}</div>`
+  const row = (name, says, how) => `<div class=row><div class=what><h5>${name}</h5><p>${says}</p></div><div class=how>${how}</div></div>`
+  const custom = (small) => {
+    const charts = small ? CHARTS.filter(([v]) => v === 'none' || v === 'line' || v === 'bars') : CHARTS, chart = k.spark === false || (small && k.chart !== 'line' && k.chart !== 'bars') ? 'none' : k.chart ?? 'area', drawn = chart !== 'none', tint = tintOf(k)
+    const flag = Object.fromEntries(SHOWS.map(([key]) => [key, pick(`flag-${key}`, [['1', 'Show'], ['0', 'Hide']], k[key] !== false ? '1' : '0')]))
+    return row('Accent', 'A line along the top of the KPI, and the colour of its name', pick('accent', [['neutral', 'Neutral', 'no accent'], ['custom', 'Custom', 'a colour of your own']], k.accent ? 'custom' : 'neutral') + (k.accent ? palette('accent', k.accent) : ''))
+      + row('Polarity', 'Whether more of it is good, bad or neither', pick('good', POLES.map(([v, t, says]) => [v, t, `${says}${v === c.good ? ' (usual for this KPI)' : ''}`]), goodOf(k)))
+      + row('Chart style', 'How the period is drawn under the figure', `<div class=charts>${charts.map(([v, t]) => `<button data-chart=${v}${chart === v ? ' class=on' : ''}>${v === 'none' ? '<span class=pc><i></i></span>' : `<span class=pc data-pc=${v}></span>`}${t}</button>`).join('')}</div>`)
+      + (drawn ? row('Chart colour', goodOf(k) === 'none' ? 'What colours the chart. With a polarity it can also show good and bad' : 'What colours the chart', pick('tint', TINTS.filter(([v]) => (goodOf(k) === 'none' ? v === 'neutral' || v === 'custom' : !small || v !== 'split')), tint) + (tint === 'custom' ? palette('tint', k.tint) : '')) : '')
+      + (drawn && !small ? row('Baseline', 'A dotted line across the chart to compare with', pick('base', BASES, k.base ?? 'none') + (k.base === 'target' ? target() : '')) + row('Axis labels', 'Dates under the chart, and its highest and lowest values', pick('axis', AXES, k.axis ?? 'none')) : '')
+      + (small ? '' : row('KPI details', 'What it measures and what it was before, written in the KPI', pick('details', [['0', 'Hide'], ['1', 'Show']], k.details ? '1' : '0')))
+      + row('Change', 'How much it moved against the period before', flag.change)
+      + (small ? '' : row('Subtitle', 'The line of small text under the figure', flag.sub))
+  }
   let draw = () => {
     const lay = layoutOf(k), small = k.as === 'compact'
-    const seg = (name, key, items, now) => `<div><h5>${name}</h5><div class=seg>${items.map(([v, t, says]) => `<button data-${key}=${v}${now === v ? ' class=on' : ''}${says ? ` title="${says}"` : ''}>${t}</button>`).join('')}</div></div>`
     el.innerHTML = `<div class=grab title="drag to move this editor"><h4>${GRIP}${esc(c.title)}${c.motion ? MOVES : ''}</h4><p>${esc(c.about)}</p></div>`
       // how big it is — the sizes pictured in a row of the grid — and, unless it is the one-line size, how it is drawn
       + `<div class=tabs role=tablist>${[['layout', 'Style'], ['custom', 'Customize']].map(([v, t]) => `<button role=tab data-tab=${v} aria-selected=${tab === v}${tab === v ? ' class=on' : ''}>${t}</button>`).join('')}</div>`
@@ -284,17 +314,21 @@ export function card(anchor, k, { change, swap, remove, cancel, closed, preview,
       + (`<div><h5>Layout</h5><div class=lay style="--cols:${FOR[k.as].cols}">${offered(k).map((l) => `<button data-lay=${l.id}${l.id === lay ? ' class=on' : ''} title="${l.name}: ${l.says}" aria-label="${l.name}">${preview ? `<span class=pv data-pv=${l.id}></span>` : `<span>${l.name}</span>`}</button>`).join('')}</div></div>`)
       )
       // everything else is on its own tab: its accent, and every lever for a tile no layout draws
-      + (tab !== 'custom' ? '' : `<div class=acc><h5>Accent</h5><div class=sw><button data-accent=""${k.accent ? '' : ' class=on'} title="none">–</button>${Object.entries(ACCENTS).map(([name, col]) => `<button data-accent=${name}${k.accent === name ? ' class=on' : ''} style="--c:${col}" title="${name}" aria-label="${name}"></button>`).join('')}</div></div>`
-      + `<div class=cust>${seg('Chart', 'chart', small ? CHARTS.filter(([v]) => v === 'none' || v === 'line' || v === 'bars') : CHARTS, k.spark === false || (small && k.chart !== 'line' && k.chart !== 'bars') ? 'none' : k.chart ?? 'area')}`
-        + (small || k.spark === false ? '' : seg('Chart colour', 'split', [['0', 'By its change', 'one colour: how the figure changed against the period before'], ['1', 'Either side of its line', 'two colours about its dotted line: green on the good side, amber or red on the other']], k.split ? '1' : '0') + seg('Baseline', 'base', BASES, k.base ?? 'none') + (k.base === 'target' ? target() : '') + seg('Axis labels', 'axis', AXES, k.axis ?? 'none'))
-        + (small ? '' : seg('KPI details', 'details', [['0', 'Hidden', 'the tile shows its figure alone'], ['1', 'Show in KPI', 'what it measures and what it was before, written in the tile']], k.details ? '1' : '0'))
-        + SHOWS.filter(([key]) => !small || key === 'change').map(([key, name]) => seg(name, `flag-${key}`, [['1', 'Show'], ['0', 'Hide']], k[key] !== false ? '1' : '0')).join('') + '</div>')
+      + (tab !== 'custom' ? '' : `<div class=cust>${custom(small)}</div>`)
       + `<div class=foot><button data-do=remove class="ic del" title="take this KPI off the panel" aria-label="remove this KPI">${TRASH}</button><button data-do=swap class=ic title="swap it for another KPI, drawn the same way" aria-label="swap for another KPI">${SWAP}</button><i></i><button data-do=cancel class=no title="put it back as it was (Esc)">Cancel</button><button data-do=shut class=go title="keep the changes (or click anywhere off it)">Done</button></div>`
   }
   // each layout's picture is the KPI's own tile in that layout, drawn at a readable size and shown small (zoom): it
   // is in a shadow root, so the view's styles for a tile come with it and nothing of the page's reaches it
+  // a chart style's picture is that chart of the KPI's own figures, with nothing else of the tile
+  const charts = () => {
+    for (const host of el.querySelectorAll('.pc[data-pc]')) {
+      const root = host.attachShadow({ mode: 'open' }), z = 0.34
+      root.innerHTML = `<style>${css()} :host { display: block; } .fit { zoom: ${z}; width: ${host.clientWidth / z}px; height: ${host.clientHeight / z}px; pointer-events: none; } .fit .kt { width: 100%; height: 100%; box-shadow: none; background: none; } .fit .kt .in { padding: 10px; } .fit .kt .in > :not(.sp) { display: none; } .fit .kt .sp { display: flex; margin: 0; } .fit .sp path[stroke] { stroke-width: 4px; } .fit .sp .dots { background: radial-gradient(circle, currentColor 0 2.6px, transparent 3.2px) 0 100% / 12px 12px; opacity: 1; }</style><div class=fit>${preview({ ...k, as: 'standard', spark: true, chart: host.dataset.pc, base: 'none', axis: 'none', details: false, split: false, accent: null })}</div>`
+    }
+  }
   const pictures = () => {
     if (!preview) return
+    charts()
     // at the tile's own size on the panel, so each picture is exactly what picking it gives — the same wrapping, the
     // same room for its chart — only smaller
     const at = anchor()?.getBoundingClientRect(), PV = at?.width > 8 && at.height > 8 ? { w: at.width, h: at.height } : { ...FOR[k.as] }
@@ -312,7 +346,7 @@ export function card(anchor, k, { change, swap, remove, cancel, closed, preview,
     }
   }
   const drawn = draw
-  draw = () => { const at = el.querySelector('.lay')?.scrollTop ?? 0; drawn(); if (el.isConnected) pictures(); const lay = el.querySelector('.lay'); if (lay) lay.scrollTop = at } // the list stays where it was scrolled to
+  draw = () => { const list = () => el.querySelector('.lay, .cust'), was = list()?.className, at = list()?.scrollTop ?? 0; drawn(); if (el.isConnected) pictures(); const l = list(); if (l && l.className === was) l.scrollTop = at } // the list stays where it was scrolled to
   drawn()
   let undone = false
   const undo = () => { undone = true; close(); cancel?.() }
@@ -327,18 +361,23 @@ export function card(anchor, k, { change, swap, remove, cancel, closed, preview,
     if (b.dataset.chart) { k.spark = b.dataset.chart !== 'none'; if (k.spark) k.chart = b.dataset.chart }
     else if (b.dataset.flagChange) k.change = b.dataset.flagChange === '1'
     else if (b.dataset.flagSub) k.sub = b.dataset.flagSub === '1'
-    else if (b.dataset.base) { k.base = b.dataset.base; bad = ''; if (k.base === 'target' && k.target == null) { const r = range?.(k), u = c.plain ? 'ratio' : c.unit, got = r && entered(u, String(+r.avg.toFixed(ENTRY[u]?.dp ?? 2))); k.target = got?.ok ? got.v : 0 } } // a target starts at the average
+    else if (b.dataset.base) { k.base = b.dataset.base; if (k.base === 'none') k.split = false; bad = ''; if (k.base === 'target' && k.target == null) { const r = range?.(k), u = c.plain ? 'ratio' : c.unit, got = r && entered(u, String(+r.avg.toFixed(ENTRY[u]?.dp ?? 2))); k.target = got?.ok ? got.v : 0 } } // a target starts at the average
     else if (b.dataset.target) { k.target = +b.dataset.target; bad = '' }
-    else if (b.dataset.split) { k.split = b.dataset.split === '1'; if (k.split && (k.base ?? 'none') === 'none') k.base = 'avg' } // two colours need a line to be either side of
+    else if (b.dataset.good) { k.good = b.dataset.good === c.good ? null : b.dataset.good; if (goodOf(k) === 'none') k.split = false; else if (k.tint === 'neutral') k.tint = null } // given a good side, it shows it
+    else if (b.dataset.pal) k[b.dataset.pal] = last[b.dataset.pal] = b.dataset.col
+    else if (b.dataset.tint) { const v = b.dataset.tint; k.split = v === 'split'; k.tint = v === 'neutral' ? v : v === 'custom' ? last.tint : null; if (k.split && (k.base ?? 'none') === 'none') k.base = 'avg' } // two colours need a line to be either side of
     else if (b.dataset.axis) k.axis = b.dataset.axis
     else if (b.dataset.details) k.details = b.dataset.details === '1'
-    else if (b.dataset.lay) Object.assign(k, LAYOUTS.find((l) => l.id === b.dataset.lay).set)
+    else if (b.dataset.lay) { Object.assign(k, LAYOUTS.find((l) => l.id === b.dataset.lay).set); if (k.split) k.tint = null } // a layout of two colours is in those
     else if (b.dataset.as) { k.as = b.dataset.as; if (!layoutOf(k)) Object.assign(k, offered(k)[0].set) } // a layout this size does not offer gives way to the size's usual one
-    else if ('accent' in b.dataset) k.accent = b.dataset.accent || null
+    else if (b.dataset.accent) k.accent = b.dataset.accent === 'custom' ? last.accent : null
     else if (b.dataset.do === 'swap') { close(); return swap() }
     else if (b.dataset.do === 'remove') { close(); return remove() }
+    const again = b.dataset.pal && `[data-pal=${b.dataset.pal}][data-col=${b.dataset.col}]`
     change(); draw(); place() // the tile first: the pictures are drawn at the size it now is
+    if (again) el.querySelector(again)?.focus({ preventScroll: true }) // drawn again: the keyboard is where it was
   })
+  el.addEventListener('keydown', steer)
   // the custom target: only what its unit allows is taken — anything else is refused where it is typed, and the
   // target stays what it was
   el.addEventListener('input', (e) => {
