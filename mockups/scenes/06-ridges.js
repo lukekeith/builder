@@ -7,7 +7,10 @@
 //
 // What is recorded and what is worked out: each session's cost per model is recorded, subagents included.
 // Which agent the money went to is not, so a model's cost is split by the tokens each agent used
-// (monitor/collect/spend.mjs). Totals are the recorded ones.
+// (monitor/collect/spend.mjs). Totals are the recorded ones — but for a session that has not ended: it records its
+// cost when it does, so until then it is an estimate from its tokens, drawn lighter, and its dollars carry a ≈.
+//
+// Whose spend: the dashboard's context (lib/context.js) — one project's, or all of them together.
 //
 // This is a live view replayed: the playhead is "now". The views, switched at the top, are the live ones:
 //   · last 24 h / 3 d / 7 d — that much behind now, and a chosen amount ahead of it (+1 h, +6 h, +24 h)
@@ -53,17 +56,27 @@ const dur = (h) => (h >= 48 ? `${Math.round(h / 24)} days` : h >= 1 ? `${h.toFix
 
 // one row per kind of agent that cost anything: running dollars, so any stretch is one subtraction
 const running = (v) => { const c = new Float64Array(NC + 1); for (let i = 0; i < NC; i++) c[i + 1] = c[i] + v[i]; return c }
-const ROLES = DATA.roles.map((name, ri) => ({ name, ri, c: COLOR[name] ?? GREY, v: new Float64Array(NC), models: {}, total: 0 }))
-for (let k = 0; k < DATA.cells.length; k += 4) {
-  const r = ROLES[DATA.cells[k + 1]], i = Math.floor((DATA.cells[k] * DATA.step - A) / DATA.step), d = DATA.cells[k + 3], m = DATA.models[DATA.cells[k + 2]]
-  r.v[i] += d; r.total += d; r.models[m] = (r.models[m] ?? 0) + d
+const ROLES = DATA.roles.map((name, ri) => ({ name, ri, c: COLOR[name] ?? GREY }))
+let ROWS, CUM, NIGHT, GUESS // GUESS: how much of it is estimated
+/** add up what is on record; again each time there is more of it (below) */
+function tally() {
+  const step = (k, l) => Math.floor((l[k] * DATA.step - A) / DATA.step)
+  for (const r of ROLES) Object.assign(r, { v: new Float64Array(NC), g: new Float64Array(NC), models: {}, total: 0 }) // g: of which estimated
+  for (let k = 0; k < DATA.cells.length; k += 4) {
+    const r = ROLES[DATA.cells[k + 1]], d = DATA.cells[k + 3], m = DATA.models[DATA.cells[k + 2]]
+    r.v[step(k, DATA.cells)] += d; r.total += d; r.models[m] = (r.models[m] ?? 0) + d
+  }
+  const guess = DATA.guess ?? []
+  for (let k = 0; k < guess.length; k += 4) ROLES[guess[k + 1]].g[step(k, guess)] += guess[k + 3]
+  ROWS = ROLES.filter((r) => r.total > 0)
+  for (const r of ROWS) { r.cum = running(r.v); r.gcum = running(r.g) }
+  const all = (of) => Float64Array.from({ length: NC }, (_, i) => ROWS.reduce((n, r) => n + r[of][i], 0)), tot = all('v')
+  CUM = running(tot); GUESS = running(all('g')); NIGHT = running(tot.map((v, i) => (at(i / PER).getHours() < 6 ? v : 0)))
 }
-const ROWS = ROLES.filter((r) => r.total > 0)
-for (const r of ROWS) r.cum = running(r.v)
-const TOT = Float64Array.from({ length: NC }, (_, i) => ROWS.reduce((n, r) => n + r.v[i], 0)), CUM = running(TOT)
-const NIGHT = running(TOT.map((v, i) => (at(i / PER).getHours() < 6 ? v : 0)))
+tally()
 const upto = (cum, h) => { const p = Math.max(0, Math.min(h, N)) * PER, k = Math.min(Math.floor(p), NC - 1); return cum[k] + (cum[k + 1] - cum[k]) * (p - k) } // a step under way counts for the part gone
 const spent = (cum, a, b) => upto(cum, b) - upto(cum, a)
+const near = (g, a, b) => (spent(g, a, b) >= 0.005 ? '≈ ' : '') // before a sum with an estimate in it
 
 // How long a step is drawn depends on how much time is on screen. Each step length has its own height scale:
 // the highest rate any kind of agent reached over a step that long.
@@ -84,8 +97,10 @@ FEATS.forEach(label)
 const cost = new Map()
 for (let k = 0; k < (DATA.runs ?? []).length; k += 5) { const key = DATA.runs.slice(k, k + 3).join('|'), u = cost.get(key) ?? cost.set(key, new Float64Array(DATA.roles.length)).get(key); u[DATA.runs[k + 3]] += DATA.runs[k + 4] }
 for (const f of FEATS) { for (const r of f.runs) r.usd = cost.get([f.name, r.lane, r.n].join('|')); f.priced = f.runs.some((r) => r.usd) }
+// one still in flight has not ended where its record does: that is only when it was read
+for (const s of FLEET.sessions) for (const f of s.features) if (f.open) { f.b = s.b = A + END * HOUR; for (const r of f.runs) if (r.open) r.b = f.b }
 const SESS = FLEET.sessions.map((s) => {
-  const before = FEATS.filter((f) => f.b <= s.a), others = FEATS.filter((f) => !s.features.includes(f)), hist = before.length >= 5 ? before : others
+  const over = FEATS.filter((f) => !f.open), before = over.filter((f) => f.b <= s.a), others = over.filter((f) => !s.features.includes(f)), hist = before.length >= 5 ? before : others
   return { ms: [s.a, s.b], feats: s.features, est: estimates(hist, HOUR), hist: before.filter((f) => f.priced).length >= 5 ? before.filter((f) => f.priced) : others.filter((f) => f.priced) }
 })
 for (const f of FEATS) place(f, A, HOUR)
@@ -108,11 +123,11 @@ function ahead(T) {
   let end = T, sd = 0
   for (const s of LIVE) {
     if (T < s.a || T >= s.b) continue // only a fleet that is running has a queue to look down
-    let free = T
+    const lanes = new Map() // project → when its build lane frees up: each project's fleet has its own
     for (const f of s.feats) {
       if (T >= f.b) continue
-      const p = predict(f, T, s.est, T < f.a ? free : T) // a queued feature starts when the build lane frees up
-      free = Math.max(free, p.segs.findLast((g) => g.label === 'build')?.b ?? T)
+      const free = lanes.get(f.project) ?? T, p = predict(f, T, s.est, T < f.a ? free : T) // a queued feature starts when the build lane frees up
+      lanes.set(f.project, Math.max(free, p.segs.findLast((g) => g.label === 'build')?.b ?? T))
       for (const g of p.segs) if (s.rate[g.label]) parts.push({ a: g.a, b: g.b, rate: s.rate[g.label], f, label: g.label })
       if (p.after) parts.push({ a: p.after[0], b: p.after[1], rate: s.rate.after, f, label: 'after the walk' })
       if (p.end > end) { end = p.end; sd = p.sd }
@@ -125,7 +140,7 @@ function ahead(T) {
 
 // One scale for every wedge: the most any one kind of agent was ever still expected to cost fills a row.
 let AMAX = 1
-for (const s of LIVE) for (let T = Math.max(s.a, 0); T < s.b; T += 0.5) AMAX = Math.max(AMAX, ...ahead(T).by)
+for (const s of LIVE) for (let T = Math.max(s.a, 0); T < Math.min(s.b, (Date.now() - A) / HOUR + 0.5); T += 0.5) AMAX = Math.max(AMAX, ...ahead(T).by)
 
 // The views. A period view is "the last so much, and this much ahead"; the fleet view is one fleet session.
 const VIEWS = [{ id: '24h', name: 'last 24 h', h: 24 }, { id: '3d', name: '3 d', h: 72 }, { id: '7d', name: '7 d', h: 168 }, { id: 'fleet', name: 'this fleet' }, { id: 'all', name: 'all' }], AHEADS = [1, 6, 24]
@@ -142,7 +157,7 @@ const pg = page({
     ms: (ms) => (ms - A) / HOUR, // on a dashboard: the moment its shared clock is showing — live when the timeline is live
     label: (h) => `${date(Math.min(h, N - 1e-6))} · ${clock(h)}`,
   },
-  legend: [...ROWS.map((r) => ({ c: r.c, label: r.name, shape: 'sq' })), { c: GREY, label: 'fleet session', shape: 'bar' }, { c: GREY, label: 'still expected: height at now = dollars to come', shape: 'sq soft' }, { c: '#fff', label: '00:00–06:00', shape: 'sq soft' }],
+  legend: [...ROWS.map((r) => ({ c: r.c, label: r.name, shape: 'sq' })), ...(DATA.guessed ? [{ c: GREY, label: '≈ estimated: still running, no cost recorded yet', shape: 'sq soft' }] : []), { c: GREY, label: 'fleet session', shape: 'bar' }, { c: GREY, label: 'still expected: height at now = dollars to come', shape: 'sq soft' }, { c: '#fff', label: '00:00–06:00', shape: 'sq soft' }],
 })
 document.head.insertAdjacentHTML('beforeend', `<style>
   .chart .ridge { pointer-events: fill; }
@@ -228,26 +243,33 @@ function layout() {
   LIVE.forEach((f, k) => {
     if (f.b < V0 || f.a > V0 + SPAN) return
     const w = Math.max((f.b - f.a) * PX, 2).toFixed(1)
-    pg.tips.set(`s${k}`, () => card(f.feats.map((t) => t.name).join(', '), 'fleet session', [['Began', `${date(f.a)} · ${clock(f.a)}`], ['Ran', dur(f.b - f.a)], ['Features', f.feats.length], ['Fleet’s own total', usd(f.feats.reduce((n, t) => n + t.cost, 0))]]))
+    pg.tips.set(`s${k}`, () => card(f.feats.map((t) => t.name).join(', '), 'fleet session', [['Began', `${date(f.a)} · ${clock(f.a)}`], [f.b > NOW ? 'Running for' : 'Ran', dur(Math.min(f.b, NOW) - f.a)], ['Features', f.feats.length], ['Fleet’s own total', usd(f.feats.reduce((n, t) => n + t.cost, 0))]]))
     s += `<rect x="${X(f.a)}" y="${H - AXIS - 5}" width="${w}" height="3" rx="1.5" fill="${GREY}" fill-opacity=".55"/><rect data-tip="s${k}" x="${X(f.a)}" y="${H - AXIS - 11}" width="${w}" height="12" fill="transparent"/>`
   })
   s += `</g><g id=foot></g><g clip-path="url(#rowsClip)"><g id=rows transform="translate(0 ${-S.toFixed(1)})">`
   let labels = ''
   ROWS.forEach((r, i) => {
-    const yb = base(i).toFixed(1), val = (b) => (r.cum[(b + 1) * SC.m] - r.cum[b * SC.m]) / BIN
+    const yb = base(i).toFixed(1), val = (b) => (r.cum[(b + 1) * SC.m] - r.cum[b * SC.m]) / BIN, est = (b) => (r.gcum[(b + 1) * SC.m] - r.gcum[b * SC.m]) / BIN
     // each stretch of steps with spend is one closed shape; a step with none stays on the floor
-    let d = ''
-    for (let b = b0; b < b1;) {
-      if (!(val(b) > 0)) { b++; continue }
-      d += `M${X(b * BIN)} ${yb}`
-      for (; b < b1 && val(b) > 0; b++) d += `V${y(i, val(b)).toFixed(1)}H${X((b + 1) * BIN)}`
-      d += `V${yb}Z`
+    const steps = (v) => {
+      let d = ''
+      for (let b = b0; b < b1;) {
+        if (!(v(b) > 1e-6)) { b++; continue }
+        d += `M${X(b * BIN)} ${yb}`
+        for (; b < b1 && v(b) > 1e-6; b++) d += `V${y(i, v(b)).toFixed(1)}H${X((b + 1) * BIN)}`
+        d += `V${yb}Z`
+      }
+      return d
     }
-    pg.tips.set(`r${i}`, () => card(r.name, MEANS[r.name] ?? 'kind of agent', [['Spend, all on record', usd(r.total)], ['Share', Math.round((r.total / CUM[NC]) * 100) + '%'], ['Agents', DATA.agents[r.name]], ...Object.entries(r.models).sort((p, q) => q[1] - p[1]).map(([m, v]) => [m, usd(v)])]))
+    // what is recorded, solid; what is estimated on top of it, lighter
+    const d = steps(val), rec = steps((b) => val(b) - est(b))
+    let g = ''
+    for (let b = b0; b < b1; b++) if (est(b) > 1e-6) { const lo = y(i, val(b) - est(b)).toFixed(1); g += `M${X(b * BIN)} ${lo}V${y(i, val(b)).toFixed(1)}H${X((b + 1) * BIN)}V${lo}Z` }
+    pg.tips.set(`r${i}`, () => card(r.name, MEANS[r.name] ?? 'kind of agent', [['Spend, all on record', near(r.gcum, 0, N) + usd(r.total)], ['Share', Math.round((r.total / CUM[NC]) * 100) + '%'], ['Agents', DATA.agents[r.name]], ...Object.entries(r.models).sort((p, q) => q[1] - p[1]).map(([m, v]) => [m, usd(v)])]))
     s += `<path d="M${PADL} ${yb}H${W - PADR}" stroke="${r.c}" stroke-opacity=".22"/><path d="M${PADL} ${y(i, TICK).toFixed(1)}H${W - PADR}" stroke="#fff" stroke-opacity=".07" stroke-dasharray="2 5"/>`
     s += `<g id="fc${i}"></g>` // what is expected, redrawn as now moves
     // a lower ridge stands in front of the one above it: a dark backing, then the colour
-    s += `<g clip-path="url(#past)"><path d="${d}" fill="#06080c" fill-opacity=".85"/><path class=ridge data-tip="r${i}" d="${d}" fill="${r.c}" fill-opacity=".42" stroke="${r.c}" stroke-width="1.25" stroke-linejoin="round"/></g>`
+    s += `<g clip-path="url(#past)"><path d="${d}" fill="#06080c" fill-opacity=".85"/>${g ? `<path class=ridge data-tip="r${i}" d="${g}" fill="${r.c}" fill-opacity=".2" stroke="${r.c}" stroke-opacity=".6" stroke-width="1" stroke-dasharray="3 2"/>` : ''}<path class=ridge data-tip="r${i}" d="${rec}" fill="${r.c}" fill-opacity=".42" stroke="${r.c}" stroke-width="1.25" stroke-linejoin="round"/></g>`
     labels += `<rect x="10" y="${base(i) - 25}" width="8" height="8" rx="2" fill="${r.c}"/><text class=b x="24" y="${base(i) - 17}">${esc(r.name)}</text><text id="tot${i}" x="24" y="${base(i) - 3}"></text>`
       + `<text x="${W - PADR + 6}" y="${y(i, TICK) + 4}" fill-opacity="${i ? 0.45 : 1}">$${TICK}/h</text>`
   })
@@ -311,8 +333,8 @@ pg.tip = (e, own) => {
   }
   if (m < 0) return own
   const a = Math.floor(m / BIN) * BIN, b = Math.min(a + BIN, NOW), day = Math.floor(a / 24) * 24, tot = spent(CUM, a, b), on = LIVE.filter((f) => f.a < b && f.b > a) // a step still under way is told only as far as now
-  let h = `<div class=tt>${BIN >= 24 ? date(a) : `${clock(a)}–${clock(a + BIN)}`} <em>${BIN >= 24 ? '' : date(a)}</em></div><div class=ts>${tot ? `${usd(tot)} in ${BIN_NAME[BINS.indexOf(BIN)]}${b < a + BIN ? ' so far' : ''}` : 'nothing spent here'} · ${usd(spent(CUM, day, Math.min(day + 24, NOW)))} that day</div>`
-  if (tot) h += '<div class=feats>' + ROWS.map((r) => [r, spent(r.cum, a, b)]).filter(([, v]) => v > 0).map(([r, v]) => `<i style="background:${r.c}"></i><div class=fn>${esc(r.name)}</div><div class=fs>${Math.round((v / tot) * 100)}%</div><div class=fv>${usd(v)}</div>`).join('') + '</div>'
+  let h = `<div class=tt>${BIN >= 24 ? date(a) : `${clock(a)}–${clock(a + BIN)}`} <em>${BIN >= 24 ? '' : date(a)}</em></div><div class=ts>${tot ? `${near(GUESS, a, b)}${usd(tot)} in ${BIN_NAME[BINS.indexOf(BIN)]}${b < a + BIN ? ' so far' : ''}` : 'nothing spent here'} · ${usd(spent(CUM, day, Math.min(day + 24, NOW)))} that day</div>`
+  if (tot) h += '<div class=feats>' + ROWS.map((r) => [r, spent(r.cum, a, b)]).filter(([, v]) => v > 0).map(([r, v]) => `<i style="background:${r.c}"></i><div class=fn>${esc(r.name)}</div><div class=fs>${Math.round((v / tot) * 100)}%</div><div class=fv>${near(r.gcum, a, b)}${usd(v)}</div>`).join('') + '</div>'
   if (on.length) h += `<div class=tn>fleet working on ${esc(on.flatMap((f) => f.feats.map((t) => t.name)).join(', '))}</div>`
   return h + (own ? `<div class=own>${own}</div>` : '')
 }
@@ -366,14 +388,14 @@ pg.onFrame((T, moving) => {
   // the figures cover what the view covers: the last 24 hours, this fleet, or everything so far
   const f = follow ? frame(T) : { from: Math.max(0, V0), name: null }, from = Math.min(f.from, T), of = f.name ? `, ${f.name}` : follow ? ' so far' : ', on screen'
   const all = spent(CUM, from, T), by = ROWS.map((r) => spent(r.cum, from, T)), top = by.indexOf(Math.max(...by))
-  ROWS.forEach((r, i) => { els.tot[i].textContent = all ? `${usd(by[i])} · ${Math.round((by[i] / all) * 100)}%` : usd(0) })
+  ROWS.forEach((r, i) => { els.tot[i].textContent = all ? `${near(r.gcum, from, T)}${usd(by[i])} · ${Math.round((by[i] / all) * 100)}%` : usd(0) })
   let peak = null
   for (let h = Math.floor(from); h < T; h++) for (const r of ROWS) { const v = spent(r.cum, Math.max(h, from), Math.min(h + 1, T)); if (v > (peak?.v ?? 0)) peak = { v, r, h } }
   const $ = (v) => (v < 10 ? usd(v) : `$${Math.round(v).toLocaleString('en-US')}`), night = all ? Math.round((spent(NIGHT, from, T) / all) * 100) + '%' : '—' // $: in short, whole dollars
   pg.stats([ // the ones that matter most first; the last of each: how it is said in a narrow title bar
-    [`spent${of}`, usd(all), , , ['spent', $(all)]],
+    [`spent${of}`, near(GUESS, from, T) + usd(all), , , ['spent', near(GUESS, from, T) + $(all)]],
     ['costliest kind', all ? `${ROWS[top].name} · ${usd(by[top])}` : '—', all ? ROWS[top].c : undefined, , ['most', all ? `${ROWS[top].name} ${$(by[top])}` : '—']],
-    ['in the last hour', usd(spent(CUM, T - 1, T)), , , ['last hour', $(spent(CUM, T - 1, T))]],
+    ['in the last hour', near(GUESS, T - 1, T) + usd(spent(CUM, T - 1, T)), , , ['last hour', near(GUESS, T - 1, T) + $(spent(CUM, T - 1, T))]],
     ['costliest hour', peak ? `${usd(peak.v)} · ${peak.r.name} · ${clock(peak.h)}` : '—', peak?.r.c, , ['peak', peak ? `${$(peak.v)} at ${clock(peak.h)}` : '—']],
     ['expected still to come', FC.end > T ? `${about(FC.total)} by ${clock(FC.end)}` : 'no fleet running', , , ['to come', FC.end > T ? about(FC.total) : '—']],
     ['fleet sessions', LIVE.filter((s) => s.a <= T && s.b > from).length, , , ['sessions', LIVE.filter((s) => s.a <= T && s.b > from).length]],
@@ -381,3 +403,15 @@ pg.onFrame((T, moving) => {
   ])
 })
 mark()
+
+// More on record: the same picture with the new sums in it. Loaded again only for what the picture was laid out by — a
+// kind of agent with no row yet, another day, or a fleet that has started, finished or moved a feature on a run.
+const shape = (d, f) => JSON.stringify([[...new Set(d.cells.filter((_, k) => k % 4 === 1))].sort(), d.cells.at(-4) * d.step >= +dayN, f.sessions.length, f.sessions.at(-1)?.features.map((x) => [x.name, x.runs.length, !!x.open])])
+const SHAPE = shape(SPEND_IN, FLEET_IN)
+data.on('project', async () => {
+  const [d, f] = await Promise.all([data.spend(), data.fleet()])
+  if (!d?.cells?.length || !f) return
+  if (shape(d, f) !== SHAPE) return location.reload()
+  if (JSON.stringify([d.cells, d.guess]) === JSON.stringify([DATA.cells, DATA.guess])) return
+  Object.assign(DATA, d); tally(); scales.clear(); dirty = true; shown = -1
+})

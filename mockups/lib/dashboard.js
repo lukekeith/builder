@@ -13,6 +13,7 @@ import { select } from './select.js'
 import { scrollView } from './scrollview.js'
 import { designer, floatbar, leave, arrive, matrix, lay, readSize, LAYOUT_ICON } from './designer.js'
 import { SCENES } from './scenes.js'
+import { ALL, providedBy } from './context.js'
 import { GRIDS } from './grids.js'
 import { GEAR, BAR, titlebar } from './titlebar.js'
 // Builder's mark (logo.svg, the favicon too): a cube drawn as its edges, seen from a corner; the three edges behind it fainter
@@ -157,8 +158,10 @@ export async function dashboard(root, top) {
   const tree = blank ? { split: 'row', sizes: [], parts: [] } : grow(d.layout)
   let known = JSON.stringify(d.layout)
 
-  // one clock for every panel, the real one; and one thing looked at: the project kept with the dashboard, or — with
-  // none kept — the one whose fleet is running now
+  // one clock for every panel, the real one; and one thing looked at (store.context): what was picked last, where a
+  // panel can pick — kept with the dashboard, or with none kept the project whose fleet is running now — else everything
+  const provide = () => store.setProvided(providedBy(leaves(tree).map((c) => c.m), SCENES))
+  provide()
   store.setTime(Date.now(), 1)
   const projects = (await call('GET', '/api/projects')).body ?? []
   let focus = d.focus?.project && projects.some((p) => p.id === d.focus.project) ? d.focus : null
@@ -175,8 +178,8 @@ export async function dashboard(root, top) {
   else follow(at.running)
   const linkOf = (r) => (!r ? null : r.kind === 'fleet' ? `fleet:${r.id}` : `${r.kind}:${r.ids?.[0] ?? ''}:${r.at ?? ''}`)
   const address = (r) => { const u = new URL(location.href), k = linkOf(r); if (k) u.searchParams.set('run', k); else u.searchParams.delete('run'); if (u.href !== location.href) history.replaceState(null, '', u) }
-  if (!linked) address(store.focus.run)
-  store.mobx.reaction(() => linkOf(store.focus.run), () => address(store.focus.run))
+  if (!linked || !store.provided.length) address(store.context.run)
+  store.mobx.reaction(() => linkOf(store.context.run), () => address(store.context.run))
   records.on('work', async () => {
     const r = await call('GET', '/api/focus')
     if (r.ok && r.body?.running && !projects.some((p) => p.id === r.body.running.project)) projects.push(...((await call('GET', '/api/projects')).body ?? []).filter((p) => !projects.some((x) => x.id === p.id))) // a project first heard of with this run
@@ -530,7 +533,7 @@ export async function dashboard(root, top) {
       }
       body.insertAdjacentHTML('beforeend', '<h4>Looks at</h4>')
       const withFleets = projects.filter((p) => p.fleet_runs)
-      body.append(field('Project', select({ mode: 'dropdown', title: 'project', options: [{ id: '', name: 'Follows the dashboard' }, ...withFleets.map((p) => ({ id: p.id, name: `Pinned to ${p.name}` }))], value: draft.pin ?? '', onPick: (to) => { draft.pin = to || null; preview() } }).el, 'A pinned panel keeps to its project whatever is selected elsewhere on the dashboard.'))
+      body.append(field('Project', select({ mode: 'dropdown', title: 'project', options: [{ id: '', name: 'Follows the dashboard' }, { id: ALL, name: 'All projects' }, ...withFleets.map((p) => ({ id: p.id, name: `Pinned to ${p.name}` }))], value: draft.pin ?? '', onPick: (to) => { draft.pin = to || null; preview() } }).el, 'A pinned panel keeps to its project whatever is selected elsewhere on the dashboard.'))
     }
     list.addEventListener('click', (e) => { const to = e.target.closest('.vc')?.dataset.viz; if (!to || to === draft.viz) return; draft.viz = to; draft.config = {}; draft.bar = vizzes.find((x) => x.id === to)?.bare ? 'hidden' : draft.bar === 'hidden' ? 'over' : draft.bar; draw() }) // a strip comes without a title bar
     find.addEventListener('input', cards)
@@ -555,6 +558,7 @@ export async function dashboard(root, top) {
       if (!r.ok) { err.hidden = false; err.textContent = r.body?.error ?? 'Not saved: the monitor did not answer.'; return }
       if (moved) { const layout = shrink(tree); known = JSON.stringify(layout); await send(`/api/dashboards/${id}`, { layout, by: ME }); return location.reload() }
       Object.assign(c, { m: next.viz, params: config, title: next.title, pin: next.pin, bare: !!next.bare, clear: !!next.clear }, swapped ? { picks: null, tags: null, memory: null } : null)
+      provide() // another view may pick what the last one did not, or the other way round
       closeModal(); grid.refresh(c)
     }
     el.addEventListener('click', (e) => { const what = e.target.closest('[data-do]')?.dataset.do; if (what === 'cancel') closeModal(); else if (what === 'apply') apply() })

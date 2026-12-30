@@ -47,7 +47,7 @@ import { label, estimates, place, predict } from '../lib/forecast.js'
 import { TAU, scale, under, lane, bands } from '../lib/tunnel.js'
 
 const q = new URLSearchParams(location.search), HOUR = 3600000, GREY = '#aebcd6', BG = C.bg
-const [FLEET, WORK] = await Promise.all([data.fleet(), data.work()])
+const [FLEET, WORK] = await Promise.all([data.fleet({ besides: true }), data.work()])
 if (!WORK) throw new Error('The monitor has no work on record yet.\nIs it running? npm run dev:all')
 
 // Time is hours from a local midnight, counted back from the coming midnight, so today sits exactly on the clock face

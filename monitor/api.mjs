@@ -11,7 +11,7 @@
 //   /api/sessions                                  the Claude sessions open now, and which are at work (sessions.mjs)
 //   /api/waits                                     what is waiting on a person, and its choices (waits.mjs); POST { do: ignore|count|run, id, choice, message }
 //   /api/kpis                                      the KPIs' figures, for each period (kpis.mjs)
-//   /api/view/work · /api/view/fleet|activity|spend?project=   the shapes the views draw from (views.mjs)
+//   /api/view/work · /api/view/fleet|activity|spend?project=   the shapes the views draw from (views.mjs); ?project=*: every project together
 //   /api/dashboards (GET, POST) · /api/dashboards/:id (GET, PATCH, DELETE) · /api/panels/:id (PATCH) · /api/vizzes
 import * as V from './views.mjs'
 import * as D from './dashboards.mjs'
@@ -101,7 +101,7 @@ export function api(db, { vizzes = [], presets = [], sessions = () => null, laun
         return text === 'null' ? no(res, 404, 'no such session') : send(res, 200, text)
       }
       if ((x = /^\/api\/view\/(fleet|activity|spend)$/.exec(path))) {
-        const p = project()
+        const p = q.get('project') === V.ALL.id ? V.ALL : project()
         if (!p) return no(res, 404, q.get('project') ? 'no such project' : 'no fleet on record yet')
         return send(res, 200, view(`${x[1]}:${p.id}`, () => V[`${x[1]}View`](db, p)))
       }

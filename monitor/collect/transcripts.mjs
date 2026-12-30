@@ -9,7 +9,7 @@ import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { readWork, projectOf, rootOf, titleOf } from './work.mjs'
 import { readTranscript, roleOf } from './activity.mjs'
-import { readUsage, split } from './spend.mjs'
+import { readUsage, split, rates, costAt } from './spend.mjs'
 import { projectFor } from './projects.mjs'
 import { readDetail, writeSteps } from '../detail.mjs'
 
@@ -28,6 +28,8 @@ export function readTranscripts(db, configDir, { since = 0, now = Date.now() } =
   if (!existsSync(root)) return { read, roots }
   // steps read by an earlier way of reading them (summaries taken for requests, a pasted one left out, commits by the wrong line): read again when next looked at
   if (db.meta('steps') !== '5') { db.run('update agent set steps = null where steps is not null'); db.meta('steps', 5) }
+  // runs read before a running one's cost was estimated: read again, though nothing in them has changed
+  if (db.meta('estimates') !== '1') { for (const { id } of db.all("select id from agent where kind = 'run' and parent_id is null and priced = 0")) db.run("delete from source_pos where path like ? escape '\\'", `%/${id.replace(/[\\%_]/g, '\\$&')}.jsonl`); db.meta('estimates', 1) }
   for (const dir of readdirSync(root)) {
     let files
     try { files = readdirSync(join(root, dir)).filter((f) => f.endsWith('.jsonl')) } catch { continue }
@@ -118,9 +120,33 @@ function session(db, { dir, top, sub, subs, fleet, named, roots, now, detail = f
   // what the session cost, by ten minutes, kind of agent and model: the total is the recorded one, only the split is arithmetic
   if (!detail || !r?.usage?.rows.length) return
   db.run('delete from spend where agent_id = ?', sid)
-  if (!r.usage.cost) { db.put('agent', { id: sid, priced: 0 }); return } // a session that recorded no cost is not priced by guess
+  // priced: 1, its cost is recorded · 2, a headless run that has not recorded one (it is still going): worked out from its tokens · 0, neither
+  const rows = priced.flatMap((p) => p.rows), rate = r.usage.cost || headless ? ratesFor(db, new Set(rows.map((x) => x[1])), now) : {}, cost = r.usage.cost ?? costAt(rows, rate)
+  if (!r.usage.cost && !Object.keys(cost).length) { db.put('agent', { id: sid, priced: 0 }); return }
   const cell = new Map()
-  for (const [ts, role, model, usd] of split(priced, r.usage.cost)) { const k = `${Math.floor(ts / STEP)}|${role}|${model.replace('claude-', '')}`; cell.set(k, (cell.get(k) ?? 0) + usd) }
+  for (const [ts, role, model, usd] of split(priced, cost, rate)) { const k = `${Math.floor(ts / STEP)}|${role}|${model.replace('claude-', '')}`; cell.set(k, (cell.get(k) ?? 0) + usd) }
   for (const [k, usd] of cell) { const [step, role, model] = k.split('|'); db.run('insert into spend (agent_id, step, role, model, usd) values (?, ?, ?, ?, ?)', sid, +step, role, model, usd) }
-  db.put('agent', { id: sid, priced: 1 })
+  db.put('agent', { id: sid, priced: r.usage.cost ? 1 : 2 })
+}
+
+const known = new WeakMap() // a database → model → { rate, at }: what its tokens come to, looked up once an hour
+/** what the tokens of each of these models comes to, from the last few sessions that used it and recorded their cost */
+function ratesFor(db, models, now) {
+  const had = known.get(db) ?? known.set(db, new Map()).get(db), out = {}
+  for (const m of models) {
+    let k = had.get(m)
+    if (!k?.rate || now - k.at > 3600000) { // none yet: looked for again, for one may have ended since
+      const from = []
+      for (const { id } of db.all('select a.id from agent a where a.priced = 1 and a.parent_id is null and exists (select 1 from spend s where s.agent_id = a.id and s.model = ?) order by a.b desc limit 6', m.replace('claude-', ''))) {
+        const top = db.get("select path from source_pos where path like ? escape '\\'", `%/${id.replace(/[\\%_]/g, '\\$&')}.jsonl`)?.path
+        try {
+          const t = readUsage(readFileSync(top, 'utf8')), sub = join(top.slice(0, -6), 'subagents')
+          if (t.cost) from.push({ cost: t.cost, rows: [t, ...(existsSync(sub) ? readdirSync(sub).filter((f) => f.endsWith('.jsonl')).map((f) => readUsage(readFileSync(join(sub, f), 'utf8'))) : [])].flatMap((x) => x.rows) })
+        } catch { /* its transcript is gone */ }
+      }
+      had.set(m, k = { rate: rates(from)[m] ?? null, at: now })
+    }
+    if (k.rate) out[m] = k.rate
+  }
+  return out
 }

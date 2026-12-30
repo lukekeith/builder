@@ -11,7 +11,7 @@
 //   · the session's line along the bottom: solid while it worked, thin while it sat idle
 // Nothing is planned ahead in a session, so nothing is drawn right of the present: a session still going ends at an
 // open edge. Flat SVG that fills its container; the wheel zooms time, a drag pans it.
-// Which one: ?ids=<agent id>[,…] (and ?at=<epoch ms>, the moment to open on); on a dashboard, the one picked in the work list (store.focus.run); else the newest.
+// Which one: ?ids=<agent id>[,…] (and ?at=<epoch ms>, the moment to open on); on a dashboard, the one picked in the work list (store.context.run); else the newest.
 import { page } from '../lib/flat.js'
 import { store } from '../lib/store.js'
 import { KIND, esc, card } from '../lib/fleet.js'
@@ -25,7 +25,7 @@ const q = new URLSearchParams(location.search)
 const ROLE = { audit: KIND.audit, implement: KIND.implement, review: KIND['task-review'], fix: KIND.fix, walk: KIND.walk }, GREY = '#aebcd6', INK = '#e8ecf2', GREEN = '#3fb950'
 const SIT = 20 // minutes: stretches of work closer together than this are one sitting
 
-const picked = () => { const r = store.focus?.run; return r && r.kind !== 'fleet' && r.ids?.length ? r.ids : null }
+const picked = () => { const r = store.context.run; return r && r.kind !== 'fleet' && r.ids?.length ? r.ids : null }
 let ids = q.get('ids')?.split(',').filter(Boolean) ?? picked()
 if (!ids?.length) { const w = await data.work(), want = q.get('kind') === 'run' ? 'run' : 'session', last = (w?.units ?? []).filter((u) => u.k === want && u.id && (want === 'session' || !u.feature)).sort((x, y) => y.b - x.b)[0]; ids = last ? [last.id] : null } // ?kind=run: the newest agent run instead (the Run view's switch, on a page of its own)
 if (!ids?.length) throw new Error('No session on record yet — or the monitor is not running (npm run dev:all).')

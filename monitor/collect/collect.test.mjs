@@ -152,3 +152,15 @@ test('old tool calls become counts per minute, and nothing is lost in the sum', 
   assert.equal(db.get('select count(*) n from call').n, 0)
   assert.deepEqual({ ...db.get('select sum(n) n, sum(ms) ms from call_minute') }, { ...before })
 })
+
+test('a fleet session still going is priced by an estimate, and by its own cost once it records one', () => {
+  const m = machine(), db = open(':memory:')
+  try {
+    pass(db, m.opts)
+    const file = join(m.fleet, 'eeee0000-1.jsonl'), spent = () => db.get("select a.priced, sum(s.usd) usd from agent a join spend s on s.agent_id = a.id where a.id = 'eeee0000-1'")
+    writeFileSync(file, line(100, `${m.proj}.fleet/cart`)); pass(db, m.opts)
+    assert.equal(spent().priced, 2); assert.ok(Math.abs(spent().usd - 0.75) < 1e-9) // the recorded session's four like messages came to $3
+    appendFileSync(file, JSON.stringify({ type: 'cost-state', timestamp: at(101), modelUsage: { 'claude-sonnet-5-6': { costUSD: 0.5 } } }) + '\n'); pass(db, m.opts)
+    assert.deepEqual({ ...spent() }, { priced: 1, usd: 0.5 })
+  } finally { rmSync(m.base, { recursive: true, force: true }) }
+})

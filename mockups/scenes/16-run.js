@@ -21,7 +21,7 @@ import { KIND, LANE, esc, card } from '../lib/fleet.js'
 import { data } from '../lib/api.js'
 import { label, estimates, place, predict as forecast } from '../lib/forecast.js'
 
-const DATA = await data.fleet()
+const DATA = await data.fleet({ one: true }) // one fleet run: of all projects', the one running or the last
 if (!DATA?.sessions.length) throw new Error('No fleet has run in this project yet — or the monitor is not running (npm run dev:all).')
 const q = new URLSearchParams(location.search)
 // which fleet run: the one asked for (?s); on a grid, the one the grid's clock is in; else the one the export marked
@@ -349,7 +349,7 @@ let wantRun = SI, wantSince = 0
 // record for this run has changed — a run ended, another began, a feature joined or merged — the page takes the new.
 const stamp = (d) => { const s = d?.sessions?.[SI]; return s ? `${d.sessions.length}:` + s.features.map((f) => `${f.name}:${f.open ? 1 : 0}:${f.progress?.pct ?? ''}:${f.size?.tasks ?? ''}:${f.runs.length}:${f.runs.reduce((n, r) => n + r.disp.length, 0)}`).join(',') : '' }
 const STAMP = stamp(DATA)
-if (store.shared) data.on('project', async () => { const d = await data.fleet(); if (d && stamp(d) !== STAMP) location.reload() })
+if (store.shared) data.on('project', async () => { const d = await data.fleet({ one: true }); if (d && stamp(d) !== STAMP) location.reload() })
 function followRun() {
   const k = runAt(store.now())
   if (k !== wantRun) { wantRun = k; wantSince = performance.now() }

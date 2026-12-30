@@ -10,7 +10,8 @@
 // What each is, and what it leaves out:
 //   active-time      hours in which anything was at work: overlapping work counts once
 //   leverage         hours of headless runs and agents, for each hour of the person's own sessions
-//   spend            what headless runs recorded as their cost; a session at the keyboard records none, so it is not in it
+//   spend            what headless runs recorded as their cost, and one still going an estimate until it does; a session at
+//                    the keyboard records none, so it is not in it
 //   features-landed  fleet features merged · lead-time: from picked up to merged, the median, in minutes
 //   tasks-done       plan tasks built, each counted once, when it was last worked on
 //   first-pass       of those, the share no fix was sent out for

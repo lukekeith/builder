@@ -226,9 +226,9 @@ function rows() {
 list.viewport.addEventListener('scroll', rows, { passive: true })
 new ResizeObserver(() => { drawn = ''; rows() }).observe(list.viewport)
 
-/** the item the dashboard says is picked (store.focus.run), if it is in the records */
+/** the item the dashboard says is picked (store.context.run), if it is in the records */
 function chosenRun() {
-  const r = store.shared ? store.focus?.run : null
+  const r = store.shared ? store.context.run : null
   if (!r) return null
   const it = r.kind === 'fleet' ? ITEMS.find((x) => x.k === 'fleet' && x.id === r.id) : ITEMS.find((x) => x.k !== 'fleet' && x.a === r.at && x.ids.some((id) => r.ids?.includes(id))) ?? ITEMS.find((x) => x.k !== 'fleet' && x.ids.some((id) => r.ids?.includes(id)))
   if (it) SELKEY = it.key

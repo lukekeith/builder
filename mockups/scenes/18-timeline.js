@@ -94,6 +94,8 @@ document.head.insertAdjacentHTML('beforeend', `<style>
      8px in, a dot and the word. Off: white, half there. Under the pointer: the live blue at 70% on a 5% wash. On — the
      playhead is at now — the live blue on a 10% wash. */
   .tl .live { flex: none; align-self: stretch; box-sizing: border-box; display: flex; align-items: center; gap: 8px; padding: 0 8px; font-weight: 600; color: rgba(255, 255, 255, .55); }
+  .tl .live[hidden] { display: none; }
+  .tl .live[hidden] + .code { padding-left: 8px; }
   .tl .live i { width: 8px; height: 8px; border-radius: 50%; background: rgba(255, 255, 255, .5); }
   .tl .live:hover { color: rgba(129, 201, 250, .7); background: rgba(129, 201, 250, .05); }
   .tl .live:hover i { background: rgba(129, 201, 250, .7); }
@@ -179,6 +181,7 @@ function mount(el) {
   new ResizeObserver(fit).observe(track); fit()
 
   play.addEventListener('click', () => { if (store.playing) store.pause(); else { if (!store.shared && store.now() >= B) store.seek(from()); store.play() } play.blur() })
+  try { live.hidden = !!window.frameElement?.titlebar?.el.querySelector('.lv') } catch { /* no bar over it */ } // the panel's title bar has a Live already: one is enough
   live.addEventListener('click', () => { store.viewEnd = null; store.seek(Infinity); store.play(); live.blur() }) // back to now, and running — the window too
   // the buttons follow the clock's state, whoever changed it
   speeds.addEventListener('click', (e) => { if (e.target.dataset?.p) { store.setPace(+e.target.dataset.p); e.target.blur() } })

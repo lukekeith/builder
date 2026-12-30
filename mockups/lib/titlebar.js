@@ -10,6 +10,7 @@
 //                                            clock: the shared clock (lib/store.js) — right of the title the bar says whether the
 //                                            panel is live or how far behind it is, and a press goes back to live. 'now': a view
 //                                            that shows the latest whatever the clock says, so there is nothing to press
+//   bar.scope(name)                          whose records the view shows — a project, or all projects — said after the title
 //   bar.set({ controls, actions, stats })    controls: [{ label?, title, options: [name…], on: index or -1, pick(i) }]
 //                                            tools: [{ icon, title, on?, run() }…] — icon buttons at the far right, left of settings (on: pressed)
 //                                            actions: [{ icon (svg), title, text?, off?, run() }…] — icon buttons, after the choices
@@ -44,7 +45,8 @@ const CSS = `
 .tbar .tc, .tbar .ts, .tbar .ta { display: flex; align-items: stretch; gap: 0; }
 .tbar .ts i { display: contents; font-style: normal; } .tbar .ts .sh, .tbar.short .ts .fu { display: none; } .tbar.short .ts .sh { display: contents; }
 .tbar .ts div[hidden], .tbar .mo[hidden] { display: none; }
-.tbar.bare .nm { display: none; } .tbar.bare > .tc { flex: 0 1 auto; min-width: 0; overflow: hidden; }
+.tbar.bare .nm, .tbar.bare .wh, .tbar .wh:empty { display: none; }
+.tbar .wh { box-sizing: border-box; display: flex; align-items: center; padding: 0 8px; border-right: 1px solid ${LINE}; color: ${DIM}; } .tbar.bare > .tc { flex: 0 1 auto; min-width: 0; overflow: hidden; }
 .tbar .mo { box-sizing: border-box; display: flex; align-items: center; padding: 0 8px; border-right: 1px solid ${LINE}; color: ${DIM}; font-weight: 600; font-variant-numeric: tabular-nums; cursor: default; outline: none; }
 .tbar .mo:hover, .tbar .mo:focus-visible { color: ${TEXT}; background: rgba(255, 255, 255, .1); }
 #tbar-tip.rows { display: grid; max-width: none; grid-template-columns: auto auto; gap: 4px 16px; padding: 8px; white-space: nowrap; } #tbar-tip.rows[hidden] { display: none; }
@@ -137,8 +139,8 @@ export function titlebar({ title, tags = [], picks = null, picked = null, gear =
   if (!document.getElementById('tbar-css')) document.head.insertAdjacentHTML('beforeend', `<style id="tbar-css">${CSS}</style>`)
   const el = document.createElement('div')
   el.className = 'tbar'
-  el.innerHTML = `<b class=tt title="${esc(title)}">${esc(title)}</b><div class=tc></div><div class=ta></div><div class=ts></div><span class=mo tabindex=0 hidden></span><span class=tg></span><i class=sp></i><div class=te></div><button class=gear tabindex=-1 title="settings for this view" aria-label="settings for ${esc(title)}">${GEAR}</button>`
-  const live = clock && liveCell(clock)
+  el.innerHTML = `<b class=tt title="${esc(title)}">${esc(title)}</b><span class=wh></span><div class=tc></div><div class=ta></div><div class=ts></div><span class=mo tabindex=0 hidden></span><span class=tg></span><i class=sp></i><div class=te></div><button class=gear tabindex=-1 title="settings for this view" aria-label="settings for ${esc(title)}">${GEAR}</button>`
+  const live = clock && liveCell(clock), wh = el.querySelector('.wh')
   if (live) el.querySelector('.tt').after(live.el)
   const cog = el.querySelector('.gear')
   if (gear) cog.addEventListener('click', () => { gear(); cog.blur() }); else cog.hidden = true // no settings to open: no button
@@ -168,7 +170,7 @@ export function titlebar({ title, tags = [], picks = null, picked = null, gear =
     const had = mo.hidden ? '' : mo.textContent
     el.classList.remove('short', 'bare'); tt.style.flex = 'none'; for (const d of divs) d.hidden = false
     mo.hidden = false; mo.textContent = `+${Math.max(1, divs.length)}`; say(false)
-    const full = divs.map(w), one = w(live?.el), more = w(mo), fixed = [tt, tc, ta, te, cog].reduce((a, e) => a + w(e), 0)
+    const full = divs.map(w), one = w(live?.el), more = w(mo), fixed = [tt, wh, tc, ta, te, cog].reduce((a, e) => a + w(e), 0)
     el.classList.add('short'); say(true)
     const as = fitBar(w(el), { /* as wide as it is drawn, like its parts: a bar may be drawn scaled */ fixed, live: [one, w(live?.el)], stats: divs.map((d, i) => [full[i], w(d)]), more })
     tt.style.flex = ''
@@ -235,5 +237,6 @@ export function titlebar({ title, tags = [], picks = null, picked = null, gear =
     if (all !== shown.all) { shown.all = all; fit() }
   }
   set()
-  return { el, set, fresh: () => put.clear() }
+  const scope = (name) => { if (wh.textContent === name) return; wh.textContent = name; wh.title = `what this panel shows: ${name}`; fit() }
+  return { el, set, scope, fresh: () => put.clear() }
 }

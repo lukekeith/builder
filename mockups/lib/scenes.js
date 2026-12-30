@@ -5,6 +5,8 @@
 // none — can be chosen for a panel (monitor/serve.mjs hands the list to the dashboard at /api/vizzes).
 // bare: true — a strip that is chosen without a title bar, unless the panel's settings say otherwise.
 // latest: true — it shows the latest there is, whatever moment the dashboard's clock is on: its title bar says so.
+// provides: ['project', 'run'] — what can be picked in it, for every other panel to show (store.setFocus). A dashboard none of
+// whose views provide anything shows all projects together (lib/context.js).
 // fit: [narrowest, widest] — the panel shapes (width ÷ height) a view reads well in; the dashboard's view picker sorts by it.
 export const SCENES = [
   { n: '01', id: '01-orbit', title: 'Machine orbit', question: 'What is every project on this machine doing right now?', scope: 'machine' },
@@ -34,7 +36,7 @@ export const SCENES = [
     options: [{ key: 'p', title: 'Range', type: 'choice', values: ['1d', '7d', '1mo', '3mo', '1y', 'all'], default: 'all' }, { key: 'show', title: 'Shows', type: 'choice', values: ['both', 'fleets', 'agents'], default: 'both' }, { key: 'limit', title: 'No further back than', type: 'text', default: '', hint: 'such as 30d' }, { key: 'align', title: 'Rows sit at the', type: 'choice', values: ['bottom', 'top'], default: 'bottom' }] },
   { n: '20', id: '20-trends', title: 'Time trends', fit: [1, 4], question: 'Which work is growing, which has gone quiet — and since when?', scope: 'machine', approved: true,
     options: [{ key: 'p', title: 'Range', type: 'text', default: '', hint: 'a length, such as week or 25h' }, { key: 'by', title: 'A line is', type: 'choice', values: ['kind', 'project'], names: ['a kind of work', 'a project'], default: 'kind' }, { key: 'labels', title: 'Names', type: 'choice', values: ['', 'off'], names: ['shown', 'hidden'], default: '' }] },
-  { n: '21', id: '21-worklist', title: 'Work list', latest: true, fit: [0.1, 1.1], question: 'Which fleet run or agent built that — and where is it in time?', scope: 'machine', approved: true,
+  { n: '21', id: '21-worklist', title: 'Work list', provides: ['project', 'run'], latest: true, fit: [0.1, 1.1], question: 'Which fleet run or agent built that — and where is it in time?', scope: 'machine', approved: true,
     options: [{ key: 'limit', title: 'No further back than', type: 'text', default: '', hint: 'such as 30d' }] },
   { n: '22', id: '22-session', title: 'Session run', fit: [1.3, 4], question: 'Inside one session: what was it asked, what did it do for each, when, and how long did it all take?', scope: 'machine', approved: true, options: [] },
   { n: '23', id: '23-run', title: 'Run', fit: [1.3, 4], question: 'The run picked in the work list — a fleet run, a session or an agent run — drawn as its kind is.', scope: 'machine', approved: true,

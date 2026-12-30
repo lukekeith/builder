@@ -5,7 +5,7 @@
 // command is the line that describes it, a reply is its opening with the code left out. An agent that was sent out is
 // one step that opens onto its own steps. A fleet run is a part for each of its runs, in the order they began.
 // Which run: ?ids=<agent id>[,…] or ?fleet=<fleet run id>; on a dashboard, the one picked in the work list
-// (store.focus.run). With nothing picked — or nothing on record for it — the view is empty.
+// (store.context.run). With nothing picked — or nothing on record for it — the view is empty.
 import { store } from '../lib/store.js'
 import { records, data } from '../lib/api.js'
 import { scrollView, SV_CSS } from '../lib/scrollview.js'
@@ -102,7 +102,7 @@ const source = () => {
   if (q.get('fleet')) return `/api/view/detail?fleet=${encodeURIComponent(q.get('fleet'))}`
   if (q.get('ids')) return `/api/view/detail?ids=${q.get('ids').split(',').map(encodeURIComponent).join(',')}`
   if (EX) return EX.src
-  const r = store.shared ? store.focus?.run : null
+  const r = store.shared ? store.context.run : null
   if (!r) return null
   return r.kind === 'fleet' ? (r.id ? `/api/view/detail?fleet=${encodeURIComponent(r.id)}` : null) : r.ids?.length ? `/api/view/detail?ids=${r.ids.map(encodeURIComponent).join(',')}` : null
 }
@@ -269,6 +269,6 @@ list.content.addEventListener('click', (e) => {
   if (open.has(k)) open.delete(k); else open.add(k)
   stick = false; flatten(); rows(true)
 })
-if (store.shared && !q.get('ids') && !q.get('fleet')) { const stop = store.mobx.reaction(() => JSON.stringify(store.focus?.run ?? null), () => { loading.start(); load(true).finally(() => painted().then(loading.done)) }); addEventListener('pagehide', stop) }
+if (store.shared && !q.get('ids') && !q.get('fleet')) { const stop = store.mobx.reaction(() => JSON.stringify(store.context.run), () => { loading.start(); load(true).finally(() => painted().then(loading.done)) }); addEventListener('pagehide', stop) }
 addEventListener('resize', figures)
 load(true)

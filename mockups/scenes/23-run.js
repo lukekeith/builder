@@ -7,7 +7,7 @@ import { store } from '../lib/store.js'
 import { loading } from '../lib/loading.js'
 
 const q = new URLSearchParams(location.search), alone = !store.shared
-const kind = () => { if (alone) return q.get('kind') === 'session' || q.get('kind') === 'run' ? 'session' : 'fleet'; const r = store.focus?.run; return r && r.kind !== 'fleet' && r.ids?.length ? 'session' : 'fleet' }
+const kind = () => { if (alone) return q.get('kind') === 'session' || q.get('kind') === 'run' ? 'session' : 'fleet'; const r = store.context.run; return r && r.kind !== 'fleet' && r.ids?.length ? 'session' : 'fleet' }
 if (alone) {
   const now = ['session', 'run'].includes(q.get('kind')) ? q.get('kind') : 'fleet', bar = document.createElement('div')
   bar.style.cssText = 'position:fixed;z-index:50;top:8px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:6px;font-size:11px;color:var(--dim)'

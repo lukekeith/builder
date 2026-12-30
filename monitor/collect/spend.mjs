@@ -5,18 +5,22 @@
 // What is recorded and what is worked out: a session's transcript ends with the session's cost per model,
 // its subagents included (the `cost-state` line). Which agent that money went to is not recorded, so each
 // model's cost is split across the session's own messages and its subagents' messages by the tokens each
-// one used, weighted the way tokens are priced against each other (output 5× input, a cache read 0.1×,
-// a cache write 1.25× or 2×). The total is the recorded one; only the split is arithmetic.
+// one used, weighted the way tokens are priced against each other (output 5× input, a cache write 1.25× or 2×, a
+// cache read what the recorded costs say it comes to on that model — a tenth where they do not say). The total is the recorded one; only the split is arithmetic.
+//
+// A session still going has recorded no cost yet. What it has cost so far is estimated from the same tokens, at
+// what each model has come to in the sessions that did record theirs (rates) — no price list to keep up to date.
 import { readFileSync, readdirSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { roleOf } from './activity.mjs'
 
 export const ROLES = ['orchestrator', 'audit', 'implement', 'review', 'fix', 'walk', 'other']
 const STEP = 600000 // ten minutes: fine enough to watch a day, coarse enough that no single message stands out
-const weigh = (u) => (u.input_tokens ?? 0) + 5 * (u.output_tokens ?? 0) + 0.1 * (u.cache_read_input_tokens ?? 0)
+const READ = 0.1 // a cache read against an input token, until the records say otherwise (rates)
+const weigh = (u) => (u.input_tokens ?? 0) + 5 * (u.output_tokens ?? 0) + READ * (u.cache_read_input_tokens ?? 0)
   + (u.cache_creation ? 1.25 * (u.cache_creation.ephemeral_5m_input_tokens ?? 0) + 2 * (u.cache_creation.ephemeral_1h_input_tokens ?? 0) : 1.25 * (u.cache_creation_input_tokens ?? 0))
 
-/** one transcript → its messages as [time, model, weighted tokens], and the cost per model it recorded (null if none) */
+/** one transcript → its messages as [time, model, weighted tokens, cache reads among them], and the cost per model it recorded (null if none) */
 export function readUsage(text) {
   const msgs = new Map()
   let cost = null
@@ -29,16 +33,48 @@ export function readUsage(text) {
     if (o.type !== 'assistant' || !m?.usage || !m.model || !Number.isFinite(ts)) continue
     // a message is written once per block of its content, each line carrying the same id: count it once
     const w = weigh(m.usage), had = msgs.get(m.id ?? ts)
-    if (!had) msgs.set(m.id ?? ts, [ts, m.model, w]); else had[2] = Math.max(had[2], w)
+    if (!had) msgs.set(m.id ?? ts, [ts, m.model, w, m.usage.cache_read_input_tokens ?? 0]); else if (w > had[2]) { had[2] = w; had[3] = m.usage.cache_read_input_tokens ?? 0 }
   }
   return { rows: [...msgs.values()], cost }
 }
 
-/** a session's agents ({ role, rows }) and its recorded cost per model → [time, role, model, dollars] per message */
-export function split(agents, cost) {
-  const sum = {}
-  for (const a of agents) for (const [, m, w] of a.rows) sum[m] = (sum[m] ?? 0) + w
-  return agents.flatMap((a) => a.rows.filter(([, m, w]) => cost[m] > 0 && w > 0).map(([ts, m, w]) => [ts, a.role, m, (cost[m] * w) / sum[m]]))
+// What a message comes to at a rate { full, read }: dollars per weighted token, cache reads apart. A model's price is
+// the same for all of them but the cache reads — those cost a different share of it on each model.
+const FULL = ([, , w, cached = 0]) => w - READ * cached
+const priceOf = (row, rate) => FULL(row) * rate.full + (row[3] ?? 0) * rate.read
+
+/**
+ * Sessions that recorded their cost ([{ rows, cost }], rows: every message of theirs, subagents' included) → model →
+ * { full, read }: the two prices that fit what they recorded best (least squares). Too few to tell the two apart: a
+ * cache read is taken at a tenth.
+ */
+export function rates(sessions) {
+  const sums = {}
+  for (const s of sessions) {
+    const mine = {}
+    for (const r of s.rows) { const t = (mine[r[1]] ??= [0, 0]); t[0] += FULL(r); t[1] += r[3] ?? 0 }
+    for (const [m, [f, c]] of Object.entries(mine)) if (f + c > 0 && s.cost[m] > 0) (sums[m] ??= []).push([f, c, s.cost[m]])
+  }
+  return Object.fromEntries(Object.entries(sums).map(([m, l]) => {
+    const sum = (f) => l.reduce((n, x) => n + f(x), 0), ff = sum((x) => x[0] ** 2), cc = sum((x) => x[1] ** 2), fc = sum((x) => x[0] * x[1]), fu = sum((x) => x[0] * x[2]), cu = sum((x) => x[1] * x[2]), det = ff * cc - fc * fc
+    const full = (fu * cc - cu * fc) / det, read = (cu * ff - fu * fc) / det
+    if (det > 1e-6 * ff * cc && full > 0 && read >= 0 && read <= full) return [m, { full, read }]
+    const each = sum((x) => x[2]) / sum((x) => x[0] + READ * x[1])
+    return [m, { full: each, read: each * READ }]
+  }))
+}
+/** what messages come to at those rates: a cost per model, as a session records it. A model with no rate is left out. */
+export function costAt(rows, rate) {
+  const cost = {}
+  for (const r of rows) if (rate[r[1]]) cost[r[1]] = (cost[r[1]] ?? 0) + priceOf(r, rate[r[1]])
+  return cost
+}
+
+/** a session's agents ({ role, rows }) and its cost per model → [time, role, model, dollars] per message, shared out by the rates where they are known */
+export function split(agents, cost, rate = {}) {
+  const sum = {}, share = (r) => (rate[r[1]] ? priceOf(r, rate[r[1]]) : r[2])
+  for (const a of agents) for (const r of a.rows) sum[r[1]] = (sum[r[1]] ?? 0) + share(r)
+  return agents.flatMap((a) => a.rows.filter((r) => cost[r[1]] > 0 && share(r) > 0).map((r) => [r[0], a.role, r[1], (cost[r[1]] * share(r)) / sum[r[1]]]))
 }
 
 /**

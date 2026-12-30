@@ -364,3 +364,25 @@ test('a copy is exported whole, imported on another machine, and never written o
   assert.equal(db.get("select count(*) n from run where project_id = 'p1'").n, 2)
   assert.throws(() => importFrom(join(dir, 'nope.db'), there), /no file/)
 })
+
+test('every project together: one answer, names told apart, what is estimated said apart', async () => {
+  const db = seeded(), step = Math.floor((T0 + 200 * MIN) / 600000)
+  db.put('feature', { id: 'p2/cart', project_id: 'p2', name: 'cart', open: false, status: 'landed', landed_at: T0 + 230 * MIN })
+  db.put('run', { id: 'p2/cart#build#1', feature_id: 'p2/cart', project_id: 'p2', n: 1, lane: 'build', stage: 'build', a: T0 + 200 * MIN, b: T0 + 225 * MIN })
+  db.put('agent', { id: 'eeee0000-1', project_id: 'p2', feature: 'cart', kind: 'run', role: 'orchestrator', model: 'sonnet-5-6', a: T0 + 201 * MIN, b: T0 + 220 * MIN, calls: 1, fleet: true, named: 'cart', priced: 2 })
+  db.put('agent', { id: 'dddd0000-1', project_id: 'p2', kind: 'run', model: 'sonnet-5-6', a: T0 + 201 * MIN, b: T0 + 202 * MIN, calls: 1, priced: 1 }) // a headless run that is no fleet's
+  db.run("insert into spend (agent_id, step, role, model, usd) values ('eeee0000-1', ?, 'orchestrator', 'sonnet-5-6', 4), ('dddd0000-1', ?, 'orchestrator', 'sonnet-5-6', 0.5)", step, step)
+  derive(db, 'p2', T0 + 300 * MIN); link(db, 'p2')
+  const s = await served(db)
+  try {
+    const all = (kind) => s.get(`/api/view/${kind}?project=*`).then((r) => r.body), [fleet, act, spend] = await Promise.all(['fleet', 'activity', 'spend'].map(all))
+    assert.equal(fleet.project, 'all projects')
+    assert.deepEqual(fleet.sessions.flatMap((x) => x.features.map((f) => [f.name, f.project])), [['cart · shop', 'p1'], ['cart · blog', 'p2']])
+    assert.deepEqual(Object.keys(act.sessions).map((k) => act.sessions[k][0].feature), ['cart · shop', 'cart · blog']); assert.deepEqual(act.stops.map((x) => x.feature), ['cart · shop'])
+    const usd = (l) => l.filter((_, k) => k % 4 === 3).reduce((n, v) => n + v, 0)
+    assert.deepEqual([usd(spend.cells), usd(spend.guess), spend.sessions, spend.guessed, spend.agents.other], [7.5, 4, 3, 1, 1])
+    assert.ok(spend.runs.includes('cart · blog') && spend.runs.includes('cart · shop'))
+    const one = (await s.get('/api/view/spend?project=p2')).body // one project: its fleet's alone, by its own names
+    assert.deepEqual([usd(one.cells), one.runs[0]], [4, 'cart'])
+  } finally { s.close() }
+})
