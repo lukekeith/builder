@@ -81,6 +81,7 @@ const pg = page({
 })
 document.head.insertAdjacentHTML('beforeend', `<style>
   .sr text { font-size: 10px; fill: #8d97a8; font-variant-numeric: tabular-nums; }
+  #app > .tip dt .sw { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 8px; }
   .sr .bar text { fill: ${INK}; font-size: 11px; pointer-events: none; }
   .sr .lab { fill: #6d778a; }
   .sr .who { fill: ${INK}; font-size: 12px; font-weight: 600; }
@@ -266,10 +267,12 @@ pg.tip = (e, own) => {
   if (m > edge()) return null
   const near = 3 / PX, at = (g) => m >= g.a - near && m <= Math.max(g.b ?? g.a, g.a) + near, short = (t, n = 64) => (t.length > n ? t.slice(0, n - 1) + '…' : t)
   const out = AGENTS.filter((a) => m >= a.a && m <= a.b), busy = STRETCH.some((s) => m >= s.a && m <= s.b), q = ASKS.findLast((a) => a.a <= m), spent = SPEND.findLast(([t]) => t <= m)
-  const doing = Object.keys(ACTS).flatMap((act) => (DRAWN[act]?.items ?? []).filter(at).slice(0, 2).map((g) => { const bad = g.steps.filter((d) => d.how === 'failed').length; return [ACTS[act][0], short(g.text) + (bad ? ` · ${bad} failed` : '')] }))
-  const done = (DRAWN.commits?.items ?? []).filter(at).slice(0, 2).map((g) => ['Committed', short(g.text)])
-  const sent = out.slice(0, 6).map((a) => `${esc(a.role && a.role !== 'other' ? a.role : 'agent')}${a.task ? ` · ${esc(String(a.task))}` : ''} — ${esc(short(a.what || 'an agent it sent out', 56))}`).join('<br>') + (out.length > 6 ? `<br>and ${out.length - 6} more` : '')
-  return card(`${clock(m)} · ${date(m)}`, `${dur(Math.max(0, m))} in · ${busy ? 'working' : 'idle'}`, [['Last asked', q?.text ?? ''], ...doing, ...done, ['Agents out', out.length || ''], ['Spent by then', spent ? usd(spent[1]) : '']], sent)
+  // each line carries the colour its mark has on the chart; a line about no mark keeps the space, so the names line up
+  const key = (name, c) => `<i class=sw${c ? ` style="background:${c}"` : ''}></i>${esc(name)}`
+  const doing = Object.keys(ACTS).flatMap((act) => (DRAWN[act]?.items ?? []).filter(at).slice(0, 2).map((g) => { const bad = g.steps.filter((d) => d.how === 'failed').length; return [key(ACTS[act][0], ACTS[act][1]), short(g.text) + (bad ? ` · ${bad} failed` : '')] }))
+  const done = (DRAWN.commits?.items ?? []).filter(at).slice(0, 2).map((g) => [key('committed', GREEN), short(g.text)])
+  const sent = out.slice(0, 6).map((a) => [key(a.role && a.role !== 'other' ? a.role : 'agent', ROLE[a.role] ?? GREY), `${a.task ? `task ${a.task} · ` : ''}${short(a.what || 'an agent it sent out', 56)}`])
+  return card(`${clock(m)} · ${date(m)}`, `${dur(Math.max(0, m))} in · ${busy ? 'working' : 'idle'}`, [[key('last asked'), q?.text ?? ''], ...sent, ...(out.length > 6 ? [[key('agents'), `and ${out.length - 6} more out`]] : []), ...doing, ...done, [key('spent by then'), spent ? usd(spent[1]) : '']])
 }
 
 // ── the figures, in the title bar on a dashboard ──

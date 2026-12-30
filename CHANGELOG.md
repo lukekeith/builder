@@ -4,6 +4,32 @@
 `claude plugin tag --push`, which refuses to tag unless `plugin.json` and the marketplace entry
 agree — see [RELEASING.md](RELEASING.md).
 
+## 6.5.1
+
+Nothing to change in an existing `.claude/builder.md`.
+
+**Added:**
+- This repo's monitor (`npm run dev:all`; a dev tool, not one of the plugin's skills): a local
+  database of sessions, agent runs and fleet runs read from the transcripts and each project's fleet
+  record, an API and a live socket, and dashboards of panels over it — a work list, Fleet run, Session
+  run, Run detail, a master timeline, a pipeline, KPIs. Dashboards are laid out, saved and edited in
+  the browser.
+- The monitor shows a feature that is planned and waiting to build with its plan's size and phases,
+  read from its worktree; the fleet writes the size down only when it starts the next run.
+
+**Changed:**
+- Benchmark history rows carry the resolved model ids behind each run and compare only like with
+  like, since the `opus` and `sonnet` aliases move to new models on their own.
+- `BUILDER_EFFORT` (for example `implementer=low,re-review=low`) sets the effort of a dispatch kind.
+  Unset, nothing changes.
+- Changes are written down as they are made, one `.changeset/` entry each, and
+  `node scripts/changeset.mjs release` rolls them into the changelog and bumps the version — so
+  nothing on `main` goes unrecorded between releases. The monitor is released under the plugin's version.
+- A release is tagged only when CI is green for its commit.
+- `/builder:plan` refuses a plan over 3× its SPEC, not 2×. Between 2× and 3× the index is written with
+  a note of the size; over 3× the refusal asks for whole code blocks to go, in one pass. Planners were
+  landing at 2.1–2.8× and spending minutes trimming wording to fit.
+
 ## 6.5.0
 
 **`/builder:signoff --merged` signs off every feature that is already merged, in one go.** Nothing

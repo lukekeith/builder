@@ -99,7 +99,7 @@ test('the sample records fill every view the catalog draws, and nothing in them 
   const { sampleDb } = await import('./sample.mjs')
   const V = await import('./views.mjs'), { detailView } = await import('./detail.mjs')
   const now = T0, db = sampleDb(now), shop = db.get("select * from project where name = 'shop'")
-  const work = V.workView(db, now), fleet = V.fleetView(db, shop, now), act = V.activityView(db, shop, now), spend = V.spendView(db, shop, now)
+  const work = V.workView(db, { now }), fleet = V.fleetView(db, shop, now), act = V.activityView(db, shop, now), spend = V.spendView(db, shop, now)
   assert.ok(work.units.length > 300 && work.fleets.some((f) => f.open)) // a month of work, and a fleet running now
   const live = fleet.sessions.at(-1)
   assert.ok(live.open && live.features.some((f) => f.open && f.status === 'building') && live.features.some((f) => !f.open))

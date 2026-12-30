@@ -1,12 +1,13 @@
 # Releasing
 
-1. **Make the change** and update `CHANGELOG.md`. If it changes what a skill prints, bring the
-   response preview along: `node preview/preview.mjs --check`, refresh the stale stages, `--stamp`
-   them (see [preview/README.md](preview/README.md)).
-2. **Bump `version`** in `.claude-plugin/plugin.json`. **Default to a patch** — most releases are
-   one:
+1. **Make the change, and write its changeset in the same commit** — `node scripts/changeset.mjs add
+   <patch|minor|major> <added|changed|fixed> <slug>`, then fill in the bullets as the changelog
+   should read ([.changeset/README.md](.changeset/README.md)). This covers the plugin and the monitor
+   alike: both are released under the one version. If the change alters what a skill prints, bring
+   the response preview along: `node preview/preview.mjs --check`, refresh the stale stages, `--stamp`
+   them (see [preview/README.md](preview/README.md)). **Default the bump to a patch** — most are one:
    - **Patch** (`x.y.Z`) — how an existing skill behaves: a new or changed rule, better prompts or
-     question format, a fix, a stricter check, a script improvement, docs.
+     question format, a fix, a stricter check, a script improvement, docs; and any change to the monitor.
    - **Minor** (`x.Y.0`) — a new capability a user reaches for by name: a new skill or command, a
      new flag, a new optional config key, a substantially new mode (the scale of `/builder:fleet`).
    - **Major** (`X.0.0`) — **only** when a consumer must act to keep working: a required change to
@@ -14,6 +15,10 @@
      read. A redesigned flow that still reads old folders and configs is not a major.
 
    When unsure between two, take the smaller.
+2. **To release, roll the changesets up** — `node scripts/changeset.mjs status` shows what is waiting
+   and the version it makes; `node scripts/changeset.mjs release` writes that version's section at
+   the top of `CHANGELOG.md`, bumps `version` in `.claude-plugin/plugin.json` and clears the entries.
+   Read the section over and give it a lead line if the release has a theme.
 3. **Validate** — this checks the manifests, and the skills, agents and commands in the tree:
 
    ```bash
