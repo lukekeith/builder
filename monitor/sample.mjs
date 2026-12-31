@@ -130,7 +130,8 @@ function rng(seed) {
 export function sampleDb(now = Date.now()) {
   const db = open(':memory:'),
     R = rng(20261229),
-    R2 = rng(7) // the tokens have a run of numbers of their own, so what was made before them stays as it was
+    R2 = rng(7), // the tokens have a run of numbers of their own, so what was made before them stays as it was
+    R3 = rng(11) // and so does what the steps come to
   const pick = (list) => list[Math.floor(R() * list.length)],
     between = (a, b) => a + R() * (b - a),
     int = (a, b) => Math.floor(between(a, b + 1)),
@@ -223,6 +224,35 @@ export function sampleDb(now = Date.now()) {
             Math.round(120 + R2() ** 2 * 2400),
           )
       }
+      // what its steps come to, by ten minutes: some kinds of work write more than others, and some write nothing
+      const much = R3() < (row.role === 'review' || row.role === 'audit' ? 0.25 : 0.9) ? 4 + R3() ** 3 * 90 : 0,
+        came = new Map(),
+        put3 = (step) => came.get(step) ?? came.set(step, { steps: 0, failed: 0, tests: 0, added: 0 }).get(step)
+      for (const [t, band] of calls) {
+        const step = Math.floor(t / 600000),
+          c = put3(step)
+        c.steps++
+        if (R3() < 0.04) c.failed++
+        if (band === 'tests') c.tests++
+        if (band !== 'edit' || !much) continue
+        c.added += Math.round(1 + R3() * much)
+        db.run(
+          'insert or ignore into touched (agent_id, step, file) values (?, ?, ?)',
+          id,
+          step,
+          `src/part-${Math.floor(R3() * 60)}.ts`,
+        )
+      }
+      for (const [step, c] of came)
+        db.run(
+          'insert into tally (agent_id, step, steps, failed, tests, added) values (?, ?, ?, ?, ?, ?)',
+          id,
+          step,
+          c.steps,
+          c.failed,
+          c.tests,
+          c.added,
+        )
       if (usd > 0) {
         const n = Math.max(1, Math.ceil((b - a) / 600000))
         for (let i = 0; i < n; i++)

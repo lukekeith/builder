@@ -56,6 +56,7 @@ export const FEED = {
     path: ({ project = '' }) => `/api/view/spend?project=${encodeURIComponent(project)}`,
     on: ({ project }) => (project && project !== ALL ? `project:${project}` : 'work'),
   },
+  measure: { path: by('/api/view/measure', 'of'), on: () => 'work' },
   session: { path: by('/api/view/session', 'ids', 'at'), on: () => 'work' },
   detail: { path: by('/api/view/detail', 'ids', 'fleet'), on: () => 'work' },
   projects: { path: () => '/api/projects', on: () => 'work' },
@@ -305,7 +306,7 @@ export class Feeds {
     if (m.topic.startsWith('project:')) {
       const id = m.topic.slice(8),
         of = (k) =>
-          /^\/api\/view\/(work|detail|session|selection)/.test(k) ||
+          /^\/api\/view\/(work|measure|detail|session|selection)/.test(k) ||
           k === '/api/projects' ||
           k.includes(`project=${id}`) ||
           k.includes(`project=${ALL}`) ||

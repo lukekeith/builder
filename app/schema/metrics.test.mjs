@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync, statSync } from 'node:fs'
 import { KPIS } from './kpi.js'
-import { CHARTS, chartOf, GROUPS, METRICS, metricOf, shownAs } from './metrics.js'
+import { CHARTS, chartOf, eachOf, GROUPS, METRICS, metricOf, shownAs, USUAL } from './metrics.js'
 import { check } from './options.js'
 import { VIEWS } from '../views/index.js'
 
@@ -31,15 +31,27 @@ test('a view set up some way shows a metric, or none', () => {
   assert.equal(metricOf('chart', { kpi: 'lines-added' }).id, 'lines-added')
   assert.equal(metricOf('focus', { by: 'tokens' }).id, 'tokens')
   assert.equal(metricOf('river', {}), null)
+  assert.equal(metricOf('chart', {}).id, 'spend') // what it shows until it is told
+  assert.equal(metricOf('run-density', {}).id, 'tool-calls')
+  for (const [name, usual] of Object.entries(USUAL))
+    for (const [k, v] of Object.entries(usual)) assert.equal(VIEWS[name].options.find((o) => o.key === k).default, v)
+  const { values } = VIEWS['run-density'].options.find((o) => o.key === 'measure')
+  assert.deepEqual(
+    eachOf('run-density')
+      .map((x) => x.shown.config.measure)
+      .sort(),
+    [...values].sort(),
+  )
   assert.equal(metricOf('kpis', {}), null) // many metrics: about no one of them
   const lines = METRICS.find((m) => m.id === 'lines-added')
   assert.equal(shownAs(lines, 'chart', { kpi: 'lines-added', vs: 'none' }).view, 'chart')
   assert.equal(shownAs(lines, 'chart', { kpi: 'spend' }), null)
 })
 test('every view has a picture of itself, a small one', () => {
-  for (const name of Object.keys(VIEWS)) {
-    const file = new URL(`../views/${name}/thumb.jpg`, import.meta.url)
-    assert.ok(existsSync(file), `${name}: node dev/thumbs.mjs ${name}`)
+  const files = eachOf('run-density').map((x) => ['run-density', `thumb-${x.shown.config.measure}`])
+  for (const [name, of] of [...Object.keys(VIEWS).map((name) => [name, 'thumb']), ...files]) {
+    const file = new URL(`../views/${name}/${of}.jpg`, import.meta.url)
+    assert.ok(existsSync(file), `${name} ${of}: node dev/thumbs.mjs ${name}`)
     assert.ok(statSync(file).size < 60000, name)
   }
 })

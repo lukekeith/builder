@@ -1,6 +1,7 @@
 // What Run density draws: the finished runs (ground), and the ones at work over them (dots).
 //
-//   ground(g, { w, h, past, drawn, totals, hue })  → where things are, for the pointer and the dots:
+//   ground(g, { w, h, past, m, drawn, totals, hue })  → where things are, for the pointer and the dots
+//     m: what the runs are held to (MEASURES)
 //     { left, up, pw, ph, field, cellAt(x, y), outline(g, cell) }  x, y in the plot's own pixels
 //   dots(g, at, dots, { w, near })   dots: [{ x, y, odd, gone, name, path }], in the canvas's pixels
 import { INK } from '../../lib/palette.js'
@@ -18,18 +19,17 @@ const TIMES = [
     [3600, '1 h'],
     [10800, '3 h'],
   ],
-  CALLS = [1, 3, 10, 30, 100, 300],
   FILL = [0.34, 0.22, 0.16, 0.14] // of each line, the innermost first
 
-function axes(g, { left, up, pw, ph, w, h }) {
+function axes(g, { left, up, pw, ph, w, h, m }) {
   g.fillStyle = INK.dim
   g.textAlign = 'right'
   let last = Infinity
-  for (const n of CALLS) {
-    const y = up + (1 - yOf(n)) * ph
+  for (const n of m.ticks) {
+    const y = up + (1 - yOf(n, m)) * ph
     if (last - y < 18) continue
     last = y
-    g.fillText(String(n), left - 16, y)
+    g.fillText(m.tick(n), left - 16, y)
   }
   g.textAlign = 'center'
   let to = -Infinity
@@ -101,7 +101,7 @@ function hexagons(g, C, hue) {
   }
 }
 
-function contours(g, F, { pw, ph }, hue) {
+function contours(g, F, { pw, ph, m }, hue) {
   g.strokeStyle = INK.bright
   g.globalAlpha = 0.06
   g.lineWidth = 1
@@ -111,8 +111,8 @@ function contours(g, F, { pw, ph }, hue) {
     g.moveTo(x, 0)
     g.lineTo(x, ph)
   }
-  for (const n of CALLS) {
-    const y = Math.round((1 - yOf(n)) * ph) + 0.5
+  for (const n of m.ticks) {
+    const y = Math.round((1 - yOf(n, m)) * ph) + 0.5
     g.moveTo(0, y)
     g.lineTo(pw, y)
   }
@@ -161,7 +161,7 @@ function bars(g, points, { pw, ph, up, right }, C, hue) {
   down.forEach((v, i) => g.fillRect(pw + 18, (i * ph) / ny, long(v, my, right - 26), ph / ny - 2))
 }
 
-export function ground(g, { w, h, past, drawn, totals, hue }) {
+export function ground(g, { w, h, past, m, drawn, totals, hue }) {
   const sums = totals && w >= 420 && h >= 240,
     left = w < 240 ? 36 : 46,
     right = sums ? 66 : 16,
@@ -169,11 +169,11 @@ export function ground(g, { w, h, past, drawn, totals, hue }) {
     pw = w - left - right,
     ph = h - up - 28
   if (pw < 60 || ph < 40) return null
-  const spots = past.map(placeOf),
+  const spots = past.map((r, i) => placeOf(r, i, m)),
     F = field(spots),
     points = spots.map((p, i) => ({ x: p.x * pw, y: (1 - p.y) * ph, run: past[i] })),
     C = comb(points, pw, ph),
-    at = { left, up, pw, ph, w, h, right }
+    at = { left, up, pw, ph, w, h, right, m }
   g.font = FONT
   g.textBaseline = 'middle'
   axes(g, at)
@@ -198,7 +198,7 @@ export function dots(g, at, all, { w, near }) {
     g.strokeStyle = d.odd ? INK.amberSoft : INK.bright
     g.lineWidth = 1.5
     g.beginPath()
-    for (const [s, n] of d.path) g.lineTo(at.left + xOf(s) * at.pw, at.up + (1 - yOf(n)) * at.ph)
+    for (const [s, n] of d.path) g.lineTo(at.left + xOf(s) * at.pw, at.up + (1 - yOf(n, at.m)) * at.ph)
     g.lineTo(d.x, d.y)
     g.stroke()
   }

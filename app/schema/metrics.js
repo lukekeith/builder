@@ -6,6 +6,8 @@
 //   CHARTS     the kinds of chart, { id: its name } · chartOf[view]  which of them a view is
 //   metricOf(view, config)  → the metric a view set up so shows: the one it was told to, else the first that has it;
 //              null for a view that is about no metric (a list, a pipeline, one run)
+//   eachOf(view)  → [{ metric, shown }] every metric a view can be told to show, once each
+//   USUAL      what a view shows until it is told: the defaults of its options
 //   shownAs(metric, view, config)  → which of the metric's `shown` that is, or null
 //
 // The metrics are the KPIs (kpi.js): one added there is here at once, as a tile and as a chart. Another view that can
@@ -49,6 +51,10 @@ export const chartOf = {
 
 /** what the treemap calls a metric it can be sized by */
 const SPLIT = { 'active-time': 'time', spend: 'spend', commits: 'commits' }
+/** what Run density can hold a run to, beside its working time */
+const RUNS = ['tool-calls', 'tokens', 'spend', 'lines-added', 'files-changed', 'test-runs', 'failed-steps']
+/** what a view that takes a metric shows until it is told */
+export const USUAL = { chart: { kpi: 'spend' }, 'run-density': { measure: 'tool-calls' } }
 /** the views, beside those that take any metric, that show this one */
 const MORE = {
   'tokens-rate': ['tokens'],
@@ -56,7 +62,6 @@ const MORE = {
   'active-time': ['run-density', 'trends', 'tunnel'],
   'fleet-runs': ['agent-timeline', 'fleet-run'],
   'agent-runs': ['agent-timeline'],
-  'tool-calls': ['run-density'],
   spend: ['ridges'],
   'test-runs': ['test-runs'],
   waiting: ['radar'],
@@ -68,7 +73,7 @@ const TOKENS = {
   title: 'Tokens written',
   about: 'What agents and sessions wrote, in output tokens.',
   group: 'usage',
-  shown: [as('tokens'), as('token-heatmap'), as('focus', { by: 'tokens' })],
+  shown: [as('tokens'), as('token-heatmap'), as('focus', { by: 'tokens' }), as('run-density', { measure: 'tokens' })],
 }
 const metric = ({ id, title, about, group }) => ({
   id,
@@ -79,6 +84,7 @@ const metric = ({ id, title, about, group }) => ({
     as('kpis', { kpis: id }),
     as('chart', { kpi: id }),
     ...(SPLIT[id] ? [as('focus', { by: SPLIT[id] })] : []),
+    ...(RUNS.includes(id) ? [as('run-density', { measure: id })] : []),
     ...(MORE[id] ?? []).map((view) => as(view)),
   ],
 })
@@ -88,9 +94,11 @@ METRICS.splice(METRICS.findIndex((m) => m.id === 'tool-calls') + 1, 0, TOKENS)
 
 const set = (s) => Object.keys(s.config).length > 0
 const told = (s, view, config) =>
-  s.view === view && Object.entries(s.config).every(([k, v]) => String(config?.[k] ?? '') === v)
+  s.view === view && Object.entries(s.config).every(([k, v]) => String(config?.[k] ?? USUAL[view]?.[k] ?? '') === v)
 export const shownAs = (m, view, config) => m?.shown.find((s) => told(s, view, config)) ?? null
 export const metricOf = (view, config) =>
   METRICS.find((m) => m.shown.some((s) => set(s) && told(s, view, config))) ??
   METRICS.find((m) => m.shown.some((s) => !set(s) && s.view === view)) ??
   null
+export const eachOf = (view) =>
+  METRICS.flatMap((metric) => metric.shown.filter((s) => s.view === view && set(s)).map((shown) => ({ metric, shown })))

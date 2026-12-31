@@ -9,6 +9,16 @@ export default defineView({
   fit: [0.7, 3],
   options: [
     {
+      key: 'measure',
+      section: 'Data',
+      title: 'Up the side',
+      type: 'choice',
+      values: ['tool-calls', 'tokens', 'spend', 'lines-added', 'files-changed', 'test-runs', 'failed-steps'],
+      names: ['tool calls', 'tokens written', 'spend', 'lines added', 'files changed', 'test runs', 'failed steps'],
+      default: 'tool-calls',
+      hint: 'What each run came to. How long it worked is along the bottom. Runs that had none of it are left out.',
+    },
+    {
       key: 'drawn',
       title: 'Drawn as',
       type: 'choice',

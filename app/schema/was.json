@@ -132,6 +132,7 @@
   "columns": [["lines",[null,"","0","x","lines","on","constructor"]],["panels",["panels"]]]
  },
  "run-density": {
+  "measure": [["tool-calls",[null,"","x"]],["tokens",["tokens"]],["spend",["spend"]],["lines-added",["lines-added"]],["files-changed",["files-changed"]],["test-runs",["test-runs"]],["failed-steps",["failed-steps"]]],
   "drawn": [["hexagons", [null, "", "x"]], ["contours", ["contours"]]],
   "kind": [["all", [null, "", "x"]], ["building", ["building"]], ["reviewing", ["reviewing"]], ["fixing", ["fixing"]], ["auditing", ["auditing"]], ["walking", ["walking"]], ["fleet", ["fleet"]], ["headless", ["headless"]], ["keyboard", ["keyboard"]]],
   "period": [["30", [null, "", "x"]], ["7", ["7"]]],

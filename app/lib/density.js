@@ -1,33 +1,69 @@
-// How usual a run is: where finished runs lie by how long they worked and how many tool calls they made, and where the
-// ones at work are among them. Both are told on a scale of powers of ten, from 0 to 1 across and up.
+// How usual a run is: where finished runs lie by how long they worked and what they came to (calls, tokens, lines…),
+// and where the ones at work are among them. Both are told on a scale of powers of ten, from 0 to 1 across and up.
+//
+//   MEASURES           what a run can be held to, by the names of the KPIs: { range, ticks, whole, said(n), tick(n) }
+//                      whole: it is counted in whole ones
+//   measured(runs, m)  the runs with n another of them (m: the measure feed), and not their tool calls
 //
 //   runsOf(work)       the work records (data.work()) as runs: an agent or a headless run is one with its pauses, up
 //                      to two hours; a session is one for each spell of work, for it is never over
-//   split(runs, t, { alive, days })  → { past, live } at the moment t. past: those over by then, { s, n } · live:
+//   split(runs, t, { alive, days })  → { past, live, none } at the moment t. past: those over by then, { s, n } · none:
+//                      those that came to nothing, of what they are held to · live:
 //                      { run, s, n, path }: how far it had got, and the way there. alive: id → since when, of those
 //                      at work now (the agents feed)
-//   xOf(s) · yOf(n) · sOf(x) · nOf(y)   seconds and calls to a place, and back
+//   xOf(s) · yOf(n, m) · sOf(x) · nOf(y, m)   seconds, and how much of a measure, to a place, and back
 //   field(points)      how thick points { x, y } lie: { at(x, y), share(x, y), rings(q) }
 //                      share: the smallest of SHARES whose line it is inside of, or null · rings(q): the lines that
 //                      hold that share of them, each a list of [x, y]
-//   judge(past)        → (kind, s, n) → { odd, usual, over } held to finished runs of its own kind; null for too few
+//   judge(past, m)     → (kind, s, n) → { odd, usual, over } held to finished runs of its own kind; null for too few
 import { workOf } from './work.js'
 import { sum } from './num.js'
+import { count } from './text.js'
 
 export const SHARES = [0.2, 0.5, 0.8, 0.95]
 const GAP = 600000, // as the records have it: quiet for longer than this, and what follows is another spell
   REST = 2 * 3600000, // a run quiet for longer than this was over, and what follows is another
   FEW = 40, // fewer runs of a kind than this say nothing of what is usual
   L = Math.log10,
-  X = [L(6), L(3 * 3600)],
-  Y = [L(0.8), L(600)]
+  X = [L(6), L(3 * 3600)]
 const within = (v) => Math.min(1, Math.max(0, v)),
   put = (/** @type {number[]} */ [a, b], /** @type {number} */ v) => within((L(Math.max(1e-3, v)) - a) / (b - a)),
   take = (/** @type {number[]} */ [a, b], /** @type {number} */ v) => 10 ** (a + v * (b - a))
 export const xOf = (s) => put(X, s),
-  yOf = (n) => put(Y, n),
   sOf = (x) => take(X, x),
-  nOf = (y) => take(Y, y)
+  yOf = (n, m = CALLS) => put(m.range, n),
+  nOf = (y, m = CALLS) => take(m.range, y)
+const short = (n) => (n < 1000 ? String(Math.round(n)) : `${+(n / 1000).toFixed(n < 9950 ? 1 : 0)}k`),
+  dollars = (n) => (n < 0.01 ? 'under 1¢' : `$${n < 100 ? n.toFixed(2) : Math.round(n)}`),
+  counted = (most, ticks, one) => ({
+    range: [L(0.5), L(most)],
+    ticks,
+    whole: true,
+    said: (n) => count(Math.round(n), one),
+    tick: short,
+  })
+export const MEASURES = {
+  'tool-calls': { ...counted(600, [1, 3, 10, 30, 100, 300], 'tool call'), range: [L(0.8), L(600)] },
+  tokens: {
+    range: [L(150), L(400000)],
+    ticks: [300, 1000, 3000, 10000, 30000, 100000, 300000],
+    whole: false,
+    said: (n) => `${short(n)} tokens`,
+    tick: short,
+  },
+  spend: {
+    range: [L(0.02), L(40)],
+    ticks: [0.03, 0.1, 0.3, 1, 3, 10, 30],
+    whole: false,
+    said: dollars,
+    tick: (n) => (n < 1 ? `${Math.round(n * 100)}¢` : `$${+n.toFixed(2)}`),
+  },
+  'lines-added': counted(6000, [1, 3, 10, 30, 100, 300, 1000, 3000], 'line'),
+  'files-changed': counted(150, [1, 3, 10, 30, 100], 'file'),
+  'test-runs': counted(60, [1, 3, 10, 30], 'test run'),
+  'failed-steps': counted(20, [1, 2, 5, 10], 'failed step'),
+}
+const CALLS = MEASURES['tool-calls']
 /** the middle one, of any numbers */
 const middle = (list) => [...list].sort((a, b) => a - b)[list.length >> 1] ?? 0
 
@@ -76,6 +112,32 @@ export function runsOf(work) {
   return did
 }
 
+/** the runs, each held to another figure than its calls. What came in ten minutes goes to the spell it was in */
+export function measured(runs, m) {
+  const byId = new Map(),
+    out = runs.map((r) => ({ ...r, n: 0, spells: r.spells.map((x) => ({ ...x, got: [] })) }))
+  for (const r of out) byId.set(r.id, [...(byId.get(r.id) ?? []), r])
+  for (const [id, list] of Object.entries(m.runs))
+    for (let i = 0; i < list.length; i += 2) {
+      const t = list[i] * m.step,
+        within = (x) => x.a < t + m.step && x.heard >= t,
+        run = byId.get(id)?.findLast((r) => r.spells.some(within)),
+        x = run?.spells.findLast(within)
+      if (!x) continue
+      x.got.push([Math.max(x.a, t), Math.max(x.a, t) + 1, list[i + 1]])
+      x.got.at(-1)[1] = Math.max(x.got.at(-1)[1], Math.min(x.b, t + m.step))
+      run.n += list[i + 1]
+    }
+  return out
+}
+/** a spell's work in order: [from, to, how much] */
+const partsOf = (run, x) =>
+  x.got ??
+  Array.from({ length: x.bins.length / 2 }, (_, i) => {
+    const a = x.a + x.bins[i * 2] * run.bin
+    return [a, Math.max(a + 1, Math.min(x.b, a + run.bin)), x.bins[i * 2 + 1]]
+  })
+
 /** how far a run had got by t. going: it is at work, and all that is on record of it has happened */
 function upTo(run, t, going) {
   const path = []
@@ -85,12 +147,9 @@ function upTo(run, t, going) {
     if (t < x.a) break
     const last = going && x === run.spells.at(-1),
       end = last && t - x.heard <= GAP ? t : Math.min(t, x.b) // quiet for long, its time stands still
-    for (let i = 0; i < x.bins.length; i += 2) {
-      const a = x.a + x.bins[i] * run.bin,
-        b = Math.max(a + 1, Math.min(x.b, a + run.bin))
+    for (const [a, b, v] of partsOf(run, x)) {
       if (a > end) break
-      const part = last ? 1 : Math.min(1, (end - a) / (b - a))
-      n += x.bins[i + 1] * part
+      n += v * (last ? 1 : Math.min(1, (end - a) / (b - a)))
       path.push([(ms + Math.min(end, b) - x.a) / 1000, n])
     }
     ms += end - x.a
@@ -102,14 +161,17 @@ export function split(runs, t, { alive = new Map(), days = 30 } = {}) {
   const past = [],
     live = [],
     from = t - days * 86400000
+  const none = []
   for (const run of runs) {
     const since = run.latest ? alive.get(run.id) : undefined,
       going = since != null && since <= run.spells.at(-1).heard + (run.session ? GAP : REST)
     if (run.spells[0].a > t) continue
     if (going || run.b > t) live.push({ run, ...upTo(run, t, going) })
-    else if (run.b >= from) past.push(run)
+    else if (run.b < from) continue
+    else if (run.n > 0) past.push(run)
+    else none.push(run)
   }
-  return { past, live }
+  return { past, live, none }
 }
 
 const SIDE = 100, // cells across the field, and up it
@@ -234,17 +296,23 @@ export function field(points) {
   }
 }
 
-/** the place of a finished run. Calls are whole numbers: each is spread over the room it has, or they lie in stripes */
-export const placeOf = (run, i) => ({ x: xOf(run.s), y: yOf(Math.max(0.6, run.n + ((i * 0.618034) % 1) - 0.5)) })
+/** the place of a finished run. Whole numbers are each spread over the room they have, or they lie in stripes */
+export const placeOf = (run, i, m = CALLS) => ({
+  x: xOf(run.s),
+  y: yOf(m.whole ? Math.max(0.6, run.n + ((i * 0.618034) % 1) - 0.5) : run.n, m),
+})
 
 export const usualOf = (runs) => ({ s: middle(runs.map((r) => r.s)), n: middle(runs.map((r) => r.n)) })
 
-export function judge(past) {
+export function judge(past, m = CALLS) {
   const kinds = new Map()
   const kindAs = (kind) => {
     if (!kinds.has(kind)) {
       const runs = past.filter((r) => r.kind === kind)
-      kinds.set(kind, runs.length < FEW ? null : { runs, usual: usualOf(runs), field: field(runs.map(placeOf)) })
+      kinds.set(
+        kind,
+        runs.length < FEW ? null : { runs, usual: usualOf(runs), field: field(runs.map((r, i) => placeOf(r, i, m))) },
+      )
     }
     return kinds.get(kind)
   }
@@ -254,8 +322,8 @@ export function judge(past) {
     return {
       usual: k.usual,
       over: k.runs.filter((r) => r.s < s).length / k.runs.length,
-      // one that has only begun is out there too, and is on its way in
-      odd: (s > k.usual.s || n > k.usual.n) && k.field.share(xOf(s), yOf(n)) == null,
+      // one that has only begun is out there too, and is on its way in; one with none yet has no place among them
+      odd: n > 0 && (s > k.usual.s || n > k.usual.n) && k.field.share(xOf(s), yOf(n, m)) == null,
     }
   }
 }

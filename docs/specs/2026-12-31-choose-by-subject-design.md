@@ -28,9 +28,9 @@ questions too wordy and the groups a bother: the window is for scanning.
   Tests hold that every view has a kind, and that a metric sets its views up with options they have.
 - `app/pages/dashboard/choosing.js` is the window; `settings.js` is the screen after it. What scrolls is a `scrollView`.
 - The views in the window are pictures, `app/views/<name>/thumb.jpg`, made by `node dev/thumbs.mjs` from the invented
-  records. Nothing is drawn until a view is picked. A picture shows the view, not the metric picked.
+  records. Nothing is drawn until a view is picked. A picture shows the view, not the metric picked; Run density
+  alone has one for each metric it shows, and under its kind of chart is a card for each.
 
 ## Not yet
 
-- Tokens, spend, lines, files, test runs and failed steps for each run, so Run density can show them.
 - The treemap and the heatmap for any figure that can be counted.

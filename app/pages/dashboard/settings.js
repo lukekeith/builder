@@ -161,7 +161,7 @@ export function panelSettings(
         ? `<div class=ways role=group aria-label="shown as">${others
             .map(
               (a, i) =>
-                `<button type=button data-way=${i} aria-pressed=${a === now} title="${titled(a)}" aria-label="${titled(a)}">${thumb(a.view)}</button>`,
+                `<button type=button data-way=${i} aria-pressed=${a === now} title="${titled(a)}" aria-label="${titled(a)}">${thumb(a.view, a.config)}</button>`,
             )
             .join('')}</div>`
         : ''

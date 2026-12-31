@@ -1,33 +1,41 @@
-// Run density: where finished runs lie by how long they worked and how many tool calls they made, with the ones at work
-// as dots moving over them. How usual a place is: lib/density.js. What is drawn: paint.js.
+// Run density: where finished runs lie by how long they worked and what they came to (tool calls, tokens, lines…), with
+// the ones at work as dots moving over them. How usual a place is: lib/density.js. What is drawn: paint.js.
 //
 //   · hexagons  stronger the more runs are in one (the shades of the Token heatmap), or contours: lines that hold 20,
 //               50, 80 and 95% of the runs
-//   · a dot     a run at work. It goes right with time and up with calls. Amber, with the way it came and its kind: it
-//               is outside where 95% of the finished runs of its own kind lie, and past the middle one of them
+//   · a dot     a run at work. It goes right with time and up with what it does. Amber, with the way it came and its
+//               kind: it is outside where 95% of the finished runs of its own kind lie, and past the middle one of them
 //   · on a dashboard looking back it shows that moment: what was over by then, and what was at work
 //
-// Records: the work feed, and which agents are at work now (the agents feed).
+// Records: the work feed, the measure feed for anything but tool calls, and which agents are at work now (the agents
+// feed).
 import { canvas } from '../../ui/chart/canvas/canvas.js'
 import { INK, colorOf, fade } from '../../lib/palette.js'
 import { ALL } from '../../lib/context.js'
 import { STEPS } from '../../lib/heat.js'
 import { esc, count } from '../../lib/text.js'
-import { judge, nOf, runsOf, sOf, split, usualOf, xOf, yOf } from '../../lib/density.js'
+import { judge, MEASURES, measured, nOf, runsOf, sOf, split, usualOf, xOf, yOf } from '../../lib/density.js'
 import { dots as paintDots, ground } from './paint.js'
 
 const OFF = 0.9 // seconds one that is over takes to go
 const span = (s) =>
   s < 60 ? `${Math.round(s)} s` : s < 5400 ? `${+(s / 60).toFixed(s < 600 ? 1 : 0)} min` : `${(s / 3600).toFixed(1)} h`
-const range = (list, say) => {
+/** from and to; low: the first of them, said shorter */
+const range = (list, say, low = say) => {
   const [a, b] = [say(Math.min(...list)), say(Math.max(...list))]
-  return a === b ? a : `${a} – ${b}`
+  return a === b ? a : `${low(Math.min(...list))} – ${b}`
 }
 
 export async function mount(panel) {
+  const opt = (key) => panel.view.options.find((x) => x.key === key),
+    values = (key) => opt(key).values,
+    names = (key) => opt(key).names
   const set = panel.options,
     state = { drawn: set.drawn, kind: set.kind },
     hue = colorOf(set.color),
+    of = set.measure,
+    m = MEASURES[of],
+    named = names('measure')[values('measure').indexOf(of)],
     choice = (key) => {
       const o = panel.view.options.find((x) => x.key === key)
       return { values: o.values, names: (o.names ?? o.values).map((n) => n[0].toUpperCase() + n.slice(1)) }
@@ -46,9 +54,11 @@ export async function mount(panel) {
     calm = matchMedia('(prefers-reduced-motion: reduce)')
 
   let work = null,
+    reading = false,
     runs = [],
     alive = new Map(),
     past = [], // the finished runs shown
+    bare = 0, // how many more had none of it
     usual = null,
     say = null, // how usual a run is, among its own kind
     at = null, // where things are as drawn
@@ -71,14 +81,17 @@ export async function mount(panel) {
   /** what is over, drawn: when it has changed, not as the dots move */
   function drawGround() {
     if (!work) return
-    const all = now().past
-    say = judge(all)
+    const { past: all, none: without } = now()
+    bare = without.filter(shown).length
+    say = judge(all, m)
     past = all.filter(shown)
     usual = usualOf(past)
     const { g, w, h } = under.clear()
-    at = ground(g, { w, h, past, drawn: state.drawn, totals: set.totals, hue })
+    at = ground(g, { w, h, past, m, drawn: state.drawn, totals: set.totals, hue })
     none.hidden = past.length > 0
-    none.textContent = `No finished runs of ${kindName()} in the last ${set.period} days`
+    none.textContent = reading
+      ? 'Still being counted for the first time'
+      : `No finished runs of ${kindName()}${of === 'tool-calls' ? '' : ` with ${named}`} in the last ${set.period} days`
     for (const d of globs.values()) d.placed = false
     seat()
   }
@@ -88,9 +101,10 @@ export async function mount(panel) {
     const live = set.running ? now().live.filter((l) => shown(l.run)) : [],
       here = new Set()
     for (const { run, s, n, path } of live) {
+      if (of === 'spend' && run.session && !n) continue // it says what it cost when it ends
       here.add(run.id)
       const d = globs.get(run.id) ?? { placed: false },
-        to = { x: at.left + xOf(s) * at.pw, y: at.up + (1 - yOf(n)) * at.ph },
+        to = { x: at.left + xOf(s) * at.pw, y: at.up + (1 - yOf(n, m)) * at.ph },
         how = say(run.kind, s, n)
       if (!d.placed || calm.matches || back() != null) Object.assign(d, to)
       Object.assign(d, {
@@ -123,8 +137,11 @@ export async function mount(panel) {
             ['unusual', String(odd), odd ? 'var(--amber-soft)' : undefined],
           ]
         : []),
-      ...(past.length ? [['usually', `${span(usual.s)} · ${count(usual.n, 'call')}`]] : []),
+      ...(past.length
+        ? [['usually', `${span(usual.s)} · ${of === 'tool-calls' ? count(usual.n, 'call') : m.said(usual.n)}`]]
+        : []),
       ['runs', past.length.toLocaleString('en-US')],
+      ...(bare && m.whole ? [['had none', bare.toLocaleString('en-US')]] : []),
     ]
     const w = map.clientWidth,
       key = [JSON.stringify(stats), w, state.kind, state.drawn].join()
@@ -146,10 +163,10 @@ export async function mount(panel) {
     top.innerHTML =
       (panel.bar.present
         ? w > 420
-          ? '<span>tool calls, by working time</span>'
+          ? `<span>${named}, by working time</span>`
           : ''
         : stats
-            .slice(0, w < 420 ? 2 : 4)
+            .slice(0, w < 420 ? 2 : w < 600 ? 4 : 5)
             .map(([a, b, c]) => `<span>${a} <b${c ? ` style="color:${c}"` : ''}>${esc(b)}</b></span>`)
             .join('')) +
       `<div class=key>${
@@ -188,12 +205,14 @@ export async function mount(panel) {
     [
       `<b>${esc(run.name ?? run.kind)}</b>`,
       esc([work.projects[run.p], run.kind, run.model].filter(Boolean).join(' · ')),
-      `at work <b>${span(s)}</b>, <b>${count(Math.round(n), 'tool call')}</b>`,
-      !how
-        ? `too few finished runs of ${run.kind} to say what is usual`
-        : s > how.usual.s
-          ? `longer than <b>${Math.min(99, Math.floor(how.over * 100))}%</b> of ${run.kind}, usually ${span(how.usual.s)}`
-          : `${run.kind}: usually ${span(how.usual.s)}`,
+      `at work <b>${span(s)}</b>, <b>${m.said(n)}</b>`,
+      !n
+        ? ''
+        : !how
+          ? `too few finished runs of ${run.kind} to say what is usual`
+          : s > how.usual.s
+            ? `longer than <b>${Math.min(99, Math.floor(how.over * 100))}%</b> of ${run.kind}, usually ${span(how.usual.s)}`
+            : `${run.kind}: usually ${span(how.usual.s)}`,
       odd ? '<span class=odd>outside where 95% of its kind lie</span>' : '',
     ].filter(Boolean)
   const aboutCell = ({ runs: of }) => [
@@ -203,15 +222,16 @@ export async function mount(panel) {
       span,
     )} · ${range(
       of.map((r) => r.n),
-      String,
-    )} tool calls`,
+      m.said,
+      m.tick,
+    )}`,
     ...of.slice(-3).map((r) => `<span class=nm>${esc(r.name ?? r.kind)}</span>`),
     of.length > 3 ? `and ${of.length - 3} more` : '',
   ]
   function aboutPlace(x, y) {
     const q = at.field.share(x, y)
     return [
-      `${span(sOf(x))} · ${count(Math.max(1, Math.round(nOf(y))), 'tool call')}`,
+      `${span(sOf(x))} · ${m.said(m.whole ? Math.max(1, nOf(y, m)) : nOf(y, m))}`,
       q ? `among the most usual <b>${q * 100}%</b> of runs` : 'fewer than 1 run in 20 lies out here',
     ]
   }
@@ -258,6 +278,10 @@ export async function mount(panel) {
   const read = async () => {
     work = await panel.still(panel.data.work())
     runs = runsOf(work)
+    if (of === 'tool-calls') return
+    const d = await panel.data.read('measure', { of })
+    reading = d.reading
+    runs = measured(runs, d)
   }
   await read()
   panel.data.on('work', async () => {

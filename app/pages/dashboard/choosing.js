@@ -7,13 +7,18 @@
 //     pick(view, shown, metric)  one was chosen; shown (how it is set up) and metric are null where none was picked
 //   c.el · c.find  the search box, for the dialog's bar
 //   c.show(metric, id)  opened, on a metric (or null, all of them), the view with that id marked
-//   thumb(name)  the picture, as HTML
-import { CHARTS, chartOf, GROUPS, METRICS } from '../../schema/metrics.js'
+//   thumb(name, config)  the picture, as HTML
+//
+// Run density has a picture for each metric it can show (thumb-<metric>.jpg), and with its kind of chart picked it is
+// offered once for each.
+import { CHARTS, chartOf, eachOf, GROUPS, METRICS } from '../../schema/metrics.js'
 import { esc } from '../../lib/text.js'
 import { h } from '../../ui/el.js'
 import { scrollView } from '../../ui/layout/scrollview/scrollview.js'
 
-export const thumb = (name) => `<img src="/views/${name}/thumb.jpg" alt="" loading="lazy" draggable="false">`
+const APART = 'run-density'
+export const thumb = (name, config = {}) =>
+  `<img src="/views/${name}/thumb${name === APART && config.measure ? `-${config.measure}` : ''}.jpg" alt="" loading="lazy" draggable="false">`
 const ICONS = {
   number: '<path d="M5.5 2 4 14M11 2 9.5 14M2 5.5h12M1.5 10.5h12"/>',
   line: '<path d="m1.5 12 4-5 3 3 6-7"/>',
@@ -36,7 +41,8 @@ export function chooser({ views, pick }) {
     metrics = METRICS.filter((m) => ways(m).length)
   let on = null, // the metric picked
     kind = null, // the kind of chart picked
-    marked = null // the view the panel has
+    marked = null, // the view the panel has
+    had = null // and the metric it shows
   const find = h('input', {
       type: 'text',
       class: 'find',
@@ -66,11 +72,17 @@ export function chooser({ views, pick }) {
     has = (text) => text.toLowerCase().includes(want()),
     named = ({ v }) => has(v.title) || has(CHARTS[chartOf[v.name]] ?? ''),
     hits = () => metrics.filter((m) => has(`${m.title} ${m.about} ${GROUPS[m.group]}`))
-  /** what is offered now: [{ x: a view, s: how it is set up, or null }] */
+  /** what is offered now: [{ x: a view, s: how it is set up, or null, m: the metric it is offered for, or null }] */
   const offered = () => {
     const all = on
-      ? ways(on).map((s) => ({ x: byName.get(s.view), s }))
-      : views.filter((x) => !want() || named(x)).map((x) => ({ x, s: null }))
+      ? ways(on).map((s) => ({ x: byName.get(s.view), s, m: null }))
+      : views
+          .filter((x) => !want() || named(x))
+          .flatMap((x) =>
+            kind && x.v.name === APART
+              ? eachOf(APART).map((e) => ({ x, s: e.shown, m: e.metric }))
+              : [{ x, s: null, m: null }],
+          )
     return all.filter(({ x }) => !kind || chartOf[x.v.name] === kind)
   }
   function draw() {
@@ -102,10 +114,10 @@ export function chooser({ views, pick }) {
     main.viewport.scrollTop = 0
     list.innerHTML = now.length
       ? now
-          .map(({ x: { v, off } }, i) => {
+          .map(({ x: { v, off }, s, m }, i) => {
             const c = chartOf[v.name],
               name = CHARTS[c] ?? ''
-            return `<button type=button class="vc${v.id === marked ? ' on' : ''}" data-at=${i} title="${fits(off)}">${thumb(v.name)}<span><b>${esc(v.title)}</b><em>${c ? icon(c) : ''}${name === v.title ? '' : name}</em></span></button>`
+            return `<button type=button class="vc${v.id === marked && (!m || m === had) ? ' on' : ''}" data-at=${i} title="${fits(off)}">${thumb(v.name, s?.config)}<span><b>${esc(m?.title ?? v.title)}</b><em>${c ? icon(c) : ''}${name === v.title ? '' : name}</em></span></button>`
           })
           .join('')
       : '<p class=none>Nothing matches that.</p>'
@@ -129,8 +141,8 @@ export function chooser({ views, pick }) {
   list.addEventListener('click', (e) => {
     const at = e.target.closest('.vc')?.dataset.at
     if (at == null) return
-    const { x, s } = offered()[+at]
-    pick(x.v, s, on)
+    const { x, s, m } = offered()[+at]
+    pick(x.v, s, on ?? m)
   })
   return {
     el,
@@ -139,6 +151,7 @@ export function chooser({ views, pick }) {
       on = metrics.find((m) => m.id === metric?.id) ?? null
       kind = null
       marked = id
+      had = on
       find.value = ''
       draw()
       see()

@@ -55,6 +55,19 @@ export const FEEDS = {
       f('untimed', 'number', 'records with no time on them, left out'),
     ],
   },
+  measure: {
+    path: '/api/view/measure',
+    code: "await panel.data.read('measure', { of: 'lines-added' })",
+    about:
+      'What each run came to, ten minutes at a time: tokens, spend, lines-added, files-changed, test-runs or failed-steps.',
+    fields: [
+      MADE,
+      f('measure', 'text', 'which of them it is'),
+      f('step', 'number', 'how long each of its bins is, in ms'),
+      f('reading', 'flag', 'the transcripts are still being read for it for the first time'),
+      f('runs{}[]', 'number', 'of a run, by its id: a bin, counted from 1970, and how much there was in it, in turn'),
+    ],
+  },
   fleet: {
     path: '/api/view/fleet',
     code: "await panel.data.read('fleet')",

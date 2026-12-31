@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { field, judge, nOf, placeOf, runsOf, sOf, split, xOf, yOf } from './density.js'
+import { field, judge, MEASURES, measured, nOf, placeOf, runsOf, sOf, split, xOf, yOf } from './density.js'
 
 const MIN = 60000,
   T = Date.parse('2026-12-01T10:00:00Z')
@@ -85,6 +85,46 @@ test('what is over and what is at work, at any moment', () => {
   assert.equal(at(200, { alive: new Map([['c', T + 199 * MIN]]) }).live.length, 0)
   assert.equal(at(60 * 24 * 8, { days: 7 }).past.length, 0)
 })
+test('held to another figure: it goes to the spell it came in, and a run with none is counted apart', () => {
+  const s = { k: 'session', role: null },
+    runs = runsOf(
+      work(
+        unit('s', 0, 8, [0, 1, 15, 1], s),
+        unit('s', 60, 65, [0, 2, 9, 1], s),
+        unit('a', 0, 4, [0, 3]),
+        unit('b', 0, 4, [0, 3]),
+      ),
+    ),
+    bin = T / 600000,
+    got = measured(runs, { step: 600000, runs: { s: [bin, 40, bin + 6, 7], a: [bin, 100], gone: [bin, 5] } })
+  assert.deepEqual(
+    got.map((r) => [r.id, r.n]).sort(),
+    [
+      ['a', 100],
+      ['b', 0],
+      ['s', 40],
+      ['s', 7],
+    ].sort(),
+  )
+  assert.equal(runs.find((r) => r.id === 'a').n, 3) // as they were
+  const { past, none } = split(got, T + 120 * MIN)
+  assert.deepEqual([past.length, none.map((r) => r.id)], [3, ['b']])
+  // half way through, half of it
+  assert.equal(split(got, T + 2 * MIN).live.find((l) => l.run.id === 'a').n, 50)
+})
+test('every measure has its ticks on its scale, and its place and back', () => {
+  for (const [id, m] of Object.entries(MEASURES)) {
+    for (const n of m.ticks) {
+      assert.ok(yOf(n, m) > 0 && yOf(n, m) < 1, `${id} ${n}`)
+      assert.ok(Math.abs(nOf(yOf(n, m), m) - n) < 1e-6 * n)
+    }
+    assert.ok(m.said(m.ticks[0]).length > 1)
+  }
+  assert.deepEqual(
+    [MEASURES.spend.tick(0.03), MEASURES.spend.tick(3), MEASURES.tokens.said(9050)],
+    ['3¢', '$3', '9.1k tokens'],
+  )
+})
 test('a place and back', () => {
   for (const s of [10, 600, 7200]) assert.ok(Math.abs(sOf(xOf(s)) - s) < 1e-6 * s)
   for (const n of [1, 30, 400]) assert.ok(Math.abs(nOf(yOf(n)) - n) < 1e-6 * n)
@@ -115,5 +155,6 @@ test('a run is held to its own kind, and one that has only begun is not unusual'
   assert.equal(say('reviewing', 6000, 300).over, 1)
   assert.equal(say('reviewing', 7, 1).odd, false)
   assert.equal(say('building', 6000, 300), null)
+  assert.equal(say('reviewing', 6000, 0).odd, false) // none of it yet
   assert.ok(placeOf(past[0], 3).y !== placeOf(past[0], 4).y)
 })

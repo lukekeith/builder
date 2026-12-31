@@ -13,6 +13,7 @@ import { detailOf } from './collect/transcripts.mjs'
 import { detailIds, detailView } from './feeds/detail.mjs'
 import { STATES } from './feeds/states.mjs'
 import * as V from './feeds/views.mjs'
+import { MEASURES, measureView } from './feeds/measures.mjs'
 import { commandOf, ignore } from './feeds/waits.mjs'
 import * as D from './repo/dashboards.mjs'
 import * as P from './repo/presets.mjs'
@@ -225,6 +226,17 @@ const VIEWS = [
     run({ db, num, cached }) {
       const days = num('days') ?? 35
       return Number.isNaN(days) ? no(400, 'days') : cached(`work:${days}`, () => V.workView(db, { days }))
+    },
+  },
+  {
+    method: 'GET',
+    path: '/api/view/measure',
+    about: `what each run came to, by ten minutes: ?of=${MEASURES.join(' | ')}, ?days=`,
+    run({ db, q, num, cached }) {
+      const of = q.get('of') ?? '',
+        days = num('days') ?? 35
+      if (!MEASURES.includes(of)) return no(400, `of is one of ${MEASURES.join(', ')}`)
+      return Number.isNaN(days) ? no(400, 'days') : cached(`measure:${of}:${days}`, () => measureView(db, of, { days }))
     },
   },
   {

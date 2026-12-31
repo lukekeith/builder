@@ -1,11 +1,13 @@
 #!/usr/bin/env node
-// The picture each view has of itself, for choosing one: views/<name>/thumb.jpg, drawn from the invented records.
+// The picture each view has of itself, for choosing one: views/<name>/thumb.jpg, drawn from the invented records. Run
+// density has one for each metric it can show as well: thumb-<metric>.jpg.
 //   node dev/thumbs.mjs [<name>…]     all of them, or those named: again after a view's looks have changed
 import { spawn } from 'node:child_process'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { chromium } from 'playwright'
+import { eachOf } from '../app/schema/metrics.js'
 import { VIEWS } from '../app/views/index.js'
 import { freePort } from './parity/serve.mjs'
 
@@ -32,26 +34,37 @@ const up = async () => {
   }
   throw new Error('the monitor did not start')
 }
-let failed = 0
+let failed = 0,
+  made = 0
 try {
   await up()
   const b = await chromium.launch(),
-    todo = [...names]
+    todo = names.flatMap((name) => [
+      { name, to: '', file: 'thumb' },
+      ...(name === 'run-density' ? eachOf(name) : []).map(({ shown: { config } }) => ({
+        name,
+        to: `?o.measure=${config.measure}`,
+        file: `thumb-${config.measure}`,
+      })),
+    ])
+  made = todo.length
   await Promise.all(
     Array.from({ length: 4 }, async () => {
       const page = await b.newPage({ viewport: { width: 1060, height: 450 } })
-      for (let name = todo.shift(); name; name = todo.shift())
+      for (let next = todo.shift(); next; next = todo.shift()) {
+        const { name, to, file } = next
         try {
           await page.goto('about:blank')
-          await page.goto(`${at}/catalog#${name}`)
+          await page.goto(`${at}/catalog#${name}${to}`)
           const el = page.locator(`.v-${name}`).last()
           await el.waitFor({ timeout: 10000 })
           await page.waitForTimeout(2500)
-          await el.screenshot({ path: join(root, 'app/views', name, 'thumb.jpg'), type: 'jpeg', quality: 80 })
+          await el.screenshot({ path: join(root, 'app/views', name, `${file}.jpg`), type: 'jpeg', quality: 80 })
         } catch (e) {
           failed++
           console.error(`${name}: ${e.message.split('\n')[0]}`)
         }
+      }
     }),
   )
   await b.close()
@@ -59,5 +72,5 @@ try {
   side.kill()
   rmSync(config, { recursive: true, force: true })
 }
-console.log(`${names.length - failed} pictures${failed ? `, ${failed} failed` : ''}`)
+console.log(`${made - failed} pictures${failed ? `, ${failed} failed` : ''}`)
 process.exit(failed ? 1 : 0)
