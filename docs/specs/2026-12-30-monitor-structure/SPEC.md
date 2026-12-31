@@ -281,3 +281,34 @@ reset the timelines. Open the catalog, try a preset, and look through the Compon
 | F8 | Existing bug, kept: duplicating a dashboard gives its panels new ids while a timeline's hidden windows keep the old ones, so they show again in the copy. | Not fixed here; reported to the owner. |
 | F9 | CSS animation timing, socket timing and text drawing differ between runs or machines. | Both sides always run on one machine, and the script waits for a state, never a time. |
 | F10 | Commit and lasting-code figures are empty without git. | Compared through `&sample`, which has invented ones. |
+
+## Plan
+
+The plan, task by task: `docs/specs/2026-12-30-monitor-structure/PLAN.md`. Its phases are numbered from 1.
+
+- Phase 1 · Task 1 · Development tools and the isolated server
+- Phase 1 · Task 2 · Pictures compared
+- Phase 1 · Task 3 · Behavior compared
+- Phase 1 · Task 4 · Shown to catch mistakes, timed, and in CI
+- Phase 2 · Task 5 · One copy of each helper
+- Phase 2 · Task 6 · Tokens, and the nine views gone
+- Phase 3 · Task 7 · Options and addressing
+- Phase 3 · Task 8 · Definitions, panels and approval
+- Phase 3 · Task 9 · Views and the server use the schema
+- Phase 4 · Task 10 · The panel object and its host
+- Phase 4 · Task 11 · flat.js and the ten views on it
+- Phase 4 · Task 12 · The other eight views
+- Phase 5 · Task 13 · Domain stores
+- Phase 5 · Task 14 · Session and page stores
+- Phase 6 · Task 15 · Primitive components
+- Phase 6 · Task 16 · Layout and chart components
+- Phase 6 · Task 17 · Dashboard page rebuilt
+- Phase 6 · Task 18 · Catalog rebuilt, with its Components tab
+- Phase 7 · Task 19 · The page hosts views directly
+- Phase 7 · Task 20 · Eighteen views moved, one commit each
+- Phase 7 · Task 21 · Grid page, previews and catalog; iframes gone
+- Phase 8 · Task 22 · One KPI registry
+- Phase 8 · Task 23 · Routes, queries, and misfits refused
+- Phase 9 · Task 24 · Folders renamed
+- Phase 9 · Task 25 · Rules enforced, and how to add things
+- Phase 9 · Task 26 · The end-to-end hour
