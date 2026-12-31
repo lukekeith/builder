@@ -41,6 +41,7 @@ export function topBar({ meter, amount: many, approvals, onSet, onApprove }) {
   const sets = h('div', { class: 'top-row' }),
     row = h('div', { class: 'top-sets' }),
     opts = h('div', { class: 'top-opts' }),
+    always = h('div', { class: 'top-always' }), // those a view wants on the bar whatever else fits
     more = h('div', { class: 'top-more', hidden: true }),
     moreBtn = button(null, { text: 'Options', onPress: () => (off ? shutMore() : openMore()) }),
     reset = button(null, {
@@ -168,8 +169,10 @@ export function topBar({ meter, amount: many, approvals, onSet, onApprove }) {
       opts.hidden = false
       more.replaceChildren(moreBtn.el)
       // drawn again under the one in use: it stays in use
-      const held = opts.contains(document.activeElement) ? document.activeElement.dataset.key : null
-      opts.replaceChildren(...set.map((o) => control(scene, o)))
+      const held = row.contains(document.activeElement) ? document.activeElement.dataset.key : null
+      opts.replaceChildren(...set.filter((o) => !o.top).map((o) => control(scene, o)))
+      always.replaceChildren(...set.filter((o) => o.top).map((o) => control(scene, o)))
+      moreBtn.set({ text: always.children.length ? 'More' : 'Options' })
       row.replaceChildren(
         ...(ready.length
           ? [
@@ -190,13 +193,17 @@ export function topBar({ meter, amount: many, approvals, onSet, onApprove }) {
               ),
             ]
           : []),
+        ...(always.children.length ? [always] : []),
         opts,
         more,
         reset.el,
       )
-      need = [...row.children].filter((x) => x !== more).reduce((w, x) => w + x.offsetWidth + 14, 0)
+      // `always` takes a second line where it has to, so it is measured by what is in it
+      need = [...row.children, ...always.children]
+        .filter((x) => x !== more && x !== always)
+        .reduce((w, x) => w + x.offsetWidth + 14, 0)
       fold()
-      if (held) opts.querySelector(`[data-key="${held}"]`)?.focus()
+      if (held) row.querySelector(`[data-key="${held}"]`)?.focus()
       if (was && !more.hidden) openMore() // something in it was just changed: it stays open
     },
   }

@@ -9,6 +9,8 @@ export const LinearSRGBColorSpace: any
 export const Mesh: any
 export const MeshBasicMaterial: any
 export const PerspectiveCamera: any
+export const Points: any
 export const Scene: any
+export const ShaderMaterial: any
 export const Vector3: any
 export const WebGLRenderer: any

@@ -1,9 +1,10 @@
-// Spread: how long each kind of run takes, or what it comes to, as humps standing one behind another. Where a hump is
-// says what is usual, how wide it is how much that varies, how large it is how many runs there were (lib/spread.js).
-// The humps are Three.js's (scene.js); the words, the lines to them and the dots are drawn over them (words.js).
+// Spread: how long each kind of run takes, or what it comes to, as peaks rising from one sheet. Where a peak stands
+// along the scale is what is usual, how broad it is how much that varies, how high it is how many runs there were
+// (lib/spread.js). The land is Three.js's (scene.js); the scale and the dots are drawn over it (words.js), and a
+// tile for each peak is on one side of it (tiles.js), or its name and figure over its summit.
 //
-//   · a dot    a run at work, on the hump of its kind. It goes right as it works, and takes the color of the slow tail
-//              once it is past where 19 in 20 of them end
+//   · a dot    a run at work, on the peak of its kind. It climbs as it works, and goes down the far side. It changes
+//              color once it is past where 19 in 20 of them end
 //   · drag     turns it; a double click turns it back
 //   · on a dashboard looking back it shows that moment: what was over by then, and what was at work
 //
@@ -12,16 +13,17 @@
 import { canvas } from '../../ui/chart/canvas/canvas.js'
 import { INK, colorOf } from '../../lib/palette.js'
 import { ALL } from '../../lib/context.js'
-import { huesOf, ranked, REST } from '../../lib/bars.js'
+import { huesOf, ranked } from '../../lib/bars.js'
 import { WORK } from '../../lib/work.js'
 import { count, esc } from '../../lib/text.js'
 import { measured, runsOf, split } from '../../lib/density.js'
-import { amount, heightAt, place, spread, SPREADS, STEPS } from '../../lib/spread.js'
+import { amount, place, spread, SPREADS } from '../../lib/spread.js'
 import { Nothing } from '../../lib/panel.js'
-import { scene } from './scene.js'
-import { footOf, inside, outline, words } from './words.js'
+import { scene, START } from './scene.js'
+import { roomOf, words } from './words.js'
+import { tiles } from './tiles.js'
 
-const RISE = 700, // ms the humps take to stand up, the first time
+const RISE = 700, // ms the peaks take to stand up, the first time
   OFF = 900 // ms a dot whose run is over takes to go
 const mix = (a, b, k) =>
   `#${[1, 3, 5]
@@ -45,8 +47,9 @@ export async function mount(panel) {
     BY = choice('by'),
     SIZE = choice('size'),
     named = choice('measure').said[choice('measure').values.indexOf(set.measure)],
-    late = colorOf(set.late)
-  panel.el.innerHTML = `<div class=sp><div class=sp-top></div><div class=sp-map><canvas></canvas><canvas></canvas><div class=sp-none hidden></div></div><div class=sp-tip role=tooltip hidden></div></div>`
+    late = colorOf(set.late),
+    labels = set.legend === 'peaks' || set.legend === 'both'
+  panel.el.innerHTML = `<div class=sp><div class=sp-body><div class=sp-land><div class=sp-top></div><div class=sp-map><canvas></canvas><canvas></canvas><div class=sp-none hidden></div></div></div><div class=sp-grip role=separator tabindex=0 aria-label="the size of the KPIs" title="drag to resize · double click to put it back"></div><div class=sp-row></div></div><div class=sp-tip role=tooltip hidden></div></div>`
   const $ = (s) => panel.el.querySelector(s),
     root = $('.sp'),
     map = $('.sp-map'),
@@ -63,81 +66,89 @@ export async function mount(panel) {
     throw new Nothing('This browser can’t draw in 3D: WebGL is off or not there.')
   }
   panel.cleanup(() => three.dispose())
+  const keys = tiles(panel, {
+    root,
+    body: $('.sp-body'),
+    row: $('.sp-row'),
+    grip: $('.sp-grip'),
+    side: set.legend === 'kpis' || set.legend === 'both' ? set.side : null,
+    lit: (i) => {
+      if (i === tile) return
+      tile = i
+      dirty = true
+    },
+  })
 
   let work = null,
     reading = false,
     runs = [],
     alive = new Map(),
     focus = null,
-    drawn = { list: [], sum: 0 }, // the humps, the first at the back
+    drawn = { list: [], sum: 0 }, // the peaks, the first at the back
     hues = [], // the color each is told by
-    shapes = [], // each as it is on the screen, for the pointer
     pointer = null,
     held = null, // where it was taken hold of, to turn it
-    lit = -1,
-    since = null, // when the humps began to stand up
+    lit = -1, // the peak that is brighter
+    tile = -1, // the tile pointed at
+    since = null, // when the peaks began to stand up
     last = 0,
     dirty = true,
     told = '',
-    angle = [0, three.start(set.depth)]
+    angle = START
   const globs = new Map() // id → a dot
 
+  const often = (v) => `${v < 0.01 ? 'under 1' : Math.round(v * 100)}%`
   const back = () => (panel.clock.shared && panel.clock.live() - panel.clock.now() > 60000 ? panel.clock.now() : null)
   function now() {
     const project = panel.data.project(),
       p = project && project !== ALL ? work.ids.indexOf(project) : null
     return split(p == null ? runs : runs.filter((r) => r.p === p), back() ?? Date.now(), { alive, days: +set.period })
   }
-  const nameOf = (key) => (state.by === 'project' && key !== REST ? work.projects[key] : null),
-    keyOf = (run) => {
-      const key = { work: run.kind, project: run.p, model: run.model }[state.by]
-      return drawn.list.some((g) => g.key === key) ? key : REST
-    }
+  const figure = (g) => (m.figure ?? m.tick)(g.usual)
+  const keyOf = (run) => ({ work: run.kind, project: run.p, model: run.model })[state.by]
 
-  /** each hump's own color, and what it is at every place along it */
+  /** the color each is told by, and what it is along the scale */
   function paint(list) {
     const from = colorOf(set.color),
       to = colorOf(set.to),
-      names = list.filter((g) => g.key !== REST).sort((a, b) => b.n - a.n),
       all = ranked(focus?.[90]?.rows ?? [], { by: state.by, measure: 'tokens' }).list.map((g) => g.key),
       own = huesOf(
         state.by,
         all,
-        names.map((g) => g.name),
+        list.map((g) => g.name),
       )
     hues = list.map((g) => {
-      if (g.key === REST) return INK.queued
       if (set.colors === 'own') return state.by === 'work' && !WORK[g.key] ? INK.sky : own(g.name)
       if (set.colors === 'blend') return mix(from, to, place(m, g.usual))
       // one color, in steps: lighter, the fewer runs
-      return mix(from, INK.text, (names.indexOf(g) / Math.max(1, names.length)) * 0.62)
+      return mix(from, INK.text, (list.indexOf(g) / list.length) * 0.62)
     })
-    return list.map((g, i) => {
-      const end = set.tail && g.late != null ? place(m, g.late) : 2
-      return Array.from({ length: STEPS + 1 }, (_, k) => {
-        const x = k / STEPS
-        if (x > end) return late
-        return set.colors === 'blend' && g.key !== REST ? mix(from, to, x) : hues[i]
-      })
-    })
+    return list.map((g, i) => (set.colors === 'blend' ? (x) => mix(from, to, x) : () => hues[i]))
   }
   function build() {
     if (!work) return
     const past = now().past
-    drawn = spread(past, { by: state.by, measure: set.measure, most: +set.most, size: state.size })
-    for (const g of drawn.list) g.name = nameOf(g.key) ?? g.name
-    // the tallest at the back, or it would hide the rest
-    const tall = (g) => Math.max(...g.curve)
-    drawn.list.sort((a, b) => tall(b) - tall(a))
-    const colors = paint(drawn.list)
+    drawn = spread(past, { by: state.by, measure: set.measure, most: +set.most })
+    if (state.by === 'project') for (const g of drawn.list) g.name = work.projects[g.key]
+    const colors = paint(drawn.list),
+      most = drawn.list[0]?.n ?? 1
     three.show(
+      // the most runs first, so the tallest is at the back, where it hides none
       drawn.list.map((g, i) => ({
-        curve: g.curve,
-        hues: colors[i],
-        tall: tall(g),
-        end: set.tail && g.late != null ? place(m, g.late) : 2,
+        x: place(m, g.usual),
+        left: place(m, g.usual) - place(m, g.from),
+        right: place(m, g.to) - place(m, g.usual),
+        // the smallest is still a peak
+        tall: state.size === 'alike' ? 0.7 : 0.1 + (0.9 * g.n) / most,
+        hue: colors[i],
       })),
-      { ticks: m.ticks.map((t) => place(m, t)), drawn: set.drawn, depth: set.depth },
+      {
+        drawn: set.drawn,
+        density: +set.density,
+        grain: +set.grain,
+        sheet: colorOf(set.sheet),
+        ticks: m.ticks.map((t) => place(m, t)),
+      },
     )
     lit = -1
     none.hidden = drawn.list.length > 0
@@ -151,15 +162,10 @@ export async function mount(panel) {
     const w = map.clientWidth,
       h = map.clientHeight
     if (w < 20 || h < 20) return
-    three.fit({ w, h, foot: footOf(w, h, set.labels) })
-    shape()
-  }
-  function shape() {
-    shapes = drawn.list.map((_, i) => outline(three, drawn.list, i))
+    three.fit({ w, h, ...roomOf(w, h, labels) })
     dirty = true
   }
-
-  /** the dots, each told where along its hump to be */
+  /** the dots, each told where along its peak to be */
   function seat() {
     if (!work) return
     const live = set.running && drawn.list.length ? now().live : [],
@@ -180,7 +186,7 @@ export async function mount(panel) {
     for (const [id, d] of globs) {
       if (here.has(id)) continue
       d.over = true
-      if (!drawn.list.includes(d.g)) globs.delete(id) // the humps are others now
+      if (!drawn.list.includes(d.g)) globs.delete(id) // the peaks are others now
     }
     dirty = true
     head()
@@ -193,6 +199,22 @@ export async function mount(panel) {
       globs.clear()
       build()
     }
+  /** a tile for each peak: what is usual, and how many there are or are at work */
+  function legend() {
+    keys.set(
+      drawn.list.map((g, i) => {
+        const on = [...globs.values()].filter((d) => !d.over && d.g === g),
+          slow = on.some((d) => d.slow)
+        return {
+          name: g.name,
+          value: figure(g),
+          says: on.length ? `${on.length} at work${slow ? ', slow' : ''}` : `${count(g.n, 'run')} · ${often(g.share)}`,
+          hue: hues[i],
+          late: slow ? late : null,
+        }
+      }),
+    )
+  }
   function head() {
     const live = [...globs.values()].filter((d) => !d.over),
       slow = live.filter((d) => d.slow).length,
@@ -206,34 +228,27 @@ export async function mount(panel) {
         ['runs', drawn.sum.toLocaleString('en-US')],
       ]
     if (!timed && set.running) stats[1][0] = 'past usual'
+    legend()
     const w = map.clientWidth,
-      names = set.labels && footOf(w, map.clientHeight, true) > 40,
-      key = JSON.stringify([stats, w, names, state, drawn.list.map((g) => g.name), hues])
+      key = JSON.stringify([stats, w, state, drawn.list.map((g) => g.name), hues])
     if (key === told) return
     told = key
     panel.bar.set({
       controls: [
-        { title: 'a hump for each', options: BY.names, on: BY.values.indexOf(state.by), pick: pick('by', BY) },
+        { title: 'a peak for each', options: BY.names, on: BY.values.indexOf(state.by), pick: pick('by', BY) },
         { title: 'sized by', options: SIZE.names, on: SIZE.values.indexOf(state.size), pick: pick('size', SIZE) },
       ],
       stats,
     })
     top.hidden = panel.el.clientHeight < 150
-    // no room for the names under the humps: they are said here
-    const legend =
-      names || !set.labels
-        ? ''
-        : drawn.list.map((g, i) => `<span><i style="background:${hues[i]}"></i>${esc(g.name)}</span>`).join('')
-    top.innerHTML =
-      (panel.bar.present
-        ? `<span>Runs by ${named}</span>`
-        : stats.map(([a, b, c]) => `<span>${a} <b${c ? ` style="color:${c}"` : ''}>${esc(b)}</b></span>`).join('')) +
-      legend
+    top.innerHTML = panel.bar.present
+      ? `<span>Runs by ${named}</span>`
+      : stats.map(([a, b, c]) => `<span>${a} <b${c ? ` style="color:${c}"` : ''}>${esc(b)}</b></span>`).join('')
   }
 
-  const spot = (d) => three.at(drawn.list.indexOf(d.g), d.x, heightAt(d.g, d.x))
+  const spot = (d) => three.on(drawn.list.indexOf(d.g), d.x)
   /**
-   * what is pointed at: a dot, or the hump in front
+   * what is pointed at: a dot, or the peak in front
    * @returns {{ dot?: any, i?: number, x?: number }}
    */
   function under() {
@@ -247,14 +262,9 @@ export async function mount(panel) {
       if (by < far) [dot, far] = [d, by]
     }
     if (dot) return { dot, i: drawn.list.indexOf(dot.g) }
-    for (let i = shapes.length - 1; i >= 0; i--) {
-      const x = inside(shapes[i], pointer.x, pointer.y)
-      if (x != null) return { i, x }
-    }
-    return {}
+    return three.pick(pointer.x, pointer.y) ?? {}
   }
-  const often = (v) => `${v < 0.01 ? 'under 1' : Math.round(v * 100)}%`
-  const aboutHump = (g, x) => {
+  const aboutPeak = (g, x) => {
     const v = m.whole ? Math.max(1, Math.round(amount(m, x))) : amount(m, x)
     return [
       `<b>${esc(g.name)}</b> · ${count(g.n, 'run')}, ${often(g.share)}`,
@@ -273,7 +283,7 @@ export async function mount(panel) {
   ]
   /** @param {{ dot?: any, i?: number, x?: number }} on */
   function say({ dot, i, x }) {
-    const lines = dot ? aboutRun(dot) : i != null ? aboutHump(drawn.list[i], x) : null
+    const lines = dot ? aboutRun(dot) : i != null ? aboutPeak(drawn.list[i], x) : null
     tip.hidden = !lines
     if (!lines) return
     const html = lines.filter(Boolean).join('<br>')
@@ -285,7 +295,11 @@ export async function mount(panel) {
   function draw() {
     const on = under(),
       { g, w, h } = over.clear()
-    if ((on.i ?? -1) !== lit) three.lit((lit = on.i ?? -1))
+    const i = on.i ?? tile
+    if (i !== lit) {
+      three.lit((lit = i))
+      keys.light(i)
+    }
     three.draw()
     if (drawn.list.length)
       words(g, {
@@ -293,9 +307,7 @@ export async function mount(panel) {
         h,
         three,
         m,
-        list: drawn.list,
-        hues,
-        labels: set.labels,
+        names: labels ? drawn.list.map((g, i) => ({ name: g.name, value: figure(g), hue: hues[i] })) : [],
         dots: [...globs.values()]
           .filter((d) => drawn.list.includes(d.g))
           .map((d) => ({ ...d, ...spot(d), near: d === on.dot })),
@@ -310,15 +322,15 @@ export async function mount(panel) {
     return { x, y, X: on.x, Y: on.y }
   }
   panel.on(map, 'pointerdown', (e) => {
-    if (e.button || set.depth === 'none') return
+    if (e.button) return
     held = { ...place_(e), from: angle }
     map.setPointerCapture(e.pointerId)
   })
   panel.on(map, 'pointermove', (e) => {
     pointer = place_(e)
     if (held) {
-      angle = three.turn(held.from[0] - (pointer.x - held.x) * 0.005, held.from[1] + (pointer.y - held.y) * 0.005)
-      shape()
+      angle = three.turn(held.from[0] - (pointer.x - held.x) * 0.006, held.from[1] + (pointer.y - held.y) * 0.005)
+      dirty = true
     }
     dirty = true
   })
@@ -333,8 +345,8 @@ export async function mount(panel) {
     dirty = true
   })
   panel.on(map, 'dblclick', () => {
-    angle = three.turn(0, three.start(set.depth))
-    shape()
+    angle = three.turn(...START)
+    dirty = true
   })
   // the browser may take its drawing away, and give it back with nothing on it
   panel.on(below, 'webglcontextlost', (e) => e.preventDefault())
@@ -365,6 +377,7 @@ export async function mount(panel) {
   await Promise.all([heard.first, shares.first])
   three.turn(...angle)
   build()
+  panel.observe($('.sp-body'), () => keys.layout())
   panel.observe(map, () => {
     told = ''
     head()
@@ -378,7 +391,7 @@ export async function mount(panel) {
     },
   )
   panel.every(1000, seat)
-  // looking back, the dots go with the clock; the humps are made again each ten minutes of it
+  // looking back, the dots go with the clock; the peaks are made again each ten minutes of it
   let tens = null,
     then = null
   panel.frame((t) => {
@@ -396,7 +409,7 @@ export async function mount(panel) {
       const k = calm.matches ? 1 : Math.min(1, (t - since) / RISE)
       three.rise(1 - (1 - k) ** 3)
       if (k === 1) since = Infinity
-      shape()
+      dirty = true
     }
     if (!dirty) return
     dirty = false

@@ -2,24 +2,30 @@
 
 **Status:** built, 2026-12-31; to be approved in the catalog. `app/views/spread/`, `app/lib/spread.js`.
 
-How long each kind of run takes, or what it comes to, as humps standing one behind another. It answers: what is usual
-for each kind, how much does that vary, and is one at work now slow?
+How long each kind of run takes, or what it comes to, as peaks rising from one surface. It answers: what is usual for each
+kind, how much does that vary, and is one at work now slow?
 
-It began as a picture of five percentages drawn as humps, where the shape said nothing. Here all of it does: where a
-hump is, how wide it is, and its area.
+It began as a picture of five percentages drawn as humps, where the shape said nothing. Here where a peak stands is what
+is usual, how broad it is how much that varies (8 in 10 runs), and how high it is how many runs there were.
 
 ## Decided
 
+- **One surface, not one chart behind another** (the owner). The first cut drew each kind's distribution as a ridge with
+  an edge. It read as area charts in 3D, and was turned down. Now they rise from one sheet that runs out into the
+  background on every side, each its own color, with no edges.
+- **Particles or a smooth surface,** and how many particles and how large (the owner). Particles is the default.
+- **Values** (the owner): KPIs on one of the four sides, as the Token monitor has them; or a name and a figure over each
+  peak; or both, or neither. They are KPIs across the top until set otherwise.
+  Their room is dragged, and the panel keeps it.
+- **A peak is a rounded shape made from three figures** (the middle run and the 8 in 10 about it), not a histogram. A kind
+  that goes two ways no longer shows two bumps. Run density shows single runs.
+- **Peaks meet, and each summit is as high as it says:** what a neighbor adds is taken off.
 - **In 3D, with Three.js** (the owner). It is the second library in `app/vendor/`, as published (r184), and only this
   view loads it. One canvas for a panel, drawn when something changes; given back when the panel goes.
-- **Flat colors:** no light, glow or reflection. Glass is only how much is let through.
-- **Tallest at the back,** so it hides nothing. The order is by height, so the turn is held to where it stays right.
-- **Depth is a setting.** With it, one further back looks a little smaller; None is seen straight on, for exact heights.
+- **Tallest at the back,** so it hides nothing.
 - **The scale is by powers of ten,** as Run density's is.
-- **The slow tail** is past where 19 in 20 of a hump's runs end. It needs 40 runs. A run at work past it has its color.
-- **A project or a model has the color it has in the Bar view.** What has few runs is one grey hump.
-- **Words are drawn over the 3D,** not in it, so they stay sharp. A line goes from each hump along the plate to where the
-  scale says it, and on to its name.
+- **A slow run** is past where 19 in 20 of its kind end. It needs 40 runs of that kind.
+- **A project or a model has the color it has in the Bar view.** What has few runs is left out.
 
 ## What the records say
 

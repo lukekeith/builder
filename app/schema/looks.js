@@ -31,10 +31,11 @@ const LOOKS = {
     { trends: 'fit' },
   ),
   spread: mixed(
-    { by: 'work', colors: 'own', size: 'runs' },
+    { by: 'work', colors: 'own', size: 'runs', drawn: 'particles', legend: 'kpis' },
     {},
-    { by: 'model', size: 'alike' },
-    { colors: 'blend' },
+    { drawn: 'surface', legend: 'peaks' },
+    { by: 'model', legend: 'peaks' },
+    { drawn: 'surface', colors: 'blend' },
     { by: 'project' },
   ),
   bars: mixed(

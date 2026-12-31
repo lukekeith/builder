@@ -1,280 +1,346 @@
-// The humps of Spread in three dimensions (Three.js): sheets of glass standing on a plate, one behind another.
+// The land of Spread in three dimensions (Three.js): one sheet, with a peak rising from it for each kind of run and
+// running out into it again. It has no edge: it fades out on every side.
 //
 //   const s = scene(el)            el: the canvas it draws on. Throws where the browser has no WebGL
-//   s.show(humps, { ticks, drawn, depth })   humps: [{ curve, hues, tall, end }] the first at the back
-//                                  hues: a color for each place along it · end: the place past which it is fainter
-//                                  ticks: places along the bottom that have a line across the plate
-//   s.fit({ w, h, foot })          the size, and how much of it at the bottom is left for words. All of it is in view
-//   s.turn(yaw, pitch)             from where it is seen, held to where the order front to back stays as it is
-//   s.lit(i)                       the hump that is brighter, or -1
+//   s.show(peaks, { drawn, density, grain, sheet, ticks })   peaks: [{ x, left, right, tall, hue(x) }], from the back
+//                                  x: where along the scale it stands, 0 to 1 · left, right: how far it goes either way
+//                                  tall: 1 for the tallest · hue: its color at a place along the scale
+//                                  drawn: 'particles' or 'surface' · sheet: the color of what they rise from
+//                                  density, grain: how many particles and how large, 1 to 5
+//                                  ticks: places along the scale with a line over the surface
+//   s.fit({ w, h, head, foot })    the size, and what is left for words over and under it. All of it is in view
+//   s.turn(yaw, pitch)             from where it is seen → [yaw, pitch], held to where it can be read
+//   s.lit(i)                       the peak that is brighter, or -1
 //   s.rise(k)                      how much of their height they have: 0 to 1
-//   s.at(i, x, y) · s.plate(x, z)  where a place on a hump, or on the plate (z: 0 the back, 1 the front), is on screen
-//   s.draw() · s.dispose()
+//   s.top(i) · s.on(i, x) · s.scale(x)   where a summit is on the screen, a place on the land by a peak, on the scale
+//   s.pick(x, y)                   what is there on the screen: { i, x }: a peak, and where along the scale; or null
+//   s.draw() · s.dispose() · START the angle it is first seen from
 import * as THREE from '../../vendor/three.module.min.js'
 import { INK } from '../../lib/palette.js'
 
-const W = 1000, // the plate, in its own units: how wide it is
-  FOV = 20,
-  // how far apart they stand, how thick each is, and from how high they are seen
-  DEPTH = { none: [0.6, 0.4, 0], some: [58, 13, 0.2], deep: [120, 24, 0.36] },
-  // how much is let through at the foot, and at the very top
-  FILL = { glass: [0.62, 0.16], solid: [1, 0.94], lines: [0.1, 0] }
+export const START = [-0.34, 0.42]
+const W = 1000, // how wide the scale is, in the land's own units
+  GAP = 165, // from one peak to the next, front to back
+  STEP = 7, // from one place on the surface that is worked out to the next
+  APART = [18, 12.5, 8.5, 6.8, 5.6], // and from one particle to the next, fewest first
+  GRAIN = [1.5, 2, 2.7, 3.7, 5], // how large a particle is, in the land's units, smallest first
+  SIDE = 1250, // how far it goes from the middle before it has gone: to the sides, to the back and to the front
+  BACK = 1700,
+  FRONT = 950
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255),
-  toward = (c, to, k) => c.map((v, i) => v + (to[i] - v) * k)
-
-/** a strip between two rows of points, each with a color and how much of it: [x, y, z, r, g, b, a] */
-function strip(low, high) {
-  const n = low.length,
-    points = new Float32Array(n * 6),
-    colors = new Float32Array(n * 8),
-    index = []
-  for (let i = 0; i < n; i++) {
-    points.set(low[i].slice(0, 3), i * 6)
-    points.set(high[i].slice(0, 3), i * 6 + 3)
-    colors.set(low[i].slice(3), i * 8)
-    colors.set(high[i].slice(3), i * 8 + 4)
-    if (i) index.push(i * 2 - 2, i * 2 - 1, i * 2, i * 2, i * 2 - 1, i * 2 + 1)
+  smooth = (v) => {
+    const t = Math.min(1, Math.max(0, v))
+    return t * t * (3 - 2 * t)
   }
-  const g = new THREE.BufferGeometry()
-  g.setAttribute('position', new THREE.BufferAttribute(points, 3))
-  g.setAttribute('color', new THREE.BufferAttribute(colors, 4))
-  g.setIndex(index)
-  return g
-}
+
+const VERTEX = `
+  attribute vec3 hue; attribute vec4 more; // how high for its peak, how much is left of it, whose it is, along the scale
+  uniform float grown, px, on;
+  varying vec3 c, n, eye; varying float up, left, lit, along;
+  void main() {
+    vec4 p = modelViewMatrix * vec4(position.x, position.y * grown, position.z, 1.0);
+    c = hue; up = more.x; left = more.y; along = more.w;
+    lit = abs(more.z - on) < 0.5 ? more.x : 0.0;
+    n = normalMatrix * vec3(normal.x * grown, normal.y, normal.z * grown); eye = -p.xyz;
+    gl_Position = projectionMatrix * p;
+    gl_PointSize = max(1.0, px * (1.0 + 0.5 * up) / -p.z);
+  }`,
+  SHARED = `
+  uniform vec3 ground, sheet, ink; uniform float ticks[12];
+  varying vec3 c, n, eye; varying float up, left, lit, along;
+  vec3 body(float face, float edge) {
+    // the sheet's color at the foot, its own as it rises, and paler at the summit
+    vec3 v = mix(sheet, c, smoothstep(0.04, 0.4, up));
+    v = mix(v, ink, 0.3 * smoothstep(0.55, 1.0, up));
+    v *= mix(1.0, 0.45 + 0.75 * face, 0.35 + 0.65 * smoothstep(0.0, 0.3, up));
+    return v + v * 0.4 * edge + v * 0.45 * lit;
+  }`,
+  FRAGMENT = {
+    particles: `${SHARED}
+  void main() {
+    float d = length(gl_PointCoord - 0.5);
+    if (d > 0.5) discard;
+    vec3 k = normalize(n);
+    vec3 v = body(0.75 + 0.25 * k.y, 0.0) * (0.55 + 0.75 * smoothstep(0.0, 0.5, up));
+    gl_FragColor = vec4(mix(ground, v, left), 1.0);
+  }`,
+    surface: `${SHARED}
+  void main() {
+    vec3 k = normalize(n), e = normalize(eye);
+    float face = clamp(dot(k, normalize(vec3(-0.45, 0.8, 0.5))), 0.0, 1.0);
+    float edge = pow(1.0 - clamp(dot(k, e), 0.0, 1.0), 3.0) * smoothstep(0.02, 0.4, up);
+    vec3 v = body(face, edge);
+    float line = 0.0;
+    float wide = max(fwidth(along), 1e-5);
+    for (int i = 0; i < 12; i++)
+      line = max(line, 1.0 - smoothstep(0.6, 1.6, abs(along - ticks[i]) / wide));
+    gl_FragColor = vec4(mix(ground, v + 0.07 * line, left), 1.0);
+  }`,
+  }
 
 export function scene(el) {
-  // colors are drawn as they are named, not lit
+  // colors are drawn as they are named
   THREE.ColorManagement.enabled = false
   const gl = new THREE.WebGLRenderer({ canvas: el, antialias: true, alpha: true })
   gl.outputColorSpace = THREE.LinearSRGBColorSpace
   gl.setClearAlpha(0)
   const world = new THREE.Scene(),
-    camera = new THREE.PerspectiveCamera(FOV, 1, 10, 200000),
-    seat = new THREE.Vector3()
-  let humps = [],
-    depth = DEPTH.some,
-    deep = 0, // the plate, front to back
-    high = 400, // the tallest hump
-    size = { w: 1, h: 1, foot: 0 },
-    yaw = 0,
-    pitch = 0,
-    grown = 1,
-    first = 0,
-    group = null,
-    remake = () => {}
-  const zOf = (i) => (humps.length > 1 ? (i - (humps.length - 1) / 2) * depth[0] : 0)
+    camera = new THREE.PerspectiveCamera(30, 1, 5, 20000),
+    vec = new THREE.Vector3(),
+    uniforms = {
+      grown: { value: 1 },
+      px: { value: 1 },
+      on: { value: -1 },
+      ground: { value: new THREE.Vector3(...rgb(INK.bg)) },
+      ink: { value: new THREE.Vector3(...rgb(INK.text)) },
+      sheet: { value: new THREE.Vector3() },
+      ticks: { value: new Array(12).fill(-9) },
+    }
+  let peaks = [],
+    drawn = 'particles',
+    apart = APART[2],
+    grain = GRAIN[2],
+    high = 300, // the tallest
+    half = 0, // from the middle to the first peak and to the last
+    size = { w: 1, h: 1, head: 0, foot: 0 },
+    [yaw, pitch] = START
 
-  function clear() {
-    group?.traverse((o) => {
-      o.geometry?.dispose()
-      o.material?.dispose()
-    })
-    if (group) world.remove(group)
+  /** a peak at a place: a round summit whose sides run out level, so it has no foot to see */
+  function part(p, x, z) {
+    const dx = x - p.at,
+      a = dx < 0 ? p.l : p.r,
+      d = Math.hypot(dx / a, (z - p.z) / p.deep)
+    return d > 3.2 ? 0 : Math.exp(-(Math.sqrt(d * d * 9 + 0.55) - Math.sqrt(0.55)))
   }
-  const mesh = (geometry, order) => {
-    const m = new THREE.Mesh(
-      geometry,
-      new THREE.MeshBasicMaterial({
-        vertexColors: true,
-        transparent: true,
-        depthWrite: false,
-        depthTest: false,
-        side: THREE.DoubleSide,
-      }),
-    )
-    m.renderOrder = order
-    return m
-  }
-  /** a flat piece of one color: its corners, in order */
-  const sheet = (a, b, c, d, color, alpha, order) =>
-    mesh(
-      strip(
-        [a, b].map((p) => [...p, ...color, alpha]),
-        [d, c].map((p) => [...p, ...color, alpha]),
-      ),
-      order,
-    )
+  const heightAt = (x, z) => peaks.reduce((n, p) => n + part(p, x, z) * p.up, 0) * high
 
-  function plate(ticks) {
-    const all = new THREE.Group(),
-      z = deep / 2,
-      x = W / 2,
-      thick = depth[0] < 1 ? 0 : 9,
-      top = rgb(INK.plate),
-      edge = rgb(INK.grey34)
-    if (thick) {
-      all.add(sheet([-x, 0, z], [x, 0, z], [x, 0, -z], [-x, 0, -z], top, 0.75, 0))
-      all.add(sheet([-x, -thick, z], [x, -thick, z], [x, 0, z], [-x, 0, z], toward(top, rgb(INK.bg), 0.45), 1, 0))
-      for (const t of ticks) {
-        const at = (t - 0.5) * W
-        all.add(sheet([at - 0.7, 0, z], [at + 0.7, 0, z], [at + 0.7, 0, -z], [at - 0.7, 0, -z], edge, 0.7, 1))
+  function geometry(step) {
+    const x0 = -SIDE,
+      z0 = -BACK,
+      nx = Math.ceil((2 * SIDE) / step) + 1,
+      nz = Math.ceil((BACK + FRONT) / step) + 1,
+      count = nx * nz,
+      position = new Float32Array(count * 3),
+      normal = new Float32Array(count * 3),
+      hue = new Float32Array(count * 3),
+      more = new Float32Array(count * 4),
+      e = step / 2
+    for (let j = 0, k = 0; j < nz; j++)
+      for (let i = 0; i < nx; i++, k++) {
+        // every other row half a step along, so there are no lines of them
+        const x = x0 + (i + (drawn === 'particles' && j % 2 ? 0.5 : 0)) * step,
+          z = z0 + j * step,
+          u = x / W + 0.5
+        let y = 0,
+          all = 0,
+          most = 0,
+          of = -1
+        const c = [0, 0, 0]
+        for (const [q, p] of peaks.entries()) {
+          const v = part(p, x, z)
+          if (v < 0.002) continue
+          y += v * p.up
+          // two that run into each other share the color, by how far up each it is
+          const t = v * v,
+            h = p.hue(Math.min(1, Math.max(0, u)))
+          for (let m = 0; m < 3; m++) c[m] += h[m] * t
+          all += t
+          if (v > most) [most, of] = [v, q]
+        }
+        const near = Math.hypot(x / SIDE, z / (z < 0 ? BACK : FRONT))
+        position.set([x, y * high, z], k * 3)
+        if (y) {
+          const sx = (heightAt(x + e, z) - heightAt(x - e, z)) / step,
+            sz = (heightAt(x, z + e) - heightAt(x, z - e)) / step,
+            len = Math.hypot(sx, 1, sz)
+          normal.set([-sx / len, 1 / len, -sz / len], k * 3)
+        } else normal[k * 3 + 1] = 1
+        hue.set(all ? c.map((v) => v / all) : c, k * 3)
+        more.set([most, 1 - smooth((near - 0.3) / 0.68), of, u], k * 4)
       }
-    }
-    all.add(sheet([-x, -1, z], [x, -1, z], [x, 0.6, z], [-x, 0.6, z], edge, 1, 1))
-    return all
+    const index = new Uint32Array((nx - 1) * (nz - 1) * 6)
+    let at = 0
+    for (let j = 1; j < nz; j++)
+      for (let i = 1; i < nx; i++) {
+        const d = j * nx + i,
+          b = d - nx
+        index.set([b - 1, d - 1, b, b, d - 1, d], at)
+        at += 6
+      }
+    const g = new THREE.BufferGeometry()
+    g.setAttribute('position', new THREE.BufferAttribute(position, 3))
+    g.setAttribute('normal', new THREE.BufferAttribute(normal, 3))
+    g.setAttribute('hue', new THREE.BufferAttribute(hue, 3))
+    g.setAttribute('more', new THREE.BufferAttribute(more, 4))
+    g.setIndex(new THREE.BufferAttribute(index, 1))
+    return g
   }
-  function hump({ curve, hues, tall, end }, i, drawn) {
-    const all = new THREE.Group(),
-      z = zOf(i),
-      half = depth[1] / 2,
-      n = curve.length,
-      order = 10 + i * 4,
-      [foot, tip] = FILL[drawn],
-      bright = [1, 1, 1],
-      x = (k) => (k / (n - 1) - 0.5) * W,
-      y = (k) => curve[k] * high,
-      less = (k) => (k / (n - 1) > end && drawn !== 'solid' ? 0.55 : 1),
-      filled = (k) => (foot + (tip - foot) * Math.min(1, curve[k] / (tall || 1)) ** 0.7) * less(k),
-      color = hues.map(rgb),
-      row = (f) => Array.from(curve, (_, k) => f(k))
-    // the edge: as wide wherever it is, so it is set off from the curve by its slope there
-    const width = 2.6,
-      off = row((k) => {
-        const a = Math.max(0, k - 1),
-          b = Math.min(n - 1, k + 1),
-          dx = x(b) - x(a),
-          dy = y(b) - y(a),
-          len = Math.hypot(dx, dy)
-        return [(-dy / len) * width, (dx / len) * width]
-      }),
-      // it goes out where there is nothing
-      seen = (k) => Math.min(1, (y(k) / high) * 160)
-    const line = (at, alpha) =>
-      strip(
-        row((k) => [
-          x(k) - off[k][0],
-          Math.max(0, y(k) - off[k][1]),
-          at,
-          ...toward(color[k], bright, 0.45),
-          alpha * seen(k),
-        ]),
-        row((k) => [x(k), y(k), at, ...toward(color[k], bright, 0.45), alpha * seen(k)]),
-      )
-    if (depth[0] > 1) {
-      all.add(mesh(line(z - half, 0.35), order))
-      all.add(
-        mesh(
-          strip(
-            row((k) => [x(k), y(k), z - half, ...toward(color[k], bright, 0.2), 0.3 * seen(k)]),
-            row((k) => [x(k), y(k), z + half, ...toward(color[k], bright, 0.2), 0.5 * seen(k)]),
-          ),
-          order + 1,
-        ),
-      )
+  function clear() {
+    for (const o of [...world.children]) {
+      o.geometry.dispose()
+      o.material.dispose()
+      world.remove(o)
     }
-    all.add(
-      mesh(
-        strip(
-          row((k) => [x(k), 0, z + half, ...color[k], foot * less(k) * seen(k)]),
-          row((k) => [
-            x(k),
-            y(k),
-            z + half,
-            ...toward(color[k], rgb(INK.bg), drawn === 'solid' ? 0.25 : 0),
-            filled(k) * seen(k),
-          ]),
+  }
+  function make() {
+    clear()
+    const shape = geometry(drawn === 'particles' ? apart : STEP)
+    if (drawn === 'particles') {
+      // the land itself is not seen, and hides the particles behind a peak
+      const under = new THREE.ShaderMaterial({
+          uniforms,
+          vertexShader: VERTEX,
+          fragmentShader: 'void main() { gl_FragColor = vec4(0.0); }',
+          colorWrite: false,
+          polygonOffset: true,
+          polygonOffsetFactor: 3,
+          polygonOffsetUnits: 6,
+        }),
+        dots = shape.clone().setIndex(null)
+      world.add(new THREE.Mesh(shape, under))
+      world.add(
+        new THREE.Points(
+          dots,
+          new THREE.ShaderMaterial({ uniforms, vertexShader: VERTEX, fragmentShader: FRAGMENT.particles }),
         ),
-        order + 2,
-      ),
-    )
-    all.add(mesh(line(z + half, 1), order + 3))
-    return all
+      )
+      world.children[1].renderOrder = 1
+    } else
+      world.add(
+        new THREE.Mesh(
+          shape,
+          new THREE.ShaderMaterial({ uniforms, vertexShader: VERTEX, fragmentShader: FRAGMENT.surface }),
+        ),
+      )
+    // it goes on past what the camera is pointed at
+    for (const o of world.children) o.frustumCulled = false
   }
 
-  /** back far enough that all of it is in view, and in the middle of the room it has */
+  const front = () => half + 150,
+    seen = (x, y, z) => {
+      vec.set(x, y, z).project(camera)
+      return { x: ((vec.x + 1) / 2) * size.w, y: ((1 - vec.y) / 2) * size.h }
+    }
+  /** back far enough that every peak and the scale are in view, and in the middle of the room there is */
   function look() {
-    const { w, h, foot } = size,
-      z = deep / 2,
-      corners = []
-    for (const x of [-W / 2, W / 2]) for (const y of [-9, high]) for (const d of [-z, z]) corners.push([x, y, d])
+    const { w, h, head, foot } = size,
+      must = [
+        [-W / 2, 0, front()],
+        [W / 2, 0, front()],
+        ...peaks.flatMap((p) => [
+          [p.at, p.tall * high, p.z],
+          [p.at - p.l * 0.4, 0, p.z],
+          [p.at + p.r * 0.4, 0, p.z],
+        ]),
+      ],
+      dir = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)),
+      mid = new THREE.Vector3(0, high * 0.35, 0)
     camera.aspect = w / h
     camera.clearViewOffset()
-    const dir = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)),
-      mid = new THREE.Vector3(0, high / 2, 0)
     const bounds = (far) => {
       camera.position.copy(mid).addScaledVector(dir, far)
       camera.lookAt(mid)
       camera.updateProjectionMatrix()
       camera.updateMatrixWorld()
-      const xs = [],
-        ys = []
-      for (const c of corners) {
-        seat.set(...c).project(camera)
-        xs.push(((seat.x + 1) / 2) * w)
-        ys.push(((1 - seat.y) / 2) * h)
-      }
+      const at = must.map((c) => seen(c[0], c[1], c[2])),
+        xs = at.map((p) => p.x),
+        ys = at.map((p) => p.y)
       return [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]
     }
-    const room = { w: Math.max(20, w - 40), h: Math.max(20, h - foot - 18) }
-    let near = deep / 2 + 700,
-      far = 120000
-    for (let i = 0; i < 34; i++) {
+    const room = { w: Math.max(20, w - 56), h: Math.max(20, h - head - foot) }
+    let near = 900,
+      far = 9000
+    for (let i = 0; i < 24; i++) {
       const at = (near + far) / 2,
         [a, b, c, d] = bounds(at)
       if (b - a > room.w || d - c > room.h) near = at
       else far = at
     }
     const [a, b, c, d] = bounds(far)
-    camera.setViewOffset(w, h, (a + b) / 2 - w / 2, (c + d) / 2 - (18 + room.h / 2), w, h)
+    camera.setViewOffset(w, h, (a + b) / 2 - w / 2, (c + d) / 2 - (head + room.h / 2), w, h)
     camera.updateMatrixWorld()
-  }
-  /** as tall as the room it has allows, for the width it has, seen from where it is at first */
-  function sized() {
-    const by = W / Math.max(60, size.w - 40),
-      room = Math.max(60, size.h - size.foot - 30) * by - deep * Math.sin(first) * 0.8,
-      tall = Math.max(150, Math.min(900, room))
-    if (Math.abs(tall - high) > 1) {
-      high = tall
-      remake()
-    }
-    look()
-  }
-  const seen = (x, y, z) => {
-    seat.set(x, y, z).project(camera)
-    return { x: ((seat.x + 1) / 2) * size.w, y: ((1 - seat.y) / 2) * size.h }
+    // as large as they are far apart, in the screen's own pixels
+    uniforms.px.value = (grain * h * Math.min(devicePixelRatio || 1, 2)) / (2 * Math.tan((camera.fov * Math.PI) / 360))
   }
 
   return {
-    show(list, { ticks, drawn, depth: name }) {
-      remake = () => {
-        clear()
-        humps = list
-        depth = DEPTH[name]
-        first = depth[2]
-        deep = Math.max(1, list.length * depth[0] + depth[0] * 0.5)
-        group = new THREE.Group()
-        group.add(plate(ticks))
-        list.forEach((g, i) => group.add(hump(g, i, drawn)))
-        world.add(group)
-        for (const g of group.children.slice(1)) g.scale.y = Math.max(0.001, grown)
-      }
-      remake()
-      sized()
+    show(list, { drawn: as, density, grain: size, sheet, ticks }) {
+      drawn = as
+      apart = APART[density - 1]
+      grain = GRAIN[size - 1]
+      half = ((list.length - 1) / 2) * GAP
+      peaks = list.map((p, i) => {
+        const l = Math.max(130, p.left * W * 1.5),
+          r = Math.max(130, p.right * W * 1.5)
+        return {
+          at: (p.x - 0.5) * W,
+          z: i * GAP - half,
+          l,
+          r,
+          // as deep as it is wide, or it is a wall
+          deep: Math.min(240, (l + r) / 2),
+          tall: p.tall,
+          up: p.tall,
+          hue: (x) => rgb(p.hue(x)),
+        }
+      })
+      // they are heaped on one another where they meet, and each summit is still as high as it says: a neighbor's side
+      // is taken off its own
+      for (let n = 0; n < 30; n++)
+        for (const p of peaks) p.up = Math.max(p.tall * 0.12, p.up + (p.tall - heightAt(p.at, p.z) / high) * 0.7)
+      uniforms.sheet.value.set(...rgb(sheet))
+      uniforms.ticks.value = Array.from({ length: 12 }, (_, i) => ticks[i] ?? -9)
+      make()
+      look()
     },
     fit(to) {
       size = to
       gl.setPixelRatio(Math.min(devicePixelRatio || 1, 2))
       gl.setSize(to.w, to.h, false)
-      sized()
+      const tall = Math.max(170, Math.min(520, (W * (to.h - to.head - to.foot) * 0.95) / Math.max(60, to.w)))
+      if (Math.abs(tall - high) > 8) {
+        high = tall
+        if (peaks.length) make()
+      }
+      look()
     },
     turn(y, p) {
-      yaw = Math.max(-0.7, Math.min(0.7, y))
-      pitch = Math.max(0, Math.min(0.75, p))
+      yaw = Math.max(-1.1, Math.min(1.1, y))
+      pitch = Math.max(0.12, Math.min(1.1, p))
       look()
       return [yaw, pitch]
     },
     lit(i) {
-      group?.children.slice(1).forEach((g, k) => {
-        for (const m of g.children) m.material.color.setScalar(k === i ? 1.35 : 1)
-      })
+      uniforms.on.value = i < 0 ? -9 : i
     },
     rise(k) {
-      grown = k
-      for (const g of group?.children.slice(1) ?? []) g.scale.y = Math.max(0.001, k)
+      uniforms.grown.value = Math.max(0.001, k)
     },
-    at: (i, x, y) => seen((x - 0.5) * W, y * high * grown, zOf(i) + depth[1] / 2),
-    plate: (x, z) => seen((x - 0.5) * W, 0, (z - 0.5) * deep),
-    start: (name) => DEPTH[name][2],
+    top: (i) => seen(peaks[i].at, heightAt(peaks[i].at, peaks[i].z) * uniforms.grown.value, peaks[i].z),
+    on(i, x) {
+      const at = (x - 0.5) * W
+      return seen(at, heightAt(at, peaks[i].z) * uniforms.grown.value, peaks[i].z)
+    },
+    scale: (x) => seen((x - 0.5) * W, 0, front()),
+    pick(x, y) {
+      vec.set((x / size.w) * 2 - 1, 1 - (y / size.h) * 2, 0.5).unproject(camera)
+      const from = camera.position,
+        dir = vec.clone().sub(from).normalize()
+      if (dir.y >= 0) return null
+      // along the line of sight, from where it is as low as the tallest, until it is in the land
+      const start = Math.max(0, (high * 1.5 - from.y) / dir.y),
+        end = -from.y / dir.y
+      for (let i = 0; i <= 260; i++) {
+        const t = start + ((end - start) * i) / 260,
+          px = from.x + dir.x * t,
+          pz = from.z + dir.z * t
+        if (from.y + dir.y * t > heightAt(px, pz) + 0.5) continue
+        const all = peaks.map((p) => part(p, px, pz)),
+          most = Math.max(0, ...all)
+        return most > 0.12 ? { i: all.indexOf(most), x: Math.min(1, Math.max(0, px / W + 0.5)) } : null
+      }
+      return null
+    },
     draw: () => gl.render(world, camera),
     dispose() {
       clear()

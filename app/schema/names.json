@@ -1325,7 +1325,7 @@
     ]
    },
    "by": {
-    "title": "A hump for each",
+    "title": "A peak for each",
     "values": [
      "work",
      "project",
@@ -1338,7 +1338,7 @@
     ]
    },
    "size": {
-    "title": "Sized by",
+    "title": "Height",
     "values": [
      "runs",
      "alike"
@@ -1349,7 +1349,7 @@
     ]
    },
    "most": {
-    "title": "Humps",
+    "title": "Peaks",
     "values": [
      "3",
      "4",
@@ -1372,28 +1372,66 @@
    "drawn": {
     "title": "Drawn as",
     "values": [
-     "glass",
-     "solid",
-     "lines"
+     "particles",
+     "surface"
     ]
    },
-   "depth": {
-    "title": "Depth",
+   "density": {
+    "title": "Particles",
     "values": [
-     "none",
-     "some",
-     "deep"
-    ]
-   },
-   "labels": {
-    "title": "Names",
-    "values": [
-     "on",
-     "off"
+     "1",
+     "2",
+     "3",
+     "4",
+     "5"
     ],
     "names": [
-     "shown",
+     "fewest",
+     "fewer",
+     "medium",
+     "more",
+     "most"
+    ]
+   },
+   "grain": {
+    "title": "Particle size",
+    "values": [
+     "1",
+     "2",
+     "3",
+     "4",
+     "5"
+    ],
+    "names": [
+     "smallest",
+     "smaller",
+     "medium",
+     "larger",
+     "largest"
+    ]
+   },
+   "legend": {
+    "title": "Values",
+    "values": [
+     "kpis",
+     "peaks",
+     "both",
+     "none"
+    ],
+    "names": [
+     "KPIs on a side",
+     "on the peaks",
+     "both",
      "hidden"
+    ]
+   },
+   "side": {
+    "title": "KPIs on",
+    "values": [
+     "top",
+     "right",
+     "bottom",
+     "left"
     ]
    },
    "running": {
@@ -1426,19 +1464,11 @@
    "to": {
     "title": "To"
    },
-   "tail": {
-    "title": "Slowest 1 in 20",
-    "values": [
-     "on",
-     "off"
-    ],
-    "names": [
-     "colored",
-     "not"
-    ]
+   "sheet": {
+    "title": "Surface"
    },
    "late": {
-    "title": "Its color"
+    "title": "Slow runs"
    }
   }
  }

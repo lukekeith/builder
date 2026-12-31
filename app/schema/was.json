@@ -165,14 +165,16 @@
   "size": [["runs",[null,"","x","runs"]],["alike",["alike"]]],
   "most": [["6",[null,"","x","6"]],["3",["3"]],["4",["4"]],["5",["5"]],["8",["8"]]],
   "period": [["30",[null,"","x","30"]],["7",["7"]]],
-  "drawn": [["glass",[null,"","x","glass"]],["solid",["solid"]],["lines",["lines"]]],
-  "depth": [["some",[null,"","x","some"]],["none",["none"]],["deep",["deep"]]],
-  "labels": [[true,[null,"","x","on"]],[false,["off"]]],
+  "drawn": [["particles",[null,"","x","particles"]],["surface",["surface"]]],
+  "density": [["3",[null,"","x","3"]],["1",["1"]],["2",["2"]],["4",["4"]],["5",["5"]]],
+  "grain": [["3",[null,"","x","3"]],["1",["1"]],["2",["2"]],["4",["4"]],["5",["5"]]],
+  "legend": [["kpis",[null,"","x","kpis"]],["peaks",["peaks"]],["both",["both"]],["none",["none"]]],
+  "side": [["top",[null,"","x","top"]],["right",["right"]],["bottom",["bottom"]],["left",["left"]]],
   "running": [[true,[null,"","x","on"]],[false,["off"]]],
   "colors": [["own",[null,"","x","own"]],["one",["one"]],["blend",["blend"]]],
   "color": [["blue",[null,"","x","blue-555"]],["blue-500",["blue-500"]],["green",["green"]]],
   "to": [["pink",[null,"","x","blue-555"]],["blue-500",["blue-500"]],["green",["green"]]],
-  "tail": [[true,[null,"","x","on"]],[false,["off"]]],
+  "sheet": [["slate-600",[null,"","x","blue-555"]],["blue-500",["blue-500"]],["green",["green"]]],
   "late": [["red",[null,"","x","blue-555"]],["blue-500",["blue-500"]],["green",["green"]]]
  }
 }

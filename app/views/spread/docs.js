@@ -5,22 +5,18 @@ export default {
   use: [
     'Knowing how long a review, a build or a walk should take',
     'Comparing models or projects by how long their runs go on',
-    'Seeing that one kind of run goes two ways: two bumps in one hump',
+    'Seeing that a run at work is slow for its kind',
   ],
   avoid: ['Which came to the most in all: Bar', 'Two figures of a run at once: Run density'],
   examples: [
     { name: 'By type of work', about: 'how long each kind takes', params: {} },
-    { name: 'Models', about: 'a hump for each', params: { by: 'model' } },
+    { name: 'Values on the peaks', about: 'and no KPIs at the side', params: { legend: 'peaks' } },
+    { name: 'A surface', about: 'smooth, in place of particles', params: { drawn: 'surface' } },
+    { name: 'Models', about: 'a peak for each, the KPIs beside them', params: { by: 'model', side: 'right' } },
     { name: 'Projects', about: 'what their runs cost', params: { by: 'project', measure: 'spend' } },
-    { name: 'All the same size', about: 'to compare their shapes', params: { size: 'alike' } },
+    { name: 'Fewer, larger particles', about: 'for a large panel', params: { density: '2', grain: '4' } },
+    { name: 'All the same height', about: 'to compare how broad they are', params: { size: 'alike' } },
     { name: 'Tokens, left to right', about: 'one color to another', params: { measure: 'tokens', colors: 'blend' } },
-    {
-      name: 'One color, solid',
-      about: 'lighter, the fewer runs',
-      params: { colors: 'one', color: 'teal', drawn: 'solid' },
-    },
-    { name: 'Lines', about: 'their edges alone', params: { drawn: 'lines', depth: 'deep' } },
-    { name: 'Straight on', about: 'no depth: heights can be compared exactly', params: { depth: 'none' } },
   ],
   data: [
     {
@@ -44,12 +40,13 @@ export default {
     { feed: 'focus', fields: ['7.rows[].project', '7.rows[].model', '7.rows[].tokens'] },
   ],
   notes: [
-    'Where a hump is says what is usual, how wide it is how much that varies, and how large it is how many runs there were. The figure under it is the middle run.',
+    'Where a peak stands along the scale says what is usual, how broad it is how much that varies, and how high it is how many runs there were. Its figure is the middle run.',
     'The scale is by powers of ten: from 10 to 30 seconds is as far as from 10 to 30 minutes.',
+    'A peak is a smooth shape around the figures it is told by, not a count of runs at each place. Point at it for those.',
     'Drag to turn it; a double click turns it back.',
-    'The slow tail is the end of a hump that 19 in 20 of its runs never reach. A hump of fewer than 40 runs has none.',
-    'The kinds with the fewest runs are one grey hump, and so is what has fewer than 12.',
-    'With depth, a hump further back looks a little smaller. Set Depth to none to compare heights exactly.',
+    'The line between the KPIs and the chart is dragged to give either more room; a double click puts it back.',
+    'A slow run is past where 19 in 20 of its kind end. A kind of fewer than 40 runs has no such place.',
+    'What has fewer than 12 runs, and those past the most shown, are left out.',
     'It needs WebGL, which every current browser has. Three.js is loaded only when a page has this view.',
   ],
 }
