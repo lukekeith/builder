@@ -123,6 +123,40 @@ export default [
     },
   },
   {
+    name: 'edit layout: a panel deleted from its corner, taken back, and saved',
+    async run(w) {
+      await w.go({ board: 2 })
+      const before = await kept(w),
+        views = (await all(w)).order.map((p) => p.viz),
+        bins = w.page.locator('.dz .del')
+      await enter(w, 'Edit layout')
+      await w.until(line(w))
+      is(await bins.count(), 2, 'one on each panel')
+      const b = await bins.first().boundingBox()
+      is([b.x + b.width < 800, b.y], [true, 44], 'in the corner of the first')
+      await size(w, '30%') // still being typed as the bin is pressed: both are done
+      await bins.nth(1).click()
+      await w.pass(300)
+      is([await bins.count(), await offers(w)], [0, ['Cancel', 'Save']], 'the last one has none')
+      await w.page.keyboard.press('Meta+z')
+      await w.pass(300)
+      is(await bins.count(), 2, 'taken back')
+      is(Math.round((await bins.first().boundingBox()).x), 480 - 32, 'and the size typed is there')
+      await w.page.keyboard.press('Meta+z')
+      await w.pass(300)
+      is(await offers(w), ['Cancel', 'Done'], 'all taken back')
+      await bins.first().click()
+      is(await kept(w), before, 'nothing is written yet')
+      await press(w, 'Save')
+      await w.until(w.panels())
+      is(
+        (await all(w)).order.map((p) => p.viz),
+        [views[1]],
+        'saved: the other one is left',
+      )
+    },
+  },
+  {
     name: 'edit layout: Cancel leaves it as it was, Done is Save once something is changed',
     async run(w) {
       await w.go({ board: 2 })

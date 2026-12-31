@@ -8,6 +8,7 @@
 //     drawn       plan(down, p) → where a drag would cut · cut(leaf, kind, pos)
 //     moved       moveTo(move, v) · slide(slide, v), a panel between its neighbours · handles() · handleAt(p)
 //     its ends    stopsFor(sel, end) → where an end can rest, and the panels there would be · reshape(panels)
+//     taken off   remove(leaf): those beside it take its room
 //     a size      sizeOf(leaf, kind) · resize(leaf, kind, value, unit) · measures(rect)
 //     keep() before a change · undo()
 import { fixedOf, lay } from '../../../lib/layout.js'
@@ -433,6 +434,33 @@ export function drawingBoard() {
     else delete node.fixed
     setExt(par, ext)
   }
+  /**
+   * a panel taken off the board, those beside it sharing its room as they shared the rest; one left alone takes the
+   * place of the pair, and the size the pair was held to. The only panel stays.
+   */
+  function remove(leaf) {
+    relay()
+    const [par, i] = L.parent.get(leaf) ?? []
+    if (!par) return false
+    const [up, at] = L.parent.get(par) ?? []
+    keep()
+    par.parts.splice(i, 1)
+    par.sizes.splice(i, 1)
+    if (par.parts.length > 1) {
+      // all of them held to a size, none would take the room
+      if (par.parts.every(fixedOf)) {
+        delete par.parts.at(-1).fixed
+        par.sizes[par.sizes.length - 1] = 1
+      }
+      return true
+    }
+    const [only] = par.parts
+    if (fixedOf(par)) only.fixed = par.fixed
+    else delete only.fixed
+    if (up) up.parts[at] = only
+    else tree = only
+    return true
+  }
   /** where a panel's two measures run: through its middle, crossing there. Each value sits on its own line, halfway
    *  from the crossing to the edge — on the side of the crossing that is nearer the middle of the board — and the
    *  panel's name is in its corner */
@@ -500,6 +528,7 @@ export function drawingBoard() {
     reshape,
     sizeOf,
     resize,
+    remove,
     measures,
   }
 }

@@ -16,6 +16,8 @@
 //      (the panels either side join), dragged on it runs through the next panel; delete removes the line.
 //      A click on a panel sets its width and height: a share of the board, or a fixed number of pixels.
 //
+//   5. The bin in a panel's corner takes the panel off: those beside it take its room.
+//
 // While a layout is on the board a blue line is round it (ui/layout/outline) and the page's bar is dark. A press on the
 // dark leaves, the changes kept; so does Escape on a layout that was there before, once nothing is picked out. ⌘Z takes
 // back the last change. On the line are Cancel, which leaves with nothing changed (a new one: back to the layouts), and
@@ -29,6 +31,7 @@ import { INK } from '../../../lib/palette.js'
 import { clamp } from '../../../lib/num.js'
 import { readSize } from '../../../lib/layout.js'
 import { esc } from '../../../lib/text.js'
+import { TRASH } from '../../../ui/icons.js'
 import { outline } from '../../../ui/layout/outline/outline.js'
 import { arrive } from '../passage.js'
 import { drawingBoard, E, endsOf, selOf, tidy } from './board.js'
@@ -116,7 +119,18 @@ export function designer(root, { done, start = null, cancel = null, presets = []
     closeDim()
     dim = document.createElement('div')
     dim.addEventListener('pointerdown', (e) => e.stopPropagation())
+    dim.addEventListener('mousedown', (e) => {
+      // a size being typed is taken once the button has been pressed, not under the press: it moves the button
+      if (e.target.closest('.del')) e.preventDefault()
+    })
     dim.addEventListener('click', (e) => {
+      const del = e.target.closest('.del')
+      if (del) {
+        const { leaf } = board.L.leaves[+del.dataset.i]
+        dim.querySelector('input')?.blur()
+        if (board.remove(leaf)) sel = over = here = null
+        return draw()
+      }
       // a value pressed: it can be typed — 500 or 500px, 50% or 0.5
       const b = e.target.closest('button.dv')
       if (!b || b.classList.contains('off')) return
@@ -131,10 +145,10 @@ export function designer(root, { done, start = null, cancel = null, presets = []
       b.replaceWith(i)
       i.focus()
       i.select()
-      let over = false
+      let ended = false
       const end = (ok) => {
-        if (over) return
-        over = true
+        if (ended) return
+        ended = true
         const v = ok ? readSize(i.value) : null
         i.remove()
         dimKey = ''
@@ -157,6 +171,8 @@ export function designer(root, { done, start = null, cancel = null, presets = []
     if (board.L.leaves.length > 1)
       board.L.leaves.forEach((r, i) => {
         const leaf = r.leaf
+        if (r.x1 - r.x0 >= 34 && r.y1 - r.y0 >= 30)
+          html += `<button class=del data-i=${i} style="left:${Math.round(r.x1) - 32}px;top:${Math.round(r.y0) + 8}px" title="delete this panel" aria-label="delete ${esc(leaf.name ?? `panel ${i + 1}`)}">${TRASH}</button>`
         if (r.x1 - r.x0 < 64 || r.y1 - r.y0 < 48) return // no room for them
         const m = board.measures(r)
         const of = (kind) => {

@@ -9,12 +9,10 @@
 //   wasOn(id)     it was on for this dashboard when the page was loaded again · keptOf(id)   the changes there were
 import { LISTED } from '../../lib/views.js'
 import { h } from '../../ui/el.js'
-import { GEAR } from '../../ui/icons.js'
+import { GEAR, TRASH } from '../../ui/icons.js'
 import { outline } from '../../ui/layout/outline/outline.js'
 import { button } from '../../ui/primitive/button/button.js'
 
-const TRASH =
-  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-12M9 7V4h6v3"/></svg>'
 const KEY = 'builder.configure'
 const HELD = 'builder.configure.held'
 export const wasOn = (id) => {

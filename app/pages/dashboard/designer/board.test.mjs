@@ -80,3 +80,28 @@ test('every layout offered is handed over as it was drawn', () => {
     assert.equal(n(t), n(l.tree()), l.id)
   }
 })
+test('a panel taken off leaves its room to those beside it, and undo brings it back', () => {
+  const b = board({ split: 'row', sizes: [1, 1, 2], parts: [leaf('a'), leaf('b'), leaf('c')] })
+  assert.equal(b.remove(b.L.leaves[0].leaf), true)
+  assert.deepEqual(wide(b), [400, 800])
+  assert.equal(b.undo(), true)
+  assert.deepEqual(wide(b), [300, 300, 600])
+})
+test('one left of a pair takes the place of the pair, and the only panel stays', () => {
+  const pair = { split: 'col', sizes: [1, 1], parts: [leaf('b'), { ...leaf('c'), fixed: 90 }], fixed: 300 },
+    b = board({ split: 'row', sizes: [1, 0], parts: [leaf('a'), pair] })
+  b.remove(b.L.leaves[1].leaf)
+  assert.deepEqual(tidy(b.tree).parts[1], { panel: 'c', fixed: 300 })
+  assert.deepEqual(wide(b), [900, 300])
+  b.remove(b.L.leaves[0].leaf)
+  assert.deepEqual(tidy(b.tree), { panel: 'c', fixed: null })
+  b.relay()
+  assert.equal(b.remove(b.L.leaves[0].leaf), false)
+  assert.equal(b.past.length, 2)
+})
+test('panels all held to a size: one lets go of it, to take the room', () => {
+  const held = (id) => ({ ...leaf(id), fixed: 200 }),
+    b = board({ split: 'row', sizes: [1, 0, 0], parts: [leaf('a'), held('b'), held('c')] })
+  b.remove(b.L.leaves[0].leaf)
+  assert.deepEqual(wide(b), [200, 1000])
+})

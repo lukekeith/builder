@@ -177,3 +177,27 @@
   cursor: text;
   outline: 1.5px solid var(--bright);
 }
+/* a panel taken off the board, in its corner */
+.dz .del {
+  all: unset;
+  position: absolute;
+  z-index: 3;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--dim);
+  cursor: pointer;
+}
+.dz .del svg {
+  width: 15px;
+  height: 15px;
+}
+.dz .del:hover,
+.dz .del:focus-visible {
+  background: var(--red);
+  color: var(--bright);
+}

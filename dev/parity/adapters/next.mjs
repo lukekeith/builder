@@ -17,7 +17,7 @@ export const adapter = {
     await page.keyboard.press('Meta+z')
   },
   editing: (page) => page.locator('.outline-page.in'),
-  unlike: '.outline-page, .outline-page-hung, .outline-page-off, .dz .hint',
+  unlike: '.outline-page, .outline-page-hung, .outline-page-off, .dz .hint, .dz .del',
   another: (page) => page.locator('.strip button[data-do=new]'),
   choice: (page, name) => adapter.menu(page).getByRole('menuitem', { name }),
   view: async (page, n) => adapter.panels(page).nth(n).locator('.panel'),
