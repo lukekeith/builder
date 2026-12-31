@@ -1,0 +1,236 @@
+#!/usr/bin/env node
+// Everything the monitor can be asked, asked of both sides in one order: status, headers that matter and every byte of
+// the answer. What is refused now and was not (a setting that does not fit its view) is asked last, and named.
+//   node dev/parity/answers.mjs [--show]
+import { seed, start } from './serve.mjs'
+
+seed()
+const [pin, next] = await Promise.all([start('pin'), start('next')])
+const boards = await pin.get('/api/dashboards'),
+  board = await pin.get(`/api/dashboards/${boards[0].id}`),
+  panels = Object.values(board.panels),
+  panel = panels[0].id
+const project = (await pin.get('/api/projects'))[0].id,
+  runs = await pin.get('/api/fleet-runs'),
+  run = runs[0].id,
+  e = encodeURIComponent
+const work = await pin.get('/api/work'),
+  agent = work.agents.find((a) => a.kind === 'session').id,
+  agents = work.agents.slice(0, 3).map((a) => a.id)
+const waiting = await pin.get('/api/waits'),
+  viz = panels.find((p) => p.viz !== 'empty').viz
+const day = 864e5,
+  t = pin.now()
+const READ = [
+  '/api/dashboards',
+  '/api/dashboards/',
+  `/api/dashboards/${board.id}`,
+  '/api/dashboards/nothing',
+  '/api/dashboards/a/b',
+  '/api/panels/nothing',
+  `/api/panels/${panel}`,
+  '/api/presets',
+  `/api/presets?viz=${viz}`,
+  '/api/presets/x',
+  '/api/waits',
+  '/api/problems',
+  '/api',
+  '/api/',
+  '/api/nothing',
+  '/apix',
+  '/api/vizzes',
+  '/api/sessions',
+  '/api/projects',
+  '/api/focus',
+  '/api/kpis',
+  '/api/kpis/now',
+  '/api/kpis/focus',
+  '/api/kpis/agents',
+  '/api/tokens',
+  '/api/tokens/now',
+  '/api/changes',
+  '/api/changes?since=x',
+  '/api/changes?since=0',
+  '/api/changes?since=10&topics=work,project:1',
+  '/api/view/work',
+  '/api/view/work?days=7',
+  '/api/view/work?days=x',
+  '/api/view/detail',
+  `/api/view/detail?ids=${e(agent)}`,
+  `/api/view/detail?ids=${agents.map(e)}`,
+  `/api/view/detail?fleet=${e(run)}`,
+  '/api/view/detail?ids=nothing',
+  '/api/view/session',
+  `/api/view/session?ids=${e(agent)}`,
+  `/api/view/session?ids=${agents.map(e)}`,
+  '/api/view/session?ids=nothing',
+  '/api/view/selection',
+  '/api/view/selection?of=x',
+  `/api/view/selection?of=fleet:${e(run)}`,
+  `/api/view/selection?of=agents:${agents.map(e)}&of=fleet:${e(run)}`,
+  '/api/view/selection?of=fleet:nothing',
+  '/api/view/other',
+  ...['fleet', 'activity', 'spend'].flatMap((x) => [
+    `/api/view/${x}`,
+    `/api/view/${x}?project=${project}`,
+    `/api/view/${x}?project=*`,
+    `/api/view/${x}?project=nothing`,
+  ]),
+  '/api/work',
+  `/api/work?from=${t - 7 * day}&to=${t}`,
+  '/api/work?from=x',
+  '/api/work?from=5&to=2',
+  `/api/work?project=${project}&kind=agent`,
+  '/api/work?kind=other',
+  '/api/work?project=nothing',
+  '/api/fleet-runs',
+  `/api/fleet-runs?project=${project}`,
+  '/api/fleet-runs?project=nothing',
+  `/api/fleet-runs/${e(run)}`,
+  `/api/fleet-runs/${e(run)}/agents`,
+  '/api/fleet-runs/nothing',
+  '/api/fleet-runs/nothing/agents',
+  '/api/fleet-runs/%E0%A4%A',
+  '/api/activity',
+  `/api/activity?from=${t - 7 * day}&to=${t}`,
+  `/api/activity?from=${t - 7 * day}&to=${t}&project=${project}&bin=60000`,
+  '/api/activity?bin=5',
+  '/api/activity?bin=x',
+  `/api/activity?from=${t - day}&to=${t}&project=nothing`,
+  '/api/spend',
+  `/api/spend?project=${project}`,
+  '/api/spend?project=nothing',
+  '/api/estimates',
+  `/api/estimates?project=${project}&before=${t}`,
+  '/api/estimates?before=x',
+  '/api/estimates?project=nothing',
+]
+const own = 'its own page',
+  tree = { split: 'row', parts: [{ m: viz, params: {} }, { m: 'empty' }] }
+const WRITE = [
+  ...[
+    '/api/dashboards',
+    `/api/dashboards/${board.id}`,
+    `/api/panels/${panel}`,
+    '/api/presets',
+    '/api/presets/x',
+    '/api/waits',
+    '/api/projects',
+    '/api/kpis',
+    '/api/nothing',
+    `/api/fleet-runs/${e(run)}`,
+  ].flatMap((p) => [
+    ['PUT', p],
+    ['OPTIONS', p],
+    ['HEAD', p],
+    ['DELETE', p === `/api/dashboards/${board.id}` ? '/api/dashboards/nothing' : p],
+  ]),
+  ['POST', '/api/dashboards', { title: 'Made', layout: tree }],
+  ['POST', '/api/dashboards', { blank: true }],
+  ['POST', '/api/dashboards', { from: board.id }],
+  ['POST', '/api/dashboards', { from: 'nothing' }],
+  ['POST', '/api/dashboards', { layout: { m: '99-nothing' } }],
+  ['POST', '/api/dashboards', { layout: { split: 'row', parts: [{ m: '26-focus' }] } }],
+  ['POST', '/api/dashboards', 'not JSON'],
+  ['POST', '/api/dashboards'],
+  ['PATCH', '/api/dashboards', { order: boards.map((b) => b.id).reverse() }],
+  ['PATCH', '/api/dashboards', { order: 'x' }],
+  ['PATCH', '/api/dashboards', {}],
+  ['PATCH', `/api/dashboards/${board.id}`, { title: 'Named' }],
+  ['PATCH', `/api/dashboards/${board.id}`, { title: 'Named', rev: 1 }],
+  ['POST', `/api/dashboards/${board.id}`, { focus: { project } }],
+  ['PATCH', `/api/dashboards/${board.id}`, { preset: 'nothing' }],
+  ['PATCH', '/api/dashboards/nothing', { title: 'x' }],
+  ['PATCH', `/api/dashboards/${board.id}`, 'not JSON'],
+  ['GET', `/api/dashboards/${board.id}`],
+  ['PATCH', `/api/panels/${panel}`, { title: 'Titled', config: panels[0].config }],
+  ['POST', `/api/panels/${panel}`, { live: false, pin: project }],
+  ['PATCH', `/api/panels/${panel}`, { bar: 'side' }],
+  ['PATCH', `/api/panels/${panel}`, { viz: '26-focus' }],
+  ['PATCH', `/api/panels/${panel}`, { viz: '../x' }],
+  ['PATCH', `/api/panels/${panel}`, { viz: 7 }],
+  ['PATCH', `/api/panels/${panel}`, { viz: '99-nothing' }],
+  ['PATCH', '/api/panels/nothing', { title: 'x' }],
+  [
+    'PATCH',
+    `/api/panels/${panel}`,
+    { viz: '28-tokens', config: { by: 'model', other: 'kept' }, memory: { a: 1 }, tags: null },
+  ],
+  ['PATCH', `/api/panels/${panel}`, 'not JSON'],
+  ['POST', '/api/presets', { viz: '28-tokens', name: 'Mine', config: { by: 'model' } }], // not from a page of its own
+  [
+    'POST',
+    '/api/presets',
+    { viz: '28-tokens', name: ' My  own ', config: { by: 'model' }, look: { bar: 'top' }, memory: { a: 1 } },
+    own,
+  ],
+  ['POST', '/api/presets', { viz: '28-tokens', name: 'my own' }, own],
+  ['POST', '/api/presets', { viz: '28-tokens', name: '' }, own],
+  ['POST', '/api/presets', { viz: 'nothing', name: 'x' }, own],
+  ['POST', '/api/presets', { viz: '28-tokens', name: 'x', config: [] }, own],
+  ['POST', '/api/presets', { viz: '28-tokens', name: 'x', look: 7 }, own],
+  ['POST', '/api/presets', 'null', own],
+  ['GET', '/api/presets?viz=28-tokens'],
+  ['PATCH', '/api/presets/$made', { name: 'Again', config: { by: 'project' } }, own],
+  ['PATCH', '/api/presets/$made', { config: 7 }, own],
+  ['PATCH', '/api/presets/nothing', { name: 'x' }, own],
+  ['DELETE', '/api/presets/$made'],
+  ['DELETE', '/api/presets/$made', undefined, own],
+  ['DELETE', '/api/presets/$made', undefined, own],
+  ['POST', '/api/waits', { do: 'ignore', id: waiting.open?.[0]?.id ?? 'x' }],
+  ['POST', '/api/waits', { do: 'ignore', id: waiting.open?.[0]?.id ?? 'x' }, own],
+  ['POST', '/api/waits', { do: 'count', id: waiting.open?.[0]?.id ?? 'x' }, own],
+  ['POST', '/api/waits', { do: 'ignore', id: 'nothing' }, own],
+  ['POST', '/api/waits', { do: 'other' }, own],
+  ['POST', '/api/waits', { do: 'run', id: 'nothing', choice: 0 }, own],
+  ['GET', '/api/waits'],
+  ['DELETE', `/api/dashboards/${board.id}`],
+  ['GET', '/api/dashboards'],
+  ['GET', '/sample/api/kpis'],
+  ['GET', '/sample/api/nothing'],
+  ['POST', '/sample/api/kpis'],
+]
+const asked = [...READ.map((p) => ['GET', p]), ...WRITE],
+  made = { pin: 'x', next: 'x' }
+async function ask(side, [method, path, body, from]) {
+  const r = await fetch(side.url + path.replace('$made', made[side.side]), {
+    method,
+    headers: {
+      ...(body !== undefined || from ? { 'content-type': 'application/json' } : {}),
+      ...(from ? { origin: side.url } : {}),
+    },
+    body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body),
+  })
+  const text = await r.text()
+  if (path === '/api/presets' && r.status === 201) made[side.side] = JSON.parse(text).id
+  return `${r.status} ${r.headers.get('content-type')} ${r.headers.get('cache-control')} ${text}`
+}
+/** the sample machine is made at random */
+/** the views: nine are gone, and an option says more of itself than it did */
+const seen = (a) =>
+  JSON.stringify(
+    JSON.parse(a.slice(a.indexOf('['))).map(({ options, ...v }) => ({
+      ...v,
+      keys: options.map((o) => [o.key, o.title, o.values, o.names]),
+    })),
+  )
+const same = (a, b, path) =>
+  a === b ||
+  (path === '/api/vizzes' && seen(a) === seen(b)) ||
+  (path.startsWith('/sample/') && a.slice(0, 60) === b.slice(0, 60))
+let bad = 0
+for (const q of asked) {
+  const [a, b] = await Promise.all([ask(pin, q), ask(next, q)])
+  if (process.argv.includes('--show')) console.log(`${q[0]} ${q[1]} → ${a.slice(0, 110)}`)
+  if (!same(a, b, q[1])) {
+    bad++
+    let i = 0
+    while (a[i] === b[i]) i++
+    console.log(
+      `DIFFERS  ${q[0]} ${q[1]} ${q[2] ? JSON.stringify(q[2]).slice(0, 80) : ''}\n    was ${a.slice(Math.max(0, i - 40), i + 80)}\n    is  ${b.slice(Math.max(0, i - 40), i + 80)}`,
+    )
+  }
+}
+console.log(`${asked.length} questions, ${bad} answered otherwise`)
+await Promise.all([pin.stop(), next.stop()])
+process.exit(bad ? 1 : 0)

@@ -1,0 +1,170 @@
+/* The colors and type everything on the pages is drawn in, by what each is for. What is drawn on a canvas reads the
+   same
+   colors from lib/palette.js; tokens.test.mjs holds the two to one another. */
+:root {
+  color-scheme: dark;
+
+  --bg: #06080c; /* the page */
+  --panel: #0b0e14; /* what sits on it */
+  --pop: #11151c; /* what comes up over it: menus, dialogs */
+
+  --bright: #fff;
+  --text: #e8ecf2;
+  --dim: #8d97a8;
+  --faint: #6d778a;
+
+  --rule: rgba(255, 255, 255, 0.1);
+  --rule-strong: rgba(255, 255, 255, 0.16);
+  --edge: #333945; /* a line around a panel */
+  --edge-strong: #454d5c;
+
+  --blue: #338ced; /* chosen, in focus, on */
+  --good: #0aac23;
+  --warn: #fbb315;
+  --parked: #f18a59;
+
+  /* the other colors in use, by hue. Some are close to one another: each is what something was drawn in, kept as it was */
+  --black: #000;
+  --blue-soft: #6aabf1;
+  --blue-pale: #7db8f7;
+  --blue-hover: #4b9cf2;
+  --blue-lit: #4b9cf5;
+  --blue-press: #1f6fd0;
+  --blue-deep: #2b7de0;
+  --blue-wash: #16283d;
+  --running: #5cc8ff;
+  --sky: #81c9fa;
+  --sky-strong: #7cc4ff;
+  --green: #3fb950;
+  --green-lit: #4cc75f;
+  --green-soft: #7fd18b;
+  --mint: #4cc38a;
+  --teal: #00a888;
+  --amber: #d28e05;
+  --amber-lit: #f0b63e;
+  --amber-soft: #f2b24c;
+  --orange: #e76624;
+  --pink: #e24d8b;
+  --rose: #e24d5b;
+  --purple: #9887ef;
+  --violet: #b58cf2;
+  --red: #e5484d;
+  --failed: #dc3c3d;
+  --red-lit: #f2555a;
+  --red-hot: #ff4d5a;
+  --red-soft: #f2767a;
+  --red-bright: #ff6b6b;
+  --red-mark: #ff6b70;
+  --red-pale: #ff7b7f;
+  --red-rose: #ff8a94;
+  --silver: #aab3c2;
+  --queued: #566176;
+  --plate: #181e2b;
+
+  /* greys, named by how light they are out of 100; b and c are others as light */
+  --grey-89: #dbe1ea;
+  --grey-81: #c3cbd8;
+  --grey-80: #c3cad6;
+  --grey-78: #b9c4d6;
+  --grey-77: #b4c2d6;
+  --grey-76: #aebcd6;
+  --grey-73: #aeb7c6;
+  --grey-71: #a9b2c1;
+  --grey-63: #9a9ea6;
+  --grey-54: #77819a;
+  --grey-52: #6b7f9e;
+  --grey-43: #5f6a7d;
+  --grey-41: #5a6475;
+  --grey-40b: #566074;
+  --grey-40: #596273;
+  --grey-38: #5c6068;
+  --grey-34: #4a5364;
+  --grey-31: #434c5b;
+  --grey-30: #3a4760;
+  --grey-29: #3f4857;
+  --grey-27: #3a4250;
+  --grey-24: #333a47;
+  --grey-22: #2f3642;
+  --grey-21b: #2c3340;
+  --grey-21: #2b323e;
+  --grey-20: #2a303b;
+  --grey-18b: #262b35;
+  --grey-18: #262c37;
+  --grey-16: #222731;
+  --grey-14b: #1e2229;
+  --grey-14: #1d222b;
+  --grey-13: #1a1f29;
+  --grey-11b: #161b24;
+  --grey-11: #161a21;
+  --grey-09: #12161d;
+  --grey-08b: #0e131c;
+  --grey-08: #0e1219;
+  --grey-07: #0b0f17;
+  --grey-06b: #0a0d13;
+  --grey-06: #0b0e13;
+  --grey-05: #080b11;
+
+  /* a color let through: -a10 is a tenth of it */
+  --bg-a80: rgba(6, 8, 12, 0.8);
+  --bg-a82: rgba(6, 8, 12, 0.82);
+  --black-a50: rgba(0, 0, 0, 0.5);
+  --black-a55: rgba(0, 0, 0, 0.55);
+  --black-a60: rgba(0, 0, 0, 0.6);
+  --blue-a08: rgba(51, 140, 237, 0.08);
+  --blue-a14: rgba(51, 140, 237, 0.14);
+  --blue-a18: rgba(51, 140, 237, 0.18);
+  --bright-a1-2: rgba(255, 255, 255, 0.012);
+  --bright-a02: rgba(255, 255, 255, 0.02);
+  --bright-a04: rgba(255, 255, 255, 0.04);
+  --bright-a4-5: rgba(255, 255, 255, 0.045);
+  --bright-a05: rgba(255, 255, 255, 0.05);
+  --bright-a06: rgba(255, 255, 255, 0.06);
+  --bright-a07: rgba(255, 255, 255, 0.07);
+  --bright-a08: rgba(255, 255, 255, 0.08);
+  --bright-a09: rgba(255, 255, 255, 0.09);
+  --bright-a10: rgba(255, 255, 255, 0.1);
+  --bright-a12: rgba(255, 255, 255, 0.12);
+  --bright-a14: rgba(255, 255, 255, 0.14);
+  --bright-a16: rgba(255, 255, 255, 0.16);
+  --bright-a20: rgba(255, 255, 255, 0.2);
+  --bright-a22: rgba(255, 255, 255, 0.22);
+  --bright-a25: rgba(255, 255, 255, 0.25);
+  --bright-a26: rgba(255, 255, 255, 0.26);
+  --bright-a30: rgba(255, 255, 255, 0.3);
+  --bright-a34: rgba(255, 255, 255, 0.34);
+  --bright-a35: rgba(255, 255, 255, 0.35);
+  --bright-a40: rgba(255, 255, 255, 0.4);
+  --bright-a42: rgba(255, 255, 255, 0.42);
+  --bright-a50: rgba(255, 255, 255, 0.5);
+  --bright-a55: rgba(255, 255, 255, 0.55);
+  --bright-a60: rgba(255, 255, 255, 0.6);
+  --bright-a70: rgba(255, 255, 255, 0.7);
+  --bright-a80: rgba(255, 255, 255, 0.8);
+  --bright-a85: rgba(255, 255, 255, 0.85);
+  --good-a50: rgba(10, 172, 35, 0.5);
+  --grey-11-a94: rgba(22, 26, 33, 0.94);
+  --grey-11-a97: rgba(22, 26, 33, 0.97);
+  --grey-76-a45: rgba(174, 188, 214, 0.45);
+  --ink-a72: rgba(10, 14, 22, 0.72);
+  --ink-black-a60: rgba(2, 3, 6, 0.6);
+  --ink-black-a72: rgba(2, 3, 6, 0.72);
+  --ink-dark-a55: rgba(4, 6, 10, 0.55);
+  --ink-dark-a82: rgba(4, 6, 10, 0.82);
+  --ink-deep-a94: rgba(8, 11, 18, 0.94);
+  --red-a10: rgba(229, 72, 77, 0.1);
+  --red-a14: rgba(229, 72, 77, 0.14);
+  --red-a60: rgba(229, 72, 77, 0.6);
+  --red-hot-a45: rgba(255, 77, 90, 0.45);
+  --red-hot-a90: rgba(255, 77, 90, 0.9);
+  --running-a08: rgba(92, 200, 255, 0.08);
+  --running-a35: rgba(92, 200, 255, 0.35);
+  --running-a45: rgba(92, 200, 255, 0.45);
+  --running-a60: rgba(92, 200, 255, 0.6);
+  --sky-a05: rgba(129, 201, 250, 0.05);
+  --sky-a10: rgba(129, 201, 250, 0.1);
+  --sky-a70: rgba(129, 201, 250, 0.7);
+  --text-a75: rgba(232, 236, 242, 0.75);
+
+  --sans: ui-sans-serif, -apple-system, 'SF Pro Text', 'Inter', system-ui, sans-serif;
+  --mono: ui-monospace, 'SF Mono', Menlo, monospace;
+}

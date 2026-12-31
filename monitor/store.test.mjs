@@ -6,12 +6,35 @@ import { join } from 'node:path'
 import { open, MIGRATIONS, wants } from './store.mjs'
 
 const tmp = () => join(mkdtempSync(join(tmpdir(), 'monitor-')), 'monitor.db')
-const seed = (db) => { db.put('project', { id: 'p', identity: 'p', name: 'p' }) }
+const seed = (db) => {
+  db.put('project', { id: 'p', identity: 'p', name: 'p' })
+}
 
 test('an empty file gets every table, and opening it again changes nothing', () => {
-  const at = tmp(), db = open(at)
+  const at = tmp(),
+    db = open(at)
   const tables = db.all("select name from sqlite_master where type = 'table'").map((r) => r.name)
-  for (const t of ['meta', 'project', 'project_path', 'feature', 'fleet_run', 'run', 'dispatch', 'agent', 'stretch', 'call', 'call_minute', 'stop', 'progress', 'spend', 'change', 'dashboard', 'panel', 'source_pos']) assert.ok(tables.includes(t), t)
+  for (const t of [
+    'meta',
+    'project',
+    'project_path',
+    'feature',
+    'fleet_run',
+    'run',
+    'dispatch',
+    'agent',
+    'stretch',
+    'call',
+    'call_minute',
+    'stop',
+    'progress',
+    'spend',
+    'change',
+    'dashboard',
+    'panel',
+    'source_pos',
+  ])
+    assert.ok(tables.includes(t), t)
   assert.equal(db.schema, MIGRATIONS().at(-1).n)
   db.close()
   const again = open(at)
@@ -20,20 +43,25 @@ test('an empty file gets every table, and opening it again changes nothing', () 
 })
 
 test('a database newer than the code is refused', () => {
-  const at = tmp(), db = open(at)
-  db.meta('schema', 99); db.close()
+  const at = tmp(),
+    db = open(at)
+  db.meta('schema', 99)
+  db.close()
   assert.throws(() => open(at), /newer than this code/)
 })
 
 test('a later migration is run on a database that is behind', () => {
-  const at = tmp(); open(at).close()
+  const at = tmp()
+  open(at).close()
   const next = MIGRATIONS().at(-1).n + 1
   const db = open(at, { migrations: [...MIGRATIONS(), { n: next, sql: 'create table extra (x integer) strict;' }] })
-  assert.equal(db.meta('schema'), String(next)); assert.deepEqual(db.all('select * from extra'), [])
+  assert.equal(db.meta('schema'), String(next))
+  assert.deepEqual(db.all('select * from extra'), [])
 })
 
 test('put writes a row once, and logs one change each time it differs', () => {
-  const db = open(':memory:'); seed(db)
+  const db = open(':memory:')
+  seed(db)
   const before = db.lastSeq()
   assert.equal(db.put('feature', { id: 'p/f', project_id: 'p', name: 'f', open: true, size: { tasks: 3 } }), true)
   assert.equal(db.put('feature', { id: 'p/f', project_id: 'p', name: 'f', open: true, size: { tasks: 3 } }), false)
@@ -41,25 +69,39 @@ test('put writes a row once, and logs one change each time it differs', () => {
   assert.equal(db.put('feature', { id: 'p/f', pct: 27 }), true)
   const log = db.changesSince(before)
   assert.equal(log.length, 2)
-  assert.deepEqual([log[1].topic, log[1].entity, log[1].id, log[1].op, log[1].data.pct, log[1].data.name], ['project:p', 'feature', 'p/f', 'put', 27, 'f'])
+  assert.deepEqual(
+    [log[1].topic, log[1].entity, log[1].id, log[1].op, log[1].data.pct, log[1].data.name],
+    ['project:p', 'feature', 'p/f', 'put', 27, 'f'],
+  )
 })
 
 test('a transaction that fails leaves neither the row nor its change', () => {
-  const db = open(':memory:'); seed(db)
-  const before = db.lastSeq(), heard = []
+  const db = open(':memory:')
+  seed(db)
+  const before = db.lastSeq(),
+    heard = []
   db.listeners.add((c) => heard.push(...c))
-  assert.throws(() => db.tx(() => { db.put('feature', { id: 'p/g', project_id: 'p', name: 'g' }); throw new Error('no') }))
+  assert.throws(() =>
+    db.tx(() => {
+      db.put('feature', { id: 'p/g', project_id: 'p', name: 'g' })
+      throw new Error('no')
+    }),
+  )
   assert.equal(db.get('select count(*) n from feature').n, 0)
-  assert.equal(db.lastSeq(), before); assert.equal(heard.length, 0)
+  assert.equal(db.lastSeq(), before)
+  assert.equal(heard.length, 0)
   db.tx(() => db.put('feature', { id: 'p/g', project_id: 'p', name: 'g' }))
   assert.equal(heard.length, 1)
 })
 
 test('the fixed lists are held by the database', () => {
-  const db = open(':memory:'); seed(db)
+  const db = open(':memory:')
+  seed(db)
   db.put('feature', { id: 'p/f', project_id: 'p', name: 'f' })
   assert.throws(() => db.put('run', { id: 'r', feature_id: 'p/f', project_id: 'p', lane: 'sideways', a: 1 }))
-  assert.throws(() => db.put('run', { id: 'r', feature_id: 'p/f', project_id: 'p', lane: 'build', stage: 'lunch', a: 1 }))
+  assert.throws(() =>
+    db.put('run', { id: 'r', feature_id: 'p/f', project_id: 'p', lane: 'build', stage: 'lunch', a: 1 }),
+  )
   assert.throws(() => db.put('agent', { id: 'a', project_id: 'p', kind: 'robot' }))
   assert.throws(() => db.put('agent', { id: 'a', project_id: 'p', kind: 'agent', role: 'boss' }))
   db.put('agent', { id: 'a', project_id: 'p', kind: 'agent', role: 'review' })
@@ -68,18 +110,52 @@ test('the fixed lists are held by the database', () => {
 })
 
 test('topics: a project listener hears its project, a work listener every project, a dashboard listener its dashboard', () => {
-  assert.ok(wants(['project:p'], 'project:p')); assert.ok(!wants(['project:q'], 'project:p'))
-  assert.ok(wants(['work'], 'project:p')); assert.ok(!wants(['work'], 'dashboard:d')); assert.ok(wants(null, 'dashboard:d'))
+  assert.ok(wants(['project:p'], 'project:p'))
+  assert.ok(!wants(['project:q'], 'project:p'))
+  assert.ok(wants(['work'], 'project:p'))
+  assert.ok(!wants(['work'], 'dashboard:d'))
+  assert.ok(wants(null, 'dashboard:d'))
 })
 
 test('a panel keeps its title bar when the marks for it become one: none stays none, the rest are at the top', () => {
-  const at = join(mkdtempSync(join(tmpdir(), 'mon-')), 'monitor.db'), old = open(at, { migrations: MIGRATIONS().filter((m) => m.n < 10) })
-  old.run("insert into dashboard (id, title, position, layout, created, updated, rev) values ('d', 'D', 0, '{}', 1, 1, 1)")
-  for (const [id, clear, bare] of [['a', 0, 0], ['b', 1, 0], ['c', 0, 1]]) old.run("insert into panel (id, dashboard_id, viz, config, clear, bare) values (?, 'd', '16-run', '{}', ?, ?)", id, clear, bare)
-  for (const [id, bar] of [['p', 'over'], ['q', 'hidden']]) old.run("insert into preset (id, viz, name, look, created, updated) values (?, '16-run', ?, ?, 1, 1)", id, id, JSON.stringify({ bar, live: false }))
+  const at = join(mkdtempSync(join(tmpdir(), 'mon-')), 'monitor.db'),
+    old = open(at, { migrations: MIGRATIONS().filter((m) => m.n < 10) })
+  old.run(
+    "insert into dashboard (id, title, position, layout, created, updated, rev) values ('d', 'D', 0, '{}', 1, 1, 1)",
+  )
+  for (const [id, clear, bare] of [
+    ['a', 0, 0],
+    ['b', 1, 0],
+    ['c', 0, 1],
+  ])
+    old.run(
+      "insert into panel (id, dashboard_id, viz, config, clear, bare) values (?, 'd', '16-run', '{}', ?, ?)",
+      id,
+      clear,
+      bare,
+    )
+  for (const [id, bar] of [
+    ['p', 'over'],
+    ['q', 'hidden'],
+  ])
+    old.run(
+      "insert into preset (id, viz, name, look, created, updated) values (?, '16-run', ?, ?, 1, 1)",
+      id,
+      id,
+      JSON.stringify({ bar, live: false }),
+    )
   old.close()
   const db = open(at)
-  assert.deepEqual(db.all('select id, bar from panel order by id').map((p) => p.bar), ['top', 'top', 'none'])
-  assert.deepEqual(db.all('select look from preset order by id').map((p) => JSON.parse(p.look)), [{ bar: 'top', live: false }, { bar: 'none', live: false }])
+  assert.deepEqual(
+    db.all('select id, bar from panel order by id').map((p) => p.bar),
+    ['top', 'top', 'none'],
+  )
+  assert.deepEqual(
+    db.all('select look from preset order by id').map((p) => JSON.parse(p.look)),
+    [
+      { bar: 'top', live: false },
+      { bar: 'none', live: false },
+    ],
+  )
   db.close()
 })

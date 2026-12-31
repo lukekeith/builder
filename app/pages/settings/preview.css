@@ -1,0 +1,16 @@
+/* A picture of a view (preview.js): at its panel's own size, drawn scaled into the box it is in. */
+.preview {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+.preview-small {
+  will-change: transform;
+} /* one of many: a layer of its own, scaled where it lies, not rounded to a whole pixel first */
+.preview-view {
+  position: absolute;
+  inset: 0;
+  background: var(--bg);
+}

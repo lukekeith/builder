@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Builder viz grid</title>
+<link rel="icon" type="image/svg+xml" href="/logo.svg">
+<link rel="stylesheet" href="ui/tokens.css">
+<link rel="stylesheet" href="lib/kit.css">
+<link rel="stylesheet" href="lib/flat.css">
+<link rel="stylesheet" href="/ui/chart/canvas/canvas.css">
+<link rel="stylesheet" href="/ui/chart/legend/legend.css">
+<link rel="stylesheet" href="/ui/chart/sparkline/sparkline.css">
+<link rel="stylesheet" href="/ui/layout/dialog/dialog.css">
+<link rel="stylesheet" href="/ui/layout/panelframe/panelframe.css">
+<link rel="stylesheet" href="/ui/layout/scrollview/scrollview.css">
+<link rel="stylesheet" href="/ui/layout/split/split.css">
+<link rel="stylesheet" href="/ui/layout/titlebar/titlebar.css">
+<link rel="stylesheet" href="/ui/primitive/badge/badge.css">
+<link rel="stylesheet" href="/ui/primitive/button/button.css">
+<link rel="stylesheet" href="/ui/primitive/select/select.css">
+<link rel="stylesheet" href="/ui/primitive/tabs/tabs.css">
+<link rel="stylesheet" href="/ui/primitive/tip/tip.css">
+<style>
+  :root { --rule: var(--bright-a12); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 12px/1 ui-sans-serif, -apple-system, "SF Pro Text", "Inter", system-ui, sans-serif; overflow: hidden; }
+  #grid { position: fixed; inset: 0; }
+</style>
+<div id="grid"></div>
+<script type="module">
+  import { GRIDS } from './lib/grids.js'
+  import { domain, session } from './lib/here.js'
+  import { grid } from './pages/grid/index.js'
+  const G = GRIDS.find((g) => g.id === new URLSearchParams(location.search).get('g')) ?? GRIDS[0]
+  document.title = `${G.title} — Builder viz grid`
+  grid(document.getElementById('grid'), G, { domain, session })
+</script>
+</html>

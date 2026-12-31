@@ -105,6 +105,7 @@ const OLD_REVIEW = { final: 'end', 'per-task': 'slice', 'per-task+second': 'slic
 
 /** Resolved old levers (parseProfile) → test-plan levers. */
 function fromOld(old) {
+  /** @type {any} */
   const levers = { ...RECOMMENDED, walk: atLeast(OLD_WALK[old.testing], OLD_VERIFY[old.verify]), review: OLD_REVIEW[old.review] }
   for (const k of EXTRA) levers[k] = old[k]
   if (old.testing === 'full+human') levers.human = 'yes'

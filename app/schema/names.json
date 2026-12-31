@@ -1,0 +1,814 @@
+{
+ "02-river": {
+  "title": "Pipeline",
+  "options": {
+   "rows": {
+    "title": "Features shown",
+    "values": [
+     "",
+     "4",
+     "6",
+     "8",
+     "12"
+    ],
+    "names": [
+     "as many as fit",
+     "up to 4",
+     "up to 6",
+     "up to 8",
+     "up to 12"
+    ]
+   },
+   "recent": {
+    "title": "Hours a landed feature stays listed"
+   }
+  }
+ },
+ "06-ridges": {
+  "title": "Spend ridges",
+  "options": {
+   "p": {
+    "title": "Range"
+   }
+  }
+ },
+ "10-radar": {
+  "title": "Needs-you radar",
+  "options": {}
+ },
+ "11-equalizer": {
+  "title": "Agent activity",
+  "options": {
+   "v": {
+    "title": "Shows",
+    "values": [
+     "grid",
+     "fleet"
+    ],
+    "names": [
+     "every agent",
+     "the whole fleet as one"
+    ]
+   },
+   "look": {
+    "title": "Drawn as",
+    "values": [
+     "heatmap",
+     "equalizer"
+    ]
+   },
+   "size": {
+    "title": "Meter size",
+    "values": [
+     "",
+     "sm"
+    ],
+    "names": [
+     "regular",
+     "small (4px)"
+    ]
+   }
+  }
+ },
+ "16-run": {
+  "title": "Fleet run",
+  "options": {
+   "rows": {
+    "title": "Row height",
+    "values": [
+     "",
+     "auto"
+    ],
+    "names": [
+     "fixed",
+     "fills the panel"
+    ]
+   }
+  }
+ },
+ "17-tunnel": {
+  "title": "Time tunnel",
+  "options": {
+   "p": {
+    "title": "Range"
+   },
+   "mode": {
+    "title": "Drawn as",
+    "values": [
+     "line",
+     "fill"
+    ]
+   },
+   "c": {
+    "title": "Coloured by",
+    "values": [
+     "kind",
+     "project"
+    ]
+   },
+   "lap": {
+    "title": "One lap is"
+   }
+  }
+ },
+ "18-timeline": {
+  "title": "Master timeline",
+  "options": {
+   "span": {
+    "title": "Time shown",
+    "values": [
+     "1h",
+     "3h",
+     "6h",
+     "12h",
+     "24h",
+     "3d",
+     "7d",
+     "30d",
+     "90d"
+    ],
+    "names": [
+     "1 hour",
+     "3 hours",
+     "6 hours",
+     "12 hours",
+     "24 hours",
+     "3 days",
+     "7 days",
+     "30 days",
+     "90 days"
+    ]
+   },
+   "zoom": {
+    "title": "Zoom and pan",
+    "values": [
+     "on",
+     "off"
+    ]
+   },
+   "head": {
+    "title": "Playhead",
+    "values": [
+     "drag",
+     "show",
+     "hide"
+    ],
+    "names": [
+     "movable",
+     "shown",
+     "hidden"
+    ]
+   },
+   "follow": {
+    "title": "Keep it in view",
+    "values": [
+     "on",
+     "off"
+    ]
+   },
+   "hide": {
+    "title": "Shows the windows of"
+   },
+   "grab": {
+    "title": "Move them from here",
+    "values": [
+     "on",
+     "off"
+    ]
+   },
+   "controls": {
+    "title": "Row of controls",
+    "values": [
+     "below",
+     "above",
+     "none"
+    ]
+   },
+   "skip": {
+    "title": "Minutes a skip moves"
+   },
+   "steps": {
+    "title": "Task to task",
+    "values": [
+     "on",
+     "off"
+    ]
+   },
+   "speeds": {
+    "title": "Replay speeds",
+    "values": [
+     "on",
+     "off"
+    ]
+   },
+   "draw": {
+    "title": "Drawn as",
+    "values": [
+     "runs",
+     "busy"
+    ],
+    "names": [
+     "agent runs",
+     "how many at once"
+    ]
+   },
+   "merges": {
+    "title": "Merges",
+    "values": [
+     "on",
+     "off"
+    ]
+   }
+  }
+ },
+ "19-agent-timeline": {
+  "title": "Agent timeline",
+  "options": {
+   "p": {
+    "title": "Range",
+    "values": [
+     "1d",
+     "7d",
+     "1mo",
+     "3mo",
+     "1y",
+     "all"
+    ]
+   },
+   "show": {
+    "title": "Shows",
+    "values": [
+     "both",
+     "fleets",
+     "agents"
+    ]
+   },
+   "limit": {
+    "title": "No further back than"
+   },
+   "align": {
+    "title": "Rows sit at the",
+    "values": [
+     "bottom",
+     "top"
+    ]
+   }
+  }
+ },
+ "20-trends": {
+  "title": "Time trends",
+  "options": {
+   "p": {
+    "title": "Range"
+   },
+   "by": {
+    "title": "A line is",
+    "values": [
+     "kind",
+     "project"
+    ],
+    "names": [
+     "a kind of work",
+     "a project"
+    ]
+   },
+   "labels": {
+    "title": "Names",
+    "values": [
+     "",
+     "off"
+    ],
+    "names": [
+     "shown",
+     "hidden"
+    ]
+   }
+  }
+ },
+ "21-worklist": {
+  "title": "Work list",
+  "options": {
+   "limit": {
+    "title": "No further back than"
+   }
+  }
+ },
+ "22-session": {
+  "title": "Session run",
+  "options": {}
+ },
+ "23-run": {
+  "title": "Run",
+  "options": {
+   "rows": {
+    "title": "Row height (fleet runs)",
+    "values": [
+     "",
+     "auto"
+    ],
+    "names": [
+     "fixed",
+     "fills the panel"
+    ]
+   }
+  }
+ },
+ "24-detail": {
+  "title": "Run detail",
+  "options": {
+   "order": {
+    "title": "Order",
+    "values": [
+     "",
+     "oldest"
+    ],
+    "names": [
+     "newest first",
+     "oldest first"
+    ]
+   }
+  }
+ },
+ "25-kpis": {
+  "title": "KPIs",
+  "options": {
+   "kpis": {
+    "title": "KPIs"
+   },
+   "layout": {
+    "title": "Laid out as",
+    "values": [
+     "grid",
+     "row",
+     "stack"
+    ]
+   },
+   "period": {
+    "title": "Period",
+    "values": [
+     "1",
+     "7",
+     "30",
+     "90"
+    ],
+    "names": [
+     "today",
+     "7 days",
+     "30 days",
+     "90 days"
+    ]
+   }
+  }
+ },
+ "26-focus": {
+  "title": "Treemap",
+  "options": {
+   "map": {
+    "title": "Map",
+    "values": [
+     "time",
+     "now",
+     "money",
+     "rework",
+     "models",
+     "activity"
+    ],
+    "names": [
+     "where time goes",
+     "working now (live)",
+     "where money goes",
+     "rework",
+     "model mix",
+     "what time goes on"
+    ]
+   },
+   "group": {
+    "title": "Grouped by",
+    "values": [
+     "",
+     "project",
+     "feature",
+     "work",
+     "model",
+     "act"
+    ],
+    "names": [
+     "as the map has it",
+     "project",
+     "feature",
+     "type of work",
+     "model",
+     "activity"
+    ]
+   },
+   "within": {
+    "title": "And inside",
+    "values": [
+     "",
+     "none",
+     "project",
+     "feature",
+     "work",
+     "model",
+     "act"
+    ],
+    "names": [
+     "as the map has it",
+     "nothing",
+     "project",
+     "feature",
+     "type of work",
+     "model",
+     "activity"
+    ]
+   },
+   "by": {
+    "title": "Sized by",
+    "values": [
+     "",
+     "time",
+     "spend",
+     "tokens",
+     "commits"
+    ],
+    "names": [
+     "as the map has it",
+     "active time",
+     "spend",
+     "tokens",
+     "commits"
+    ]
+   },
+   "color": {
+    "title": "Colored by",
+    "values": [
+     "",
+     "group",
+     "within",
+     "work",
+     "change"
+    ],
+    "names": [
+     "as the map has it",
+     "group",
+     "what is inside",
+     "type of work",
+     "change"
+    ]
+   },
+   "period": {
+    "title": "Period",
+    "values": [
+     "1",
+     "7",
+     "30",
+     "90"
+    ],
+    "names": [
+     "24 hours",
+     "7 days",
+     "30 days",
+     "90 days"
+    ]
+   },
+   "as": {
+    "title": "Drawn as",
+    "values": [
+     "",
+     "map",
+     "list"
+    ],
+    "names": [
+     "what fits",
+     "treemap",
+     "list"
+    ]
+   },
+   "labels": {
+    "title": "Labels",
+    "values": [
+     "center",
+     "corner"
+    ]
+   }
+  }
+ },
+ "27-chart": {
+  "title": "KPI chart",
+  "options": {
+   "kpi": {
+    "title": "Figure",
+    "values": [
+     "spend",
+     "active-time",
+     "commits",
+     "tasks-done",
+     "features-landed",
+     "first-pass",
+     "lead-time",
+     "leverage",
+     "lasting-code"
+    ],
+    "names": [
+     "spend",
+     "active time",
+     "commits",
+     "tasks completed",
+     "features landed",
+     "first-pass rate",
+     "lead time",
+     "leverage",
+     "lasting code"
+    ]
+   },
+   "vs": {
+    "title": "Against",
+    "values": [
+     "",
+     "spend",
+     "active-time",
+     "commits",
+     "tasks-done",
+     "first-pass",
+     "leverage"
+    ],
+    "names": [
+     "nothing",
+     "spend",
+     "active time",
+     "commits",
+     "tasks completed",
+     "first-pass rate",
+     "leverage"
+    ]
+   },
+   "axes": {
+    "title": "Axes",
+    "values": [
+     "simple",
+     "full"
+    ]
+   },
+   "sections": {
+    "title": "Sections",
+    "values": [
+     "none",
+     "usual",
+     "spans"
+    ],
+    "names": [
+     "none",
+     "above · below usual",
+     "by span"
+    ]
+   },
+   "trends": {
+    "title": "Trends",
+    "values": [
+     "none",
+     "average",
+     "fit",
+     "before",
+     "all"
+    ],
+    "names": [
+     "none",
+     "average",
+     "straight fit",
+     "period before",
+     "all"
+    ]
+   },
+   "as": {
+    "title": "Counted as",
+    "values": [
+     "level",
+     "total"
+    ],
+    "names": [
+     "level",
+     "running total"
+    ]
+   },
+   "period": {
+    "title": "Period",
+    "values": [
+     "1",
+     "7",
+     "30",
+     "90"
+    ],
+    "names": [
+     "today",
+     "7 days",
+     "30 days",
+     "90 days"
+    ]
+   }
+  }
+ },
+ "28-tokens": {
+  "title": "Token monitor",
+  "options": {
+   "period": {
+    "title": "Period",
+    "values": [
+     "live",
+     "hour",
+     "1",
+     "7",
+     "30",
+     "90"
+    ],
+    "names": [
+     "live",
+     "1 hour",
+     "24 hours",
+     "7 days",
+     "30 days",
+     "90 days"
+    ]
+   },
+   "by": {
+    "title": "Divided by",
+    "values": [
+     "none",
+     "project",
+     "work",
+     "model"
+    ],
+    "names": [
+     "nothing",
+     "project",
+     "type of work",
+     "model"
+    ]
+   },
+   "chart": {
+    "title": "Chart",
+    "values": [
+     "dots",
+     "line",
+     "bars"
+    ],
+    "names": [
+     "dotted",
+     "line",
+     "bars"
+    ]
+   },
+   "base": {
+    "title": "Measured against",
+    "values": [
+     "average",
+     "target",
+     "none"
+    ],
+    "names": [
+     "average",
+     "a target",
+     "nothing"
+    ]
+   },
+   "target": {
+    "title": "Target a work day"
+   },
+   "above": {
+    "title": "Above"
+   },
+   "below": {
+    "title": "Below"
+   },
+   "kpis": {
+    "title": "KPIs",
+    "values": [
+     "on",
+     "off"
+    ],
+    "names": [
+     "shown",
+     "hidden"
+    ]
+   },
+   "heatmap": {
+    "title": "Heatmap",
+    "values": [
+     "on",
+     "off"
+    ],
+    "names": [
+     "shown",
+     "hidden"
+    ]
+   },
+   "side": {
+    "title": "Side of the chart",
+    "values": [
+     "top",
+     "right",
+     "bottom",
+     "left"
+    ]
+   }
+  }
+ },
+ "29-token-heatmap": {
+  "title": "Token heatmap",
+  "options": {
+   "period": {
+    "title": "Period",
+    "values": [
+     "1",
+     "7",
+     "30",
+     "90"
+    ],
+    "names": [
+     "24 hours",
+     "7 days",
+     "30 days",
+     "90 days"
+    ]
+   },
+   "totals": {
+    "title": "Total bars",
+    "values": [
+     "on",
+     "off"
+    ],
+    "names": [
+     "shown",
+     "hidden"
+    ]
+   },
+   "gap": {
+    "title": "Gap",
+    "values": [
+     "on",
+     "off"
+    ]
+   },
+   "hours": {
+    "title": "Hours",
+    "values": [
+     "ampm",
+     "short",
+     "military",
+     "two",
+     "colon"
+    ],
+    "names": [
+     "1 PM",
+     "01p",
+     "1300",
+     "13",
+     "13:00"
+    ]
+   },
+   "days": {
+    "title": "Days",
+    "values": [
+     "",
+     "month",
+     "day",
+     "slash",
+     "slash-day",
+     "week"
+    ],
+    "names": [
+     "automatic",
+     "Dec 7",
+     "7 Dec",
+     "12/07",
+     "07/12",
+     "Mon 7"
+    ]
+   },
+   "base": {
+    "title": "Measured against",
+    "values": [
+     "none",
+     "average",
+     "target"
+    ],
+    "names": [
+     "nothing",
+     "average",
+     "a target"
+    ]
+   },
+   "target": {
+    "title": "Target a work day"
+   },
+   "above": {
+    "title": "Above"
+   },
+   "below": {
+    "title": "Below"
+   },
+   "color": {
+    "title": "Color"
+   }
+  }
+ }
+}

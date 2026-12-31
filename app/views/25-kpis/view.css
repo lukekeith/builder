@@ -1,0 +1,607 @@
+@keyframes kt-mv {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.3;
+  }
+}
+
+:where(.v-25-kpis) {
+  .kp {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    color: var(--text);
+    background: var(--bg);
+    font-size: 12px;
+    line-height: 16px;
+  }
+  .kp-body {
+    flex: 1 1 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  /* The panel is cut into equal cells that the tiles fill exactly (lib/kpi.js fit): a line round every tile, shared
+     with its neighbours — the 1px gaps of the cut are where they show. */
+  .kp-tiles {
+    display: grid;
+    gap: 1px;
+    padding: 1px;
+    box-sizing: border-box;
+    height: 100%;
+  }
+  .kp-tiles.min {
+    height: auto;
+  } /* too many tiles for the room: each keeps a size it can be read at, and the panel scrolls */
+  /* A tile is sized by its cell, and lays itself out for the shape it is given: everything in it is in the tile's own
+     units (cqw, cqh), so the same tile reads at any size. */
+  .kt {
+    position: relative;
+    min-width: 0;
+    min-height: 0;
+    background: var(--bg);
+    box-shadow: 0 0 0 1px var(--edge);
+    outline: none;
+    container-type: size;
+  }
+  .kp-tiles.min .kt {
+    min-height: 64px;
+  }
+  /* a motion KPI's mark beside its name: a small square that blinks, flat — no glow */
+  .kt .l .mv {
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    margin-left: 7px;
+    border-radius: 1px;
+    background: var(--blue);
+    vertical-align: 1px;
+    animation: kt-mv 1.6s steps(2, jump-none) infinite;
+  }
+  /* pointing at a chart: the line through the point, and the dots on it */
+  .kc-line {
+    position: absolute;
+    z-index: 3;
+    width: 1px;
+    margin-left: -0.5px;
+    background: var(--bright-a85);
+    pointer-events: none;
+  }
+  .kc-dot {
+    position: absolute;
+    z-index: 4;
+    width: 7px;
+    height: 7px;
+    margin: -3.5px 0 0 -3.5px;
+    border-radius: 50%;
+    box-shadow: 0 0 0 1.5px var(--bright);
+    pointer-events: none;
+  }
+  .kc-dot.kc-base {
+    width: 5px;
+    height: 5px;
+    margin: -2.5px 0 0 -2.5px;
+    background: var(--bg);
+    box-shadow: 0 0 0 1px var(--bright-a80);
+  }
+  .kc-line[hidden],
+  .kc-dot[hidden] {
+    display: none;
+  }
+  .kp-tiles:not(.edit) .kt.opens {
+    cursor: pointer;
+  }
+  .kp-tiles:not(.edit) .kt.opens .s {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    text-decoration-color: var(--bright-a35);
+  }
+  .kp-tiles:not(.edit) .kt.opens:hover .s,
+  .kp-tiles:not(.edit) .kt.opens:focus-visible .s {
+    color: var(--text);
+    text-decoration-color: currentColor;
+  }
+  .kt .sparkline .plot {
+    cursor: crosshair;
+  }
+  .kp-tiles.edit .kt .sparkline .plot {
+    cursor: inherit;
+  }
+  .kt .l .smp {
+    margin-left: 7px;
+    padding: 0 5px;
+    border: 1px solid var(--edge-strong);
+    border-radius: 3px;
+    font-style: normal;
+    font-size: 10px;
+    line-height: 14px;
+    color: var(--dim);
+    white-space: nowrap;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .kt .l .mv {
+      animation: none;
+    }
+  }
+  .kt:hover,
+  .kt:focus-visible {
+    background: var(--panel);
+  }
+  .kt .in {
+    position: absolute;
+    inset: 0;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: clamp(1px, 2cqh, 6px);
+    padding: 16px;
+    overflow: hidden;
+  }
+  .kt .l {
+    flex: none;
+    color: var(--dim);
+    font-size: clamp(10px, min(9cqh, 9cqw), 13px);
+    line-height: 1.3;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .kt .m {
+    flex: none;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 clamp(6px, 4cqw, 14px);
+    min-width: 0;
+  }
+  .kt .v {
+    font-size: clamp(15px, min(27cqh, 17cqw), 76px);
+    line-height: 1.12;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    letter-spacing: -0.1em;
+    padding-right: 0.1em;
+  }
+  .kt.hero .v {
+    font-size: clamp(17px, min(31cqh, 13cqw), 96px);
+  }
+  .kt .c {
+    display: flex;
+    align-items: center;
+    gap: 0.5em;
+    font-size: clamp(10px, min(8.5cqh, 7cqw), 14px);
+    line-height: 1.4;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    color: var(--st);
+  }
+  .kt .c .amt,
+  .kt .c .vs {
+    color: var(--faint);
+  }
+  .kt .c svg {
+    flex: none;
+    width: 0.8em;
+    height: 0.8em;
+  }
+  .kt .s {
+    flex: none;
+    color: var(--faint);
+    font-size: clamp(10px, min(8cqh, 7cqw), 12px);
+    line-height: 1.3;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .kt .sparkline {
+    flex: 1 1 0;
+    min-height: 0;
+    width: 100%;
+    margin-top: clamp(2px, 3cqh, 10px);
+    color: var(--ch, var(--st));
+    display: flex;
+    flex-direction: column;
+  }
+  /* its details written in the tile: they are the last thing to go as the tile gets smaller, after the chart */
+  .kt .d {
+    flex: none;
+    margin: 2px 0 0;
+    color: var(--silver);
+    font-size: 12px;
+    line-height: 16px;
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+  }
+  .kt .d span {
+    display: block;
+    color: var(--faint);
+  }
+  .kt.det .sparkline {
+    min-height: 0;
+  }
+  @container (max-height: 170px) {
+    .kt.det .sparkline {
+      display: none;
+    }
+  }
+  @container (max-height: 132px) {
+    .kt.det .s {
+      display: none;
+    }
+    .kt.det .d {
+      -webkit-line-clamp: 2;
+    }
+  }
+  @container (max-height: 104px) {
+    .kt.det .d span {
+      display: none;
+    }
+    .kt.det .d {
+      -webkit-line-clamp: 1;
+    }
+  }
+  .kp-tiles.min .kt.det {
+    min-height: 132px;
+  }
+  /* a tile with room to its right has its details there, in a column of their own beside the figure, starting level
+     with it and not with its label — left-aligned,
+     what it measures as the heading and the rest under it, wrapping — and its chart the full width under both.
+     Without that room, or with no chart to sit above, they stack under the figure. */
+  @container (min-width: 560px) and (min-height: 105px) {
+    .kt.det:not(.nosp) .in {
+      display: grid;
+      grid-template-columns: max-content minmax(0, 1fr);
+      grid-template-rows: auto auto auto minmax(0, 1fr);
+      grid-template-areas: 'l .' 'm d' 's d' 'sp sp';
+      column-gap: clamp(24px, 6cqw, 72px);
+      row-gap: clamp(1px, 2cqh, 6px);
+      justify-content: start;
+    }
+    .kt.det:not(.nosp) .l {
+      grid-area: l;
+    }
+    .kt.det:not(.nosp) .m {
+      grid-area: m;
+      flex-wrap: nowrap;
+    }
+    .kt.det:not(.nosp) .s {
+      grid-area: s;
+      display: block;
+    }
+    .kt.det:not(.nosp) .sparkline {
+      grid-area: sp;
+      display: flex;
+    }
+    .kt.det:not(.nosp) .d {
+      grid-area: d;
+      align-self: start;
+      margin: 0;
+      max-width: 460px;
+      text-align: left;
+      color: var(--text);
+      font-size: 13px;
+      line-height: 18px;
+      -webkit-line-clamp: 5;
+    }
+    .kt.det:not(.nosp) .d span {
+      display: block;
+      margin-top: 2px;
+      color: var(--dim);
+      font-size: 12px;
+      line-height: 16px;
+    }
+  }
+  @container (min-width: 560px) and (min-height: 105px) and (max-height: 150px) {
+    .kt.det:not(.nosp) .sparkline {
+      display: none;
+    }
+  }
+  /* wide and low (a stack, one long line): the details take the middle of the line, where the chart would be */
+  @container (min-aspect-ratio: 3/1) and (max-height: 104px) {
+    .kt.det .sparkline {
+      display: none;
+    }
+    .kt.det .d {
+      position: static;
+      grid-area: sp;
+      width: auto;
+      margin: 0;
+      text-align: left;
+      -webkit-line-clamp: 2;
+      font-size: 11px;
+      line-height: 14px;
+    }
+    .kt.det .d span {
+      display: none;
+    }
+    .kt.det .l,
+    .kt.det .m,
+    .kt.det .s {
+      max-width: none;
+    }
+    .kt.det .in {
+      grid-template-columns: minmax(0, 0.7fr) minmax(0, 1.3fr) max-content;
+    }
+  }
+  @container (min-aspect-ratio: 3/1) and (max-height: 104px) and (max-width: 300px) {
+    .kt.det .in {
+      grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr) max-content;
+      grid-template-areas: 'l sp m' 's sp m';
+    }
+  }
+  .kt .note {
+    position: absolute;
+    right: 8px;
+    top: 6px;
+    font-size: 10px;
+    color: var(--grey-40b);
+  }
+  /* less room, less in it — the line of days first, then the line under the label, then the amount — never the
+     figure */
+  @container (max-height: 116px) {
+    .kt .sparkline {
+      display: none;
+    }
+    .kt .in {
+      justify-content: center;
+    }
+  }
+  @container (max-height: 96px) {
+    .kt .s {
+      display: none;
+    }
+  }
+  @container (max-height: 76px) {
+    .kt .in {
+      padding-top: 4px;
+      padding-bottom: 4px;
+    }
+  } /* too low for it: the sides keep theirs */
+  @container (max-width: 150px) {
+    .kt .amt,
+    .kt .vs {
+      display: none;
+    }
+  }
+  /* wide and low (a stack, or one long line): the label left, the line of days, the figure and its change right */
+  @container (min-aspect-ratio: 3/1) and (max-height: 104px) {
+    .kt .in {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 22cqw) max-content;
+      grid-template-areas: 'l sp m' 's sp m';
+      align-content: center;
+      align-items: center;
+      gap: 0 clamp(8px, 3cqw, 20px);
+      padding-top: 2px;
+      padding-bottom: 2px;
+    }
+    .kt .l {
+      grid-area: l;
+      color: var(--text);
+      font-size: clamp(11px, 20cqh, 13px);
+    }
+    .kt .s {
+      grid-area: s;
+      display: block;
+    }
+    .kt .sparkline {
+      grid-area: sp;
+      display: flex;
+      height: min(70cqh, 34px);
+      margin: 0;
+    }
+    .kt .sparkline .ax,
+    .kt .sparkline .yv,
+    .kt .sparkline .base em {
+      display: none;
+    }
+    .kt .sparkline.sparkline-yax .plot {
+      margin-right: 0;
+    }
+    .kt .m {
+      grid-area: m;
+      flex-direction: column;
+      flex-wrap: nowrap;
+      align-items: flex-end;
+    }
+    .kt .v,
+    .kt.hero .v {
+      font-size: clamp(13px, 34cqh, 24px);
+    }
+    .kt .c {
+      font-size: clamp(10px, 18cqh, 12px);
+    }
+    .kt .amt {
+      display: none;
+    }
+  }
+  @container (min-aspect-ratio: 3/1) and (max-height: 104px) and (max-width: 300px) {
+    .kt .sparkline {
+      display: none;
+    }
+    .kt .in {
+      grid-template-columns: minmax(0, 1fr) max-content;
+      grid-template-areas: 'l m' 's m';
+    }
+  }
+  @container (min-aspect-ratio: 3/1) and (max-height: 44px) {
+    .kt .s {
+      display: none;
+    }
+    .kt .m {
+      flex-direction: row;
+      align-items: baseline;
+      gap: 8px;
+    }
+    .kt .in {
+      grid-template-areas: 'l sp m';
+    }
+  }
+  /* compact: always the one line */
+  .kt.compact .in {
+    display: flex;
+    flex-direction: row;
+    align-items: baseline;
+    align-content: center;
+    flex-wrap: wrap;
+    gap: 0 8px;
+    justify-content: flex-start;
+    padding-top: 0;
+    padding-bottom: 0;
+    place-content: center flex-start;
+  }
+  .kt.compact .l {
+    flex: 0 1 auto;
+    font-size: 12px;
+    color: var(--dim);
+  }
+  .kt.compact .v {
+    font-size: 13px;
+  }
+  .kt.compact .c {
+    font-size: 11px;
+  }
+  .kt.compact .m {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 8px;
+  }
+  /* the one line with a small chart at its end, when it is given a line or bars */
+  .kt.compact.mini .sparkline {
+    display: flex;
+    flex: 0 1 30%;
+    min-width: 40px;
+    height: clamp(12px, 60cqh, 26px);
+    margin: 0 0 0 auto;
+    align-self: center;
+  }
+  .kt.compact.mini .sparkline .ax,
+  .kt.compact.mini .sparkline .base,
+  .kt.compact.mini .sparkline .yv {
+    display: none;
+  }
+  .kt.compact .s,
+  .kt.compact:not(.mini) .sparkline,
+  .kt.compact .amt,
+  .kt.compact .vs,
+  .kt.compact .note {
+    display: none;
+  }
+  /* being edited: each tile is a thing to pick up, with a way off the panel in its corner; the last one adds */
+  .kp-tiles.edit .kt {
+    cursor: grab;
+    user-select: none;
+    touch-action: none;
+  }
+  .kp-tiles.edit .kt:hover,
+  .kp-tiles.edit .kt.picked {
+    box-shadow:
+      inset 0 0 0 1px var(--dim),
+      0 0 0 1px var(--edge);
+    background: var(--grey-08);
+  }
+  .kp-tiles.edit .kt.moving {
+    background: var(--blue-a08);
+    box-shadow:
+      inset 0 0 0 1px var(--blue),
+      0 0 0 1px var(--edge);
+  }
+  .kp-tiles.edit .kt.moving > * {
+    opacity: 0.28;
+  }
+  .kt.ghost {
+    position: fixed;
+    left: 0;
+    top: 0;
+    z-index: 30;
+    pointer-events: none;
+    background: var(--grey-11b);
+    box-shadow: 0 0 0 1px var(--dim);
+    opacity: 0.92;
+    cursor: grabbing;
+  }
+
+  /* the way off the panel, in the tile's corner while the pointer is over it: a red disc with a white cross */
+  .kt .x {
+    display: none;
+    position: absolute;
+    right: 16px;
+    top: 16px;
+    z-index: 1;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: var(--red);
+    color: var(--bright);
+    cursor: pointer;
+    place-items: center;
+  }
+  .kt .x svg {
+    display: block;
+  }
+  .kp-tiles.edit .kt:hover .x {
+    display: grid;
+  }
+  .kt .x:hover {
+    background: var(--red-lit);
+  }
+  .kp-body {
+    position: relative;
+  }
+  .kp-add {
+    position: absolute;
+    left: 50%;
+    bottom: 0;
+    transform: translate(-50%, 0);
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 26px;
+    padding: 0 12px;
+    border: 1px solid var(--grey-80);
+    border-bottom: 0;
+    border-radius: 7px 7px 0 0;
+    background: var(--text);
+    color: var(--panel);
+    font: 600 12px/1 inherit;
+    font-family: inherit;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .kp-add:hover {
+    background: var(--bright);
+  }
+  .kp-add[hidden] {
+    display: none;
+  }
+  /* an accent of the panel's own choosing: a line along the top of the tile, and its label, in that colour */
+  .kt.accent {
+    box-shadow:
+      inset 0 2px 0 var(--ac),
+      0 0 0 1px var(--edge);
+  }
+  .kt.accent .l {
+    color: var(--ac);
+  }
+  /* across its line: an edge in its colour, and the faintest wash of it */
+  .kt.alert {
+    box-shadow:
+      inset 2px 0 0 var(--st),
+      0 0 0 1px var(--edge);
+    background: color-mix(in srgb, var(--st) 7%, var(--bg));
+  }
+  .kt.alert .v {
+    color: var(--st);
+  }
+}

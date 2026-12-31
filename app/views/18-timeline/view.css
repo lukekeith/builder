@@ -1,0 +1,266 @@
+:where(.v-18-timeline) {
+  .flat > .scrub,
+  .flat > .span {
+    display: none;
+  } /* this page is the scrubber */
+  .chart {
+    cursor: default !important;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 26px;
+    padding: 0 24px;
+  }
+  &.widget .chart {
+    padding: 0;
+    gap: 0;
+    justify-content: stretch;
+  }
+  .tl-cap {
+    font-size: 11px;
+    color: var(--dim);
+    margin: 0 0 6px;
+  }
+  .tl {
+    display: flex;
+    flex-direction: column;
+    font-size: 11px;
+    line-height: 1;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .tl.above {
+    flex-direction: column-reverse;
+  } /* ?controls=above */
+  &.widget .tl {
+    flex: 1 1 0;
+    min-height: 0;
+  }
+  /* the controls: a row of their own, as on a film player — transport, timecode, live */
+  .tl .ctl {
+    flex: none;
+    height: 32px;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 12px;
+    padding: 0 var(--right, 0) 0 0;
+    box-sizing: border-box;
+    font-size: 12px;
+    line-height: 16px;
+  }
+  .tl button {
+    all: unset;
+    cursor: pointer;
+    color: var(--dim);
+    display: grid;
+    place-content: center;
+    white-space: nowrap;
+  }
+  .tl button:hover {
+    color: var(--text);
+  }
+  .tl .mid {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .tl .end {
+    display: flex;
+    align-items: center;
+    align-self: stretch;
+    gap: 8px;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    color: var(--dim);
+    font-variant-numeric: tabular-nums;
+  }
+  .tl .speeds {
+    display: flex;
+    margin-right: auto;
+    height: 24px;
+    box-sizing: border-box;
+    border: 1px solid var(--rule);
+    border-radius: 8px;
+    background: var(--panel);
+    overflow: hidden;
+  }
+  .tl .speeds.off {
+    visibility: hidden;
+  }
+  .tl .speeds button {
+    padding: 0 9px;
+  }
+  .tl .speeds button + button {
+    border-left: 1px solid var(--rule);
+  }
+  .tl .speeds button.on {
+    color: var(--text);
+    background: var(--bright-a09);
+  }
+  .tl .end.right {
+    justify-content: flex-end;
+  }
+  .tl .mid > button.prev,
+  .tl .mid > button.next {
+    width: 32px;
+    height: 32px;
+  }
+  .tl .mid > button {
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+  }
+  .tl .mid > button:hover {
+    background: var(--bright-a07);
+  }
+  .tl .ctl svg.jump {
+    width: 22px;
+    height: 22px;
+  }
+  .tl .ctl svg.step {
+    width: 16px;
+    height: 16px;
+  }
+  .tl .ctl svg {
+    width: 14px;
+    height: 14px;
+    fill: currentColor;
+    display: block;
+  }
+  .tl .play {
+    color: var(--text);
+  }
+  .tl .code b {
+    font-weight: 500;
+    color: var(--text);
+  }
+  /* Live, as a title bar's cell is (Figma · Builder · "Live"): the full height of the row, flush with its left edge,
+     8px in, a dot and the word. Off: white, half there. Under the pointer: the live blue at 70% on a 5% wash. On — the
+     playhead is at now — the live blue on a 10% wash. */
+  .tl .live {
+    flex: none;
+    align-self: stretch;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 8px;
+    font-weight: 600;
+    color: var(--bright-a55);
+  }
+  .tl .live[hidden] {
+    display: none;
+  }
+  .tl .live[hidden] + .code {
+    padding-left: 8px;
+  }
+  .tl .live i {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--bright-a50);
+  }
+  .tl .live:hover {
+    color: var(--sky-a70);
+    background: var(--sky-a05);
+  }
+  .tl .live:hover i {
+    background: var(--sky-a70);
+  }
+  .tl .live.on,
+  .tl .live.on:hover {
+    color: var(--sky);
+    background: var(--sky-a10);
+  }
+  .tl .live.on i,
+  .tl .live.on:hover i {
+    background: var(--sky);
+  }
+  .tl .cog {
+    flex: none;
+    align-self: stretch;
+    width: 32px;
+    margin-left: 4px;
+    border-left: 1px solid var(--edge);
+    color: var(--dim);
+  }
+  .tl .cog:hover {
+    color: var(--text);
+    background: var(--bright-a06);
+  }
+  .tl .cog + .cog {
+    margin-left: -8px;
+  }
+  .tl .cog.len {
+    width: auto;
+    padding: 0 8px;
+  }
+  .tl .cog.len:disabled {
+    pointer-events: none;
+  }
+  .tl .cog.len.zoomed {
+    color: var(--sky);
+  }
+  .tl .cog svg {
+    width: 15px;
+    height: 15px;
+    fill: none;
+  }
+  .tl .track {
+    flex: 1 1 0;
+    min-height: 0;
+    position: relative;
+    cursor: ew-resize;
+    touch-action: none;
+  }
+  /* how long the strip is, said in its corner when it has neither a title bar nor controls to say it in */
+  .tl .long {
+    position: absolute;
+    top: 0;
+    right: 0;
+    display: flex;
+    align-items: stretch;
+    height: 18px;
+    background: var(--bg-a82);
+    color: var(--grey-71);
+    font-size: 10px;
+    line-height: 18px;
+    white-space: nowrap;
+  }
+  .tl .long[hidden] {
+    display: none;
+  }
+  .tl .long button {
+    padding: 0 6px;
+    color: inherit;
+  }
+  .tl .long button:hover {
+    color: var(--bright);
+    background: var(--bright-a10);
+  }
+  .tl .long .len {
+    pointer-events: none;
+  }
+  .tl .long.zoomed .len {
+    pointer-events: auto;
+    color: var(--sky);
+  }
+  .tl .long .set,
+  .tl .long .back {
+    display: none;
+  }
+  .tl .track:hover .long .set,
+  .tl .track:hover .long .back {
+    display: grid;
+    place-content: center;
+  }
+  .tl .long svg {
+    width: 12px;
+    height: 12px;
+  }
+  .flat .tl .track canvas {
+    cursor: inherit;
+  } /* the strip says what is under the pointer; the shared page gives every chart's canvas a cursor of its own */
+}

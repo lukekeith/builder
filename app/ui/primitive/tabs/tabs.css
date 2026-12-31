@@ -1,0 +1,112 @@
+/* A few choices side by side, one of them on. Looks: track (none), line (a line under the one that is on), row
+   (joined buttons), pill (over a line). */
+.tabs {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--rule);
+  border-radius: 9px;
+}
+.tabs button {
+  flex: 1 1 auto;
+  padding: 4px 9px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--dim);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.tabs button:hover {
+  color: var(--text);
+}
+.tabs button.tabs-on {
+  background: var(--rule);
+  color: var(--text);
+}
+.tabs small {
+  color: var(--dim);
+  font-size: 11px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabs-line {
+  gap: 20px;
+  padding: 0 16px;
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  border-radius: 0;
+}
+.tabs-line button {
+  flex: none;
+  height: 32px;
+  padding: 0;
+  border-radius: 0;
+  font-size: 13px;
+  font-weight: 500;
+}
+.tabs-line button.tabs-on {
+  background: none;
+  color: var(--bright);
+  box-shadow: inset 0 -2px 0 var(--blue);
+}
+
+.tabs-row {
+  gap: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+}
+.tabs-row button {
+  flex: 1;
+  margin-left: -1px;
+  padding: 4px;
+  border: 1px solid var(--bright-a14);
+  border-radius: 0;
+  color: var(--grey-80);
+  font-weight: 400;
+  text-align: center;
+}
+.tabs-row button:first-child {
+  margin-left: 0;
+  border-radius: 6px 0 0 6px;
+}
+.tabs-row button:last-child {
+  border-radius: 0 6px 6px 0;
+}
+.tabs-row button:hover {
+  border-color: var(--bright-a30);
+  background: var(--bright-a06);
+  color: var(--bright);
+}
+.tabs-row button.tabs-on {
+  border-color: var(--bright-a34);
+  background: var(--bright-a12);
+  color: var(--bright);
+}
+
+.tabs-pill {
+  gap: 4px;
+  padding: 8px 12px;
+  border: 0;
+  border-bottom: 1px solid var(--grey-20);
+  border-radius: 0;
+}
+.tabs-pill button {
+  flex: none;
+  padding: 5px 9px;
+  border-radius: 6px;
+  line-height: 16px;
+}
+.tabs-pill small:empty {
+  display: none;
+}
+.tabs-pill button.tabs-on {
+  background: var(--grey-18);
+  color: var(--bright);
+}

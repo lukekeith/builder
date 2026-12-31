@@ -1,0 +1,540 @@
+/* What floats over the page while a panel's KPIs are edited (over.js): on the page itself, not in the panel. */
+.ke {
+  position: fixed;
+  z-index: 9000;
+  box-sizing: border-box;
+  width: 268px;
+  padding: 10px 12px 12px;
+  border: 1px solid var(--edge-strong);
+  border-radius: 8px;
+  background: var(--pop);
+  color: var(--text);
+  font:
+    12px/1.4 system-ui,
+    sans-serif;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.ke h4 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.ke p {
+  margin: 2px 0 0;
+  color: var(--dim);
+}
+.ke h5 {
+  margin: 0 0 4px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+.ke-choice {
+  font: inherit;
+  color: var(--grey-80);
+  background: none;
+  border: 1px solid var(--bright-a14);
+  border-radius: 6px;
+  padding: 4px 9px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.ke-choice:hover {
+  color: var(--bright);
+  border-color: var(--bright-a30);
+  background: var(--bright-a06);
+}
+.ke-choice.on {
+  color: var(--bright);
+  background: var(--bright-a12);
+  border-color: var(--bright-a34);
+}
+.ke label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+  cursor: pointer;
+  color: var(--grey-80);
+}
+.ke label:hover {
+  color: var(--bright);
+}
+/* what is big in the card is its text: the parts set in it follow */
+.ke.card .button,
+.ke.card .tabs-row button {
+  font-size: 13px;
+}
+/* the colours: a column a family, a row a step */
+.ke .pal {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 40px repeat(18, minmax(0, 1fr));
+  gap: 2px;
+  align-items: center;
+}
+.ke .pal small {
+  color: var(--dim);
+  font-size: 10px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.ke .pal button {
+  cursor: pointer;
+  height: 15px;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: var(--c);
+}
+.ke .pal > :nth-child(-n + 19) {
+  margin-bottom: 8px;
+}
+.ke .pal > button:nth-child(-n + 19) {
+  height: 20px;
+}
+.ke .pal button:hover {
+  background: var(--c);
+  outline: 1px solid var(--grey-80);
+  outline-offset: 1px;
+}
+.ke .pal button.on,
+.ke .pal button:focus-visible {
+  outline: 2px solid var(--bright);
+  outline-offset: 1px;
+  z-index: 1;
+}
+.ke .foot {
+  display: flex;
+  gap: 6px;
+  padding-top: 9px;
+  border-top: 1px solid var(--bright-a10);
+}
+.ke .foot i {
+  flex: 1;
+}
+/* editing one KPI: the page goes dark but for that tile, and a press on the dark is done */
+.ke-dark {
+  position: fixed;
+  inset: 0;
+  z-index: 8998;
+  cursor: default;
+}
+.ke-hole {
+  position: fixed;
+  z-index: 8999;
+  pointer-events: none;
+  box-sizing: border-box;
+  border: 1px solid var(--grey-80);
+  box-shadow: 0 0 0 200vmax var(--ink-black-a72);
+}
+.ke-ring {
+  position: fixed;
+  z-index: 8990;
+  pointer-events: none;
+  box-sizing: border-box;
+  border: 2px solid var(--blue);
+  box-shadow: 0 0 0 200vmax var(--ink-black-a60);
+  opacity: 0;
+  transition: opacity 0.16s ease;
+}
+.ke-ring.in {
+  opacity: 1;
+}
+.ke-off {
+  position: fixed;
+  inset: 0;
+  z-index: 8989;
+}
+.ke-add {
+  position: fixed;
+  z-index: 8995;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 0 0 8px 8px;
+  background: var(--blue);
+  color: var(--bright);
+  font:
+    600 12px/1 system-ui,
+    sans-serif;
+  white-space: nowrap;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.16s ease;
+}
+.ke-add.up {
+  border-radius: 8px 8px 0 0;
+}
+.ke-add.in {
+  opacity: 1;
+}
+.ke-add:hover {
+  background: var(--blue-hover);
+}
+.ke .grab {
+  cursor: grab;
+  margin: -10px -12px 0;
+  padding: 10px 12px 0;
+  user-select: none;
+}
+.ke.dragging,
+.ke.dragging .grab {
+  cursor: grabbing;
+}
+.ke .grab h4 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.ke .grab h4 svg {
+  color: var(--grey-40b);
+  flex: none;
+}
+.ke .grab:hover h4 svg {
+  color: var(--grey-80);
+}
+.ke .foot .button {
+  height: 28px;
+  padding: 0 14px;
+}
+.ke .foot .ke-icons {
+  display: flex;
+  gap: 6px;
+}
+.ke .foot .ke-icons .button {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  padding: 0;
+}
+.ke.card {
+  width: 720px;
+  max-width: calc(100vw - 12px);
+  padding: 14px 16px 16px;
+  gap: 12px;
+  font-size: 13px;
+}
+.ke.card .grab {
+  margin: -14px -16px 0;
+  padding: 14px 16px 0;
+}
+.ke.card .size,
+.ke.card .lay {
+  gap: 8px;
+}
+.ke.card .size button {
+  font-size: 11px;
+  padding-bottom: 6px;
+}
+.ke.card .lay button {
+  font-size: 12px;
+  line-height: 15px;
+  padding: 6px 6px 7px;
+}
+.ke .tgt {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 4px 16px;
+  align-items: start;
+}
+.ke .tgt h5 {
+  grid-column: 1 / -1;
+}
+.ke .tgt .tabs-row button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 4px 6px;
+}
+.ke .tgt .tabs-row small {
+  color: var(--dim);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.ke .tgt .tabs-row [aria-pressed='true'] small {
+  color: var(--grey-80);
+}
+.ke .tgt .own {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 2px 8px;
+  align-items: center;
+  padding: 0;
+  cursor: default;
+}
+.ke .tgt .own input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--edge-strong);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  outline: none;
+}
+.ke .tgt .own input:focus {
+  border-color: var(--blue);
+}
+.ke .tgt .own input[aria-invalid='true'] {
+  border-color: var(--red);
+}
+.ke .tgt .own span {
+  grid-column: 2;
+  color: var(--dim);
+  font-size: 11px;
+}
+.ke .tgt .own span.err {
+  color: var(--red-soft);
+}
+.ke .tabs-line {
+  margin: 0 -16px;
+  border-bottom-color: var(--bright-a10);
+}
+.ke.card .cust {
+  margin: 0 -4px;
+  padding: 0 4px;
+  max-height: min(760px, calc(100vh - 210px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--edge-strong) transparent;
+}
+.ke.card .cust .tabs-row button {
+  height: 32px;
+}
+.ke.card .cust .tgt {
+  gap: 8px 16px;
+}
+.ke.card .cust .tgt .tabs-row button {
+  height: auto;
+  padding: 6px 8px;
+}
+.ke.card .cust .tgt .own input {
+  height: 34px;
+}
+/* a setting: what it is and does on the left, its choices on the right */
+.ke .row {
+  display: grid;
+  grid-template-columns: minmax(0, 200px) minmax(0, 1fr);
+  gap: 6px 28px;
+  align-items: start;
+  padding: 14px 0;
+}
+.ke .row + .row {
+  border-top: 1px solid var(--bright-a08);
+}
+.ke .row .what h5 {
+  margin: 0;
+  font-size: 13px;
+  line-height: 18px;
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--text);
+}
+.ke .row .what p {
+  margin: 2px 0 0;
+  font-size: 12px;
+  line-height: 16px;
+}
+.ke .row .how {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.ke .charts {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+.ke .charts button {
+  display: grid;
+  gap: 5px;
+  padding: 5px 5px 6px;
+  font-size: 12px;
+  line-height: 15px;
+}
+.ke .pc {
+  display: block;
+  height: 46px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--bg);
+}
+.ke .pc i {
+  display: block;
+  width: 18px;
+  height: 1px;
+  margin: 23px auto 0;
+  background: var(--faint);
+}
+@media (max-width: 560px) {
+  .ke .row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.ke.card .tabs-line {
+  margin-bottom: 4px;
+}
+.ke .lay .pv {
+  display: block;
+  border-radius: 3px;
+  background: var(--bg);
+}
+.ke .lay {
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 1), minmax(0, 1fr));
+  align-content: start;
+  gap: 8px;
+  max-height: min(480px, 44vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin-right: -8px;
+  padding-right: 8px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--edge-strong) transparent;
+}
+.ke .lay button {
+  flex: none;
+}
+.ke .lay button {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+  padding: 4px 4px 5px;
+  color: var(--dim);
+  white-space: normal;
+  text-align: center;
+  font-size: 11px;
+  line-height: 13px;
+}
+.ke .lay button svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 3px;
+  background: var(--panel);
+  color: var(--grey-80);
+}
+.ke .lay button.on {
+  color: var(--bright);
+  border-color: var(--blue);
+  background: var(--blue-a14);
+  box-shadow: inset 0 0 0 1px var(--blue);
+}
+.ke .lay button.on svg {
+  color: var(--bright);
+}
+/* the layouts as one sheet: a line round it and between each, no gaps and no corners; the one chosen is ringed */
+.ke.card .lay {
+  gap: 1px;
+  padding: 1px;
+  margin-right: 0;
+}
+.ke.card .lay button {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--bg);
+  box-shadow: 0 0 0 1px var(--edge-strong);
+  position: relative;
+}
+.ke.card .lay button:hover {
+  background: var(--panel);
+  z-index: 1;
+  box-shadow: 0 0 0 1px var(--dim);
+}
+.ke.card .lay button.on {
+  z-index: 2;
+  box-shadow:
+    0 0 0 1px var(--blue),
+    inset 0 0 0 1px var(--blue);
+  background: var(--bg);
+}
+.ke.card .lay .pv {
+  border-radius: 0;
+  background: none;
+}
+.ke.card .lay button:not(.on) .pv {
+  opacity: 0.75;
+}
+.ke.card .lay button:hover .pv {
+  opacity: 1;
+}
+.ke .size {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+.ke .size button {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+  padding: 0 0 4px;
+  overflow: hidden;
+  color: var(--faint);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-size: 10px;
+  font-weight: 600;
+  text-align: center;
+}
+.ke .size button svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: var(--grey-13);
+  color: var(--grey-80);
+}
+.ke .size button.on {
+  color: var(--bright);
+  border-color: var(--blue);
+  box-shadow: inset 0 0 0 1px var(--blue);
+}
+.ke .size button:not(.on) svg {
+  opacity: 0.6;
+}
+.ke .size button:hover svg {
+  opacity: 1;
+}
+.ke {
+  position: fixed;
+}
+/* in and out: the dark comes up and the editor slides the last few pixels from the tile's side; out is the same,
+   back */
+.ke,
+.ke-hole {
+  opacity: 0;
+  transition:
+    opacity 0.16s ease,
+    transform 0.16s ease;
+}
+.ke {
+  transform: translate(var(--from-x, 0), var(--from-y, 0));
+}
+.ke.in,
+.ke-hole.in {
+  opacity: 1;
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ke,
+  .ke-hole {
+    transition: none;
+  }
+}

@@ -1,0 +1,1 @@
+{ "type": "module", "private": true, "description": "Marks the pages under app/ as ES modules, so the monitor (monitor/serve.mjs) can read lib/views.js and lib/grids.js too." }

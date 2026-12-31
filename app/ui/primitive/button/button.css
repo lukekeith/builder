@@ -1,0 +1,177 @@
+/* Something to press. Looks: page (none), dialog, card (what opens over a panel), bar (one that floats), tool (a row of
+   them, joined), small.
+   Tones: go, primary, danger. */
+.button {
+  box-sizing: border-box;
+  padding: 5px 11px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.button:hover {
+  background: var(--bright-a06);
+}
+.button-on {
+  background: var(--bright-a12);
+}
+.button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.button-primary {
+  border-color: var(--blue-press);
+  background: var(--blue-press);
+  color: var(--bright);
+  font-weight: 600;
+}
+.button-primary:hover {
+  background: var(--blue-deep);
+}
+.button-go {
+  border-color: var(--text);
+  background: var(--text);
+  color: var(--bg);
+  font-weight: 600;
+}
+.button-go:hover {
+  background: var(--bright);
+}
+
+.button-dialog {
+  height: 30px;
+  padding: 0 12px;
+  border-color: var(--bright-a14);
+  font-weight: 600;
+  line-height: 28px;
+}
+.button-dialog:not(.button-go):hover {
+  border-color: var(--bright-a30);
+  background: none;
+}
+
+.button-card {
+  padding: 4px 9px;
+  border-color: var(--bright-a14);
+  border-radius: 6px;
+  color: var(--grey-80);
+}
+.button-card:hover {
+  border-color: var(--bright-a30);
+  color: var(--bright);
+}
+.button-card:disabled {
+  opacity: 0.35;
+  pointer-events: none;
+}
+.button-card.button-go {
+  border-color: var(--text);
+  color: var(--panel);
+}
+.button-card.button-danger:hover {
+  border-color: var(--red-a60);
+  background: var(--red-a10);
+  color: var(--red-pale);
+}
+
+.button-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 7px;
+  color: var(--silver);
+  font-weight: 600;
+}
+.button-bar svg {
+  display: block;
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+}
+.button-bar:hover {
+  background: var(--bright-a08);
+  color: var(--bright);
+}
+.button-bar.button-on {
+  background: var(--bright-a14);
+  color: var(--bright);
+}
+.button-bar:disabled {
+  opacity: 0.35;
+  pointer-events: none;
+}
+.button-bar.button-go,
+.button-bar.button-go:hover {
+  color: var(--bg);
+}
+
+.button-tool {
+  display: grid;
+  place-content: center;
+  min-width: 32px;
+  height: 32px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 0;
+  color: var(--bright-a70);
+  font-weight: 600;
+}
+.button-tool + .button-tool {
+  border-left: 1px solid var(--edge);
+}
+.button-tool svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+}
+.button-tool:hover {
+  background: var(--bright-a10);
+  color: var(--bright);
+}
+.button-tool.button-danger {
+  color: var(--red);
+}
+.button-tool.button-danger:hover {
+  background: var(--red-a14);
+  color: var(--red-mark);
+}
+.button-tool:disabled {
+  opacity: 0.35;
+  pointer-events: none;
+}
+
+.button-small {
+  flex: none;
+  height: 26px;
+  padding: 0 10px;
+  border-color: var(--grey-24);
+  border-radius: 6px;
+  font-weight: 500;
+  line-height: 24px;
+}
+.button-small:hover {
+  border-color: var(--grey-40);
+  background: none;
+}
+.button-small.button-primary {
+  border-color: var(--blue);
+  background: var(--blue);
+  font-weight: 500;
+}
+.button-small.button-primary:hover {
+  background: var(--blue-lit);
+}
+.button-small.button-danger {
+  border-color: var(--red);
+  color: var(--red-rose);
+}

@@ -1,0 +1,131 @@
+/* A color: a button that is it, and the palette it opens. Looks: page (none), form (as wide as its field). */
+.swatch {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex: none;
+  height: 28px;
+  padding: 0 10px 0 7px;
+  border: 1px solid var(--rule, var(--bright-a14));
+  border-radius: 8px;
+  color: var(--grey-80);
+  font-size: 12px;
+  cursor: pointer;
+  justify-self: start;
+}
+.swatch:hover {
+  border-color: var(--bright-a30);
+}
+.swatch:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 1px;
+}
+.swatch i {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  background: var(--c);
+}
+.swatch-pop {
+  position: fixed;
+  z-index: 9100;
+  box-sizing: border-box;
+  width: 440px;
+  max-width: calc(100vw - 16px);
+  padding: 0 14px 14px;
+  border: 1px solid var(--grey-22);
+  border-radius: 12px;
+  background: var(--grey-11);
+  box-shadow: 0 10px 28px var(--black-a55);
+}
+.swatch-pop header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 -14px 12px;
+  padding: 10px 8px 10px 14px;
+  border-bottom: 1px solid var(--grey-20);
+  color: var(--text);
+  font:
+    600 12px/20px ui-sans-serif,
+    -apple-system,
+    'SF Pro Text',
+    'Inter',
+    system-ui,
+    sans-serif;
+}
+.swatch-pop header i {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  background: var(--c);
+}
+.swatch-pop header span {
+  flex: 1;
+  color: var(--dim);
+  font-weight: 400;
+}
+.swatch-pop .pal {
+  display: grid;
+  grid-template-columns: 40px repeat(18, minmax(0, 1fr));
+  gap: 2px;
+  align-items: center;
+}
+.swatch-pop small {
+  color: var(--dim);
+  font:
+    10px/1 system-ui,
+    sans-serif;
+}
+.swatch-pop header button {
+  all: unset;
+  display: grid;
+  place-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  color: var(--dim);
+  cursor: pointer;
+}
+.swatch-pop header button:hover {
+  background: var(--bright-a08);
+  color: var(--bright);
+}
+.swatch-pop .pal button {
+  all: unset;
+  aspect-ratio: 1;
+  border-radius: 4px;
+  background: var(--c);
+  cursor: pointer;
+}
+.swatch-pop .pal button:hover {
+  box-shadow:
+    0 0 0 1px var(--grey-11),
+    0 0 0 2px var(--dim);
+}
+.swatch-pop .pal button.on,
+.swatch-pop .pal button:focus-visible {
+  box-shadow:
+    0 0 0 1px var(--grey-11),
+    0 0 0 3px var(--bright);
+}
+
+.swatch.swatch-form {
+  display: flex;
+  width: 100%;
+  height: 26px;
+  padding: 0 8px 0 5px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: var(--grey-14);
+  color: var(--text);
+}
+.swatch.swatch-form:hover {
+  border-color: var(--grey-27);
+}
+.swatch.swatch-form i {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+}

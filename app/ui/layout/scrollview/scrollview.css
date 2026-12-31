@@ -1,0 +1,67 @@
+/* A scroll area with a scrollbar of our own: a rail over its right edge, there while it is wanted. */
+.scrollview {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.scrollview-view {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: none;
+  overscroll-behavior: contain;
+  outline: none;
+}
+.scrollview-view::-webkit-scrollbar,
+.scrollview-bare::-webkit-scrollbar {
+  display: none;
+}
+.scrollview-bare {
+  scrollbar-width: none;
+  overscroll-behavior: contain;
+}
+.scrollview-content {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+}
+.scrollview-rail {
+  position: absolute;
+  z-index: 1;
+  top: 2px;
+  right: 2px;
+  bottom: 2px;
+  width: 6px;
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.32s ease;
+}
+.scrollview-rail.can {
+  visibility: visible;
+}
+.scrollview-rail.can.over,
+.scrollview-rail.can.moving,
+.scrollview-rail.can.held {
+  opacity: 1;
+  pointer-events: auto;
+  transition-duration: 0.12s;
+}
+.scrollview-thumb {
+  box-sizing: border-box;
+  width: 100%;
+  border-radius: 999px;
+  background: var(--bright-a22);
+  cursor: pointer;
+  touch-action: none;
+  will-change: transform;
+  transition: background 0.12s ease;
+}
+.scrollview-thumb:hover,
+.scrollview-rail.held .scrollview-thumb {
+  background: var(--bright-a42);
+}

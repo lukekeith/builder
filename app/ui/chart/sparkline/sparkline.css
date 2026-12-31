@@ -1,0 +1,121 @@
+/* A small chart: its drawing, the line it is read against, and the marks beside and under it. */
+.sparkline {
+  display: flex;
+  flex-direction: column;
+}
+.sparkline.sparkline-moving .plot {
+  overflow: hidden;
+}
+.sparkline .slide {
+  position: absolute;
+  inset: 0;
+  animation: sparkline-slide linear both;
+  will-change: transform;
+}
+.sparkline .half {
+  position: absolute;
+  inset: 0;
+}
+@keyframes sparkline-slide {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(var(--dx));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sparkline .slide {
+    animation: none;
+  }
+}
+.sparkline .plot {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+}
+.sparkline svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: visible;
+}
+/* a line across the chart at a value to read it against, named at its right end */
+.sparkline .base {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 0;
+  border-top: 1px dotted var(--text-a75);
+}
+.sparkline .base em {
+  position: absolute;
+  right: 0;
+  bottom: 2px;
+  padding: 0 3px;
+  font: 10px/12px inherit;
+  font-family: inherit;
+  font-style: normal;
+  color: var(--grey-80);
+  background: color-mix(in srgb, var(--bg) 80%, transparent);
+  white-space: nowrap;
+}
+/* the marks of time under the chart, and — when asked for — its highest and lowest values in a column at its right */
+.sparkline .ax {
+  flex: none;
+  display: flex;
+  justify-content: space-between;
+  padding-top: 3px;
+  margin-top: 2px;
+  border-top: 1px solid var(--bright-a10);
+  color: var(--dim);
+  font-size: 10px;
+  line-height: 12px;
+  white-space: nowrap;
+}
+.sparkline.sparkline-yax .plot {
+  margin-right: 44px;
+}
+.sparkline.sparkline-yax .ax {
+  margin-right: 44px;
+}
+.sparkline .yv {
+  position: absolute;
+  left: calc(100% + 6px);
+  font: 10px/12px inherit;
+  font-family: inherit;
+  font-style: normal;
+  color: var(--dim);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.sparkline .yv.hi {
+  top: 0;
+}
+.sparkline .yv.lo {
+  bottom: 0;
+}
+@container (max-height: 140px) {
+  .sparkline .base em {
+    display: none;
+  }
+}
+@container (max-width: 190px) {
+  .sparkline.sparkline-yax .plot,
+  .sparkline.sparkline-yax .ax {
+    margin-right: 0;
+  }
+  .sparkline .yv {
+    display: none;
+  }
+}
+.sparkline .dots {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle, currentColor 0 0.8px, transparent 1.1px) 0 100% / 4px 4px;
+  -webkit-mask-image: linear-gradient(var(--black), transparent 96%);
+  mask-image: linear-gradient(var(--black), transparent 96%);
+  opacity: 0.85;
+}

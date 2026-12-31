@@ -10,7 +10,7 @@ apps:
     commit: auto
 
 agent_walk:
-  driver: Playwright, headless Chromium, from the repo's own dev tools (monitor/dev/) where they exist
+  driver: Playwright, headless Chromium, from the repo's own dev tools (dev/) where they exist
   reset: rm -rf .builder/walk && mkdir -p .builder/walk
   start: CLAUDE_CONFIG_DIR="$PWD/.builder/walk" node monitor/serve.mjs 4599
   smoke: curl -sf localhost:4599/api/projects
@@ -21,7 +21,8 @@ verify:
   suites:
     scripts: { runner: node-test, files: "scripts/test/*.test.mjs" }
     monitor: { runner: node-test, files: "monitor/**/*.test.mjs" }
-    pages: { runner: node-test, files: "mockups/**/*.test.mjs" }
+    pages: { runner: node-test, files: "app/**/*.test.mjs" }
+    rules: { runner: node-test, files: "dev/*.test.mjs" }
   checks:
     preview: { run: "node preview/preview.mjs --check", tiers: [phase, merge] }
     workspace: { run: "scripts/workspace --self-test", tiers: [merge] }
@@ -30,7 +31,7 @@ verify:
 # builder — builder config
 
 This repo is the builder plugin (skills, agents, commands, `scripts/`) and its monitor: a local server
-(`monitor/`) and the pages it serves (`mockups/`), in plain JavaScript with no build step and no runtime
+(`monitor/`) and the pages it serves (`app/`), in plain JavaScript with no build step and no runtime
 dependency beyond what is vendored. They are released together under one version.
 
 ## Verification
@@ -59,7 +60,7 @@ smoke:      curl -sf localhost:4599/api/projects
 - Never read or write the real monitor database, and never start a monitor without its own `CLAUDE_CONFIG_DIR`: opening a database applies its migrations.
 - A dashboard someone made is theirs: never put one in git. Only the starters in `lib/grids.js` ship.
 - A view's approval is the owner's alone: never add, remove or infer one.
-- No runtime dependency and no build step. Development tools stay under `monitor/dev/` and nothing shipped imports them.
+- No runtime dependency and no build step. Development tools stay under `dev/` and nothing shipped imports them.
 - Flat drawing: solids and transparency. No glow, bloom or large pulses. Right of now is a forecast.
 - Every change a user would notice has a changeset in the same commit: `node scripts/changeset.mjs add <bump> <kind> <slug>`.
 - Commits: **exactly one commit for this task** — code and tests together — `<area>: <what is true now>`, such as `monitor: …`. If review sends you back, each fix round is its own commit. **Never `git commit --amend`.**
@@ -67,6 +68,8 @@ smoke:      curl -sf localhost:4599/api/projects
 - Report: status · commits · one-line test summary · concerns, under 15 lines; the detail goes to your report file.
 
 ## House rules
+
+**monitor** — `app/README.md` says where each part is and how to add a view, a component or a KPI; `dev/rules.mjs` has the rules, which CI runs. Lint, format and types: `npm --prefix dev run lint`, `format`, `types`.
 
 **builder** — `CLAUDE.md` for where documents and changesets go; `CONTRIBUTING.md` for the plugin; `RELEASING.md` for versions; `preview/README.md` when a skill's printed output changes.
 

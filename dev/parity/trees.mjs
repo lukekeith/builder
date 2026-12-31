@@ -1,0 +1,89 @@
+// The two sides of a comparison: `pin`, the monitor as it was at one commit, and `next`, the files being changed now.
+// Each is copied into .builder/parity/, which git ignores, and is only ever run from there: a monitor started from a
+// real checkout could read real records, and a test that writes would write to real files.
+import { execFileSync } from 'node:child_process'
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+export const REPO = join(import.meta.dirname, '..', '..')
+// each tool has a room of its own, with its own copies in it: two can run at once
+const ROOM =
+  {
+    [join(import.meta.dirname, 'index.mjs')]: 'pictures',
+    [join(import.meta.dirname, 'behavior', 'index.mjs')]: 'behavior',
+    [join(import.meta.dirname, 'together.mjs')]: 'together',
+    [join(import.meta.dirname, 'speed.mjs')]: 'speed',
+    [join(import.meta.dirname, 'planted.mjs')]: 'planted',
+  }[process.argv[1]] ?? 'tests'
+export const WORK = join(REPO, '.builder', 'parity', ROOM)
+export const PIN = '185c05c'
+// views taken out on purpose (SPEC D12): the pin's copy is made not to list them, or every picture of the catalog would
+// differ by them and hide what else did
+const GONE = [
+  '01-orbit',
+  '04-constellation',
+  '05-skyline',
+  '08-sphere',
+  '09-tree',
+  '12-program',
+  '13-strata',
+  '14-blocks',
+  '15-lines',
+]
+/** what the pinned side is, to name what is kept of it */
+export const BASE = `${PIN} less ${GONE}`
+// the monitor imports from scripts/; app/ is what mockups/ becomes
+const PARTS = ['monitor', 'mockups', 'app', 'scripts']
+const git = (...args) => execFileSync('git', ['-C', REPO, ...args], { maxBuffer: 1 << 28 })
+
+export const folder = (side) => join(WORK, side)
+export const tree = (side) => join(folder(side), 'tree')
+
+/**
+ * the catalog's Components tab is new (SPEC D13): the copy is made not to offer it, or every picture of the catalog
+ * would differ by it
+ */
+function unlisted(at) {
+  const list = join(at, 'app', 'pages', 'catalog', 'list.js'),
+    text = readFileSync(list, 'utf8'),
+    left = text.replace("  ['components', 'Components'],\n", '')
+  if (left === text) throw new Error('the catalog does not list its Components tab on a line of its own')
+  writeFileSync(list, left)
+}
+
+function pinned() {
+  const at = tree('pin'),
+    mark = join(folder('pin'), 'commit')
+  // it never changes, so one copy serves every run
+  if (existsSync(mark) && readFileSync(mark, 'utf8') === BASE) return at
+  rmSync(at, { recursive: true, force: true })
+  mkdirSync(at, { recursive: true })
+  const held = PARTS.filter((p) => git('ls-tree', '--name-only', PIN, p).length)
+  execFileSync('tar', ['-x', '-C', at], { input: git('archive', PIN, ...held), maxBuffer: 1 << 28 })
+  const list = join(at, 'mockups', 'lib', 'scenes.js'),
+    lines = readFileSync(list, 'utf8').split('\n'),
+    left = lines.filter((l) => !GONE.some((id) => l.includes(`id: '${id}'`)))
+  if (lines.length - left.length !== GONE.length)
+    throw new Error('the pin does not list each view that is gone on a line of its own')
+  writeFileSync(list, left.join('\n'))
+  writeFileSync(mark, BASE)
+  return at
+}
+
+/**
+ * a side's files, fresh. `next` takes what git knows and what is new, but nothing git ignores. `change(at)` may edit
+ * the copy.
+ */
+export function make(side, { change = null } = {}) {
+  if (side === 'pin') return pinned()
+  const at = tree(side)
+  rmSync(at, { recursive: true, force: true })
+  const files = git('ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', ...PARTS)
+    .toString()
+    .split('\0')
+    .filter(Boolean)
+  for (const f of new Set(files)) if (existsSync(join(REPO, f))) cpSync(join(REPO, f), join(at, f))
+  unlisted(at)
+  change?.(at)
+  return at
+}

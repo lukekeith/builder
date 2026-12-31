@@ -23,7 +23,57 @@ jobs:
         run: node --test 'scripts/test/*.test.mjs'
       - name: monitor tests
         run: node --test 'monitor/**/*.test.mjs'
+      - name: view tests
+        run: node --test 'app/**/*.test.mjs'
+      - name: the rules the monitor's code is held to
+        run: node --test 'dev/*.test.mjs'
       - name: workspace self-test
         run: scripts/workspace --self-test
       - name: response preview matches the skills
         run: node preview/preview.mjs --check
+
+  # The monitor as it was before its restructure and as it is now, worked by the same script (dev/parity). The commit it
+  # is compared with is named in dev/parity/trees.mjs, so the whole history is needed.
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: dev/package-lock.json
+      - run: npm ci
+        working-directory: dev
+      - name: lint
+        run: npm run lint
+        working-directory: dev
+      - name: format
+        run: npm run format
+        working-directory: dev
+      - name: types
+        run: npm run types
+        working-directory: dev
+      - run: npx playwright install --with-deps chromium
+        working-directory: dev
+      - name: the comparison's own tests
+        run: npm test
+        working-directory: dev
+      - name: behavior, old against new
+        run: npm run behavior
+        working-directory: dev
+      - name: every view goes and leaves nothing behind
+        run: npm run mounts
+        working-directory: dev
+      - name: all the views on one page look as each does alone
+        run: npm run together
+        working-directory: dev
+      - name: what a panel keeps by its words is still called that
+        run: npm run bars
+        working-directory: dev
+      - name: the monitor answers as it did
+        run: npm run answers
+        working-directory: dev

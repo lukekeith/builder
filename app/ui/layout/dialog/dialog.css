@@ -1,0 +1,40 @@
+/* A dialog over the page: what is under it dimmed, the box fading in as it settles down into place. Where the box is
+   and how big is its user's. */
+.dialog {
+  position: fixed;
+  z-index: 71;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--rule-strong);
+  border-radius: 10px;
+  background: var(--grey-07);
+  box-shadow: 0 18px 60px var(--black-a60);
+  opacity: 0;
+  transform: translateY(-6px) scale(0.985);
+  transition:
+    opacity 0.16s ease-out,
+    transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
+  font-size: 12px;
+}
+.dialog.dialog-in {
+  opacity: 1;
+  transform: none;
+}
+.dialog-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  background: var(--ink-dark-a55);
+  opacity: 0;
+  transition: opacity 0.16s ease-out;
+}
+.dialog-scrim.dialog-in {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .dialog,
+  .dialog-scrim {
+    transition: none;
+  }
+}

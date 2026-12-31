@@ -1,0 +1,293 @@
+:where(.v-28-tokens) {
+  .tk {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    color: var(--text);
+    background: var(--bg);
+    font-size: 12px;
+    line-height: 16px;
+  }
+  .tk-body {
+    flex: 1 1 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .tk-chart {
+    position: relative;
+    flex: 1 1 0;
+    min-height: 0;
+  }
+  .tk-names {
+    position: absolute;
+    z-index: 1;
+    top: 7px;
+    left: 10px;
+    right: 10px;
+    height: 16px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 14px;
+    overflow: hidden;
+    color: var(--dim);
+    font-size: 11px;
+    pointer-events: none;
+  }
+  .tk-names span {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+  }
+  .tk-names i {
+    width: 8px;
+    height: 8px;
+    background: var(--c);
+  }
+  .tk-row {
+    flex: none;
+    display: flex;
+    border-width: 1px 0 0;
+  }
+  .tk.stacked .tk-row {
+    flex-direction: column;
+  }
+  .tk.top .tk-body {
+    flex-direction: column-reverse;
+  }
+  .tk.right .tk-body {
+    flex-direction: row;
+  }
+  .tk.left .tk-body {
+    flex-direction: row-reverse;
+  }
+  .tk.top .tk-row {
+    border-width: 0 0 1px;
+  }
+  .tk.right .tk-row {
+    border-width: 0 0 0 1px;
+  }
+  .tk.left .tk-row {
+    border-width: 0 1px 0 0;
+  }
+  .tk-row {
+    border-style: solid;
+    border-color: var(--edge);
+  }
+  .tk-figs {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+    grid-auto-rows: minmax(0, 1fr);
+  } /* half for the figures, half for the heatmap */
+  .tk-grip {
+    flex: none;
+    position: relative;
+    z-index: 3;
+    height: 0;
+    outline: none;
+  }
+  .tk-grip::before {
+    content: '';
+    position: absolute;
+    inset: -5px 0;
+    cursor: row-resize;
+    touch-action: none;
+  }
+  .tk-grip::after {
+    content: '';
+    position: absolute;
+    inset: -1px 0;
+    background: var(--blue);
+    opacity: 0;
+    transition: opacity 0.12s;
+    pointer-events: none;
+  }
+  .tk-grip:hover::after,
+  .tk-grip:focus-visible::after,
+  .tk-grip.on::after {
+    opacity: 1;
+  }
+  .tk.beside .tk-grip {
+    width: 0;
+    height: auto;
+  }
+  .tk.beside .tk-grip::before {
+    inset: 0 -5px;
+    cursor: col-resize;
+  }
+  .tk.beside .tk-grip::after {
+    inset: 0 -1px;
+  }
+  .tk-figs div {
+    min-width: 0;
+    padding: 9px 8px 8px 12px;
+    border-right: 1px solid var(--grey-16);
+    display: flex;
+    flex-direction: column;
+  }
+  .tk-figs .over {
+    border-bottom: 1px solid var(--grey-16);
+  }
+  .tk-figs .end {
+    border-right: 0;
+  }
+  .tk.both .tk-figs .end {
+    border-right: 1px solid var(--grey-16);
+  }
+  .tk-figs.name div {
+    padding: 6px 8px 5px 12px;
+  }
+  .tk-figs.name em {
+    display: none;
+  }
+  .tk-figs.name b {
+    margin-top: auto;
+  }
+  .tk-figs small,
+  .tk-figs em {
+    font-size: 11px;
+    line-height: 15px;
+    font-style: normal;
+    color: var(--dim);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .tk-figs b {
+    margin-top: var(--gap, 16px);
+    font-size: var(--val, 21px);
+    line-height: 1.28;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .tk-figs em {
+    margin-top: auto;
+  } /* the name at the top, its value under it, what is said of it at the foot */
+  .tk-figs .rg {
+    position: relative;
+    flex: 1 1 0;
+    min-height: 0;
+    margin: 13px 4px 11px 0;
+    display: none;
+  }
+  .tk-figs.ranged .rg {
+    display: block;
+  }
+  .rg i,
+  .rg u {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 1px;
+  }
+  .rg i {
+    background: repeating-linear-gradient(90deg, var(--faint) 0 3px, transparent 3px 6px);
+  }
+  .rg .hi {
+    top: 0;
+  }
+  .rg .lo {
+    bottom: 0;
+  }
+  .rg u {
+    height: 2px;
+    margin-top: -1px;
+    top: calc((1 - var(--at)) * 100%);
+    background: var(--c);
+    transition: top 0.4s ease-out;
+    text-decoration: none;
+  }
+  .rg q {
+    position: absolute;
+    left: 0;
+    quotes: none;
+    font-size: 10px;
+    line-height: 12px;
+    color: var(--dim);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .rg .hi + q {
+    top: 3px;
+  }
+  .rg .lo + q {
+    bottom: 3px;
+  }
+  .rg u q {
+    left: auto;
+    right: 0;
+    top: 4px;
+    color: var(--text);
+  }
+  .rg.low u q {
+    top: -14px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .rg u {
+      transition: none;
+    }
+  }
+  .tk-heat {
+    position: relative;
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 0;
+  }
+  .tk.stacked.both .tk-heat {
+    border-top: 1px solid var(--grey-16);
+  }
+  .tk-tip {
+    position: fixed;
+    z-index: 20;
+    padding: 5px 9px;
+    border: 1px solid var(--edge);
+    border-radius: 4px;
+    background: var(--pop);
+    color: var(--dim);
+    font-size: 11px;
+    line-height: 16px;
+    pointer-events: none;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .tk-tip b {
+    color: var(--text);
+    font-weight: 600;
+  }
+  .tk-tip p {
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .tk-tip p b {
+    margin-left: auto;
+    padding-left: 12px;
+  }
+  .tk-tip i {
+    width: 8px;
+    height: 8px;
+    background: var(--c);
+  }
+  .tk-none {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    color: var(--dim);
+    padding: 0 20px;
+    text-align: center;
+    pointer-events: none;
+  }
+  .tk [hidden] {
+    display: none;
+  }
+}
