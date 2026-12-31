@@ -22,7 +22,7 @@ import { page } from '../lib/flat.js'
 import { store } from '../lib/store.js'
 import { data } from '../lib/api.js'
 import { LANE, esc, card } from '../lib/fleet.js'
-import { label, estimates, place, predict, walk1 } from '../lib/forecast.js'
+import { label, estimates, place, goOn, doing, stamp, predict, walk1 } from '../lib/forecast.js'
 
 const DATA = await data.fleet()
 if (!DATA?.sessions.length) throw new Error('No fleet has run in this project yet — or the monitor is not running (npm run dev:all).')
@@ -48,9 +48,12 @@ const SESS = DATA.sessions.map((s) => {
 })
 for (const f of FEATS) place(f, A, HOUR)
 for (const s of SESS) { s.a = (s.ms[0] - A) / HOUR; s.b = (s.ms[1] - A) / HOUR; for (const f of s.feats) f.ses = s }
+// a run started or ended, or a feature stands elsewhere: the page takes the new (as 16 does)
+const STAMP = stamp(FEATS)
+if (store.shared) data.on('project', async () => { const d = await data.fleet(); if (d?.sessions.length && stamp(d.sessions.flatMap((s) => s.features)) !== STAMP) location.reload() })
 const N = Math.max(...SESS.map((s) => s.b))
 for (const s of SESS) if (s.feats.some((f) => f.open)) s.b = N * 20 + 1e6 // a fleet with a feature in flight has not ended
-for (const f of FEATS) if (f.open) f.b = N * 20 + 1e6 // still in flight: not merged at any moment there is
+for (const f of FEATS) if (f.open) { f.b = N * 20 + 1e6; goOn(f) } // still in flight: not merged at any moment there is, and its run going now not ended
 
 /** a feature's life as stretches of one stage each: { id, a, b, working } — working while a run is going, waiting otherwise */
 for (const f of FEATS) {
@@ -93,7 +96,8 @@ const pg = page({
   source: '.builder/fleet/archive.jsonl (run times and lanes)', real: `real records · ${DATA.project}`,
   encoding: 'one row per feature the fleet has in hand, one column per stage · a bar = time spent in that stage, against the usual (the tick) · blue = an agent is working, amber = waiting or past the usual · outlines = stages still to come, as long as expected · usual = median of features landed earlier',
   time: {
-    end: N, rate: 1 / 3600, speeds: [1, 60, 600, 3600, 21600], speedNames: ['real time', '1 min/s', '10 min/s', '1 h/s', '6 h/s'], speed: 2, speedMenu: true,
+    end: store.shared && FEATS.some((f) => f.open) ? N * 20 : N, // on a dashboard, a fleet in flight goes on past its last record: up to now
+    rate: 1 / 3600, speeds: [1, 60, 600, 3600, 21600], speedNames: ['real time', '1 min/s', '10 min/s', '1 h/s', '6 h/s'], speed: 2, speedMenu: true,
     start: (() => { const s = SESS[DATA.default] ?? SESS.at(-1); return s.a + (s.b - s.a) * 0.3 })(), // the replay opens part-way into a busy fleet session, as a live view would be found
     label: (h) => `${date(h)} · ${clock(h)}`, ms: (ms) => (ms - A) / HOUR,
   },
@@ -140,8 +144,9 @@ function draw(T) {
   if (!rows.length) s += `<text x="${W / 2}" y="${(H + HEAD) / 2}" text-anchor="middle">no fleet is running, and nothing shipped in the last ${RECENT} h</text>`
   list.forEach((r, i) => {
     const y0 = HEAD + i * rh, yc = y0 + rh / 2, f = r.f, cut = (t, w) => (t.length * 6.6 > w ? t.slice(0, Math.max(3, Math.floor(w / 6.6) - 1)) + '…' : t)
-    const what = r.shipped ? `shipped ${clock(f.b)} · took ${dur(f.b - f.a)}` : r.queued ? 'in the queue' : `${r.now.working ? 'agent working' : 'waiting'} · ${dur(r.here.spent)} in ${r.here.st.name}`
-    pg.tips.set(`f${i}`, () => card(f.name, r.shipped ? 'shipped' : r.queued ? 'in the queue' : `in ${r.here.st.name} · ${r.now.working ? 'agent working' : 'waiting'}`, [
+    const { word } = doing(f, T, (store.live() - A) / HOUR, 1 / 30), how = r.now?.working && word !== 'walking' ? 'agent working' : word // walking, held … as the fleet says; before now, a gap is only 'waiting'
+    const what = r.shipped ? `shipped ${clock(f.b)} · took ${dur(f.b - f.a)}` : r.queued ? 'in the queue' : `${how} · ${dur(r.here.spent)} in ${r.here.st.name}`
+    pg.tips.set(`f${i}`, () => card(f.name, r.shipped ? 'shipped' : r.queued ? 'in the queue' : `in ${r.here.st.name} · ${how}`, [
       ['Size', f.size ? `${f.size.tasks} tasks · ${f.size.phases} phases · ${f.size.apps} apps` : ''], ['Picked up', T >= f.a ? `${date(f.a)} · ${clock(f.a)}` : ''],
       ...r.cells.filter((c) => c.spent > 0 || c.expect > 0).map((c) => [c.st.name, c.ahead ? `expected ${dur(c.expect)}` : `${dur(c.spent)}${c.usual ? ` · usual ${dur(c.usual)}` : ''}`]),
       [r.shipped ? 'Merged' : 'Expected merge', r.shipped ? `${date(f.b)} · ${clock(f.b)}` : `${date(r.p.end)} · ${clock(r.p.end)}, give or take ${dur(r.p.sd)}`],
