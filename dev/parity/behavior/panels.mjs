@@ -4,6 +4,8 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { make } from '../trees.mjs'
 import SPREAD from '../../../app/views/spread/view.js'
+import { VIEWS } from '../../../app/views/index.js'
+import { approved } from '../../../app/views/approved.js'
 
 const { SCENES } = await import(pathToFileURL(join(make('pin'), 'mockups/lib/scenes.js')).href)
 const other = (o) =>
@@ -40,6 +42,82 @@ const options = SCENES.filter((v) => v.approved).map((v) => ({
   },
 }))
 
+// each view that has settings: one of them changed, left, changed again and applied
+const inPlace = [0, 1, 2].map((part) => ({
+  name: `a setting is taken by the view that is up, and the dashboard has it only once it is applied: ${part + 1} of 3`,
+  covers: 'C10',
+  now: true,
+  async run(w) {
+    const id = await w.board(2),
+      panel = Object.keys((await w.get(`/api/dashboards/${id}`)).panels)[1],
+      kept = async () => (await w.get(`/api/dashboards/${id}`)).panels[panel].config ?? {},
+      must = (ok, what) => {
+        if (!ok) throw new Error(what)
+      },
+      // the view's own element: another in its place is the view drawn again
+      mark = (of) => of.evaluate((el) => (el.dataset.mine = 'yes')),
+      same = (of) => of.evaluate((el) => el.dataset.mine === 'yes')
+    for (const v of Object.values(VIEWS).filter(
+      (x) => approved.includes(x.name) && approved.indexOf(x.name) % 3 === part,
+    )) {
+      const can = ['flag', 'choice'].flatMap((t) => v.options.filter((x) => x.type === t && !x.when))
+      let o = null
+      if (!can.length) continue
+      const given = await w.send('PATCH', `/api/panels/${panel}`, { viz: v.id, config: {} })
+      if (given.status !== 200) {
+        w.say(`${v.name}: not one this monitor allows`, true)
+        continue
+      }
+      if (w.page) {
+        await w.page.goto(w.url(`/d/${id}`))
+        await w.settle(900)
+      } else await w.go({ board: 2 })
+      const own = w.page.locator('.panelframe-view .panel').nth(1),
+        d = w.a.dialog(w.page),
+        shown = d.locator('.shot .panel').first(),
+        change = async () => {
+          await w.a.gear(w.page, 1).click()
+          const conf = d.getByRole('tab', { name: 'Configure' })
+          if (await conf.count()) await conf.click()
+          await w.pass(900)
+          await mark(shown)
+          const box = (x) =>
+            x.type === 'flag'
+              ? d.getByRole('checkbox', { name: x.title })
+              : d.getByRole('group', { name: x.title, exact: true }).getByRole('button')
+          for (const x of can) if (!o && (await box(x).count())) o = x
+          must(o, `${v.name}: none of its settings is there: ${await d.innerText()}`)
+          if (o.type === 'flag') await d.getByRole('checkbox', { name: o.title }).first().click()
+          else {
+            const all = d.getByRole('group', { name: o.title, exact: true }).first().getByRole('button'),
+              to = o.values.findLast((x) => String(x) !== String(o.default))
+            if ((await all.count()) >= o.values.length) await all.nth(o.values.indexOf(to)).click()
+            else {
+              await all.last().click()
+              await w.page
+                .getByRole('button', { name: String(o.names?.[o.values.indexOf(to)] ?? to), exact: true })
+                .last()
+                .click()
+            }
+          }
+          await w.pass(400)
+          must(await same(shown), `${v.name} ${o.key}: its preview was drawn again`)
+        }
+      await mark(own)
+      await change()
+      await d.locator('[data-do=cancel]').first().click()
+      await w.pass(300)
+      must(!Object.keys(await kept()).length && (await same(own)), `${v.name}: left, and yet changed`)
+      await change()
+      await d.getByRole('button', { name: 'Apply' }).click()
+      await w.pass(500)
+      must(o.key in (await kept()), `${v.name} ${o.key}: applied, and not kept: ${JSON.stringify(await kept())}`)
+      must(await same(own), `${v.name} ${o.key}: the panel was drawn again`)
+      w.say(v.name, o.key)
+    }
+  },
+}))
+
 export default [
   {
     name: 'a view chosen: searched for, picked, named, sized, pinned, saved',
@@ -52,7 +130,7 @@ export default [
       const d = w.a.dialog(w.page)
       await w.shot('settings')
       w.say('settings', await w.read(d))
-      await d.locator('[data-do=back]').click()
+      await d.locator('.bar [data-do=back]').click()
       await w.pass(4000)
       w.say('views, best fit first', await w.read(d))
       await w.shot('views')
@@ -384,4 +462,5 @@ export default [
     },
   },
   ...options,
+  ...inPlace,
 ]

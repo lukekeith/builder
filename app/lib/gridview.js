@@ -180,7 +180,8 @@ export function gridView(
     views.get(c)?.place?.()
   }
   const change = (c) => {
-    if (!views.get(c)?.change?.(setOf(c))) refresh(c)
+    if (views.get(c)?.change?.(setOf(c))) timelines()
+    else refresh(c)
   }
   /** how big a cell is drawn, in px: { width, height } — null for one that is not on the page */
   const box = (c) => {

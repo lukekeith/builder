@@ -249,6 +249,25 @@ test('other settings are taken as it is by a view that can, and by no other', as
   assert.equal(not.change({ rows: '8' }), false)
   not.dispose()
 })
+test('what only an address asks for is not taken as it is: the view was drawn for it', async () => {
+  let told = 0
+  const p = makePanel(
+    {
+      name: 'x',
+      options: OPT,
+      addressing: [{ key: 's', type: 'number', default: null }],
+      mount: (panel) => panel.changes(() => told++),
+    },
+    host(),
+    { rows: '7', s: '1' },
+  )
+  await settle(p.mount())
+  assert.equal(p.change({ rows: '7', s: '2' }), false)
+  assert.deepEqual([p.panel.options.s, told], [1, 0])
+  assert.equal(p.change({ rows: '8', s: '1' }), true)
+  assert.equal(told, 1)
+  p.dispose()
+})
 test('its frames can be held still, and one that throws stops alone', async () => {
   let a = 0,
     b = 0

@@ -114,33 +114,38 @@ export async function mount(panel) {
   // only the stretches there are records to fill: a year is not offered over two months of records
   // ?limit=30d: no further back than that — the strip shows the last 30 days and nothing before them, whatever is on
   // record
-  const LIMIT = set.limit
+  let LIMIT = set.limit
   const low = () => (LIMIT ? Math.max(FIRST, now() - LIMIT) : FIRST) // the earliest moment there is to show
-  const SPANS = /** @type {[string, number][]} */ ([
-    ['1d', DAY],
-    ['7d', 7 * DAY],
-    ['1mo', 30 * DAY],
-    ['3mo', 91 * DAY],
-    ['1y', 365 * DAY],
-    ['all', 0],
-  ]).filter(([, ms]) => ms < Math.min(Date.now() - FIRST, LIMIT || Infinity))
+  const spansOf = () =>
+    /** @type {[string, number][]} */ ([
+      ['1d', DAY],
+      ['7d', 7 * DAY],
+      ['1mo', 30 * DAY],
+      ['3mo', 91 * DAY],
+      ['1y', 365 * DAY],
+      ['all', 0],
+    ]).filter(([, ms]) => ms < Math.min(Date.now() - FIRST, LIMIT || Infinity))
+  let SPANS = spansOf()
   const allSpan = () => (LIMIT ? Math.max(DAY, Math.min(LIMIT, now() - FIRST)) : Math.max(DAY, (now() - FIRST) * 1.02))
   let SPAN = 0,
     END = null // SPAN: ms of time across the chart · END: the moment at its right edge, or null while that is now
   let SHOW = set.show
-  const ALIGN = set.align // where the rows sit when they do not need all the height
-  const P0 = SPANS.some(([id]) => id === set.p) ? set.p : 'all'
+  let ALIGN = set.align // where the rows sit when they do not need all the height
+  const known = (p) => (SPANS.some(([id]) => id === p) ? p : 'all')
+  let PICKED = known(set.p) // the stretch that was picked; '' once it has been moved or zoomed by hand
   const setSpan = (id) => {
     const ms = SPANS.find(([k]) => k === id)[1]
     SPAN = ms || allSpan()
     END = null
   }
+  const spanNames = () => SPANS.map(([id]) => [id, id.replace(/(\d+)/, '$1 ')])
   const spans = pg.choice({
     title: 'how much time is on show',
-    options: SPANS.map(([id]) => [id, id.replace(/(\d+)/, '$1 ')]),
-    value: P0,
+    options: spanNames(),
+    value: PICKED,
     pick(id) {
       setSpan(id)
+      PICKED = id
       spans.set({ value: id })
     },
   })
@@ -181,8 +186,21 @@ export async function mount(panel) {
     })),
   )
   pg.put(spans, shows, acts)
-  setSpan(P0)
+  setSpan(PICKED)
   legend()
+  panel.changes((to, was) => {
+    const limited = to.limit !== LIMIT
+    LIMIT = to.limit
+    SPANS = spansOf()
+    if (limited || to.p !== was.p || (PICKED && PICKED !== known(to.p))) {
+      PICKED = known(to.p)
+      setSpan(PICKED)
+    }
+    SHOW = to.show
+    ALIGN = to.align
+    spans.set({ options: spanNames(), value: PICKED })
+    shows.set({ value: SHOW })
+  })
   const colorOf = (u) => PCOLOR[u.p] ?? FLEETC
 
   // ── rows ──────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -586,7 +604,7 @@ export async function mount(panel) {
     moved = true
     END = rubber(from - (dx / W) * SPAN)
     loose = false
-    spans.set({ value: '' })
+    spans.set({ value: (PICKED = '') })
   }
   // The wheel turned sideways (two fingers across a trackpad) pans, and gives at the ends as a drag does — each turn
   // moves it less the further past an end it is, and when the wheel rests it springs back.
@@ -605,7 +623,7 @@ export async function mount(panel) {
         END = at + (e.deltaX / W) * SPAN * (out ? GIVE * Math.max(0, 1 - over / (SPAN * 0.12)) : 1)
         wheeled = performance.now()
         loose = false
-        spans.set({ value: '' })
+        spans.set({ value: (PICKED = '') })
         return
       }
       const f = Math.max(0, Math.min(1, panel.point(e, cv).x / Math.max(1, W))),
@@ -617,7 +635,7 @@ export async function mount(panel) {
         END = Math.max(l, Math.min(h, END))
         if (END >= h) END = null
       } else loose = true
-      spans.set({ value: '' })
+      spans.set({ value: (PICKED = '') })
     },
     { passive: false },
   )

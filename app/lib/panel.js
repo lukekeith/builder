@@ -54,6 +54,7 @@ function one(view, host, values, { restart, choose }) {
     el = host.element(classOf(view.name))
   let gone = false,
     paused = false,
+    given = values, // what its settings were read from
     takes = null // how the view takes other settings without being drawn again
   /** keeps the way to undo something; asked for once the panel has gone, it is undone at once */
   const keep = (off) => {
@@ -243,9 +244,20 @@ function one(view, host, values, { restart, choose }) {
       host.named?.(other)
       try {
         const { mount } = await loaded(other)
-        return await mount(
-          Object.create(panel, { view: { value: other }, options: { value: Object.freeze(read(other, values)) } }),
-        )
+        const inner = Object.create(panel, {
+          view: { value: other },
+          options: { value: Object.freeze(read(other, given)), writable: true },
+          // it is told in its own options, not in those of the view that draws it
+          changes: {
+            value: (fn) =>
+              panel.changes(() => {
+                const was = inner.options
+                inner.options = Object.freeze(read(other, given))
+                return fn(inner.options, was)
+              }),
+          },
+        })
+        return await mount(inner)
       } catch (e) {
         el.classList.remove(name)
         host.named?.(view)
@@ -275,6 +287,9 @@ function one(view, host, values, { restart, choose }) {
       const was = panel.options,
         to = Object.freeze(read(view, values))
       if (JSON.stringify(was) === JSON.stringify(to)) return true
+      // what only an address asks for (which run, which records) is what the view was drawn for
+      if (view.addressing?.some(({ key }) => JSON.stringify(was[key]) !== JSON.stringify(to[key]))) return false
+      given = values
       panel.options = to
       if (takes(to, was) !== false) return true
       panel.options = was

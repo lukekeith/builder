@@ -24,7 +24,7 @@ const TOP = 42, // the headings
   SEVEN = 700 // the least width seven columns read well in
 
 export async function mount(panel) {
-  const set = panel.options
+  const set = { ...panel.options } // its settings: they may become others while it is up
   let work = await panel.data.work(),
     colors = projectColors(work)
   panel.el.innerHTML = '<div class=tr><canvas></canvas><div class=tr-tip role=tooltip hidden></div></div>'
@@ -142,6 +142,10 @@ export async function mount(panel) {
     () => panel.context.project,
     () => seat(true),
   )
+  panel.changes((to) => {
+    Object.assign(set, to)
+    seat(true)
+  })
   // one that is over leaves by the time alone
   panel.every(1000, () => {
     seat()

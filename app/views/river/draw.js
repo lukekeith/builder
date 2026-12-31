@@ -31,7 +31,7 @@ export async function mount(panel) {
   const DATA = await panel.data.fleet()
   if (!DATA?.sessions.length)
     throw new Nothing('No fleet has run in this project yet — or the monitor is not running (npm run dev:all).')
-  const RECENT = set.recent,
+  let RECENT = set.recent,
     ROWS = +set.rows || Infinity // rows=4: no more than this many features, however much room there is
   const GREY = INK.grey76,
     AMBER = C.st.waiting
@@ -339,6 +339,11 @@ export async function mount(panel) {
     ])
   }
 
+  panel.changes((to) => {
+    RECENT = to.recent
+    ROWS = +to.rows || Infinity
+    dirty = true
+  })
   pg.onFrame((T) => {
     const key = Math.floor(T * 240) // bars move every fifteen seconds of fleet time
     if (!dirty && key === shown) return

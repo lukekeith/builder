@@ -39,8 +39,8 @@ export async function mount(panel) {
   const WORK = await panel.data.work()
   if (!WORK) throw new Nothing('The monitor has no work on record yet.\nIs it running? npm run dev:all')
 
-  const ROW = 46,
-    LIMIT = panel.options.limit
+  const ROW = 46
+  let LIMIT = panel.options.limit
   /** a feature's name as words: cart-totals-page → Cart totals page */
   const words = (slug) => {
     const s = slug.replace(/[-_]+/g, ' ').trim()
@@ -762,6 +762,10 @@ export async function mount(panel) {
   })
 
   take(WORK)
+  panel.changes((to) => {
+    LIMIT = to.limit
+    apply()
+  })
   // The records are read again when the monitor says they have changed.
   let asking = false
   async function refresh() {

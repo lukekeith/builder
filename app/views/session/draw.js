@@ -730,4 +730,5 @@ export async function mount(panel) {
       figures()
     } // running → ended, and the length, as time passes
   })
+  panel.changes(() => {}) // it has no settings: those of the view that draws it (views/run) are nothing to it
 }

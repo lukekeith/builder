@@ -16,6 +16,7 @@
     position: relative;
   }
   .fo-map {
+    isolation: isolate; /* its blocks have an order of their own */
     position: absolute;
     inset: 0;
   }

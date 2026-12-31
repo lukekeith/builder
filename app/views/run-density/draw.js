@@ -30,12 +30,8 @@ export async function mount(panel) {
   const opt = (key) => panel.view.options.find((x) => x.key === key),
     values = (key) => opt(key).values,
     names = (key) => opt(key).names
-  const set = panel.options,
-    state = { drawn: set.drawn, kind: set.kind },
-    hue = colorOf(set.color),
-    of = set.measure,
-    m = MEASURES[of],
-    named = names('measure')[values('measure').indexOf(of)],
+  let set, hue, of, m, named // its settings, and what goes with them: they may become others while it is up
+  const state = {},
     choice = (key) => {
       const o = panel.view.options.find((x) => x.key === key)
       return { values: o.values, names: (o.names ?? o.values).map((n) => n[0].toUpperCase() + n.slice(1)) }
@@ -43,6 +39,15 @@ export async function mount(panel) {
     KIND = choice('kind'),
     DRAWN = choice('drawn'),
     kindName = () => panel.view.options.find((x) => x.key === 'kind').names[KIND.values.indexOf(state.kind)]
+  function settle(to) {
+    set = to
+    hue = colorOf(set.color)
+    of = set.measure
+    m = MEASURES[of]
+    named = names('measure')[values('measure').indexOf(of)]
+    Object.assign(state, { drawn: set.drawn, kind: set.kind })
+  }
+  settle(panel.options)
   panel.el.innerHTML = `<div class=rd style="--hue:${hue}"><div class=rd-top></div><div class=rd-map><canvas></canvas><canvas></canvas><div class=rd-none hidden></div></div><div class=rd-tip role=tooltip hidden></div></div>`
   const $ = (s) => panel.el.querySelector(s),
     root = $('.rd'),
@@ -56,6 +61,7 @@ export async function mount(panel) {
   let work = null,
     reading = false,
     runs = [],
+    every = [], // the same, as the work feed has them
     alive = new Map(),
     past = [], // the finished runs shown
     bare = 0, // how many more had none of it
@@ -277,12 +283,29 @@ export async function mount(panel) {
 
   const read = async () => {
     work = await panel.still(panel.data.work())
-    runs = runsOf(work)
-    if (of === 'tool-calls') return
-    const d = await panel.data.read('measure', { of })
-    reading = d.reading
-    runs = measured(runs, d)
+    every = runsOf(work)
+    ;({ runs, reading } = await along(of))
   }
+  /** the runs, with how much of a measure each has */
+  async function along(of) {
+    if (of === 'tool-calls') return { runs: every, reading: false }
+    const d = await panel.data.read('measure', { of })
+    return { runs: measured(every, d), reading: d.reading }
+  }
+  let asked = 0
+  // other settings: drawn as it was until what the runs have of another measure is here
+  panel.changes(async (to) => {
+    const mine = ++asked,
+      got = to.measure === of ? null : await along(to.measure)
+    if (mine !== asked) return
+    if (got) ({ runs, reading } = got)
+    const moved = of !== to.measure || state.kind !== to.kind || state.drawn !== to.drawn
+    settle(to)
+    root.style.setProperty('--hue', hue)
+    if (moved) globs = new Map()
+    told = ''
+    drawGround()
+  })
   await read()
   panel.data.on('work', async () => {
     await read()

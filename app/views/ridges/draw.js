@@ -323,6 +323,13 @@ export async function mount(panel) {
     S.shown = -1
   }
   pg.put(views, aheads)
+  panel.changes((to, was) => {
+    const moved = to.p !== was.p || +to.ahead !== AHEAD || (follow && to.p !== VIEW.id)
+    VIEW = VIEWS.find((v) => v.id === to.p)
+    AHEAD = +to.ahead
+    if (moved) follow = snap = true
+    mark()
+  })
 
   // Layout. The window of time on screen is [V0, V0 + SPAN] hours.
   const AXIS = 26,

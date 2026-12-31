@@ -390,8 +390,12 @@ export async function mount(panel) {
   /** a shortcut was picked: the range reaches back to its start, and keeps doing so */
   function pickRange(id) {
     if (!PRESETS.some((x) => x.id === id)) return
-    PRESET = id
-    SPAN = spanOf(id, S.HELD ?? S.NOW)
+    reach(id)
+  }
+  /** a shortcut, or a length in hours */
+  function reach(p) {
+    PRESET = typeof p === 'string' ? p : null
+    SPAN = PRESET ? spanOf(PRESET, S.HELD ?? S.NOW) : zoomed(p)
     mark()
     press(flat.querySelector(`.spds button[data-g="${gearFor(SPAN)}"]`)) // each range opens at a speed that suits it
   }
@@ -521,6 +525,18 @@ export async function mount(panel) {
   mark()
   markLap()
   legend()
+  panel.changes((to, was) => {
+    if (to.p !== was.p || (PRESET && PRESET !== to.p)) reach(to.p)
+    if (to.c !== COLOR) {
+      COLOR = to.c
+      tally()
+    }
+    S.MODE = to.mode
+    S.HOVER = null
+    LAPSEL = to.lap
+    markLap()
+    legend()
+  })
   const { smooth, marksOf, lineOf, flown, cv, ctx, seen, turns, point, arc, flushArcs, soak, ribbon, SH, flood } =
     spiral(S, { panel, BIN, rate, colorOf, shares, WOFF, pg })
   const text = (s, x, y, color, font = '11px ui-sans-serif, system-ui, sans-serif') => {

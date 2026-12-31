@@ -28,18 +28,23 @@ const angle = (h) => (h / 24) * 2 * Math.PI,
   f = (v) => v.toFixed(2)
 
 export async function mount(panel) {
-  const set = panel.options,
-    app = panel.el,
-    of = set.measure,
+  let set, of, named, unit, hue, above, below // its settings, and what goes with them: they may become others
+  const app = panel.el,
     opt = (key) => panel.view.options.find((o) => o.key === key),
-    named = opt('measure').names[opt('measure').values.indexOf(of)],
-    unit = { spend: 'money', 'active-time': 'hours' }[of] ?? 'count',
     n = (v) => fmt(unit, unit === 'count' && v >= 10 ? Math.round(v) : v),
-    hue = colorOf(set.color),
-    above = colorOf(set.above),
-    below = colorOf(set.below),
-    state = { drawn: set.drawn, period: set.period },
+    state = {},
     LENGTHS = PERIODS.filter(([d]) => opt('period').values.includes(String(d)))
+  function settle(to) {
+    set = to
+    of = set.measure
+    named = opt('measure').names[opt('measure').values.indexOf(of)]
+    unit = { spend: 'money', 'active-time': 'hours' }[of] ?? 'count'
+    hue = colorOf(set.color)
+    above = colorOf(set.above)
+    below = colorOf(set.below)
+    Object.assign(state, { drawn: set.drawn, period: set.period })
+  }
+  settle(panel.options)
   app.innerHTML = `<div class=ck><div class=ck-top hidden></div><div class=ck-map></div><div class=ck-none hidden></div><div class=ck-tip role=tooltip hidden></div></div>`
   const $ = (s) => app.querySelector(s),
     top = $('.ck-top'),
@@ -248,18 +253,51 @@ export async function mount(panel) {
     point()
   })
 
-  let ready = false
-  const heard = panel.data.watch(of === 'tokens' ? 'tokens' : 'hours', (got) => {
-    // the one figure of all those the hours have, in the shape the tokens come in
+  // what is heard of: the tokens have a feed of their own, and every other measure is in one with the rest
+  const feedOf = (measure) => (measure === 'tokens' ? 'tokens' : 'hours'),
+    heard = {}
+  let ready = false,
+    on = null,
+    off = null
+  function hear(measure) {
+    const feed = feedOf(measure)
+    if (on !== feed) {
+      off?.()
+      on = feed
+      off = panel.data.watch(feed, (got) => {
+        heard[feed] = got
+        if (!ready || feedOf(of) !== feed) return
+        gather()
+        draw()
+      })
+    }
+    return off.first
+  }
+  /** the one figure of all those the hours have, in the shape the tokens come in */
+  function gather() {
+    const got = heard[feedOf(of)]
     d =
-      of === 'tokens'
-        ? got
+      !got || of === 'tokens'
+        ? (got ?? null)
         : { now: got.now, reading: got.reading.includes(of), hours: { at: got.hours.at, v: got.hours.v[of] } }
-    if (ready) draw()
+    failed = !d
+  }
+  let asked = 0
+  // other settings: drawn as it was until what they ask for is here
+  panel.changes((to) => {
+    const mine = ++asked,
+      go = () => {
+        if (mine !== asked) return
+        settle(to)
+        gather()
+        draw()
+      }
+    if (on === feedOf(to.measure) && heard[on]) go()
+    else hear(to.measure).then(go)
   })
-  await heard.first
+  await hear(of)
+  gather()
   ready = true
-  failed = !d
   draw()
   // the bar over it comes and goes with the height, and the room with that
   panel.observe(map, () => draw())

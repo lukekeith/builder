@@ -30,8 +30,8 @@ import { strips } from './strip.js'
 
 export async function mount(panel) {
   const S = {} // what changes while it is on show, and more than one of its files reads
-  const set = panel.options,
-    SHOWN = panel.preview // a preview reads the page's state and changes none of it
+  let set = panel.options // its settings: they may become others while it is up
+  const SHOWN = panel.preview // a preview reads the page's state and changes none of it
   const [DATA, ACT, WORK] = await Promise.all([panel.data.fleet(), panel.data.activity(), panel.data.work()])
   if (!DATA?.sessions.length)
     throw new Nothing('No fleet has run in this project yet — or the monitor is not running (npm run dev:all).')
@@ -89,25 +89,17 @@ export async function mount(panel) {
   panel.el.style.setProperty('--right', BARRED ? '12px' : '0px')
   // px: the controls' row, as tall as a panel's title bar (ui/layout/titlebar); the strip takes the rest of the height
   const CTL = 32
-  const CONTROLS = set.controls
-  const {
-    head: HEAD,
-    zoom: ZOOM,
-    follow: FOLLOW,
-    grab: GRAB,
-    steps: STEPS,
-    speeds: PACES,
-    draw: DRAW,
-    merges: TICKS,
-    hide: HIDDEN,
-  } = set
+  let CONTROLS = set.controls
   // which of the page's timelines this is. The page that lays the panels out has told the store of them all; a preview
   // is one of its own
   const ME = panel.id ?? 'timeline',
-    PARAMS = { span: set.span, zoom: ZOOM ? 'on' : 'off' },
+    paramsOf = () => ({ span: set.span, zoom: set.zoom ? 'on' : 'off' }),
     LONG = 'timeline-long'
-  const COPY = SHOWN || !panel.id ? timelineOf(ME, { title: panel.title, params: PARAMS }) : null
-  if (!SHOWN && !panel.timelines.get(ME))
+  const copied = () => (SHOWN || !panel.id ? timelineOf(ME, { title: panel.title, params: paramsOf() }) : null)
+  let PARAMS = paramsOf(),
+    COPY = copied()
+  const OURS = !SHOWN && !panel.timelines.get(ME) // on a page of its own there is nobody else to tell the store of it
+  if (OURS)
     panel.timelines.set([
       ...panel.timelines.list,
       timelineOf(ME, { params: PARAMS }),
@@ -117,7 +109,7 @@ export async function mount(panel) {
   /** something of the page to do when the store's state moves, for as long as this view is there */
   const whenever = (fn) => panel.react(fn)
   const SPEEDS = [1, 10, 60, 300] // replay speeds, × real time: offered only while the playhead is behind now
-  const SKIP = set.skip // skip=30: minutes the skip buttons jump
+  let SKIP = set.skip // skip=30: minutes the skip buttons jump
   const pg = page(panel, {
     source: 'lib/store.js (the shared clock) · .builder/fleet/archive.json · agent transcripts',
     real: 'real records',
@@ -242,38 +234,40 @@ export async function mount(panel) {
     const t = timeline(id)
     if (!SHOWN) panel.timelines.zoom(id, { span: t.home, end: t.end })
   }
-  const { strip } = strips(S, {
-    panel,
-    SHOWN,
-    B,
-    BARRED,
-    RESETS,
-    CONTROLS,
-    HEAD,
-    ZOOM,
-    FOLLOW,
-    GRAB,
-    STEPS,
-    PACES,
-    DRAW,
-    TICKS,
-    HIDDEN,
-    ME,
-    timeline,
-    whenever,
-    SPEEDS,
-    SKIP,
-    jump,
-    skip,
-    step,
-    toTask,
-    last,
-    pack,
-    lengthOf,
-    unzoom,
-  })
+  const stripsOf = (panel) =>
+    strips(S, {
+      panel,
+      SHOWN,
+      B,
+      BARRED,
+      RESETS,
+      CONTROLS,
+      HEAD: set.head,
+      ZOOM: set.zoom,
+      FOLLOW: set.follow,
+      GRAB: set.grab,
+      STEPS: set.steps,
+      PACES: set.speeds,
+      DRAW: set.draw,
+      TICKS: set.merges,
+      HIDDEN: set.hide,
+      ME,
+      timeline,
+      whenever: (fn) => panel.react(fn),
+      SPEEDS,
+      SKIP,
+      jump,
+      skip,
+      step,
+      toTask,
+      last,
+      pack,
+      lengthOf,
+      unzoom,
+    })
 
-  const draws = []
+  let draws = [],
+    ends = [] // what the strips that are up have asked of the panel: it ends with them, when others take their place
   // under a title bar both are up there, left of the settings button
   whenever(() => {
     const l = lengthOf(timeline(ME))
@@ -288,35 +282,63 @@ export async function mount(panel) {
       },
     ])
   })
-  if (panel.form === 'widget') {
-    const el = document.createElement('div')
-    pg.chart.append(el)
-    draws.push(strip(el))
-  } else
-    for (const [h, name] of /** @type {[number, string][]} */ ([
-      [16, 'strip 16 px — the default: shades'],
-      [40, 'strip 40 px — a small chart'],
-      [72, 'strip 72 px'],
-    ])) {
+  function build() {
+    for (const end of ends) end()
+    ends = []
+    draws = []
+    pg.chart.replaceChildren()
+    const kept = (name) => ({
+        value: (...a) => {
+          const end = panel[name](...a)
+          ends.push(end)
+          return end
+        },
+      }),
+      { strip } = stripsOf(
+        Object.create(panel, Object.fromEntries(['on', 'react', 'observe', 'cleanup'].map((k) => [k, kept(k)]))),
+      )
+    if (panel.form === 'widget') {
+      const el = document.createElement('div')
+      pg.chart.append(el)
+      draws.push(strip(el))
+    } else
+      for (const [h, name] of /** @type {[number, string][]} */ ([
+        [16, 'strip 16 px — the default: shades'],
+        [40, 'strip 40 px — a small chart'],
+        [72, 'strip 72 px'],
+      ])) {
+        const box = document.createElement('div'),
+          el = document.createElement('div')
+        box.innerHTML = `<p class=tl-cap>${name} · controls ${CONTROLS}</p>`
+        el.style.height = h + (CONTROLS === 'none' ? 0 : CTL) + 'px'
+        box.append(el)
+        pg.chart.append(box)
+        draws.push(strip(el))
+      }
+    if (panel.form !== 'widget') {
+      // and a long one that goes under it
       const box = document.createElement('div'),
         el = document.createElement('div')
-      box.innerHTML = `<p class=tl-cap>${name} · controls ${CONTROLS}</p>`
-      el.style.height = h + (CONTROLS === 'none' ? 0 : CTL) + 'px'
+      box.innerHTML =
+        '<p class=tl-cap>a longer one · 40 px — the last 30 days, with the window of the timeline above: drag it, or its edge</p>'
+      el.style.height = '40px'
       box.append(el)
       pg.chart.append(box)
-      draws.push(strip(el))
+      draws.push(strip(el, LONG, { controls: 'none', head: 'show' }))
     }
-  if (panel.form !== 'widget') {
-    // and a long one that goes under it
-    const box = document.createElement('div'),
-      el = document.createElement('div')
-    box.innerHTML =
-      '<p class=tl-cap>a longer one · 40 px — the last 30 days, with the window of the timeline above: drag it, or its edge</p>'
-    el.style.height = '40px'
-    box.append(el)
-    pg.chart.append(box)
-    draws.push(strip(el, LONG, { controls: 'none', head: 'show' }))
   }
+  build()
+  panel.changes((to) => {
+    set = to
+    CONTROLS = set.controls
+    SKIP = set.skip
+    PARAMS = paramsOf()
+    COPY = copied()
+    if (OURS)
+      panel.timelines.set(panel.timelines.list.map((t) => (t.id === ME ? timelineOf(ME, { params: PARAMS }) : t)))
+    build()
+    for (const d of draws) d() // in the same frame: nothing is seen to go
+  })
   panel.keys(
     (e) => {
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {

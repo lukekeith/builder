@@ -22,17 +22,22 @@ const ROW = 30, // the least height of a ranked bar with its room
   BEFORE = { 1: 'the 24 hours before', 7: 'the week before', 30: 'the 30 days before', 90: 'the 90 days before' }
 
 export async function mount(panel) {
-  const set = panel.options,
-    app = panel.el,
-    of = set.measure,
+  let set, of, named, unit // its settings, and what goes with them: they may become others while it is up
+  const app = panel.el,
     opt = (key) => panel.view.options.find((o) => o.key === key),
     called = (key, v) => opt(key).names[opt(key).values.indexOf(v)],
     capital = (t) => t[0].toUpperCase() + t.slice(1),
-    named = called('measure', of),
-    unit = { spend: 'money', 'active-time': 'hours' }[of] ?? 'count',
     n = (v) => fmt(unit, unit === 'count' ? Math.round(v) : v),
     share = (v, all) => (v && v / all < 0.005 ? '<1%' : `${Math.round((v / all) * 100)}%`)
-  const state = { drawn: set.drawn, by: set.by, period: set.period }
+  const state = {}
+  function settle(to) {
+    set = to
+    of = set.measure
+    named = called('measure', of)
+    unit = { spend: 'money', 'active-time': 'hours' }[of] ?? 'count'
+    Object.assign(state, { drawn: set.drawn, by: set.by, period: set.period })
+  }
+  settle(panel.options)
   /** what it is grouped by: what was asked for, where that is known */
   const groups = () => groupsOf(of, state.drawn === 'days'),
     by = () => (groups().includes(state.by) ? state.by : 'project')
@@ -293,6 +298,19 @@ export async function mount(panel) {
   map.addEventListener('pointerleave', () => {
     pointer = null
     point()
+  })
+
+  // other settings: drawn as it was until the bars they ask for are here
+  panel.changes(async (to) => {
+    const mine = ++asked
+    if (to.drawn === 'days' && (state.drawn !== 'days' || of !== to.measure || state.period !== to.period)) {
+      const d = await panel.still(panel.data.read('days', { of: to.measure, days: +to.period })).catch(() => null)
+      if (mine !== asked) return
+      failed = !d
+      days = d ?? days
+    }
+    settle(to)
+    draw()
   })
 
   let ready = false

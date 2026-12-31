@@ -22,13 +22,12 @@ import { esc } from '../../lib/text.js'
 import { PERIODS } from '../../schema/units.js'
 
 export async function mount(panel) {
-  const set = panel.options,
-    app = panel.el
+  const app = panel.el
   const by = panel.view.options.find((o) => o.key === 'by'),
     UNIT = { time: 'hours', spend: 'money' },
     BY = by.values.map((b, i) => [b, by.names[i], UNIT[b] ?? 'count']).filter(([b]) => b),
     COSTS = ['spend', 'tokens', 'failed-steps'] // more of these is the worse
-  const state = {
+  const stateOf = (set) => ({
     map: set.map,
     group: set.group || null,
     within: set.within || null,
@@ -37,7 +36,8 @@ export async function mount(panel) {
     days: +set.period,
     corner: set.labels === 'corner',
     as: set.as || 'auto',
-  }
+  })
+  const state = stateOf(panel.options)
 
   app.innerHTML = `<div class=fo><div class=fo-body></div></div><div class=fo-tip hidden role=tooltip></div>`
   const body = app.querySelector('.fo-body'),
@@ -214,7 +214,7 @@ export async function mount(panel) {
         }
         seen.add(key)
         el.className = cls
-        el.style.cssText = css
+        el.style.cssText = `${css};z-index:${seen.size}` // one over another as if drawn from the start
         if (el.said !== html) {
           el.innerHTML = html
           el.said = html
@@ -358,5 +358,10 @@ export async function mount(panel) {
   })
   hear()
   await off.first
+  panel.changes((to) => {
+    Object.assign(state, stateOf(to))
+    hear()
+    draw(true)
+  })
   panel.observe(body, () => draw()) // the blocks are laid out for the room there is
 }

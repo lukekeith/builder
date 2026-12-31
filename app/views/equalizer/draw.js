@@ -195,6 +195,7 @@ export async function mount(panel) {
     },
   })
   // Two ways to draw an agent at work: six bars by kind of work, or a heatmap cell that pulses and fills.
+  S.SIZE = set.size
   S.LOOK = set.look // the heatmap unless the equalizer is asked for
   const looks = pg.choice({
     title: 'how a working agent is drawn',
@@ -299,7 +300,6 @@ export async function mount(panel) {
   const { sec, callName, span, featTip, tip } = tips(S, { A, BANDS, clock, stopped })
   const { grid, fleet, rows } = shapes(S, {
     U,
-    set,
     BANDS,
     SHORT,
     MEANS,
@@ -411,6 +411,14 @@ export async function mount(panel) {
   S.NOW = 0
 
   panel.observe(pg.chart, () => (dirty = true))
+  panel.changes((to) => {
+    VIEW = to.v
+    S.LOOK = to.look
+    S.SIZE = to.size
+    dirty = true
+    views.set({ value: VIEW })
+    looks.set({ value: S.LOOK })
+  })
   let lastT = 0,
     lastMs = performance.now(),
     pace = 60,

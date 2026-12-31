@@ -284,6 +284,15 @@ export async function mount(panel) {
   })
   // a widget shows the session it was given; choosing another is for the full page
   if (panel.form !== 'widget' && FEATS.length <= 1) pg.put(pick)
+  const rowsIn = ({ rows }) => (rows === 'auto' ? 'auto' : Math.min(FEATS.length, +rows || 2))
+  // a widget set to auto has nothing to pick
+  const unpicked = ({ rows }) => panel.form === 'widget' && rows === 'auto'
+  const rowsTo = (v) => {
+    S.AUTO = v === 'auto'
+    if (!S.AUTO) S.ROWS = v
+    follow = true
+    S.dirty = true
+  }
   // how much height each feature gets: from all of them at once to one filling the chart
   const rowsOn =
     FEATS.length > 1 &&
@@ -294,17 +303,18 @@ export async function mount(panel) {
         ['auto', 'auto', 'as many as the height has room for'],
         ...Array.from({ length: Math.min(FEATS.length, 6) }, (_, i) => [i + 1]),
       ],
-      value: set.rows === 'auto' ? 'auto' : Math.min(FEATS.length, +set.rows || 2),
+      value: rowsIn(set),
+      away: unpicked(set),
       pick(v) {
-        S.AUTO = v === 'auto'
-        if (!S.AUTO) S.ROWS = v
+        rowsTo(v)
         rowsOn.set({ value: v })
-        follow = true
-        S.dirty = true
       },
     })
-  // a widget set to auto has nothing to pick
-  if (rowsOn && !(panel.form === 'widget' && set.rows === 'auto')) pg.put(rowsOn)
+  if (rowsOn) pg.put(rowsOn)
+  panel.changes((to) => {
+    rowsTo(rowsIn(to))
+    if (rowsOn) rowsOn.set({ value: rowsIn(to), away: unpicked(to) })
+  })
 
   // Layout. The SVG is always exactly the size of its container: nothing scrolls. What changes is the
   // window of time on screen, [V0, V0 + SPANM] minutes — the whole session to begin with.

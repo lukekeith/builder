@@ -6,7 +6,6 @@ export function shapes(
   S,
   {
     U,
-    set,
     BANDS,
     SHORT,
     MEANS,
@@ -221,7 +220,7 @@ export function shapes(
   function fleet() {
     const gw = (S.W - 2 * PAD) / 6,
       gl = Math.max(5, Math.floor((gw - 14) / 5) * 5),
-      SM = set.size === 'sm',
+      SM = S.SIZE === 'sm',
       top = PAD + (SM ? 17 : 19),
       // ?size=sm: meters 4px high, for a strip that should take little room
       bh = SM ? 4 : Math.max(8, Math.min(40, S.H - top - PAD))

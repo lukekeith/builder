@@ -23,13 +23,23 @@ import { esc } from '../../lib/text.js'
 import { PERIODS as LENGTHS } from '../../schema/units.js'
 
 export async function mount(panel) {
-  const set = panel.options,
-    app = panel.el
+  let set, of, named, unit, HUE // its settings, and what goes with them: they may become others while it is up
+  const app = panel.el
   const PERIODS = LENGTHS.map(([days, name]) => [String(days), name])
   // no days: a week by its weekdays, more by their dates
-  const state = { ...set, days: set.days || null, above: colorOf(set.above), below: colorOf(set.below) }
-  const HUE = colorOf(set.color),
+  const state = {},
+    by = panel.view.options.find((o) => o.key === 'measure'),
     DIM = INK.dim
+  function settle(to) {
+    set = to
+    of = set.measure
+    named = by.names[by.values.indexOf(of)]
+    unit = { spend: 'money', 'active-time': 'hours' }[of] ?? 'count'
+    HUE = colorOf(set.color)
+    Object.assign(state, set, { days: set.days || null, above: colorOf(set.above), below: colorOf(set.below) })
+    app.querySelector('.th')?.style.setProperty('--hue', HUE)
+  }
+  settle(panel.options)
 
   app.innerHTML = `<div class=th style="--hue:${HUE}"><div class=th-top hidden></div><div class=th-map><canvas></canvas><div class=th-none hidden></div></div><div class=th-tip role=tooltip hidden></div></div>`
   const $ = (s) => app.querySelector(s),
@@ -45,11 +55,7 @@ export async function mount(panel) {
     L = null,
     H = null,
     pointer = null // what the monitor says · the lines of it · where things are as drawn
-  const of = set.measure,
-    by = panel.view.options.find((o) => o.key === 'measure'),
-    named = by.names[by.values.indexOf(of)],
-    unit = { spend: 'money', 'active-time': 'hours' }[of] ?? 'count',
-    // '1 commit', '3 commits' — an amount of money or time says what it is
+  const // '1 commit', '3 commits' — an amount of money or time says what it is
     what = (v) =>
       unit === 'count' ? ` ${Math.round(v) === 1 ? named.replace(/s( added| completed| landed)?$/, '$1') : named}` : ''
   const n = (v) => fmt(unit, unit === 'count' ? Math.round(v) : v),
@@ -340,24 +346,57 @@ export async function mount(panel) {
     drawMap()
   })
 
+  let failed = false
+  // what is heard of: the tokens have a feed of their own, and every other measure is in one with the rest
+  const feedOf = (measure) => (measure === 'tokens' ? 'tokens' : 'hours'),
+    heard = {}
   let ready = false,
-    failed = false
-  const off = panel.data.watch(of === 'tokens' ? 'tokens' : 'hours', (got) => {
-    // the one figure of all those the hours have, in the shape the tokens come in
+    on = null,
+    off = null
+  function hear(measure) {
+    const feed = feedOf(measure)
+    if (on !== feed) {
+      off?.()
+      on = feed
+      off = panel.data.watch(feed, (got) => {
+        heard[feed] = got
+        if (!ready || feedOf(of) !== feed) return
+        gather()
+        draw()
+      })
+    }
+    return off.first
+  }
+  /** the one figure of all those the hours have, in the shape the tokens come in */
+  function gather() {
+    const got = heard[feedOf(of)]
     d =
-      of === 'tokens'
-        ? got
+      !got || of === 'tokens'
+        ? (got ?? null)
         : {
             now: got.now,
             reading: got.reading.includes(of),
             tens: { at: got.tens.at, v: got.tens.v[of] },
             hours: { at: got.hours.at, v: got.hours.v[of] },
           }
-    if (ready) draw()
+    failed = !d
+  }
+  let asked = 0
+  // other settings: drawn as it was until what they ask for is here
+  panel.changes((to) => {
+    const mine = ++asked,
+      go = () => {
+        if (mine !== asked) return
+        settle(to)
+        gather()
+        draw()
+      }
+    if (on === feedOf(to.measure) && heard[on]) go()
+    else hear(to.measure).then(go)
   })
-  await off.first
+  await hear(of)
+  gather()
   ready = true
-  failed = !d
   draw()
   panel.observe(map, () => draw())
   // the dashboard's clock: drawn again when the moment it is at is another ten minutes, not every frame

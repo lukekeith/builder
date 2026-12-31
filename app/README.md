@@ -24,6 +24,8 @@ given a `panel` (`lib/panel.js`) and reaches for nothing else.
    - `draw.js`: `export function mount(panel) { … }`. It draws in `panel.el`, asks for records with `panel.data`, listens
      with `panel.on`, runs frames with `panel.frame`, waits with `panel.after` and `panel.every`, and is told of what
      changed by `panel.react`. All of that is undone for it when the panel goes.
+     It takes other settings as it is with `panel.changes((to, was) => …)`: a change made in the settings shows at once,
+     with nothing drawn from the start. Without it, or where it gives `false`, the view is drawn again.
    - `view.css`: one rule, `:where(.v-<name>) { … }`, holding all the others.
    - `docs.js`: what the catalog says about it: when to use it, its data, a few examples, and
      `amount`, where any number of what it shows can be made up: the catalog has a slider for it.

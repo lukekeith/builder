@@ -249,12 +249,16 @@ export async function mount(panel) {
     options: PRESETS,
     onPick: (id) => {
       if (!PRESETS.some((x) => x.id === id)) return
-      PRESET = id
-      SPAN = spanOf(id, wall())
-      mark()
-      press(flat.querySelector(`.spds button[data-g="${gearFor(SPAN)}"]`))
+      rangeTo(id)
     },
   })
+  /** how much time is on show: a shortcut, or a length in hours */
+  function rangeTo(p) {
+    PRESET = typeof p === 'string' ? p : null
+    SPAN = PRESET ? spanOf(PRESET, wall()) : zoomed(p)
+    mark()
+    press(flat.querySelector(`.spds button[data-g="${gearFor(SPAN)}"]`))
+  }
   let ranged = null
   const mark = () => {
     const name = PRESET ?? 'last ' + lengthName(SPAN)
@@ -271,12 +275,15 @@ export async function mount(panel) {
     ],
     value: BY,
     onPick: (id) => {
-      BY = id
-      HOVER = null
-      tally()
-      legend()
+      each(id)
     },
   })
+  function each(by) {
+    BY = by
+    HOVER = null
+    tally()
+    legend()
+  }
   const linesTag = Object.assign(document.createElement('span'), { textContent: 'a line per', title: lines.el.title })
   linesTag.style.cssText = 'font-size:11px;color:var(--dim);margin:0 -2px 0 4px'
   const legend = () => {
@@ -310,6 +317,15 @@ export async function mount(panel) {
   pg.put(...(panel.clock.shared ? [] : [live]), range, linesTag, lines, labelsTag, labels)
   mark()
   legend()
+  panel.changes((to, was) => {
+    if (to.p !== was.p || (PRESET && PRESET !== to.p)) rangeTo(to.p)
+    if (to.by !== BY) {
+      each(to.by)
+      lines.set({ value: BY })
+    }
+    LABELS = to.labels
+    labels.set({ value: LABELS ? 'on' : 'off' })
+  })
 
   let W = 0,
     H = 0,

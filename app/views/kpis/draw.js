@@ -509,6 +509,12 @@ export async function mount(panel) {
     if (!drag && !editing) draw()
     waiting?.redraw()
   }
+  panel.changes((to) => {
+    if (editing) return false
+    Object.assign(state, { layout: to.layout, days: +to.period })
+    tip.off()
+    draw()
+  })
   real.follow(() => editing || shown.some((t) => t.k.motion))
   // what a tile measures, said under the pointer or the focus
   // Pointing at a tile's chart reads it: a thin white line at the point nearest the pointer, a dot on the chart there

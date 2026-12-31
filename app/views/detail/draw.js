@@ -124,7 +124,7 @@ export async function mount(panel) {
   // guess until it has been drawn once, then what it measured; the part being read is named in a bar pinned on top.
   const TZ = new Date().getTimezoneOffset() * 60000
   // the latest step first (the default), or the run read from its start (?order=oldest)
-  const NEWEST = set.order !== 'oldest'
+  let NEWEST = set.order !== 'oldest'
   /** is the list on its latest step — the top, newest first; the bottom, oldest first */
   const atEnd = () => {
     const v = list.viewport
@@ -305,7 +305,8 @@ export async function mount(panel) {
 
   // What has been done since the reader left the end: said in the title bar, with the way back down.
   // an arrow to where the latest is: down, or up when the newest is first
-  const DOWN = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"${NEWEST ? ' transform="scale(1 -1)"' : ''}><path d="M12 5v14M6 13l6 6 6-6"/></svg>`
+  const DOWN = () =>
+    `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"${NEWEST ? ' transform="scale(1 -1)"' : ''}><path d="M12 5v14M6 13l6 6 6-6"/></svg>`
   let seenN = 0
   // every step, those of the agents it sent out too: work inside a running agent is an update
   const count = () => D?.totals?.steps ?? 0
@@ -330,7 +331,7 @@ export async function mount(panel) {
     const act = fresh
       ? [
           {
-            icon: DOWN,
+            icon: DOWN(),
             text: `View ${N(fresh)} update${fresh === 1 ? '' : 's'}`,
             title: 'go to the latest step',
             run: toEnd,
@@ -448,5 +449,12 @@ export async function mount(panel) {
       },
     )
   panel.observe(app, figures)
+  panel.changes((to) => {
+    NEWEST = to.order !== 'oldest'
+    stick = !!D && (NEWEST || Date.now() - D.b < 300000)
+    if (!stick) list.viewport.scrollTop = 0
+    draw()
+    figures()
+  })
   load(true)
 }

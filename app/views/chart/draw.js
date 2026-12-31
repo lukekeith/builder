@@ -26,8 +26,7 @@ import { esc } from '../../lib/text.js'
 import { PERIODS as DAYS } from '../../schema/units.js'
 
 export async function mount(panel) {
-  const set = panel.options,
-    app = panel.el,
+  const app = panel.el,
     real = realOf(panel),
     { made, figure } = real
   const SHORT = { 1: '1D', 7: '1W', 30: '1M', 90: '3M' },
@@ -35,15 +34,16 @@ export async function mount(panel) {
   const COLOR = { good: THEME.green[0], warn: THEME.amber[0], bad: THEME.red[0], neutral: THEME.silver[0] },
     SECOND = THEME.blue[0],
     SPANS = ['blue', 'teal', 'purple', 'amber', 'pink', 'sky'].map((n) => THEME[n][0])
-  const state = {
-    kpi: set.kpi,
-    vs: set.vs,
-    axes: set.axes,
-    sections: set.sections,
-    trends: set.trends,
-    as: set.as,
-    days: +set.period,
-  }
+  const stateOf = ({ kpi, vs, axes, sections, trends, as, period }) => ({
+      kpi,
+      vs,
+      axes,
+      sections,
+      trends,
+      as,
+      days: +period,
+    }),
+    state = stateOf(panel.options)
 
   app.innerHTML = `<div class=kc><div class=kc-body><div class=kc-head></div><div class=kc-plot><canvas class=base></canvas><canvas class=over></canvas><div class=kc-when hidden></div></div></div></div>`
   const head = app.querySelector('.kc-head'),
@@ -385,5 +385,9 @@ export async function mount(panel) {
       if (!document.hidden && moves()) draw()
     })
   panel.observe(plot, () => draw())
+  panel.changes((to) => {
+    Object.assign(state, stateOf(to))
+    draw()
+  })
   draw()
 }

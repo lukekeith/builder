@@ -41,8 +41,7 @@ import { heated } from './heat.js'
 
 export async function mount(panel) {
   const S = {} // what changes while it is on show, and more than one of its files reads
-  const set = panel.options,
-    app = panel.el
+  const app = panel.el
   /** @type {any[][]} */
   const PERIODS = [
     ['live', 'Live', 'the last five minutes'],
@@ -55,7 +54,8 @@ export async function mount(panel) {
     ['work', 'type of work'],
     ['model', 'model'],
   ]
-  const state = { ...set, above: named(set.above), below: named(set.below) }
+  const stateOf = (set) => ({ ...set, above: named(set.above), below: named(set.below) }),
+    state = stateOf(panel.options)
   // what a point is of a work day of eight hours
   const SHARE = { live: 1 / 28800, minute: 1 / 480, hour: 1 / 8, day: 1, week: 5 }
   const ONE = INK.blue,
@@ -566,6 +566,11 @@ export async function mount(panel) {
   ready = true
   failed = !S.past && !S.now
   draw()
+  panel.changes((to) => {
+    Object.assign(state, stateOf(to))
+    S.high = 0
+    draw()
+  })
   panel.observe(body, () => draw())
   panel.frame(() => {
     if (live() && S.now && !document.hidden) {

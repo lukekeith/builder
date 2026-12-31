@@ -244,7 +244,7 @@ export function page(panel, o) {
     queueMicrotask(() => {
       telling = false
       panel.bar.set({
-        controls: parts.filter((x) => x.control).map((x) => x.control()),
+        controls: parts.map((x) => x.control?.()).filter(Boolean),
         actions: parts.flatMap((x) => x.list?.() ?? []),
         stats: figures,
         tools,
@@ -289,13 +289,17 @@ export function page(panel, o) {
         if (again) draw()
         else mark()
       },
-      control: () => ({
-        label: c.label,
-        title: c.title,
-        options: c.options.map(([id, name]) => String(name ?? id)),
-        on: c.options.findIndex(([id]) => id === c.value),
-        pick: (n) => c.options[n] && c.pick(c.options[n][0]),
-      }),
+      // away: not one to choose from now
+      control: () =>
+        c.away
+          ? null
+          : {
+              label: c.label,
+              title: c.title,
+              options: c.options.map(([id, name]) => String(name ?? id)),
+              on: c.options.findIndex(([id]) => id === c.value),
+              pick: (n) => c.options[n] && c.pick(c.options[n][0]),
+            },
     }
   }
   const actions = (list) => {
