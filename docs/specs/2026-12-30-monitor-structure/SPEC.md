@@ -138,21 +138,25 @@ cover both lists; any other key is `unknown`, which is not a misfit. The page's 
 ```js
 { id, view, title, preview,         // preview: draw, change nothing
   form,                             // 'page' (own header, player, links) · 'embed' (no links) · 'widget' (the view alone)
-  options, context, size,           // observable: typed settings · project, fleet run, runs, pinned · { w, h }, never scaled
+  options,                          // typed settings, frozen
+  context, pinned, size,            // observable: project, fleet run, runs · held to one project · { w, h }, never scaled
   clock, timelines, selection,      // the session's; clock.shared is false outside a dashboard; selection.set(work)
   data,                             // open(feed, params, { while }) → { value, loading, error, dispose }; own copies; named writes
-  memory,                           // { value, save(next) }
+  memory,                           // { value, kept, save(next) }: kept is false where there is nowhere to keep it
   bar,                              // present, live; set({ controls, actions, tools, figures, scope, sample }) — data, never elements
   loading,                          // start() · done()
   el, layer,                        // where the view draws · where what may pass its edge is drawn
-  openSettings(), restart(why), choose(key, value), // choose: written to the address, outside a dashboard only
-  point(event), focus(),            // the pointer in the view's own unscaled pixels · take the keyboard
-  on(target, type, fn, options), react(fn), frame(fn), observe(el, fn), after(ms, fn), cleanup(fn) } // undone when the panel goes
+  settings, openSettings(),         // is there a settings button to press · press it
+  restart(why), choose(key, value), // choose: a setting changed in the view, there after a restart; on its own page, in the address
+  style(css), uid(name),            // its styles, once a page and held to its class · an element id of this panel's own
+  point(event, of), focus(),        // the pointer in the view's own unscaled pixels · take the keyboard
+  on(target, type, fn, options), keys(fn), react(fn), react(get, fn), frame(fn), next(fn), observe(el, fn), after(ms, fn), every(ms, fn),
+  cleanup(fn), still(promise), gone } // all undone when the panel goes; still: a promise a view that has gone never hears
 ```
 
 `mount` may return a promise, and the ring ends when it settles, or after 20 seconds as today. A host may `pause()` and
 `resume()` a panel's frames. `mount` may be called again on a fresh element after a dispose, and two panels may show the same
-view at once.
+view at once. A view with nothing on record to draw throws `Nothing` (`panel.js`); its text shows as any error's does.
 
 ## Schema & API changes
 

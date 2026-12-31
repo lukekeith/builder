@@ -144,6 +144,51 @@ export const records = (() => {
   return (window.BUILDER_RECORDS = new Records())
 })()
 
+/**
+ * The records as one panel sees them: of what the page is looking at, its own copies, and nothing heard once it has gone.
+ * panel: { pin, session, loading, bar.scope, restart, cleanup, react, still }
+ */
+export function dataFor(panel, { from = records, session = store, pin = null } = {}) {
+  const project = () => pin ?? session.context?.project ?? '', { still } = panel
+  let following = false
+  /** a view that draws one project is drawn anew when the dashboard's context moves to another */
+  const follow = () => {
+    if (following || pin || !session.shared) return
+    following = true
+    panel.react(() => session.context?.project, () => { panel.loading.start(); panel.restart('another project') }) // other data
+  }
+  const tell = (name) => panel.bar.scope(name) // the panel's title bar says whose records its view shows
+  const scoped = (kind) => ({ one = false, besides = false } = {}) => {
+    follow()
+    const p = project(), d = still(from.json(`/api/view/${kind}?project=${encodeURIComponent(one && p === ALL ? '' : p)}`))
+    if (!besides) d.then((x) => tell(x?.project ?? ''))
+    return d
+  }
+  tell('')
+  return {
+    work: () => still(from.json('/api/view/work')),
+    fleet: scoped('fleet'), activity: scoped('activity'), spend: scoped('spend'),
+    /** only what is picked (context.runs), in the shapes of fleet() and activity(): { fleet, activity } — null when none of it is on record */
+    async selection(runs) {
+      const d = await still(from.json(`/api/view/selection?${runs.map((r) => `of=${r.kind === 'fleet' ? `fleet:${encodeURIComponent(r.id)}` : `agents:${r.ids.map(encodeURIComponent).join(',')}`}`).join('&')}`))
+      if (d) tell(d.fleet.project)
+      return d
+    },
+    pinned: pin != null, // held to a project: what is picked elsewhere is not for it
+    project,
+    sample: !!from.base, // made-up records
+    projects: () => still(from.json('/api/projects')),
+    sessions: () => still(from.fresh('/api/sessions')), // the Claude sessions open now, and which are at work
+    json: (path) => still(from.json(path)),
+    fresh: (path) => still(from.fresh(path)),
+    stale: (path) => from.stale(path),
+    /** fn() when the records have changed: 'work' (any project's) or 'project' (the one this view is looking at) */
+    on: (what, fn) => panel.cleanup(from.on(what === 'project' && project() && project() !== ALL ? `project:${project()}` : what === 'project' ? 'work' : what, fn)),
+    /** a figure or a list the monitor keeps up to date: fn(state) now and each time it moves; .first: once there is one */
+    watch(topic, path, fn) { const off = from.watch(topic, path, fn); return Object.assign(panel.cleanup(off), { first: still(off.first) }) },
+  }
+}
+
 const PIN = (() => { try { return window.frameElement?.pin ?? null } catch { return null } })() // the project this panel is pinned to, if it is (lib/gridview.js)
 /** the project this view is looking at, ALL for every one; '' when nothing says, and the server then gives the one whose fleet is running, or ran last */
 export const project = () => PIN ?? store.context?.project ?? ''

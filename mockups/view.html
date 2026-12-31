@@ -8,15 +8,18 @@
 <link rel="stylesheet" href="lib/kit.css">
 <div id="app"></div>
 <script type="module">
-  const params = new URLSearchParams(location.search), m = params.get('m') || '02-river'
-  if (params.has('widget')) document.getElementById('app').classList.add('widget') // the view alone, for a grid cell
+  import { frameHost, values } from './lib/frame.js'
+  import { makePanel, painted } from './lib/panel.js'
+  const params = new URLSearchParams(location.search), m = params.get('m') || '02-river', app = document.getElementById('app'), host = frameHost(app)
   if (!/^[\w-]+$/.test(m)) throw new Error('bad mockup id')
-  import { loading, painted } from './lib/loading.js'
-  import(`./scenes/${m}.js`).then(painted).catch((e) => {
-    console.error(e)
-    const pre = document.createElement('pre')
-    pre.className = 'err'; pre.textContent = e.stack || String(e)
-    document.body.appendChild(pre)
-  }).then(loading.done) // drawn, or it says why not: the panel it is in stops saying it is loading
+  /** why it could not be drawn, over the page */
+  const failed = (e) => { console.error(e); app.insertAdjacentHTML('afterend', '<pre class=err></pre>'); document.querySelector('.err').textContent = e.stack || String(e) }
+  try {
+    app.classList.add('panel'); app.classList.toggle('widget', host.form === 'widget') // a view that draws as it is loaded measures itself then
+    const [draw, def] = await Promise.all([import(`./scenes/${m}.js`), import(`./scenes/${m}/view.js`)]), view = def.default
+    document.title = `${view.n} ${view.title} — Builder viz`
+    if (draw.mount) { app.className = ''; await makePanel({ ...view, mount: draw.mount }, host, values).mount() }
+    else { await painted(); host.waiting?.done() }
+  } catch (e) { failed(e); host.waiting?.done() }
 </script>
 </html>
