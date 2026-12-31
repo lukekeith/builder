@@ -18,7 +18,7 @@
 //   · hover says why it stopped and what the fleet said to do next
 //
 // Options: ?p=7d (1d 7d 1mo all): how long a wait that is over stays on the radar
-import { C } from '../lib/kit.js'
+import { C } from '../lib/colors.js'
 import { page } from '../lib/flat.js'
 import { store } from '../lib/store.js'
 import { select } from '../lib/select.js'

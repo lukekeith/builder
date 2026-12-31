@@ -6,15 +6,9 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
 import { SCENES } from './scenes.js'
-export { THREE }
+import { C } from './colors.js'
+export { THREE, C }
 
-// Colour by job. cat = identity (fixed order), st = state (reserved), seq = magnitude (one hue).
-export const C = {
-  bg: '#06080c', text: '#e8ecf2', dim: '#8d97a8', faint: '#263043', line: '#3a4760',
-  cat: ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23', '#9887ef', '#eb6263'],
-  st: { running: '#5cc8ff', queued: '#566176', waiting: '#fbb315', parked: '#f18a59', failed: '#dc3c3d', done: '#0aac23' },
-  seq: ['#12305a', '#1757ac', '#257de0', '#6aabf1', '#cce3fd'],
-}
 export const ST_LABEL = { running: 'agent working', queued: 'queued', waiting: 'needs you', parked: 'parked', failed: 'failed', done: 'landed' }
 export const col = (h) => new THREE.Color(h)
 export const seq = (t) => {

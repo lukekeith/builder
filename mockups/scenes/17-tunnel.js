@@ -37,7 +37,7 @@
 // only as fresh as their last export.
 // Flat canvas that always exactly fills its container: the outer edge of the tunnel is at the container's corners,
 // so the coil runs off its sides and the clock face sits along its edge.
-import { C } from '../lib/kit.js'
+import { C } from '../lib/colors.js'
 import { page } from '../lib/flat.js'
 import { store } from '../lib/store.js'
 import { data } from '../lib/api.js'

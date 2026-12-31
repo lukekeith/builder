@@ -16,7 +16,7 @@
 // The range says how much time is on show, and so what a circle is: today / this week / this month / all reach back
 // exactly that far from now. The wheel does not change it: it flies through time at that scale (?p=week, or a length: ?p=25h). Live it follows the clock and re-reads the
 // transcripts that have grown every half minute; the scrubber looks back. Only times and counts are read, never text.
-import { C } from '../lib/kit.js'
+import { C } from '../lib/colors.js'
 import { page } from '../lib/flat.js'
 import { store } from '../lib/store.js'
 import { data } from '../lib/api.js'

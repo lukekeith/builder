@@ -8,6 +8,9 @@ import { GRIDS } from '../grids.js'
 import { usualBar } from '../setup.js'
 import { BARS } from '../titlebar.js'
 
+/** what an address opens that names no view there is */
+const FIRST = '02-river'
+
 /** a title bar can only be where one can be: anything else is the view's usual */
 const panelIn = ({ bar, ...rest }) => ({ ...rest, ...(BARS.includes(bar) ? { bar } : null) })
 export function read(hash) {
@@ -15,7 +18,7 @@ export function read(hash) {
   if (name.startsWith('grid:')) return { tab: 'grids', id: (GRIDS.find((g) => 'grid:' + g.id === name) ?? GRIDS[0]).id, mode: 'full', size: null, docs: false, preset: null, params: {}, panel: {} }
   const those = (of) => Object.fromEntries([...q].filter(([k, v]) => of.test(k) && v !== '').map(([k, v]) => [k.slice(2), v]))
   return {
-    tab: 'viz', id: SCENES.some((s) => s.id === name) ? name : SCENES[0].id, mode: ['grid', 'configure'].includes(q.get('mode')) ? q.get('mode') : 'full', size: q.get('size') || null, docs: q.has('docs'), preset: /^\w+$/.test(q.get('preset') ?? '') ? q.get('preset') : null, // preset: the one of the person's own being worked on
+    tab: 'viz', id: SCENES.some((s) => s.id === name) ? name : FIRST, mode: ['grid', 'configure'].includes(q.get('mode')) ? q.get('mode') : 'full', size: q.get('size') || null, docs: q.has('docs'), preset: /^\w+$/.test(q.get('preset') ?? '') ? q.get('preset') : null, // preset: the one of the person's own being worked on
     params: those(/^o\.\w+$/), panel: panelIn(those(/^p\.(title|bar|live)$/)), // p.: the panel around the view, in Configure
   }
 }

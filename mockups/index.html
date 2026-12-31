@@ -5,10 +5,11 @@
 <base href="/">
 <title>Builder dashboard</title>
 <link rel="icon" type="image/svg+xml" href="/logo.svg">
+<link rel="stylesheet" href="ui/tokens.css">
 <style>
-  :root { color-scheme: dark; --bg: #06080c; --text: #e8ecf2; --dim: #8d97a8; --rule: rgba(255, 255, 255, .12); }
+  :root { --rule: rgba(255, 255, 255, .12); }
   * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 12px/1 ui-sans-serif, -apple-system, "SF Pro Text", "Inter", system-ui, sans-serif; overflow: hidden; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 12px/1 var(--sans); overflow: hidden; }
   #grid { position: fixed; inset: 36px 0 0 0; }
 </style>
 <!-- The live monitoring dashboard: `npm run dev:all` serves it here (monitor/serve.mjs). A grid of views on the real

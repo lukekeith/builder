@@ -1,9 +1,10 @@
-:root { color-scheme: dark; --bg: #06080c; --text: #e8ecf2; --dim: #8d97a8; --rule: rgba(255, 255, 255, .1); --panel: rgba(10, 14, 22, .72); }
+/* A view's page, and the parts views share on it. The panels of floating text are see-through here. */
+:root { --panel: rgba(10, 14, 22, .72); }
 * { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 13px/1.45 ui-sans-serif, -apple-system, "SF Pro Text", "Inter", system-ui, sans-serif; overflow: hidden; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 13px/1.45 var(--sans); overflow: hidden; }
 #app { position: fixed; inset: 0; }
 canvas { display: block; cursor: grab; }
-code, .n, .lab.m { font-family: ui-monospace, "SF Mono", Menlo, monospace; }
+code, .n, .lab.m { font-family: var(--mono); }
 .hud { position: absolute; inset: 0; pointer-events: none; }
 .hud header { position: absolute; left: 24px; top: 20px; display: flex; gap: 14px; align-items: flex-start; max-width: 560px; }
 .hud .n { font-size: 12px; color: var(--dim); border: 1px solid var(--rule); border-radius: 6px; padding: 3px 7px; margin-top: 3px; }
@@ -35,18 +36,18 @@ code, .n, .lab.m { font-family: ui-monospace, "SF Mono", Menlo, monospace; }
 .lab.s { font-size: 10px; }
 .lab.c { margin-left: 0; translate: -50% 0; }
 .lab.up { margin-top: -22px; }
-.lab.warn { color: #fbb315; }
-.lab.bad { color: #f18a59; }
+.lab.warn { color: var(--warn); }
+.lab.bad { color: var(--parked); }
 .lab em { font-style: normal; color: var(--dim); font-weight: 400; }
-.tip { position: absolute; left: 0; top: 0; max-width: 240px; padding: 9px 11px; background: rgba(8, 11, 18, .94); border: 1px solid rgba(255, 255, 255, .16); border-radius: 8px; font-size: 12px; pointer-events: none; opacity: 0; transition: opacity .12s; z-index: 5; }
+.tip { position: absolute; left: 0; top: 0; max-width: 240px; padding: 9px 11px; background: rgba(8, 11, 18, .94); border: 1px solid var(--rule-strong); border-radius: 8px; font-size: 12px; pointer-events: none; opacity: 0; transition: opacity .12s; z-index: 5; }
 .tip b { display: block; font-size: 13px; margin-bottom: 2px; }
 .tip span { color: var(--dim); }
-.err { position: fixed; inset: 20px; color: #f18a59; white-space: pre-wrap; z-index: 9; }
+.err { position: fixed; inset: 20px; color: var(--parked); white-space: pre-wrap; z-index: 9; }
 .scrub { position: absolute; left: 24px; right: 24px; bottom: 14px; display: flex; align-items: center; gap: 12px; padding: 7px 12px; pointer-events: auto; background: var(--panel); border: 1px solid var(--rule); border-radius: 10px; backdrop-filter: blur(10px); }
 .scrub button { all: unset; cursor: pointer; width: 20px; text-align: center; font-size: 11px; color: var(--text); }
 .scrub input { flex: 1; margin: 0; height: 4px; border-radius: 2px; cursor: pointer; appearance: none; -webkit-appearance: none; background: linear-gradient(to right, #6aabf1 var(--p, 0%), rgba(255, 255, 255, .14) var(--p, 0%)); outline: none; }
-.scrub input::-webkit-slider-thumb { -webkit-appearance: none; width: 4px; height: 18px; border-radius: 2px; background: #e8ecf2; }
-.scrub input::-moz-range-thumb { width: 4px; height: 18px; border: 0; border-radius: 2px; background: #e8ecf2; }
+.scrub input::-webkit-slider-thumb { -webkit-appearance: none; width: 4px; height: 18px; border-radius: 2px; background: var(--text); }
+.scrub input::-moz-range-thumb { width: 4px; height: 18px; border: 0; border-radius: 2px; background: var(--text); }
 .scrub output { min-width: 132px; text-align: right; font-size: 12px; color: var(--dim); font-variant-numeric: tabular-nums; }
 .scrub .spd { width: auto; padding: 1px 8px; border: 1px solid var(--rule); border-radius: 999px; color: var(--dim); white-space: nowrap; }
 .scrub .spd[hidden] { display: none; }

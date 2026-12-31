@@ -22,7 +22,7 @@
 //
 // Options: ?p=7d (1d 7d 1mo 3mo 1y all — those the records are long enough for) · ?show=both|fleets|agents · ?limit=30d (no further back than that) · ?align=bottom|top (bottom unless asked: the rows
 // stand on the time axis and stack upward, the fleet band above them; top hangs them from the top edge instead)
-import { C } from '../lib/kit.js'
+import { C } from '../lib/colors.js'
 import { page } from '../lib/flat.js'
 import { store } from '../lib/store.js'
 import { data } from '../lib/api.js'

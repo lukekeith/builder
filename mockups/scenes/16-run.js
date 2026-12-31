@@ -13,7 +13,7 @@
 //   · fix rounds, repeat walks and parks cannot be known ahead, so none are drawn
 // Flat SVG that always exactly fills its container: nothing scrolls. Zooming and panning change which
 // stretch of time is on screen (time only — heights stay put); a bar under the chart shows that window.
-import { C } from '../lib/kit.js'
+import { C } from '../lib/colors.js'
 import { page } from '../lib/flat.js'
 import { store } from '../lib/store.js'
 import { withQuery } from '../lib/address.js'

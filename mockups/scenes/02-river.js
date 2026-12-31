@@ -17,7 +17,7 @@
 // repeat walks — is "after walk", because the records cannot tell those apart.
 //
 // Flat SVG that always exactly fills its container. `?recent=<hours>` sets how long a shipped feature stays listed.
-import { C } from '../lib/kit.js'
+import { C } from '../lib/colors.js'
 import { page } from '../lib/flat.js'
 import { store } from '../lib/store.js'
 import { data } from '../lib/api.js'

@@ -17,7 +17,7 @@
 // Same session, colours, hover card and transport as 16 · Fleet run. Features are stacked in the
 // order the fleet picked them up; inside a feature its agents sit side by side in the order they started. Reads each agent's tool calls from the monitor (lib/api.js), which reads them
 // from the fleet worktrees' Claude transcripts.
-import { C } from '../lib/kit.js'
+import { C } from '../lib/colors.js'
 import { page } from '../lib/flat.js'
 import { store } from '../lib/store.js'
 import { withQuery } from '../lib/address.js'

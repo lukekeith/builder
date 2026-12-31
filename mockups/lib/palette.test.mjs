@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { C } from './colors.js'
 globalThis.location ??= { search: '', protocol: 'http:', host: 'x' }
 globalThis.window ??= globalThis
 globalThis.addEventListener ??= () => {}
@@ -15,7 +16,7 @@ test('every family has every step, and a colour is found by its name', () => {
 })
 test('the theme is what the charts are drawn in', () => {
   const from = (f) => readFileSync(new URL(f, import.meta.url), 'utf8')
-  const fleet = Object.fromEntries([...from('./kit.js').match(/st: \{(.*?)\}/)[1].matchAll(/(\w+): '(#\w+)'/g)].map((m) => [m[1], m[2]]))
+  const fleet = C.st
   assert.equal(Object.keys(fleet).length, 6)
   for (const [k, hex] of Object.entries(fleet)) assert.equal(colorOf(k), hex, k)
   for (const hex of from('./work.js').match(/HUES = \[(.*?)\]/)[1].match(/#\w+/g)) assert.ok(Object.values(THEME).some(([c]) => c === hex), hex)

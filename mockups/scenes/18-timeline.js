@@ -14,7 +14,7 @@
 // The controls sit in a row of their own, as on a film player (?controls=below|above|none): back 30 min, play/pause, forward 30
 // min (?skip=), from task to task (?steps=), replay speeds (?speeds=), the playhead's time, now, and live. As a panel it
 // fills the panel; on its own page it is shown at three heights at once, with a long one under them, all on one clock.
-import { C } from '../lib/kit.js'
+import { C } from '../lib/colors.js'
 import { page } from '../lib/flat.js'
 import { store } from '../lib/store.js'
 import { data } from '../lib/api.js'
