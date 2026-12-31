@@ -4,6 +4,7 @@ import { syncBuiltinESMExports } from 'node:module'
 import crypto from 'node:crypto'
 import os from 'node:os'
 import child from 'node:child_process'
+import net from 'node:net'
 
 const Real = Date
 let at = +process.env.PARITY_AT
@@ -15,9 +16,18 @@ process.on('message', (m) => {
   if (m?.at) at = m.at
   process.send?.({ at })
 })
+process.on('disconnect', () => process.exit()) // whoever started it is gone
 process.channel?.unref() // listening for the time does not keep it alive
 
-let ids = 0
+// The monitor lets a port that is in use go by. Here that would leave the tool talking to somebody else's server: it ends.
+const listen = net.Server.prototype.listen
+net.Server.prototype.listen = function (...a) {
+  this.prependListener('error', (e) => { if (e.code === 'EADDRINUSE') process.exit(98) })
+  this.once('listening', () => process.send?.({ listening: true }))
+  return listen.apply(this, a)
+}
+
+let ids = +(process.env.PARITY_IDS ?? 0) // a server's begin after the seed's, so the two never meet
 crypto.randomUUID = () => `${(++ids).toString(16).padStart(8, '0')}-0000-4000-8000-000000000000`
 os.homedir = () => process.env.HOME
 os.hostname = () => 'parity'

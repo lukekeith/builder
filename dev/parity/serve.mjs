@@ -44,29 +44,40 @@ export async function freePort() {
 }
 const taken = (port) => new Promise((yes) => { const s = createServer(); s.on('error', () => yes(true)); s.listen(port, '127.0.0.1', () => s.close(() => yes(false))) })
 
-export async function start(side, { change = null, port = null, dev = false, git = false, fresh = true } = {}) {
+export async function start(side, o = {}) {
+  for (let i = 0; ; i++) { try { return await begin(side, o) } catch (e) {
+      if (e.code === 'TAKEN' && !o.port && i < 6) continue // somebody took the port between its being found and used
+      if (o.port || i) throw e
+      console.error(`started again: ${e.message.split('\n').slice(0, 4).join(' ')}`) // a busy machine; what is really broken breaks again
+    }
+  }
+}
+async function begin(side, { change = null, port = null, dev = false, git = false, fresh = true, own = side } = {}) {
   if (port === 4517) throw new Error('4517 is the real monitor')
   if (port && (await taken(port))) throw new Error(`port ${port} is in use`)
   port ??= await freePort()
   tools()
-  const kept = seed(), at = make(side === 'pin' ? 'pin' : side, { change })
+  const kept = seed()
+  let at = own === side ? make(side, { change }) : tree(side) // many of one side at once: the tree was made before them
+  if (dev && own !== side) { cpSync(at, tree(own), { recursive: true }); at = tree(own) } // approving a view writes to its files
   if (fresh) {
-    for (const d of ['config', 'home', 'tmp']) { rmSync(join(folder(side), d), { recursive: true, force: true }); mkdirSync(join(folder(side), d), { recursive: true }) }
-    const db = join(folder(side), 'config', 'builder', 'monitor.db')
+    for (const d of ['config', 'home', 'tmp']) { rmSync(join(folder(own), d), { recursive: true, force: true }); mkdirSync(join(folder(own), d), { recursive: true }) }
+    const db = join(folder(own), 'config', 'builder', 'monitor.db')
     mkdirSync(dirname(db), { recursive: true })
     cpSync(kept, db)
   }
-  const child = spawn(process.execPath, [...flags(git), join(at, 'monitor', 'serve.mjs'), String(port), ...(dev ? ['--dev'] : [])], { env: env(side, git ? { PARITY_GIT: '1' } : {}), cwd: at, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] })
-  let log = '', now = T0, gone = null
+  const child = spawn(process.execPath, [...flags(git), join(at, 'monitor', 'serve.mjs'), String(port), ...(dev ? ['--dev'] : [])], { env: env(own, { PARITY_IDS: '1048576', ...(git ? { PARITY_GIT: '1' } : null) }), cwd: at, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] })
+  let log = '', now = T0, gone = null, listening = false
+  child.on('message', (m) => { if (m?.listening) listening = true })
   child.stdout.on('data', (d) => (log += d)); child.stderr.on('data', (d) => (log += d))
   const ended = new Promise((yes) => child.once('exit', (code) => { gone = code ?? 'stopped'; yes() }))
   const url = `http://127.0.0.1:${port}`
   const get = async (path) => { const r = await fetch(url + path); if (!r.ok) throw new Error(`${r.status} ${path}`); return r.json() }
-  const stop = async () => { child.kill(); await ended }
+  const stop = async () => { child.kill(); await ended; if (own !== side) rmSync(folder(own), { recursive: true, force: true }) }
   try {
     for (let i = 0; ; i++) {
-      if (gone !== null) throw new Error(`${side} did not start (${gone}):\n${log}`)
-      try { await get('/api/projects'); break } catch (e) { if (i > 200) throw new Error(`${side} is not answering: ${e.message}\n${log}`) }
+      if (gone !== null) throw Object.assign(new Error(`${side} did not start (${gone}):\n${log}`), gone === 98 ? { code: 'TAKEN' } : null)
+      try { if (!listening) throw new Error('not listening yet'); await get('/api/projects'); break } catch (e) { if (i > 200) throw new Error(`${side} is not answering: ${e.message}\n${log}`) }
       await new Promise((yes) => setTimeout(yes, 50))
     }
     const names = (await get('/api/projects')).map((p) => p.name).sort()
@@ -74,5 +85,5 @@ export async function start(side, { change = null, port = null, dev = false, git
   } catch (e) { await stop(); throw e }
   /** move its time on; answers when it has */
   const tick = (ms) => new Promise((yes) => { now += ms; child.once('message', yes); child.send({ at: now }) })
-  return { side, url, at: tree(side), folder: folder(side), get, tick, now: () => now, stop, log: () => log }
+  return { side, url, at, folder: folder(own), get, tick, now: () => now, stop, log: () => log }
 }

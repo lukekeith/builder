@@ -1,0 +1,69 @@
+// A browser page whose time, randomness and animations are set from outside, so what it draws is the same on every run.
+//
+//   const b = await browser(); const p = await b.open(side, '/catalog', { size: [1200, 700], tab: 1 })
+//   p.pass(ms)    its time moves on, a tenth of a second at a time, and what it asked for in each is answered first
+//   p.shot()      a picture, with every animation at the same point      p.errors: what its console said was wrong
+import { chromium } from 'playwright'
+import { T0, ZONE } from './serve.mjs'
+
+const STEP = 100
+const CALM = 60 // ms, real ones
+
+// in the page and every frame in it, before its own code: time as the clock has it, and random numbers that are the
+// same all through a tab and not those of another (a page tells its own edits from another tab's by one)
+const fixed = ({ t0, tab }) => {
+  Math.random = () => 0.5 + tab / 1000
+  performance.now = () => Date.now() - t0
+  const raf = window.requestAnimationFrame.bind(window)
+  window.requestAnimationFrame = (fn) => raf(() => fn(Date.now() - t0))
+}
+const still = () => { for (const a of document.getAnimations()) { try { a.pause(); a.currentTime = 250 } catch { /* it is over */ } } }
+
+export async function browser() {
+  const b = await chromium.launch()
+  return {
+    close: () => b.close(),
+    async open(side, path, { size = [1200, 700], tab = 1, context = null } = {}) {
+      const own = !context // the page belongs to this call alone, and its context with it
+      context ??= await b.newContext({ viewport: { width: size[0], height: size[1] }, deviceScaleFactor: 1, timezoneId: ZONE, locale: 'en-US' })
+      context.setDefaultTimeout(12000)
+      const page = await context.newPage(), errors = [], busy = new Set()
+      let last = performance.now() // when something was last asked for, answered or heard
+      const stir = () => (last = performance.now())
+      page.on('pageerror', (e) => errors.push(e.message))
+      page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()) })
+      page.on('request', (r) => { stir(); if (r.resourceType() !== 'eventsource') busy.add(r) })
+      for (const over of ['requestfinished', 'requestfailed']) page.on(over, (r) => { stir(); busy.delete(r) })
+      // nothing but the side itself is ever asked for anything
+      // — and what it answers arrives only while time stands still, so an answer never lands a different number of frames in
+      let moving = false, held = []
+      const when = (fn) => { stir(); moving ? held.push(fn) : fn() }
+      await page.route('**/*', (r) => when(() => (r.request().url().startsWith(side.url) || /^(data|blob):/.test(r.request().url()) ? r.continue() : r.abort()).catch(() => {})))
+      await page.routeWebSocket(/.*/, (ws) => { const to = ws.connectToServer(); ws.onMessage((m) => { stir(); to.send(m) }); to.onMessage((m) => when(() => ws.send(m))) })
+      const now = side.now()
+      await page.clock.install({ time: now - 60000 }) // it runs until it is stopped: started early, it is stopped on time
+      await page.addInitScript(fixed, { t0: T0, tab })
+      await page.clock.pauseAt(now)
+      // one answer often leads to the next question (a module and what it imports): time stands still until nothing has stirred for a while
+      const quiet = async (calm = CALM) => {
+        for (const began = performance.now(); ;) {
+          while (busy.size || performance.now() - last < calm) { if (performance.now() - began > 15000) throw new Error(`never quiet: ${[...busy].slice(0, 3).map((r) => new URL(r.url()).pathname).join(' ') || 'something keeps stirring'}`); await new Promise((yes) => setTimeout(yes, 5)) }
+          const was = last
+          await page.evaluate(() => 0).catch(() => {}) // the page has done what it had to do (every frame shares its thread)
+          if (was === last && !busy.size) return
+        }
+      }
+      const pass = async (ms) => { for (let t = 0; t < ms; t += STEP) { await quiet(); moving = true; await page.clock.runFor(STEP); moving = false; for (const fn of held.splice(0)) fn() } await quiet() }
+      const waiting = () => Promise.all(page.frames().map((f) => f.evaluate(() => document.querySelectorAll('[aria-busy="true"]').length).catch(() => 0))).then((n) => n.reduce((a, b) => a + b, 0))
+      await page.goto(side.url + path, { waitUntil: 'load' })
+      stir(); await quiet(200) // the view itself is read and started before time moves at all
+      await pass(1500)
+      for (let i = 0; i < 10 && (await waiting()); i++) await pass(1500) // still loading: as long again, never a part of it
+      return {
+        page, context, errors, pass, waiting,
+        async shot(clip) { for (const f of page.frames()) await f.evaluate(still).catch(() => {}); return page.screenshot({ clip, animations: 'allow', caret: 'hide' }) },
+        close: () => (own ? context.close() : page.close()),
+      }
+    },
+  }
+}

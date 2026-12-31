@@ -6,8 +6,10 @@ import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } fr
 import { join } from 'node:path'
 
 export const REPO = join(import.meta.dirname, '..', '..')
-export const WORK = join(REPO, '.builder', 'parity')
-export const PIN = '8ea0c13'
+// each tool has a room of its own, with its own copies in it: two can run at once
+const ROOM = { [join(import.meta.dirname, 'index.mjs')]: 'pictures', [join(import.meta.dirname, 'behavior', 'index.mjs')]: 'behavior', [join(import.meta.dirname, 'speed.mjs')]: 'speed', [join(import.meta.dirname, 'planted.mjs')]: 'planted' }[process.argv[1]] ?? 'tests'
+export const WORK = join(REPO, '.builder', 'parity', ROOM)
+export const PIN = 'dc28f6e'
 const PARTS = ['monitor', 'mockups', 'app', 'scripts'] // the monitor imports from scripts/; app/ is what mockups/ becomes
 const git = (...args) => execFileSync('git', ['-C', REPO, ...args], { maxBuffer: 1 << 28 })
 
