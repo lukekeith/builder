@@ -13,23 +13,14 @@
 // whose views provide anything shows all projects together (lib/context.js).
 // fit: [narrowest, widest] — the panel shapes (width ÷ height) a view reads well in; the dashboard's view picker sorts by it.
 export const SCENES = [
-  { n: '01', id: '01-orbit', title: 'Machine orbit', question: 'What is every project on this machine doing right now?', scope: 'machine' },
   { n: '02', id: '02-river', title: 'Pipeline', fit: [1.6, 8], question: 'Where is every feature right now, and is anything taking longer than usual?', scope: 'fleet', approved: true,
     options: [{ key: 'rows', title: 'Features shown', type: 'choice', values: ['', '4', '6', '8', '12'], names: ['as many as fit', 'up to 4', 'up to 6', 'up to 8', 'up to 12'], default: '' }, { key: 'recent', title: 'Hours a landed feature stays listed', type: 'number', default: 24 }] },
-  { n: '04', id: '04-constellation', title: 'Dispatch constellation', question: 'Which agents did this build start, and who is talking to whom?', scope: 'feature' },
-  { n: '05', id: '05-skyline', title: 'Plan skyline', question: 'How much of each plan is built, and where are the fix rounds?', scope: 'machine' },
   { n: '06', id: '06-ridges', title: 'Spend ridges', fit: [1.2, 4], question: 'Which kind of agent is costing money, and when?', scope: 'machine', approved: true,
     options: [{ key: 'p', title: 'Range', type: 'text', default: '', hint: 'a length, such as 3d' }] },
-  { n: '08', id: '08-sphere', title: 'Verification sphere', question: 'Is this feature green, and which checks are still running?', scope: 'feature' },
-  { n: '09', id: '09-tree', title: 'Branch tree', question: 'Which branches are open, merged or stuck off main?', scope: 'project' },
   { n: '10', id: '10-radar', title: 'Needs-you radar', fit: [0.7, 1.6], question: 'What is waiting on a human, and for how long?', scope: 'fleet', approved: true,
     options: [] },
   { n: '11', id: '11-equalizer', title: 'Agent activity', fit: [0.8, 8], question: 'Which agents are running right now, and how busy is each one?', scope: 'fleet', approved: true,
     options: [{ key: 'v', title: 'Shows', type: 'choice', values: ['grid', 'fleet'], names: ['every agent', 'the whole fleet as one'], default: 'grid' }, { key: 'look', title: 'Drawn as', type: 'choice', values: ['heatmap', 'equalizer'], default: 'heatmap' }, { key: 'size', title: 'Meter size', type: 'choice', values: ['', 'sm'], names: ['regular', 'small (4px)'], default: '' }] },
-  { n: '12', id: '12-program', title: 'Program map', question: 'What unblocks what, and which chain decides the finish date?', scope: 'project' },
-  { n: '13', id: '13-strata', title: 'Growth strata', question: 'Where is the app growing, how fast, and which areas grow together?', scope: 'project' },
-  { n: '14', id: '14-blocks', title: 'Build blocks', question: 'What has builder built, where, and what is framed up to be built next?', scope: 'project' },
-  { n: '15', id: '15-lines', title: 'Branch lines', question: 'When did every spec branch off main, how long was it out, and when did it merge back?', scope: 'project' },
   { n: '16', id: '16-run', title: 'Fleet run', fit: [1.3, 4], question: 'Inside one real fleet session: what happened, and what could be known about the rest at each moment?', scope: 'fleet', approved: true,
     options: [{ key: 'rows', title: 'Row height', type: 'choice', values: ['', 'auto'], names: ['fixed', 'fills the panel'], default: '' }] },
   { n: '17', id: '17-tunnel', title: 'Time tunnel', fit: [0.7, 2.2], question: 'When does work happen — watched as it happens, looking down time?', scope: 'machine', approved: true,

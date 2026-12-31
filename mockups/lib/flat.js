@@ -1,5 +1,5 @@
-// A flat page for charts that are better as SVG than as a 3D scene: the same header, legend and
-// scrubber as the Three.js stage, laid out in normal flow so the chart fills whatever space is left.
+// The page a view is drawn on: a header, a legend and a scrubber, laid out in normal flow so the chart fills whatever
+// space is left.
 import { SCENES } from './scenes.js'
 import { store } from './store.js'
 

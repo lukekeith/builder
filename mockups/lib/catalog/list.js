@@ -27,7 +27,7 @@ function holding(f) {
 export function catalogList({ onRecords, sample }) {
   const sv = scrollView(), el = h('nav', { class: 'list', 'aria-label': 'views' }, sv.el), rows = h('div', { class: 'list-rows' }), none = h('p', { class: 'list-none', hidden: true }, 'Nothing matches.'), about = h('p')
   const form = kept('form', 'list'), approved = kept('state', 'all')
-  let state = null, tab = null, records = sample, quiet = false
+  let state = null, tab = null, records = sample
   const tabs = segment([['viz', 'Views'], ['grids', 'Dashboards']], { value: 'viz', label: 'what is listed', pick: (to) => { location.hash = to === 'viz' ? '#' + SCENES[0].id : '#grid:' + GRIDS[0].id } })
   const whose = segment([['sample', 'Sample data'], ['mine', 'This machine']], { value: records ? 'sample' : 'mine', label: 'which records the views are drawn from', pick: (to) => { records = to === 'sample'; pictures(true); onRecords(records) } })
   const words = h('input', { type: 'search', placeholder: 'Filter by name or question…', 'aria-label': 'filter the list', autocomplete: 'off', spellcheck: 'false' })
@@ -35,11 +35,9 @@ export function catalogList({ onRecords, sample }) {
   const forms = segment([['list', 'List'], ['cards', 'Grid']], { value: form.get(), label: 'how the list is drawn', pick: (to) => { form.set(to); shape() } })
   sv.content.append(h('div', { class: 'list-head' }, h('h1', {}, 'Builder viz catalog'), about, h('div', {}, tabs.el, whose.el)), h('div', { class: 'list-find' }, words, h('div', {}, states.el, forms.el)), rows, none)
 
-  // a picture is loaded when it comes into sight and dropped when it leaves, so only a few views run at once. While a
-  // Three.js view is shown at many sizes the others of its kind have none: a browser gives a page only so many of those
-  const three = (box) => { const s = SCENES.find((x) => x.id === box.parentNode.dataset.id); return !!s && !s.options }
+  // a picture is loaded when it comes into sight and dropped when it leaves, so only a few views run at once
   const draw = (box, on) => {
-    if (!on || (quiet && three(box))) return box.replaceChildren()
+    if (!on) return box.replaceChildren()
     if (box.firstChild) return
     const f = h('iframe', { tabindex: '-1', 'aria-hidden': 'true', loading: 'lazy' })
     f.inert = true; holding(f); f.src = box.dataset.src + (records ? '&sample' : ''); box.append(f)
@@ -77,9 +75,8 @@ export function catalogList({ onRecords, sample }) {
   return {
     el,
     show(s) {
-      const first = !state, hush = s.tab === 'viz' && s.mode === 'grid' && !SCENES.find((x) => x.id === s.id).options
+      const first = !state
       state = s
-      if (hush !== quiet) { quiet = hush; for (const b of seen) draw(b, true) }
       if (tab !== s.tab) { tab = s.tab; tabs.set(tab); fill() }
       mark()
       if (first) rows.querySelector('.on')?.scrollIntoView({ block: 'nearest' })
