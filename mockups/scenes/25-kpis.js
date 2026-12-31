@@ -11,31 +11,29 @@
 // compare|compact, or ?kpis=<id>[:hero|compact],… ; ?layout=grid|row|stack ; ?period=1|7|30|90 (days).
 import { CATALOG, byId, SETS, GROUPS, REAL, figure } from '../lib/kpi-sample.js'
 import { fmt, change, status, alerted, fit } from '../lib/kpi.js'
-import { scrollView, SV_CSS } from '../lib/scrollview.js'
+import { scrollView } from '../lib/scrollview.js'
 import { hoverTip } from '../lib/hovertip.js'
 import { colorOf, THEME } from '../lib/palette.js'
 import { nameOf, rangeOf, usual, NOW as NOWS, DAYS_IN } from '../lib/buckets.js'
 import { openWaits } from '../lib/waits.js'
-import { real, made } from '../lib/kpi-real.js'
+import { realOf } from '../lib/kpi-real.js'
 import { card, chooser, marked } from '../lib/kpiedit.js'
 import { blank as newKpi, fromSet, read as parseKpis, write } from '../schema/tiles.js'
 import { esc } from '../lib/text.js'
 import { PERIODS as DAYS } from '../schema/units.js'
-import { given } from '../lib/address.js'
-import { read } from '../schema/options.js'
-import view from './25-kpis/view.js'
 
-const q = new URLSearchParams(location.search), set = read(view, given())
+export async function mount(panel) {
+  const set = panel.options, app = panel.el, real = realOf(panel), { made } = real
 const PERIODS = DAYS.map(([days, name]) => [days, name, `the ${name} before`])
 const LAYOUTS = ['grid', 'row', 'stack'], COLOR = { good: THEME.green[0], warn: THEME.amber[0], bad: THEME.red[0], neutral: THEME.grey[0] }
 const state = { set: set.set, layout: set.layout, days: +set.period }
 // The panel's own list, once it has been edited on the panel (its edit mode, below): kept in the panel's memory, so it
 // is saved with the dashboard. Until then the list is the one asked for: ?kpis=, or a ready-made set.
-const MEMORY = (() => { try { return q.has('widget') ? (window.frameElement?.memory ?? null) : null } catch { return null } })()
-let own = MEMORY?.data?.kpis != null ? parseKpis(MEMORY.data.kpis) : set.kpis
+const memory = panel.form === 'widget' ? panel.memory : null, KEPT = () => memory?.value?.kpis ?? null
+let own = KEPT() != null ? parseKpis(KEPT()) : set.kpis
 let editing = false
 const mine = () => (own ??= fromSet(state.set)) // the list as it is shown, made the panel's own to change
-const keep = () => { MEMORY?.save({ ...(MEMORY.data ?? {}), kpis: write(own) }) }
+const keep = () => { memory?.save({ ...memory.value, kpis: write(own) }) }
 /** the tiles asked for: [{ k, as }] */
 const tiles = () => {
   const list = state.set === 'states' && !own ? STATES : (own ?? SETS[state.set]).map((x) => (typeof x === 'string' ? { id: x } : x))
@@ -49,8 +47,7 @@ const STATES = [
   { id: 'active-time', as: 'compact' }, { id: 'spend', as: 'compact' }, { id: 'open-waits', as: 'compact' }, { id: 'first-pass', as: 'compact' },
 ]
 
-document.title = '25 KPIs — Builder viz'
-document.head.insertAdjacentHTML('beforeend', `<style id=kp-css>${SV_CSS}
+const CSS = `
   .kp { position: absolute; inset: 0; display: flex; flex-direction: column; min-width: 0; color: var(--text); background: var(--bg); font-size: 12px; line-height: 16px; }
   .kp-body { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
   /* The panel is cut into equal cells that the tiles fill exactly (lib/kpi.js fit): a line round every tile, shared
@@ -177,17 +174,15 @@ document.head.insertAdjacentHTML('beforeend', `<style id=kp-css>${SV_CSS}
   /* across its line: an edge in its colour, and the faintest wash of it */
   .kt.alert { box-shadow: inset 2px 0 0 var(--st), 0 0 0 1px #333945; background: color-mix(in srgb, var(--st) 7%, var(--bg)); }
   .kt.alert .v { color: var(--st); }
-</style>`)
+`
+panel.style(CSS)
 
-const app = document.getElementById('app')
-const bar = (() => { try { return q.has('widget') ? (window.frameElement?.titlebar ?? null) : null } catch { return null } })()
 app.innerHTML = `<div class=kp><div class=kp-body></div></div>`
-const list = scrollView(), host = document.createElement('div'), tip = hoverTip({ delay: 60 })
+const list = scrollView(), host = document.createElement('div'), tip = hoverTip(panel, { delay: 60 })
 app.querySelector('.kp-body').append(list.el); list.content.append(host); list.content.style.position = 'relative' // the chart's pointer line is placed in it
 
-// In the catalog, which has no title bar over the view, editing is a button of its top bar (lib/catalog/stage.js: host).
-const hosted = (() => { try { return window.frameElement?.host ?? null } catch { return null } })()
-const tellHost = () => { if (!bar) hosted?.actions?.([{ name: editing ? 'Done editing' : 'Edit KPIs', title: 'change which KPIs are shown, their order and how each is drawn', on: editing, run: () => edit(!editing) }]) }
+// In the catalog, which has no title bar over the view, editing is a button of its top bar (panel.actions).
+const tellHost = () => panel.actions([{ name: editing ? 'Done editing' : 'Edit KPIs', title: 'change which KPIs are shown, their order and how each is drawn', on: editing, run: () => edit(!editing) }])
 
 const ARROW = { up: '<svg viewBox="0 0 10 10" width="9" height="9"><path d="M5 1.5 9 8H1z" fill="currentColor"/></svg>', down: '<svg viewBox="0 0 10 10" width="9" height="9"><path d="M5 8.5 1 2h8z" fill="currentColor"/></svg>', flat: '<svg viewBox="0 0 10 10" width="9" height="9"><path d="M1.5 5h7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>' }
 /** the figure day by day: a line, what is under it at low strength, and today's point open — the day is not over */
@@ -256,8 +251,7 @@ function tile(t, i) {
 // then drawn again a step on, so it reads as one smooth drawing. They are redrawn in place — the tile itself is
 // left as it is, so one being pointed at, picked or edited is not disturbed. Nothing moves while a tile is dragged.
 let numbered = 0
-requestAnimationFrame(function beat(now) {
-  requestAnimationFrame(beat)
+panel.frame((now) => {
   if (drag?.moved || document.hidden) return
   const figures = now - numbered > 250 // the figure counts four times a second; the chart is drawn again only when its step is over
   if (figures) numbered = now
@@ -298,7 +292,7 @@ function draw() {
   cut()
   // in a panel, the period and the layout are the title bar's to choose; and what calls for attention is said there
   const hot = ts.filter((t) => alerted(t.k.alert, figure(t.k.id, state.days).cur))
-  bar?.set({
+  panel.bar.set({
     sample: ts.length > 0 && ts.every((t) => made(t.k.id)),
     controls: [
       { title: 'the period the figures are of', options: PERIODS.map(([, t]) => t), on: PERIODS.findIndex(([d]) => d === state.days), pick: (i) => { state.days = PERIODS[i][0]; draw() } },
@@ -319,7 +313,7 @@ const TILES = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" strok
 const PLUS = '<svg width="13" height="13" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M6 1.5v9M1.5 6h9"/></svg>'
 let closeOpen = null
 let unmark = null
-function edit(on) { closeOpen?.(); if (on === editing) return; editing = on; unmark?.(); unmark = on ? marked(() => edit(false), addFrom) : null; if (on) mine(); tip.off(); draw() }
+function edit(on) { closeOpen?.(); if (on === editing) return; editing = on; unmark?.(); unmark = on ? marked(panel, () => edit(false), addFrom) : null; if (on) mine(); tip.off(); draw() }
 const changed = () => { keep(); draw() }
 const at = (i) => host.querySelector(`.kt[data-i="${i}"]`)
 // how the editor and the list of KPIs picture a tile: this view's own drawing of it, and the styles that go with it
@@ -328,7 +322,7 @@ const PICTURES = {
   // for one that adds up, of its days: there is no telling a day from one hour
   range: (as) => { const sum = daily(byId[as.id]), f = figure(as.id, sum ? Math.max(7, state.days) : state.days), got = f.detail ?? f.series, by = sum ? DAYS_IN[f.by] : 1, xs = (got.length ? got : [f.cur ?? 0]).map((v) => v / by), whole = sum && xs.length > 1 ? xs.slice(0, -1) : xs; return { lo: Math.min(...whole), avg: mean(whole), hi: Math.max(...whole) } },
   preview: (as) => tile({ ...as, k: byId[as.id], as: as.as ?? 'standard' }, -1),
-  css: () => { const cs = getComputedStyle(document.documentElement); return `:host { ${['--bg', '--dim', '--text'].map((v) => `${v}: ${cs.getPropertyValue(v)}`).join('; ')} } ${document.getElementById('kp-css').textContent}` },
+  css: () => { const cs = getComputedStyle(app); return `:host { ${['--bg', '--dim', '--text'].map((v) => `${v}: ${cs.getPropertyValue(v)}`).join('; ')} } ${CSS}` },
 }
 const copy = () => own.map((x) => ({ ...x }))
 /** was: the list to go back to on Cancel — from before the KPI was added or swapped, when that is how the card came to open */
@@ -337,12 +331,12 @@ function openCard(i, was = copy()) {
   if (!k || !el) return
   el.classList.add('picked')
   let touched = false
-  closeOpen = card(() => at(i), k, {
+  closeOpen = card(panel, () => at(i), k, {
     change: () => { touched = true; draw(); at(i)?.classList.add('picked') },
-    swap: () => { closeOpen = chooser(() => at(i), new Set(own.map((x) => x.id)), (id) => { k.id = id; changed(); openCard(i, was) }, null, true, PICTURES) }, // and back to its editor, now of the KPI it became
+    swap: () => { closeOpen = chooser(panel, () => at(i), new Set(own.map((x) => x.id)), (id) => { k.id = id; changed(); openCard(i, was) }, null, true, PICTURES) }, // and back to its editor, now of the KPI it became
     remove: () => { own.splice(i, 1); changed() },
     closed: (cancelled) => { at(i)?.classList.remove('picked'); if (touched && !cancelled) keep() },
-    cancel: () => { own = was; if (MEMORY?.data?.kpis != null && MEMORY.data.kpis !== write(own)) keep(); draw() }, // kept again only if something was kept since
+    cancel: () => { own = was; if (KEPT() != null && KEPT() !== write(own)) keep(); draw() }, // kept again only if something was kept since
     // the editor's pictures of the layouts are this KPI's own tile, drawn here with its figures and shown there small
     ...PICTURES,
   })
@@ -352,7 +346,7 @@ function openCard(i, was = copy()) {
 const adder = document.createElement('button')
 adder.className = 'kp-add'; adder.hidden = true; adder.title = 'add a KPI from the catalog'; adder.innerHTML = `${PLUS}Add a KPI`
 app.querySelector('.kp-body').append(adder)
-function addFrom(button) { closeOpen?.(); closeOpen = chooser(() => button, new Set(own.map((x) => x.id)), (id) => { const was = copy(); own.push(newKpi(id)); changed(); openCard(own.length - 1, was) }, null, false, PICTURES) } // picked, it is on the panel and its editor opens where the list was
+function addFrom(button) { closeOpen?.(); closeOpen = chooser(panel, () => button, new Set(own.map((x) => x.id)), (id) => { const was = copy(); own.push(newKpi(id)); changed(); openCard(own.length - 1, was) }, null, false, PICTURES) } // picked, it is on the panel and its editor opens where the list was
 adder.addEventListener('click', () => addFrom(adder))
 let drag = null
 host.addEventListener('pointerdown', (e) => {
@@ -377,10 +371,11 @@ host.addEventListener('pointermove', (e) => {
     drag.ghost = el.cloneNode(true); drag.ghost.classList.add('ghost'); drag.ghost.removeAttribute('data-i'); drag.ghost.querySelector('.x')?.remove()
     Object.assign(drag.ghost.style, { width: `${r.width}px`, height: `${r.height}px` })
     drag.dx = drag.x - r.left; drag.dy = drag.y - r.top
-    document.body.append(drag.ghost)
+    app.append(drag.ghost)
     ghosted()
   }
-  drag.ghost.style.transform = `translate(${e.clientX - drag.dx}px, ${e.clientY - drag.dy}px)`
+  const p = panel.point(e)
+  drag.ghost.style.transform = `translate(${p.x - drag.dx}px, ${p.y - drag.dy}px)`
   const over = document.elementsFromPoint(e.clientX, e.clientY).find((n) => n.matches?.('.kp-tiles .kt[data-i]')), j = over ? +over.dataset.i : -1
   if (j < 0 || j === drag.i) { drag.last = -1; return } // over nothing, or over its own place
   if (j === drag.last) return // the tile it has just changed places with, still under the pointer where tiles differ in size: not back again
@@ -398,14 +393,14 @@ const drop = (e) => {
   changed()
 }
 host.addEventListener('pointerup', drop); host.addEventListener('pointercancel', drop)
-addEventListener('keydown', (e) => { if (e.key === 'Escape' && editing) edit(false) })
+panel.keys((e) => { if (e.key === 'Escape' && editing) edit(false) })
 // Open waits is real, and its tile opens what is waiting: why each stopped, and what can be done about it from here
 let waiting = null
 function showWaits(el) {
   if (editing || waiting || !el?.classList.contains('opens')) return
   const i = el.dataset.i
   unpoint(); tip.off()
-  waiting = openWaits(() => at(i), { changed: draw, closed: () => { waiting = null } })
+  waiting = openWaits(panel, () => at(i), { changed: draw, closed: () => { waiting = null } })
 }
 host.addEventListener('click', (e) => showWaits(e.target.closest('.kt')))
 host.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('opens')) { e.preventDefault(); showWaits(e.target) } })
@@ -449,8 +444,8 @@ host.addEventListener('pointermove', (e) => { const sp = editing || drag ? null 
 host.addEventListener('pointerleave', unpoint)
 host.addEventListener('pointerdown', () => { unpoint(); tip.off() })
 list.el?.addEventListener?.('scroll', unpoint, { passive: true })
-addEventListener('pagehide', () => tip.off())
-new ResizeObserver(() => cut()).observe(list.el)
+panel.observe(list.el, () => cut())
 await real.on(reread) // before anything is drawn: a sample figure is not to be seen in a real one's place
 void CATALOG; void GROUPS // the whole catalog and its groups: what a panel's settings will pick from
 draw()
+}

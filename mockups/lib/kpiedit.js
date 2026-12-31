@@ -126,9 +126,8 @@ const CSS = `
  * the dark puts el away; Esc does too, or whatever esc is. Without it el opens under the anchor. → { close(), place() — again, when the anchor has moved }
  */
 let keptAt = null // where the editor was last dragged to: it opens there again, not beside the next tile
-export function open(anchor, el, closed, spot = false, floats = false, esc = null) {
-  const frame = (() => { try { return window.frameElement } catch { return null } })()
-  const doc = frame?.ownerDocument ?? document, win = doc.defaultView
+export function open(panel, anchor, el, closed, spot = false, floats = false, esc = null) {
+  const { doc, win, rect } = panel.page
   if (!doc.getElementById('ke-css')) doc.head.insertAdjacentHTML('beforeend', `<style id="ke-css">${CSS}</style>`)
   const dark = spot ? Object.assign(doc.createElement('div'), { className: 'ke-dark' }) : null, hole = spot ? Object.assign(doc.createElement('div'), { className: 'ke-hole' }) : null
   if (spot) doc.body.append(dark, hole)
@@ -137,8 +136,8 @@ export function open(anchor, el, closed, spot = false, floats = false, esc = nul
   const place = () => {
     const at = anchor()
     if (!at) return
-    const f = at.ownerDocument === doc ? { left: 0, top: 0 } : frame?.getBoundingClientRect() ?? { left: 0, top: 0 }, a = at.getBoundingClientRect() // what it is about may be on the page itself
-    const x = f.left + a.left, y = f.top + a.top, w = el.offsetWidth, h = el.offsetHeight, W = win.innerWidth, H = win.innerHeight, clamp = (v, lo, hi) => Math.max(lo, Math.min(v, hi))
+    const a = rect(at), x = a.left, y = a.top, // what it is about may be on the page itself
+      w = el.offsetWidth, h = el.offsetHeight, W = win.innerWidth, H = win.innerHeight, clamp = (v, lo, hi) => Math.max(lo, Math.min(v, hi))
     if (spot) Object.assign(hole.style, { left: `${x}px`, top: `${y}px`, width: `${a.width}px`, height: `${a.height}px` })
     // floating: it is put beside the tile once (or where it was last dragged to) and then stays — the tile may change size under it
     if (floats && placed) { el.style.left = `${clamp(el.offsetLeft, 6, Math.max(6, W - w - 6))}px`; el.style.top = `${clamp(el.offsetTop, 6, Math.max(6, H - h - 6))}px`; return }
@@ -163,11 +162,11 @@ export function open(anchor, el, closed, spot = false, floats = false, esc = nul
   // be that page's, and neither its moves nor its letting go would be heard here
   if (floats) el.addEventListener('pointerdown', (e) => { if (e.button !== 0 || !e.target.closest('.grab') || e.target.closest('button')) return; e.preventDefault(); from = { x: e.clientX - el.offsetLeft, y: e.clientY - el.offsetTop }; el.classList.add('dragging'); el.setPointerCapture(e.pointerId); el.addEventListener('pointermove', move); for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(ev, let_) })
   let shut = false
-  const close = () => { if (shut) return; shut = true; let_(); if (floats && el.isConnected) keptAt = { x: el.offsetLeft, y: el.offsetTop }; // what opens next opens where this was
+  const close = () => { if (shut) return; shut = true; kept(); let_(); if (floats && el.isConnected) keptAt = { x: el.offsetLeft, y: el.offsetTop }; // what opens next opens where this was
  el.classList.remove('in'); hole?.classList.remove('in'); dark?.remove(); el.style.pointerEvents = 'none'; win.setTimeout(() => { el.remove(); hole?.remove() }, 180); win.removeEventListener('resize', place); for (const d of docs) { d.removeEventListener('pointerdown', out, true); d.removeEventListener('keydown', key, true) } closed?.() }
   const out = (e) => { if (!el.contains(e.target)) { if (e.target === dark) e.preventDefault(); close() } }
   const key = (e) => { if (e.key === 'Escape') { e.stopPropagation(); (esc ?? close)() } }
-  const docs = new Set([doc, document])
+  const docs = new Set([doc, panel.el.ownerDocument]), kept = panel.cleanup(() => close()) // it goes with the panel
   win.addEventListener('resize', place)
   setTimeout(() => { if (!shut) for (const d of docs) { d.addEventListener('pointerdown', out, true); d.addEventListener('keydown', key, true) } }) // not the press that opened it
   return { close, place }
@@ -177,10 +176,9 @@ export function open(anchor, el, closed, spot = false, floats = false, esc = nul
  * The panel being edited, marked on the page it is on: a blue line round it, and everything else dark. A press on
  * the dark is done(). → off(). On a page of its own (no panel round the view) there is nothing to mark.
  */
-export function marked(done, add) {
-  const frame = (() => { try { return window.frameElement } catch { return null } })(), cell = frame?.parentElement
+export function marked(panel, done, add) {
+  const { doc, win, cell } = panel.page
   if (!cell) return null
-  const doc = frame.ownerDocument, win = doc.defaultView
   if (!doc.getElementById('ke-css')) doc.head.insertAdjacentHTML('beforeend', `<style id="ke-css">${CSS}</style>`)
   // the dark is a thing of its own over the page, with a hole where the panel is: a press on it is caught here even
   // where what is under it is another panel's frame, which would otherwise keep the press to itself
@@ -195,7 +193,7 @@ export function marked(done, add) {
   const watch = new win.ResizeObserver(place); watch.observe(cell); watch.observe(doc.documentElement)
   const out = (e) => { if (!cell.contains(e.target) && !e.target.closest?.('.ke, .ke-dark, .ke-add')) done() }
   doc.addEventListener('pointerdown', out, true)
-  return () => { watch.disconnect(); doc.removeEventListener('pointerdown', out, true); off.remove(); plus.remove(); ring.classList.remove('in'); win.setTimeout(() => ring.remove(), 180) }
+  return panel.cleanup(() => { watch.disconnect(); doc.removeEventListener('pointerdown', out, true); off.remove(); plus.remove(); ring.classList.remove('in'); win.setTimeout(() => ring.remove(), 180) })
 }
 
 const PLUS = '<svg width="13" height="13" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 1.5v9M1.5 6h9"/></svg>'
@@ -252,7 +250,7 @@ const SIZES = [
   ['full', 'full', 'emphasized, and a whole row of the grid to itself', MINE(8.5, 14.5, 47, 19)],
 ]
 /** the card of one KPI on the panel: k is changed in place, and change() told, so the tile shows every choice as it is made; swap(), remove() and cancel() — put it back as it was — are the panel's. closed(true): it was cancelled */
-export function card(anchor, k, { change, swap, remove, cancel, closed, preview, css, range }) {
+export function card(panel, anchor, k, { change, swap, remove, cancel, closed, preview, css, range }) {
   const el = document.createElement('div'), c = byId[k.id]
   el.className = 'ke card'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', `${c.title}: how it is shown`)
   // a target of the user's own: three to start from — the period's lowest, its average, its highest — or any figure
@@ -326,7 +324,7 @@ export function card(anchor, k, { change, swap, remove, cancel, closed, preview,
   drawn()
   let undone = false
   const undo = () => { undone = true; close(); cancel?.() }
-  const { close, place } = open(anchor, el, () => closed?.(undone), true, true, undo)
+  const { close, place } = open(panel, anchor, el, () => closed?.(undone), true, true, undo)
   pictures(); el.querySelector('.lay .on')?.scrollIntoView({ block: 'nearest' })
   el.addEventListener('click', (e) => {
     const b = e.target.closest('button')
@@ -370,7 +368,7 @@ export function card(anchor, k, { change, swap, remove, cancel, closed, preview,
 }
 
 /** the catalog to add or swap from: has — the ids on the panel now; pick(id) with the one chosen */
-export function chooser(anchor, has, pick, closed, spot = false, { preview, css } = {}) {
+export function chooser(panel, anchor, has, pick, closed, spot = false, { preview, css } = {}) {
   const el = document.createElement('div')
   el.className = preview ? 'ke pick big' : 'ke pick'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'choose a KPI')
   el.innerHTML = `${preview ? `<div class=grab title="drag to move"><h4>${GRIP}Add a KPI</h4></div>` : ''}<input placeholder="Search the KPIs…" aria-label="search the KPIs">${preview ? `<div class=tags role=tablist>${[['all', 'All'], ['motion', 'Motion'], ['static', 'Static']].map(([v, t]) => `<button data-kind=${v}${v === 'all' ? ' class=on' : ''}>${v === 'motion' ? MOVES.replace('motion</i>', '</i>') : ''}${t}</button>`).join('')}<i></i>${Object.keys(TOPICS).map((t) => `<button data-topic="${t}">${t}</button>`).join('')}</div>` : ''}<div class=opts></div>`
@@ -397,7 +395,7 @@ export function chooser(anchor, has, pick, closed, spot = false, { preview, css 
     }
   }
   fill()
-  const { close } = open(anchor, el, closed, spot, !!preview)
+  const { close } = open(panel, anchor, el, closed, spot, !!preview)
   pictures()
   inp.addEventListener('input', () => { fill(); pictures() })
   el.querySelector('.tags')?.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.kind) kind = b.dataset.kind; else topic = topic === b.dataset.topic ? null : b.dataset.topic; for (const x of el.querySelectorAll('.tags button')) x.classList.toggle('on', x.dataset.kind ? x.dataset.kind === kind : x.dataset.topic === topic); fill(); pictures(); opts.scrollTop = 0 })

@@ -7,7 +7,6 @@
 //
 // The records are GET /api/waits (monitor/waits.mjs). A choice is run by the monitor, in a terminal window: the page
 // sends which wait and which choice, never a command.
-import { records } from './api.js'
 import { open } from './kpiedit.js'
 import { bucketsOf } from './buckets.js'
 import { esc } from './text.js'
@@ -30,10 +29,9 @@ export function figureOf(d, days, now = Date.now()) {
 let data = null
 export const waits = {
   get data() { return data }, set data(d) { data = d }, // sent by the monitor as it changes (lib/kpi-real.js)
-  async load() { data = (await records.fresh('/api/waits')) ?? data; return data },
+  async load(from) { data = (await from.fresh('/api/waits')) ?? data; return data }, // from: a panel's data
   figure: (days) => figureOf(data, days),
 }
-const sample = () => !!records.base
 async function send(what) {
   try {
     const r = await fetch('/api/waits', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(what) }), said = await r.json().catch(() => null)
@@ -61,33 +59,33 @@ const CSS = `
 `
 const ago = (ms) => { const m = Math.max(0, Math.round(ms / 6e4)); return m < 60 ? `${m} min` : m < 1440 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${Math.floor(m / 1440)} d ${Math.round((m % 1440) / 60)} h` }
 
-export function openWaits(anchor, { changed, closed } = {}) {
-  const frame = (() => { try { return window.frameElement } catch { return null } })(), doc = frame?.ownerDocument ?? document
+export function openWaits(panel, anchor, { changed, closed } = {}) {
+  const { doc } = panel.page, { sample } = panel.data
   if (!doc.getElementById('waits-css')) doc.head.insertAdjacentHTML('beforeend', `<style id="waits-css">${CSS}</style>`)
   const el = Object.assign(doc.createElement('div'), { className: 'ke waits' }), said = new Map() // what became of a choice, by wait
   el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'What is waiting on you')
   let asking = null // the choice whose words are being written: `<wait>:<n>`
   const choice = (w, c, n) => {
     if (asking === `${w.id}:${n}`) return `<div class=first><input data-words placeholder="Commit message for your changes" aria-label="commit message"><button class=go style="flex:none" data-run=${n}>Commit and land</button></div>`
-    return `<div${n ? '' : ' class=first'}><button class=go data-run=${n} title="${esc(c.command)}"${w.here && !sample() ? '' : ' disabled'}>${esc(c.label)}</button><button class=copy data-copy=${n} title="copy ${esc(c.command)}">Copy</button></div>`
+    return `<div${n ? '' : ' class=first'}><button class=go data-run=${n} title="${esc(c.command)}"${w.here && !sample ? '' : ' disabled'}>${esc(c.label)}</button><button class=copy data-copy=${n} title="copy ${esc(c.command)}">Copy</button></div>`
   }
   const item = (w) => {
     const told = said.get(w.id), more = [w.stuck, w.step && `Recommended: ${w.step}`].filter(Boolean).join('\n\n')
     return `<article class="${esc(w.status)}" data-id="${esc(w.id)}"><div class=top><i></i><b>${esc(w.feature)}</b><span>${esc(w.project)}</span><em>${w.status === 'failed' ? 'failed' : 'parked'}${w.at ? ` · ${ago(Date.now() - w.at)} ago` : ''}</em></div>`
       + `<p>${esc(w.why ?? 'No reason is on record.')}</p>${w.next ? `<p class=dim><u>${/^\/builder:/.test(w.next) ? 'Next step:' : 'Yours to do first:'}</u> ${esc(w.next)}</p>` : ''}${more ? `<details><summary>What was found</summary><p>${esc(more)}</p></details>` : ''}`
-      + `<div class=do>${w.choices.map((c, n) => choice(w, c, n)).join('')}<button class=ig data-ignore title="leave it out of the count until it stops again"${sample() ? ' disabled' : ''}>Ignore until it stops again</button></div>`
+      + `<div class=do>${w.choices.map((c, n) => choice(w, c, n)).join('')}<button class=ig data-ignore title="leave it out of the count until it stops again"${sample ? ' disabled' : ''}>Ignore until it stops again</button></div>`
       + `${told ? `<div class="said${told.bad ? ' no' : ''}" role=status>${esc(told.text)}</div>` : ''}</article>`
   }
   const draw = () => {
     const d = waits.data ?? { open: [], ignored: [] }, top = el.querySelector('.list')?.scrollTop ?? 0, opened = new Set([...el.querySelectorAll('details[open]')].map((x) => x.closest('article').dataset.id))
-    el.innerHTML = `<header><h4>${d.open.length ? `${d.open.length} waiting on you` : 'Nothing is waiting on you'}</h4><p>${sample() ? 'Sample records: the choices are shown, not run.' : d.open.length ? 'A choice opens a terminal window in the project and runs there.' : 'A feature that stops and needs you will be listed here.'}</p></header>`
+    el.innerHTML = `<header><h4>${d.open.length ? `${d.open.length} waiting on you` : 'Nothing is waiting on you'}</h4><p>${sample ? 'Sample records: the choices are shown, not run.' : d.open.length ? 'A choice opens a terminal window in the project and runs there.' : 'A feature that stops and needs you will be listed here.'}</p></header>`
       + `<div class=list>${d.open.map(item).join('')}</div>`
       + (d.ignored.length ? `<div class=off><h5>Ignored</h5>${d.ignored.map((w) => `<div data-id="${esc(w.id)}"><span>${esc(w.feature)} · ${esc(w.project)}</span><button data-count>Count it again</button></div>`).join('')}</div>` : '')
     el.querySelector('.list').scrollTop = top
     for (const x of el.querySelectorAll('article')) if (opened.has(x.dataset.id) && x.querySelector('details')) x.querySelector('details').open = true
     el.querySelector('[data-words]')?.focus()
   }
-  const again = async () => { await waits.load(); draw(); shown.place(); changed?.() }
+  const again = async () => { await waits.load(panel.data); draw(); shown.place(); changed?.() }
   const run = async (id, n) => {
     const w = waits.data.open.find((x) => x.id === id), c = w?.choices[n]
     if (!c) return
@@ -110,10 +108,10 @@ export function openWaits(anchor, { changed, closed } = {}) {
     }
     const on = b.dataset.ignore != null, bad = await send({ do: on ? 'ignore' : 'count', id })
     if (bad) { said.set(id, { bad: true, text: `Not done: ${bad}.` }); return draw() }
-    said.delete(id); records.stale?.('/api/waits'); await again()
+    said.delete(id); panel.data.stale('/api/waits'); await again()
   })
   el.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.dataset.words != null) { const [id, n] = [asking.slice(0, asking.lastIndexOf(':')), +asking.slice(asking.lastIndexOf(':') + 1)]; run(id, n) } })
   draw()
-  const shown = open(anchor, el, closed, true)
+  const shown = open(panel, anchor, el, closed, true)
   return Object.assign(() => shown.close(), { redraw: () => { if (!asking) { draw(); shown.place() } } })
 }

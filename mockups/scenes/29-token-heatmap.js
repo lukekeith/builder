@@ -9,25 +9,20 @@
 //
 // Output tokens, from the monitor (monitor/tokens.mjs), drawn again as they land. The cells: lib/heat.js.
 // ?period=1|7|30|90 ; ?totals=on|off ; ?gap=on|off ; ?hours= and ?days= how each is written (lib/when.js) ; ?color=<colour> ; ?base=none|average|target ; ?target=3M ; ?above=<colour> ; ?below=<colour>
-import { records } from '../lib/api.js'
-import { store } from '../lib/store.js'
 import { fmt } from '../lib/kpi.js'
 import { colorOf } from '../lib/palette.js'
 import { dayAs, hourAs } from '../lib/when.js'
 import { heldTo, linesOf, shade, STEPS } from '../lib/heat.js'
 import { esc } from '../lib/text.js'
 import { PERIODS as LENGTHS } from '../schema/units.js'
-import { given } from '../lib/address.js'
-import { read } from '../schema/options.js'
-import view from './29-token-heatmap/view.js'
 
-const q = new URLSearchParams(location.search), set = read(view, given())
+export async function mount(panel) {
+  const set = panel.options, app = panel.el
 const PERIODS = LENGTHS.map(([days, name]) => [String(days), name])
 const state = { ...set, days: set.days || null, above: colorOf(set.above), below: colorOf(set.below) } // no days: a week by its weekdays, more by their dates
 const HUE = colorOf(set.color), DIM = '#8d97a8'
 
-document.title = '29 Token heatmap — Builder viz'
-document.head.insertAdjacentHTML('beforeend', `<style>
+panel.style(`
   .th { position: absolute; inset: 0; display: flex; flex-direction: column; color: var(--text); background: var(--bg); font-size: 12px; line-height: 16px; }
   .th-top { flex: none; display: flex; align-items: center; gap: 4px 18px; height: 34px; padding: 0 12px; color: var(--dim); white-space: nowrap; overflow: hidden; font-variant-numeric: tabular-nums; } .th-top b { color: var(--text); font-weight: 600; }
   .th-top .key { margin-left: auto; display: flex; align-items: center; gap: 3px; font-size: 11px; } .th-top .key i { width: 11px; height: 11px; background: var(--hue); } .th-top .key span { margin: 0 4px; }
@@ -35,9 +30,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
   .th-tip { position: fixed; z-index: 20; padding: 5px 9px; border: 1px solid #333945; border-radius: 4px; background: #11151c; color: var(--dim); font-size: 11px; line-height: 16px; pointer-events: none; white-space: nowrap; font-variant-numeric: tabular-nums; } .th-tip b { color: var(--text); font-weight: 600; }
   .th-none { position: absolute; inset: 0; display: grid; place-items: center; color: var(--dim); padding: 0 20px; text-align: center; pointer-events: none; }
   .th [hidden] { display: none; }
-</style>`)
-const app = document.getElementById('app')
-const bar = (() => { try { return q.has('widget') ? (window.frameElement?.titlebar ?? null) : null } catch { return null } })()
+`)
 app.innerHTML = `<div class=th style="--hue:${HUE}"><div class=th-top hidden></div><div class=th-map><canvas></canvas><div class=th-none hidden></div></div><div class=th-tip role=tooltip hidden></div></div>`
 const $ = (s) => app.querySelector(s), head = $('.th-top'), map = $('.th-map'), canvas = $('canvas'), none = $('.th-none'), tip = $('.th-tip')
 
@@ -49,7 +42,7 @@ const clock = (t) => hourAs(state.hours, t), date = (t) => dayAs(state.days ?? '
 const lineName = (i) => (short() ? `${dayOf(L.lines[i])}, ${clock(L.lines[i])} – ${clock(L.lines[i] + 36e5)}` : dayOf(L.lines[i]))
 const slotName = (k) => (short() ? `${k * 10} to ${k * 10 + 10} past the hour` : `${clock(new Date(L.lines[0]).setHours(k))} – ${clock(new Date(L.lines[0]).setHours(k + 1))}`)
 /** the moment the dashboard looks back at, or null while it is live */
-const back = () => (store.shared && store.live() - store.now() > 60000 ? store.now() : null)
+const back = () => (panel.clock.shared && panel.clock.live() - panel.clock.now() > 60000 ? panel.clock.now() : null)
 
 function drawMap() {
   const w = map.clientWidth, h = map.clientHeight, dpr = Math.min(devicePixelRatio || 1, 2), g = canvas.getContext('2d')
@@ -119,9 +112,9 @@ function draw() {
   const line = short() ? 'hour' : 'day', over = L?.byLine.filter((v, i) => v && L.lines[i + 1] <= (until ?? d.now)) ?? [] // the average is of those that are over and had any, as the token monitor has it
   const stats = !L?.sum ? [] : [['tokens', n(L.sum)], [`busiest ${line}`, `${short() ? clock(L.lines[L.bestLine]) : date(L.lines[L.bestLine])} · ${n(L.byLine[L.bestLine])}`], [short() ? 'busiest ten minutes' : 'busiest hour', `${short() ? '' : `${date(L.best.t)}, `}${clock(L.best.t)} · ${n(L.best.v)}`], ...(over.length ? [[`average ${line}`, `${n(over.reduce((a, b) => a + b, 0) / over.length)} · of ${over.length} with any`]] : [])]
   if (B) stats.splice(1, 0, [`above ${B.name}`, `${L.byLine.filter((v) => v && v >= B.line).length} of ${L.byLine.filter(Boolean).length} ${line}s`])
-  head.hidden = !!bar || app.clientHeight < 200 || !stats.length
+  head.hidden = panel.bar.present || app.clientHeight < 200 || !stats.length
   if (!head.hidden) head.innerHTML = `${stats.slice(0, app.clientWidth < 460 ? 1 : app.clientWidth < 660 ? 2 : app.clientWidth < 920 ? 3 : 4).map(([a, b]) => `<span>${esc(a)} <b>${esc(b)}</b></span>`).join('')}<div class=key${app.clientWidth < 300 ? ' hidden' : ''}>${B ? `<i style="background:${state.below}"></i><span>below</span><i style="background:${state.above}"></i><span>above ${B.name}</span>` : `<span>less</span>${STEPS.slice(1).map((s) => `<i style="opacity:${s}"></i>`).join('')}<span>more</span>`}</div>`
-  bar?.set({
+  panel.bar.set({
     controls: [
       { title: 'the period', options: PERIODS.map(([, t]) => t), on: PERIODS.findIndex(([k]) => k === state.period), pick: (i) => { state.period = PERIODS[i][0]; draw() } },
     ],
@@ -136,19 +129,19 @@ function point() {
   tip.hidden = !html
   if (!html) return
   tip.innerHTML = html
-  tip.style.left = `${Math.max(4, Math.min(innerWidth - tip.offsetWidth - 4, pointer.X + 12))}px`; tip.style.top = `${pointer.Y + 16 + tip.offsetHeight > innerHeight ? Math.max(4, pointer.Y - tip.offsetHeight - 8) : pointer.Y + 16}px`
+  tip.style.left = `${Math.max(4, Math.min(app.clientWidth - tip.offsetWidth - 4, pointer.X + 12))}px`; tip.style.top = `${pointer.Y + 16 + tip.offsetHeight > app.clientHeight ? Math.max(4, pointer.Y - tip.offsetHeight - 8) : pointer.Y + 16}px`
 }
-map.addEventListener('pointermove', (e) => { const r = map.getBoundingClientRect(); pointer = { x: e.clientX - r.left, y: e.clientY - r.top, X: e.clientX, Y: e.clientY }; drawMap(); point() })
+map.addEventListener('pointermove', (e) => { const { x, y } = panel.point(e, map), on = panel.point(e); pointer = { x, y, X: on.x, Y: on.y }; drawMap(); point() })
 map.addEventListener('pointerleave', () => { pointer = null; tip.hidden = true; drawMap() })
 
 let ready = false, failed = false
-const off = records.watch('tokens', '/api/tokens', (got) => { d = got; if (ready) draw() })
-addEventListener('pagehide', () => off())
+const off = panel.data.watch('tokens', '/api/tokens', (got) => { d = got; if (ready) draw() })
 await off.first
 ready = true; failed = !d
 draw()
-new ResizeObserver(() => draw()).observe(map)
+panel.observe(map, () => draw())
 // the dashboard's clock: drawn again when the moment it is at is another ten minutes, not every frame
 let seen = null
-const follow = () => { requestAnimationFrame(follow); const t = back(), k = t == null ? null : Math.floor(t / 6e5); if (k !== seen) { seen = k; draw() } }
-if (store.shared) requestAnimationFrame(follow)
+const follow = () => { const t = back(), k = t == null ? null : Math.floor(t / 6e5); if (k !== seen) { seen = k; draw() } }
+if (panel.clock.shared) panel.frame(follow)
+}

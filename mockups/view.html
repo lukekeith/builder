@@ -12,18 +12,14 @@
   if (!/^[\w-]+$/.test(m)) throw new Error('bad mockup id')
   /** why it could not be drawn, over the page */
   const failed = (e) => { console.error(e); app.insertAdjacentHTML('afterend', '<pre class=err></pre>'); document.querySelector('.err').textContent = e.stack || String(e) }
-  app.classList.add('panel'); app.classList.toggle('widget', params.has('widget')) // a view that draws as it is loaded measures itself then
   const scene = Promise.all([import(`./scenes/${m}.js`), import(`./scenes/${m}/view.js`)]) // asked for beside what it is drawn in, not after it
   scene.catch(() => {}) // said below
-  const [{ frameHost, values }, { makePanel, painted }] = await Promise.all([import('./lib/frame.js'), import('./lib/panel.js')]), host = frameHost(app)
+  const [{ frameHost, values }, { makePanel }] = await Promise.all([import('./lib/frame.js'), import('./lib/panel.js')]), host = frameHost(app)
   try {
     const [draw, { default: view }] = await scene
-    if (draw.mount) {
-      app.className = ''
-      const p = makePanel({ ...view, mount: draw.mount }, host, values)
-      addEventListener('pagehide', (e) => { if (!e.persisted) p.dispose() }) // what it hears of the page that holds the frame goes with the frame
-      await p.mount()
-    } else { host.named(view); await painted(); host.waiting?.done() }
+    const p = makePanel({ ...view, mount: draw.mount }, host, values)
+    addEventListener('pagehide', (e) => { if (!e.persisted) p.dispose() }) // what it hears of the page that holds the frame goes with the frame
+    await p.mount()
   } catch (e) { failed(e); host.waiting?.done() }
 </script>
 </html>

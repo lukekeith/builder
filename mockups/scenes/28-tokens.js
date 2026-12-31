@@ -21,7 +21,6 @@
 //
 // ?period=live|hour|1|7|30|90 ; ?by=none|project|work|model ; ?side=bottom|top|left|right ; ?kpis=on|off ; ?heatmap=on|off ;
 // ?chart=dots|line|bars ; ?base=average|target|none ; ?target=3M ; ?above=<colour> ; ?below=<colour>
-import { records } from '../lib/api.js'
 import { fmt } from '../lib/kpi.js'
 import { colorOf as named } from '../lib/palette.js'
 import { nameOf, rangeOf } from '../lib/buckets.js'
@@ -30,19 +29,16 @@ import { shade, STEPS } from '../lib/heat.js'
 import { arrange, held } from '../lib/tiles.js'
 import { esc } from '../lib/text.js'
 import { PERIODS as DAYS } from '../schema/units.js'
-import { given } from '../lib/address.js'
-import { read } from '../schema/options.js'
-import view from './28-tokens/view.js'
 
-const q = new URLSearchParams(location.search), set = read(view, given())
+export async function mount(panel) {
+  const set = panel.options, app = panel.el
 const PERIODS = [['live', 'Live', 'the last five minutes'], ['hour', '1 hour', 'the last hour'], ...DAYS.map(([days, name]) => [String(days), name, `the last ${name}`])]
 const BY = [['none', 'all'], ['project', 'project'], ['work', 'type of work'], ['model', 'model']]
 const state = { ...set, above: named(set.above), below: named(set.below) }
 const SHARE = { live: 1 / 28800, minute: 1 / 480, hour: 1 / 8, day: 1, week: 5 } // what a point is of a work day of eight hours
 const ONE = '#338ced', REST = '#333945', TOP = 6, SPAN = 5 * 60000, BEHIND = 6000 // the chart is drawn this far behind, so its next point is known by the time it slides in
 
-document.title = '28 Token monitor — Builder viz'
-document.head.insertAdjacentHTML('beforeend', `<style>
+panel.style(`
   .tk { position: absolute; inset: 0; display: flex; flex-direction: column; min-width: 0; color: var(--text); background: var(--bg); font-size: 12px; line-height: 16px; }
   .tk-body { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
   .tk-chart { position: relative; flex: 1 1 0; min-height: 0; } .tk canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
@@ -69,9 +65,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
   .tk-tip b { color: var(--text); font-weight: 600; } .tk-tip p { margin: 0; display: flex; align-items: center; gap: 6px; } .tk-tip p b { margin-left: auto; padding-left: 12px; } .tk-tip i { width: 8px; height: 8px; background: var(--c); }
   .tk-none { position: absolute; inset: 0; display: grid; place-items: center; color: var(--dim); padding: 0 20px; text-align: center; pointer-events: none; }
   .tk [hidden] { display: none; }
-</style>`)
-const app = document.getElementById('app')
-const bar = (() => { try { return q.has('widget') ? (window.frameElement?.titlebar ?? null) : null } catch { return null } })()
+`)
 app.innerHTML = `<div class=tk><div class=tk-body>
   <div class=tk-chart><div class=tk-names></div><canvas></canvas><div class=tk-none hidden></div></div><div class=tk-grip role=separator tabindex=0 aria-label="the size of the KPIs and the heatmap" title="drag to resize · double click to put it back"></div>
   <div class=tk-row><div class=tk-figs></div><div class=tk-heat><canvas></canvas></div></div></div><div class=tk-tip role=tooltip hidden></div></div>`
@@ -250,9 +244,8 @@ function drawHeat() {
 }
 
 // how big the bar has been dragged to be, as a share of the panel: under or over the chart (high), and beside it (wide). A
-// panel keeps it (frameElement.memory, lib/gridview.js)
-const MEMORY = (() => { try { return window.frameElement?.memory ?? null } catch { return null } })()
-const share = { high: null, wide: null, ...(MEMORY?.data?.share ?? null) }
+// panel keeps it (panel.memory)
+const share = { high: null, wide: null, ...(panel.memory.value?.share ?? null) }
 let B0 = null // the bar as laid out: { axis, total, size }
 /** the size of the bar, and what there is room for in it (lib/tiles.js) → how many figures */
 function layout() {
@@ -278,8 +271,8 @@ function layout() {
 }
 /** the bar, dragged by the line between it and the chart */
 const resize = (px) => { share[B0.axis] = px == null ? null : held(px, B0.total, B0.axis === 'wide') / B0.total; draw() }
-const keep = () => MEMORY?.save({ ...MEMORY.data, share: { ...share } })
-const sizeAt = (e) => { const r = body.getBoundingClientRect(); return !root.classList.contains('beside') ? (state.side === 'top' ? e.clientY - r.top : r.bottom - e.clientY) : state.side === 'left' ? e.clientX - r.left : r.right - e.clientX }
+const keep = () => panel.memory.save({ ...panel.memory.value, share: { ...share } })
+const sizeAt = (e) => { const { x, y } = panel.point(e, body); return !root.classList.contains('beside') ? (state.side === 'top' ? y : body.offsetHeight - y) : state.side === 'left' ? x : body.offsetWidth - x }
 grip.addEventListener('pointerdown', (e) => {
   if (e.button !== 0 || !B0) return
   e.preventDefault(); grip.setPointerCapture(e.pointerId); grip.classList.add('on'); pointer = null; tip.hidden = true
@@ -308,7 +301,7 @@ function drawFigures(many) {
     g.classList.toggle('low', r.at * tall < 17) // no room for its name under its line: over it
     g.style.setProperty('--at', r.at); g.style.setProperty('--c', r.c); g.title = `${r.lo} to ${r.hi}`
   })
-  bar?.set({
+  panel.bar.set({
     controls: [
       { title: 'the period', options: PERIODS.map(([, t]) => t), on: PERIODS.findIndex(([k]) => k === state.period), pick: (i) => { state.period = PERIODS[i][0]; high = 0; draw() } },
       { label: 'by', title: 'what the tokens are divided by', options: BY.map(([, t]) => t), on: BY.findIndex(([k]) => k === state.by), pick: (i) => { state.by = BY[i][0]; draw() } },
@@ -339,16 +332,15 @@ function point() {
   tip.hidden = !html
   if (!html) return
   if (tip.said !== html) tip.innerHTML = tip.said = html
-  tip.style.left = `${Math.max(4, Math.min(innerWidth - tip.offsetWidth - 4, X + 12))}px`; tip.style.top = `${Y + 16 + tip.offsetHeight > innerHeight ? Math.max(4, Y - tip.offsetHeight - 8) : Y + 16}px`
+  tip.style.left = `${Math.max(4, Math.min(app.clientWidth - tip.offsetWidth - 4, X + 12))}px`; tip.style.top = `${Y + 16 + tip.offsetHeight > app.clientHeight ? Math.max(4, Y - tip.offsetHeight - 8) : Y + 16}px`
 }
-for (const [on, el] of [['chart', chart], ['heat', heat]]) { el.addEventListener('pointermove', (e) => { const r = el.getBoundingClientRect(); pointer = { on, x: e.clientX - r.left, y: e.clientY - r.top, X: e.clientX, Y: e.clientY }; if (on === 'chart' && !live()) drawChart(); point() }); el.addEventListener('pointerleave', () => { pointer = null; tip.hidden = true; if (on === 'chart' && S) drawChart() }) }
+for (const [on, el] of [['chart', chart], ['heat', heat]]) { el.addEventListener('pointermove', (e) => { const { x, y } = panel.point(e, el), p = panel.point(e); pointer = { on, x, y, X: p.x, Y: p.y }; if (on === 'chart' && !live()) drawChart(); point() }); el.addEventListener('pointerleave', () => { pointer = null; tip.hidden = true; if (on === 'chart' && S) drawChart() }) }
 
 let ready = false, failed = false
-const offs = [records.watch('tokens', '/api/tokens', (d) => { past = d; if (ready) draw() }), records.watch('tokens:now', '/api/tokens/now', (d) => { now = d; if (!ready) return; if (live()) draw(); else drawFigures(layout()) })]
-addEventListener('pagehide', () => { for (const off of offs) off() })
+const offs = [panel.data.watch('tokens', '/api/tokens', (d) => { past = d; if (ready) draw() }), panel.data.watch('tokens:now', '/api/tokens/now', (d) => { now = d; if (!ready) return; if (live()) draw(); else drawFigures(layout()) })]
 await Promise.all(offs.map((o) => o.first))
 ready = true; failed = !past && !now
 draw()
-new ResizeObserver(() => draw()).observe(body)
-const move = () => { requestAnimationFrame(move); if (live() && now && !document.hidden) { drawChart(); if (pointer?.on === 'chart') point() } }
-requestAnimationFrame(move)
+panel.observe(body, () => draw())
+panel.frame(() => { if (live() && now && !document.hidden) { drawChart(); if (pointer?.on === 'chart') point() } })
+}

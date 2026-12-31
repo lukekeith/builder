@@ -44,7 +44,7 @@ const CSS = `
   .cell { position: relative; overflow: hidden; }
   .cell iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: var(--bg); }
   .dragging iframe { pointer-events: none; }
-  /* a panel whose view is being loaded with other data (lib/loading.js): a dark overlay over it at once, and a white ring in its middle when it takes a moment */
+  /* a panel whose view is being loaded with other data (panel.loading, lib/panel.js): a dark overlay over it at once, and a white ring in its middle when it takes a moment */
   .cell > .wait { position: absolute; inset: 0; z-index: 1; display: grid; place-content: center; background: rgba(4, 6, 10, .82); opacity: 0; visibility: hidden; transition: opacity .16s, visibility 0s .16s; }
   .cell > .wait.on { opacity: 1; visibility: visible; transition: opacity .06s; }
   .cell > .wait i { width: 22px; height: 22px; box-sizing: border-box; border: 2px solid rgba(255, 255, 255, .22); border-top-color: #fff; border-radius: 50%; opacity: 0; }

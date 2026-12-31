@@ -15,23 +15,19 @@
 // ?sections=none|usual|spans ; ?trends=none|average|fit|before|all ; ?as=level|total ; ?period=1|7|30|90
 import { byId, figure } from '../lib/kpi-sample.js'
 import { fmt, change, status } from '../lib/kpi.js'
-import { real, made } from '../lib/kpi-real.js'
-import { records } from '../lib/api.js'
+import { realOf } from '../lib/kpi-real.js'
 import { THEME } from '../lib/palette.js'
 import { nameOf, rangeOf, usual as usualOf } from '../lib/buckets.js'
 import { esc } from '../lib/text.js'
 import { PERIODS as DAYS } from '../schema/units.js'
-import { given } from '../lib/address.js'
-import { read } from '../schema/options.js'
-import view from './27-chart/view.js'
 
-const q = new URLSearchParams(location.search), set = read(view, given())
+export async function mount(panel) {
+  const set = panel.options, app = panel.el, real = realOf(panel), { made } = real
 const SHORT = { 1: '1D', 7: '1W', 30: '1M', 90: '3M' }, PERIODS = DAYS.map(([days, name]) => [days, name, SHORT[days]])
 const COLOR = { good: THEME.green[0], warn: THEME.amber[0], bad: THEME.red[0], neutral: THEME.silver[0] }, SECOND = THEME.blue[0], SPANS = ['blue', 'teal', 'purple', 'amber', 'pink', 'sky'].map((n) => THEME[n][0])
 const state = { kpi: set.kpi, vs: set.vs, axes: set.axes, sections: set.sections, trends: set.trends, as: set.as, days: +set.period }
 
-document.title = '27 KPI chart — Builder viz'
-document.head.insertAdjacentHTML('beforeend', `<style>
+panel.style(`
   .kc { position: absolute; inset: 0; display: flex; flex-direction: column; min-width: 0; color: var(--text); background: var(--bg); font-size: 12px; line-height: 16px; }
   .kc-body { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; container-type: size; }
   .kc-head { flex: none; display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 14px; padding: clamp(6px, 4cqh, 18px) clamp(10px, 2.4cqw, 28px) 0; min-width: 0; }
@@ -48,10 +44,8 @@ document.head.insertAdjacentHTML('beforeend', `<style>
   .kc-when { position: absolute; top: 2px; padding: 3px 8px; border: 1px solid #333945; border-radius: 4px; background: #11151c; color: var(--dim); font-size: 11px; line-height: 15px; white-space: nowrap; pointer-events: none; transform: translateX(-50%); }
   .kc-when b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; } .kc-when u { text-decoration: none; color: ${SECOND}; }
   .kc-when[hidden] { display: none; }
-</style>`)
+`)
 
-const app = document.getElementById('app')
-const bar = (() => { try { return q.has('widget') ? (window.frameElement?.titlebar ?? null) : null } catch { return null } })()
 app.innerHTML = `<div class=kc><div class=kc-body><div class=kc-head></div><div class=kc-plot><canvas class=base></canvas><canvas class=over></canvas><div class=kc-when hidden></div></div></div></div>`
 const head = app.querySelector('.kc-head'), plot = app.querySelector('.kc-plot'), base = plot.querySelector('.base'), over = plot.querySelector('.over'), when = plot.querySelector('.kc-when')
 
@@ -153,7 +147,7 @@ function draw() {
   g.fillStyle = hue(A.xs.length - 1); g.beginPath(); g.arc(X(A.xs.length - 1), Y(A.xs.at(-1), sa), 3.5, 0, 6.2832); g.fill()
   S = { A, B, sa, sb, box, X, Y, W, H, dpr, full, hue }
   point(null)
-  bar?.set({
+  panel.bar.set({
     sample: made(state.kpi),
     controls: [{ title: 'the period the chart is of', options: PERIODS.map(([, t]) => t), on: PERIODS.findIndex(([d]) => d === state.days), pick: (i) => { state.days = PERIODS[i][0]; draw() } }],
     stats: [[A.k.title, A.show(A.f.cur), col], ...(B ? [[B.k.title, B.show(B.f.cur), SECOND]] : [])],
@@ -175,10 +169,11 @@ function point(px) {
   when.hidden = false
   when.style.left = `${Math.max(when.offsetWidth / 2 + 2, Math.min(W - when.offsetWidth / 2 - 2, x))}px`
 }
-plot.addEventListener('pointermove', (e) => point(e.clientX - plot.getBoundingClientRect().left))
+plot.addEventListener('pointermove', (e) => point(panel.point(e, plot).x))
 plot.addEventListener('pointerleave', () => point(null))
 await real.on(() => draw())
 const moves = () => byId[state.kpi].motion || byId[state.vs]?.motion
-real.follow(moves); if (!records.base) setInterval(() => { if (!document.hidden && moves()) draw() }, 2000)
-new ResizeObserver(() => draw()).observe(plot)
+real.follow(moves); if (!panel.data.sample) panel.every(2000, () => { if (!document.hidden && moves()) draw() })
+panel.observe(plot, () => draw())
 draw()
+}

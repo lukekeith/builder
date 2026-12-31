@@ -61,3 +61,6 @@ jobs:
       - name: behavior, old against new
         run: npm run behavior
         working-directory: dev
+      - name: every view goes and leaves nothing behind
+        run: npm run mounts
+        working-directory: dev

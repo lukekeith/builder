@@ -13,25 +13,21 @@
 //
 // ?map=time|now|money|rework|models|activity ; ?group= ; ?within= ; ?by=time|spend|tokens|commits ; ?color=group|within|work|change ;
 // ?period=1|7|30|90 ; ?as=map|list ; ?labels=center|corner
-import { records } from '../lib/api.js'
 import { fmt } from '../lib/kpi.js'
 import { squarify, label, pivot, possible, agentsBy, steady, MAPS } from '../lib/treemap.js'
 import { colorOf, WORK } from '../lib/work.js'
 import { esc } from '../lib/text.js'
 import { PERIODS } from '../schema/units.js'
-import { given } from '../lib/address.js'
-import { read } from '../schema/options.js'
-import view from './26-focus/view.js'
 
-const q = new URLSearchParams(location.search), set = read(view, given())
+export async function mount(panel) {
+  const set = panel.options, app = panel.el
 const BY = [['time', 'active time', 'hours'], ['spend', 'spend', 'money'], ['tokens', 'tokens', 'count'], ['commits', 'commits', 'count']]
 const state = {
   map: set.map, group: set.group || null, within: set.within || null, size: set.by || null, color: set.color || null,
   days: +set.period, corner: set.labels === 'corner', as: set.as || 'auto',
 }
 
-document.title = '26 Treemap — Builder viz'
-document.head.insertAdjacentHTML('beforeend', `<style>
+panel.style(`
   .fo { position: absolute; inset: 0; display: flex; flex-direction: column; min-width: 0; color: var(--text); background: var(--bg); font-size: 12px; line-height: 16px; }
   .fo-body { flex: 1 1 0; min-height: 0; position: relative; }
   .fo-map { position: absolute; inset: 0; }
@@ -63,13 +59,11 @@ document.head.insertAdjacentHTML('beforeend', `<style>
   .fo-row.f i u { opacity: .6; }
   .fo-none { position: absolute; inset: 0; display: grid; place-items: center; color: var(--dim); }
   .up { color: #3fb950 } .down { color: #e5484d }
-  #fo-tip { position: fixed; z-index: 20; max-width: 260px; padding: 6px 9px; border: 1px solid #333945; border-radius: 4px; background: #11151c; font-size: 12px; line-height: 16px; pointer-events: none; }
-  #fo-tip[hidden] { display: none; } #fo-tip span { display: block; color: var(--dim); }
-</style>`)
-const app = document.getElementById('app')
-const bar = (() => { try { return q.has('widget') ? (window.frameElement?.titlebar ?? null) : null } catch { return null } })()
-app.innerHTML = `<div class=fo><div class=fo-body></div></div><div id=fo-tip hidden role=tooltip></div>`
-const body = app.querySelector('.fo-body'), tip = document.getElementById('fo-tip')
+  .fo-tip { position: fixed; z-index: 20; max-width: 260px; padding: 6px 9px; border: 1px solid #333945; border-radius: 4px; background: #11151c; font-size: 12px; line-height: 16px; pointer-events: none; }
+  .fo-tip[hidden] { display: none; } .fo-tip span { display: block; color: var(--dim); }
+`)
+app.innerHTML = `<div class=fo><div class=fo-body></div></div><div class=fo-tip hidden role=tooltip></div>`
+const body = app.querySelector('.fo-body'), tip = app.querySelector('.fo-tip')
 const pen = document.createElement('canvas').getContext('2d'); pen.font = `600 100px ${getComputedStyle(body).fontFamily}`
 const measure = (t) => pen.measureText(t).width / 100
 const pc = (v) => (v > 0 && v < 0.005 ? '<1%' : `${Math.round(v * 100)}%`), ago = (t, now) => { const m = Math.max(0, Math.round((now - t) / 6e4)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min` }
@@ -81,10 +75,9 @@ function hear() {
   const want = state.map === 'now' ? 'now' : 'then'
   if (on === want) return
   off?.(); on = want
-  off = records.watch(...TOPIC[want], (d) => { got[want] = d; draw(true) })
+  off = panel.data.watch(...TOPIC[want], (d) => { got[want] = d; draw(true) })
   off.first.then(() => { if (!got[want]) { got[want] = { failed: true }; draw() } })
 }
-addEventListener('pagehide', () => off?.())
 
 /** the blocks, and how to say them: { list, total, unit, live, had, how } */
 function gathered() {
@@ -145,7 +138,7 @@ function draw(move = false) {
     for (const el of [...drawn.children]) if (!seen.has(el.dataset.key)) el.remove()
   }
   const top = list[0], maps = Object.keys(MAPS), of = (l, v) => l.findIndex(([x]) => x === v)
-  bar?.set({
+  panel.bar.set({
     controls: [
       { title: 'the map', options: maps.map((k) => MAPS[k].name), on: maps.indexOf(state.map), pick: (i) => { Object.assign(state, { map: maps[i], group: null, within: null, size: null, color: null }); hear(); draw(true) } },
       ...(live ? [] : [{ title: 'what a block is as large as', options: BY.map(([, t]) => t), on: of(BY, how.size), pick: (i) => { state.size = BY[i][0]; draw(true) } }, { title: 'the period', options: PERIODS.map(([, t]) => t), on: of(PERIODS, state.days), pick: (i) => { state.days = PERIODS[i][0]; draw(true) } }]),
@@ -153,8 +146,9 @@ function draw(move = false) {
     stats: !top ? [] : live ? [['at work', list.reduce((n, g) => n + g.parts.length, 0)], ['tokens in 10 min', fmt('count', list.reduce((n, g) => n + g.out, 0))]] : [['most', `${esc(top.name)} ${pc(share(top.value, total))}`], ...(list.of > list.length ? [['features', `${list.length} of ${list.of}`]] : []), ['in all', fmt(unit, total)]],
   })
 }
-body.addEventListener('pointerover', (e) => { const el = e.target.closest('[data-tip]'); if (!el) { tip.hidden = true; return } tip.innerHTML = `${esc(el.dataset.tip)}<span>${esc(el.dataset.tip2)}</span>`; tip.hidden = false; const r = el.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight; tip.style.left = `${Math.max(4, Math.min(innerWidth - w - 4, r.left + 8))}px`; tip.style.top = `${r.top + 26 + h > innerHeight ? Math.max(4, r.top - h - 4) : r.top + 26}px` })
+body.addEventListener('pointerover', (e) => { const el = e.target.closest('[data-tip]'); if (!el) { tip.hidden = true; return } tip.innerHTML = `${esc(el.dataset.tip)}<span>${esc(el.dataset.tip2)}</span>`; tip.hidden = false; const r = el.getBoundingClientRect(), { x, y } = panel.point({ clientX: r.left, clientY: r.top }), w = tip.offsetWidth, h = tip.offsetHeight; tip.style.left = `${Math.max(4, Math.min(app.clientWidth - w - 4, x + 8))}px`; tip.style.top = `${y + 26 + h > app.clientHeight ? Math.max(4, y - h - 4) : y + 26}px` })
 body.addEventListener('pointerleave', () => { tip.hidden = true })
 hear()
 await off.first
-new ResizeObserver(() => draw()).observe(body) // the blocks are laid out for the room there is
+panel.observe(body, () => draw()) // the blocks are laid out for the room there is
+}

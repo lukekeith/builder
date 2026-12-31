@@ -5,17 +5,13 @@
 // command is the line that describes it, a reply is its opening with the code left out. An agent that was sent out is
 // one step that opens onto its own steps. A fleet run is a part for each of its runs, in the order they began.
 // Which run: ?ids=<agent id>[,…] or ?fleet=<fleet run id>; on a dashboard, the one picked in the work list
-// (store.context.run). With nothing picked — or nothing on record for it — the view is empty.
-import { store } from '../lib/store.js'
-import { records, data } from '../lib/api.js'
-import { scrollView, SV_CSS } from '../lib/scrollview.js'
-import { loading, painted } from '../lib/loading.js'
+// (panel.context.run). With nothing picked — or nothing on record for it — the view is empty.
+import { scrollView } from '../lib/scrollview.js'
+import { painted } from '../lib/panel.js'
 import { esc, clock, weekday } from '../lib/text.js'
-import { given } from '../lib/address.js'
-import { read } from '../schema/options.js'
-import view from './24-detail/view.js'
 
-const q = new URLSearchParams(location.search), set = read(view, given())
+export async function mount(panel) {
+  const set = panel.options, app = panel.el
 const KIND = {
   ask: ['asked', '#e8ecf2'], say: ['said', '#6d778a'], edit: ['edited', '#00a888'], read: ['read', '#338ced'], search: ['searched', '#338ced'], shell: ['ran', '#9887ef'], tests: ['tests', '#d28e05'],
   commit: ['committed', '#3fb950'], agent: ['agent', '#e24d8b'], plan: ['plan', '#8d97a8'], skill: ['skill', '#8d97a8'], web: ['web', '#8d97a8'], tool: ['tool', '#8d97a8'], question: ['asked you', '#81c9fa'],
@@ -25,8 +21,7 @@ const n = (k, one, many = one + 's') => `${k.toLocaleString('en-US')} ${k === 1 
 const delta = (e) => `${e.added ? `<b class=add>+${e.added}</b>` : ''}${e.removed ? `<b class=rem>−${e.removed}</b>` : ''}${e.created ? '<em>new</em>' : ''}`
 const sums = (t) => [t.files ? `${n(t.files, 'file')} <b class=add>+${t.added}</b><b class=rem>−${t.removed}</b>` : '', t.commits ? n(t.commits, 'commit') : '', t.tests ? n(t.tests, 'test run') : '', t.agents ? n(t.agents, 'agent') : '', n(t.steps, 'step'), t.failed ? `<b class=bad>${t.failed} failed</b>` : ''].filter(Boolean).join('<i>·</i>')
 
-document.title = '24 Run detail — Builder viz'
-document.head.insertAdjacentHTML('beforeend', `<style>${SV_CSS}
+panel.style(`
   .dt { position: absolute; inset: 0; display: flex; flex-direction: column; min-width: 0; font-size: 12px; line-height: 1.45; color: var(--text); background: var(--bg); }
   .dt-body { flex: 1 1 0; min-height: 0; position: relative; display: flex; flex-direction: column; }
   .dt-none { padding: 28px 16px; color: var(--dim); text-align: center; }
@@ -70,19 +65,17 @@ document.head.insertAdjacentHTML('beforeend', `<style>${SV_CSS}
   .dt-it.open .ag::before { content: '▾'; }
   .dt-it.sub { margin-left: 56px; border-left: 1px solid #333945; grid-template-columns: 38px 14px minmax(0, 1fr); padding-left: 4px; }
   .dt-cut { padding: 8px 12px 0 68px; color: var(--dim); font-size: 11px; }
-</style>`)
-const app = document.getElementById('app')
-const BARRED = (() => { try { return q.has('widget') && !!window.frameElement?.titlebar } catch { return false } })() // in a panel: its title bar is the one header there is
+`)
+const BARRED = panel.bar.present // in a panel: its title bar is the one header there is
 app.innerHTML = `<div class=dt><div class=dt-body></div></div>`
 const list = scrollView()
 app.querySelector('.dt-body').append(list.el)
-const bar = (() => { try { return q.has('widget') ? (window.frameElement?.titlebar ?? null) : null } catch { return null } })()
 
 // On a page of its own (the catalog) nothing is picked, so it shows the latest of the kind asked for (?kind=session|run|
 // fleet) that has enough in it to read, or of the first kind there is one of.
 let EX = null
-if (!store.shared && !set.ids && !set.fleet) {
-  const w = await data.work().catch(() => null), last = (k) => (w?.units ?? []).filter((u) => u.k === k && u.id && u.n >= 15).sort((x, y) => y.b - x.b)[0]
+if (!panel.clock.shared && !set.ids && !set.fleet) {
+  const w = await panel.data.work().catch(() => null), last = (k) => (w?.units ?? []).filter((u) => u.k === k && u.id && u.n >= 15).sort((x, y) => y.b - x.b)[0]
   const fleet = (w?.fleets ?? []).slice().sort((x, y) => y.a - x.a)[0], by = (u) => u && `/api/view/detail?ids=${encodeURIComponent(u.id)}`
   const all = { session: by(last('session')), run: by(last('run')), fleet: fleet && `/api/view/detail?fleet=${encodeURIComponent(fleet.id)}` }
   const src = all[set.kind] ?? (set.kind ? null : all.session ?? all.fleet ?? all.run)
@@ -93,7 +86,7 @@ const source = () => {
   if (set.fleet) return `/api/view/detail?fleet=${encodeURIComponent(set.fleet)}`
   if (set.ids) return `/api/view/detail?ids=${set.ids.map(encodeURIComponent).join(',')}`
   if (EX) return EX.src
-  const r = store.shared ? store.context.run : null
+  const r = panel.clock.shared ? panel.context.run : null
   if (!r) return null
   return r.kind === 'fleet' ? (r.id ? `/api/view/detail?fleet=${encodeURIComponent(r.id)}` : null) : r.ids?.length ? `/api/view/detail?ids=${r.ids.map(encodeURIComponent).join(',')}` : null
 }
@@ -192,10 +185,10 @@ function rows(force = false, again = 0) {
 list.viewport.addEventListener('scroll', () => { stick = ROWS.length > 0 && atEnd(); if (stick) caught(); rows() }, { passive: true })
 // Any move by hand lets go of the latest step at once, however small — the list is the reader's to scroll at any
 // time — and it is held again only when they are back on it.
-const free = () => { stick = false; requestAnimationFrame(() => { if (ROWS.length && atEnd()) stick = true }) }
+const free = () => { stick = false; panel.next(() => { if (ROWS.length && atEnd()) stick = true }) }
 for (const ev of ['wheel', 'pointerdown', 'touchstart', 'keydown']) list.el.addEventListener(ev, free, { passive: true, capture: true })
 let width = 0
-new ResizeObserver(() => { const w = list.viewport.clientWidth; if (w !== width) { width = w; seen.clear(); if (D) flatten() } rows(true) }).observe(list.viewport)
+panel.observe(list.viewport, () => { const w = list.viewport.clientWidth; if (w !== width) { width = w; seen.clear(); if (D) flatten() } rows(true) })
 
 // What has been done since the reader left the end: said in the title bar, with the way back down.
 const DOWN = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"${NEWEST ? ' transform="scale(1 -1)"' : ''}><path d="M12 5v14M6 13l6 6 6-6"/></svg>` // an arrow to where the latest is: down, or up when the newest is first
@@ -204,8 +197,8 @@ const count = () => D?.totals?.steps ?? 0 // every step, those of the agents it 
 const caught = () => { if (seenN !== count()) { seenN = count(); figures() } }
 const toEnd = () => { stick = true; seenN = count(); rows(true); figures() }
 function figures() {
-  if (!bar) return
-  if (!D?.parts.length) return bar.set({ stats: [] })
+  if (!BARRED) return
+  if (!D?.parts.length) return panel.bar.set({ stats: [] })
   const t = D.totals, fresh = stick ? 0 : Math.max(0, count() - seenN), N = (v) => v.toLocaleString('en-US')
   const act = fresh ? [{ icon: DOWN, text: `View ${N(fresh)} update${fresh === 1 ? '' : 's'}`, title: 'go to the latest step', run: toEnd }] : []
   // A letter and a figure each, said in full on hover; as many as the panel is wide enough for, the most telling first.
@@ -216,8 +209,8 @@ function figures() {
     ['c', N(t.commits), null, `${N(t.commits)} commits`], ['t', N(t.tests), null, `${N(t.tests)} test runs`], ['a', N(t.agents), null, `${N(t.agents)} agents sent out`],
   ]
   const wide = (s) => 17 + 8 + 7 * (s[0].length + s[1].replace(/<[^>]+>/g, '').length)
-  let room = innerWidth - 32 - 8 * bar.el.querySelector('.tt').textContent.length - 17 - (fresh ? 150 : 0)
-  bar.set({ actions: act, stats: all.filter((s) => (room -= wide(s)) >= 0) })
+  let room = app.clientWidth - 32 - 8 * panel.bar.title.length - 17 - (fresh ? 150 : 0)
+  panel.bar.set({ actions: act, stats: all.filter((s) => (room -= wide(s)) >= 0) })
 }
 let shown = ''
 function draw() {
@@ -226,7 +219,7 @@ function draw() {
   const v = list.viewport, i0 = ROWS.length ? at(v.scrollTop) : -1, held = i0 >= 0 && !stick ? { key: ROWS[i0].key, by: v.scrollTop - OFF[i0] } : null
   flatten(); pin = ''
   if (held) { const i = ROWS.findIndex((r) => r.key === held.key); if (i >= 0) v.scrollTop = OFF[i] + held.by } // more was done: what is being read stays where it is
-  if (!ROWS.length) { list.content.insertAdjacentHTML('beforeend', `<div class=dt-none>${D ? 'Nothing on record for this run.' : 'Nothing is picked.'}</div>`); bar?.set({ stats: [] }); return rows(true) }
+  if (!ROWS.length) { list.content.insertAdjacentHTML('beforeend', `<div class=dt-none>${D ? 'Nothing on record for this run.' : 'Nothing is picked.'}</div>`); panel.bar.set({ stats: [] }); return rows(true) }
   rows(true)
   if (stick) seenN = count()
   figures()
@@ -237,7 +230,7 @@ async function load(fresh = false) {
   busy = true
   const src = source()
   if (fresh) { open.clear(); seen.clear(); D = null; stick = false; draw() }
-  const d = src ? await records.json(src) : null // from the page's records (lib/api.js): the monitor's database, told of changes over its socket
+  const d = src ? await panel.data.json(src) : null // from the page's records (lib/api.js): the monitor's database, told of changes over its socket
   if (d && set.repeat > 1) for (const p of d.parts) p.items = Array.from({ length: set.repeat }, () => p.items).flat() // ?repeat=<n>: the same steps n times over, to try the view at size
   busy = false
   if (src !== source()) return load(true) // another was picked while this one was read
@@ -248,18 +241,18 @@ async function load(fresh = false) {
     draw() // on the latest step, it stays there as more is done
   }
   // hear of more being done in its project (a run still going): read again
-  if (fresh) { off?.(); off = d?.projectId ? records.on(`project:${d.projectId}`, () => load()) : null }
+  if (fresh) { off?.(); off = d?.projectId ? panel.data.on(`project:${d.projectId}`, () => load()) : null }
   if (want) { want = false; load() }
 }
-addEventListener('pagehide', () => off?.())
 list.content.addEventListener('click', (e) => {
   const t = e.target.closest('time')
-  if (t && store.shared) return store.seek(+t.dataset.at)
+  if (t && panel.clock.shared) return panel.clock.seek(+t.dataset.at)
   const it = e.target.closest('.dt-it'), k = it?.dataset.key
   if (!k || !it.matches('.ask, .say, .agent, .read')) return
   if (open.has(k)) open.delete(k); else open.add(k)
   stick = false; flatten(); rows(true)
 })
-if (store.shared && !set.ids && !set.fleet) { const stop = store.mobx.reaction(() => JSON.stringify(store.context.run), () => { loading.start(); load(true).finally(() => painted().then(loading.done)) }); addEventListener('pagehide', stop) }
-addEventListener('resize', figures)
+if (panel.clock.shared && !set.ids && !set.fleet) panel.react(() => JSON.stringify(panel.context.run), () => { panel.loading.start(); load(true).finally(() => painted().then(panel.loading.done)) })
+panel.observe(app, figures)
 load(true)
+}

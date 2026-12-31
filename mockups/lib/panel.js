@@ -10,7 +10,7 @@
 //   p.pause(on)         its frames stop, and go on where they were
 //
 // host: what the panel is in (lib/frame.js):
-//   { named?(view), form, id, title, preview, pin, session, data(panel), element(), keys, bar, live, memory, waiting, settings, layer(panel), choose(key, value) }
+//   { named?(view), form, id, title, preview, pin, session, data(panel), element(), keys, bar, live, memory, waiting, settings, page, linked, actions(list), layer(panel), choose(key, value) }
 import * as own from '../vendor/mobx.esm.js'
 import { read } from '../schema/options.js'
 import { addStyle, classOf } from './style.js'
@@ -51,14 +51,21 @@ function one(view, host, values, { restart, choose }) {
     get context() { return session.context },
     pinned: host.pin != null,
     clock: session, timelines: session,
-    selection: { set: (work) => { if (!gone) session.setFocus(work) } },
+    /** what was picked on the dashboard, as it was said; set: something is picked here */
+    selection: { get now() { return session.focus ?? null }, set: (work) => { if (!gone) session.setFocus(work) } },
     /** { w, h } of the element, in its own pixels (observed) */
     get size() { if (!sized && !gone) { sized = true; observe(el, () => mobx.runInAction(() => box.set({ w: el.clientWidth, h: el.clientHeight }))) } return box.get() },
     data: null,
     memory: { get value() { return host.memory?.data ?? null }, get kept() { return !!host.memory }, save(next) { if (!gone) host.memory?.save(next) } },
-    bar: { present: !!bar, live: host.live !== false, says: !!bar?.live /* it has a Live of its own */, set(v) { if (!gone) bar?.set(v) }, scope(name) { if (!gone) bar?.scope(name) } },
+    bar: { present: !!bar, live: host.live !== false, says: !!bar?.live /* it has a Live of its own */, title: bar?.title ?? '', set(v) { if (!gone) bar?.set(v) }, scope(name) { if (!gone) bar?.scope(name) } },
     loading: { start() { if (!gone) host.waiting?.start() }, done() { if (!gone) host.waiting?.done() } },
     get layer() { return (this._layer ??= host.layer(panel)) },
+    /** the page it is on, for what floats over every panel (lib/onpage.js) */
+    page: host.page,
+    /** the runs the page was opened on, by a link to them */
+    linked: host.linked ?? [],
+    /** what can be done here, [{ name, title, on, run }…], where the page has a place for it and there is no title bar */
+    actions: (list) => { if (!gone && !bar) host.actions?.(list) },
     settings: !!host.settings, openSettings: () => host.settings?.(),
     /** a setting changed in the view itself, on a page of its own: kept in its address, and there when it is drawn again (null: no longer set) */
     choose(key, value) { if (!gone) { choose(key, value); host.choose?.(key, value) } },

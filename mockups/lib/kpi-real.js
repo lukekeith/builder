@@ -1,12 +1,12 @@
 // The KPIs' real figures: the monitor's (monitor/kpis.mjs; Open waits: lib/waits.js) and put in
 // place of the sample ones (kpi-sample.js REAL). One that has no real figure keeps its sample one and says so.
 //
+//   const real = realOf(panel)
 //   await real.on(fn)    hear the figures: the monitor sends them over its socket when they change (monitor/states.mjs), and
 //                   fn() is called each time. Wait for it before the first drawing, so a sample figure is never shown for a real one
 //   real.follow(on)  the real-time KPIs (monitor/pace.mjs): sent every two seconds for as long as on() says one is shown and
 //                   the page is in view
-//   made(id)        is this KPI's figure made up? (false in the catalog's sample records, where everything is)
-import { records } from './api.js'
+//   real.made(id)        is this KPI's figure made up? (false in the catalog's sample records, where everything is)
 import { REAL, MOTION } from './kpi-sample.js'
 import { waits } from './waits.js'
 
@@ -28,27 +28,29 @@ const take = {
     for (const id of Object.keys(kpis)) REAL.set(id, (days) => { const f = kpis[id]?.[days] ?? NONE, from = kpis[id]?.since; return { days, ...f, ...d.buckets[days], series: f.detail, since: from > d.now - days * 864e5 ? from : null } })
   },
 }
-/** hear a state until this frame goes away; resolves once it has been heard */
-async function hear(topic, path, fn) { const off = records.watch(topic, path, fn); addEventListener('pagehide', off); await off.first; return off }
-export const real = {
-  async on(fn) {
-    if (records.base) { await waits.load(); if (waits.data) REAL.set('open-waits', waits.figure); return }
-    let ready = false
-    const then = () => { if (ready) fn() }
-    await Promise.all([
-      hear('kpis', '/api/kpis', (d) => { take.kpis(d); then() }),
-      hear('waits', '/api/waits', (d) => { waits.data = d; REAL.set('open-waits', waits.figure); then() }),
-      now ? null : hear('kpis:now', '/api/kpis/now', take.now).then((off) => off()), // once: followed only while one is shown
-    ])
-    ready = true
-  },
-  follow(on) {
-    if (records.base) return
-    let off = null
-    const look = () => { const want = !document.hidden && on(); if (want && !off) off = records.watch('kpis:now', '/api/kpis/now', take.now); else if (!want && off) { off(); off = null } }
-    setInterval(look, 1000); look()
-    document.addEventListener('visibilitychange', look)
-    addEventListener('pagehide', () => off?.())
-  },
+export function realOf(panel) {
+  const { data } = panel
+  /** hear a state for as long as the panel is there; resolves once it has been heard */
+  async function hear(topic, path, fn) { const off = data.watch(topic, path, fn); await off.first; return off }
+  return {
+    async on(fn) {
+      if (data.sample) { await waits.load(data); if (waits.data) REAL.set('open-waits', waits.figure); return }
+      let ready = false
+      const then = () => { if (ready) fn() }
+      await Promise.all([
+        hear('kpis', '/api/kpis', (d) => { take.kpis(d); then() }),
+        hear('waits', '/api/waits', (d) => { waits.data = d; REAL.set('open-waits', waits.figure); then() }),
+        now ? null : hear('kpis:now', '/api/kpis/now', take.now).then((off) => off()), // once: followed only while one is shown
+      ])
+      ready = true
+    },
+    follow(on) {
+      if (data.sample) return
+      let off = null
+      const look = () => { const want = !document.hidden && on(); if (want && !off) off = data.watch('kpis:now', '/api/kpis/now', take.now); else if (!want && off) { off(); off = null } }
+      panel.every(1000, look); look()
+      panel.on(document, 'visibilitychange', look)
+    },
+    made: (id) => !data.sample && !REAL.has(id),
+  }
 }
-export const made = (id) => !records.base && !REAL.has(id)

@@ -3,6 +3,7 @@
 import { store } from './store.js'
 import { dataFor } from './api.js'
 import { given, withQuery } from './address.js'
+import { onPage } from './onpage.js'
 
 const frame = (() => { try { return window.frameElement ?? null } catch { return null } })() // a frame from elsewhere: no reaching out
 const all = given(), form = 'widget' in all ? 'widget' : 'embed' in all ? 'embed' : 'page'
@@ -30,8 +31,9 @@ export const frameHost = (app) => ({
   form, id: frame?.panel ?? null, title: frame?.panelTitle ?? null, preview: !!frame?.preview, pin: frame?.pin ?? null,
   session: store, data: (panel) => dataFor(panel, { pin: frame?.pin ?? null }),
   element(name) { const el = document.createElement('div'); el.className = `panel ${name}${form === 'widget' ? ' widget' : ''}`; app.append(el); return el },
-  keys: window, bar: (form === 'widget' && frame?.titlebar) || null, live: !frame?.noLive, memory: (form === 'widget' && frame?.memory) || null, waiting: frame?.waiting ?? null,
+  keys: window, bar: (form === 'widget' && frame?.titlebar) || null, live: !frame?.noLive, memory: frame?.memory ?? null, waiting: frame?.waiting ?? null,
   settings: frame?.settings ?? null, layer,
+  page: onPage(frame?.ownerDocument?.body ? frame : null), linked: store.shared && frame ? new URLSearchParams(parent.location.search).getAll('run') : [], actions: (list) => frame?.host?.actions?.(list),
   /** a choice made on a page of its own is kept in its address */
   choose(key, value) { const q = new URLSearchParams(location.search); if (value == null) q.delete(key); else q.set(key, value); history.replaceState(null, '', withQuery(q)) },
 })

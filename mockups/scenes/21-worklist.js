@@ -23,25 +23,23 @@
 // The modal is drawn over the whole grid, not inside this panel (lib/layer.js).
 // Records: every project's work, from the monitor (lib/api.js) — read again when it says they have changed. On a grid the list ends at
 // the grid's now. Options: ?limit=30d (no further back than that, as the fleet timeline beside it).
-import { store } from '../lib/store.js'
-import { data } from '../lib/api.js'
 import { projectColors, isWork } from '../lib/projects.js'
+import { Nothing } from '../lib/panel.js'
 import { scrollView, SV_CSS } from '../lib/scrollview.js'
 import { floatLayer } from '../lib/layer.js'
 import { esc, clock, count, durationMinutes, monthDay } from '../lib/text.js'
 import { DAY, HOUR } from '../schema/units.js'
-import { given } from '../lib/address.js'
-import { read } from '../schema/options.js'
-import view from './21-worklist/view.js'
 
-const WORK = await data.work()
-if (!WORK) throw new Error('The monitor has no work on record yet.\nIs it running? npm run dev:all')
+export async function mount(panel) {
+  const app = panel.el
+const WORK = await panel.data.work()
+if (!WORK) throw new Nothing('The monitor has no work on record yet.\nIs it running? npm run dev:all')
 
-const ROW = 46, LIMIT = read(view, given()).limit
+const ROW = 46, LIMIT = panel.options.limit
 /** a feature's name as words: cart-totals-page → Cart totals page */
 const words = (slug) => { const s = slug.replace(/[-_]+/g, ' ').trim(); return s.charAt(0).toUpperCase() + s.slice(1) }
 const GAP = 20 * 60000 // headless runs of one feature closer together than this are one agent run (as a fleet run is told: monitor/collect/fleets.mjs)
-const now = () => (store.shared ? store.live() : Date.now())
+const now = () => (panel.clock.shared ? panel.clock.live() : Date.now())
 const KINDS = [['fleet', 'fleet run'], ['run', 'agent run'], ['session', 'session']]
 const kindName = Object.fromEntries(KINDS)
 const hours = (ms) => { const h = ms / HOUR; return h >= 10 ? `${Math.round(h).toLocaleString('en-US')} h` : `${h.toFixed(1)} h` }
@@ -53,10 +51,9 @@ const ICON = {
   x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
   check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.500l4.500 4.500L19 7.500"/></svg>',
 }
-document.title = '21 Work list — Builder viz'
-document.head.insertAdjacentHTML('beforeend', `<style>
+panel.style(`
   .wl { position: absolute; inset: 0; display: flex; flex-direction: column; min-width: 0; font-size: 12px; line-height: 1.3; color: var(--text); background: var(--bg); user-select: none; -webkit-user-select: none; }
-  #app:not(.widget) .wl { inset: 0 auto 0 0; width: 320px; border-right: 1px solid var(--rule); } /* on a page of its own: the panel, at the width it is made for */
+  &:not(.widget) .wl { inset: 0 auto 0 0; width: 320px; border-right: 1px solid var(--rule); } /* on a page of its own: the panel, at the width it is made for */
   .wl svg { width: 14px; height: 14px; display: block; flex: none; }
   /* search and the filter button: one row, 8px apart */
   .wl-top { flex: none; display: flex; gap: 8px; padding: 10px 10px 8px; }
@@ -104,8 +101,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
   .wl-b em { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-style: normal; }
   .wl-b span { flex: none; font-variant-numeric: tabular-nums; }
   .wl-none { padding: 22px 14px; color: var(--dim); text-align: center; }
-</style>`)
-const app = document.getElementById('app')
+`)
 app.innerHTML = `<div class=wl>
   <div class=wl-top>
     <label class=wl-box>${ICON.search}<input type=search placeholder="Search work…" spellcheck=false autocomplete=off aria-label="Search work"><button class=wl-clear tabindex=-1 title="clear the search" hidden>${ICON.x}</button></label>
@@ -141,12 +137,12 @@ function take(w) {
   SEL = (SELKEY && ITEMS.find((it) => it.key === SELKEY)) ?? chosenRun() // the same one, in the records as they now are
   if (!LINK.length) also()
   // opened from a link to one run (?run= in the dashboard's address): go to it, once the records are in
-  if (LINK.length) { const [it, ...rest] = LINK.map((k) => ITEMS.find((x) => x.key === k)).filter(Boolean); LINK = []; if (it) { SEL = it; SELKEY = it.key; apply(); go(it, rest); return requestAnimationFrame(() => reveal(SHOWN.indexOf(it))) } }
+  if (LINK.length) { const [it, ...rest] = LINK.map((k) => ITEMS.find((x) => x.key === k)).filter(Boolean); LINK = []; if (it) { SEL = it; SELKEY = it.key; apply(); go(it, rest); return panel.next(() => reveal(SHOWN.indexOf(it))) } }
   apply()
 }
 
 // ── what is on show ───────────────────────────────────────────────────────────────────────────────────────────────
-let LINK = (() => { try { return store.shared && window.parent !== window ? new URLSearchParams(window.parent.location.search).getAll('run') : [] } catch { return [] } })()
+let LINK = [...panel.linked]
 let MORE = new Set() // the keys of those picked besides SEL, the one picked last
 let Q = '', SHOWN = [], SEL = null, SELKEY = null, WINDOW = [] // WINDOW: the items there are to choose from (before now, inside the limit) · SHOWN: those the search and filters leave
 const blank = () => ({ kinds: new Set(), projects: new Set(), when: new Set() }) // nothing chosen in a group: all of it · when: NOW what is running, or the last so many days — several: what all of them take
@@ -160,15 +156,15 @@ const whens = (v) => new Set((Array.isArray(v) ? v : v ? [v] : []).filter((d) =>
 let PICK = { ...blank(), when: new Set([NOW, 1]) } // the list opens on what is running now, of the last day — fleet runs, agent runs, sessions; its tags, or Clear, show the rest
 // On a grid that keeps things (lib/gridview.js) the filters are kept, and the list opens as it was left. Projects are
 // kept by name: their numbers change from one reading of the records to the next.
-const MEMORY = (() => { try { return window.frameElement?.memory ?? null } catch { return null } })()
-let wanted = MEMORY?.data?.projects ?? null // the names kept, until the records are in and they can be found
-if (MEMORY?.data) PICK = { kinds: new Set(MEMORY.data.kinds ?? []), projects: new Set(), when: whens(MEMORY.data.when) }
-let remembered = MEMORY?.data ? JSON.stringify(MEMORY.data) : null // null: it opens as it comes, which is nothing to keep
+const KEPT = panel.memory.value
+let wanted = KEPT?.projects ?? null // the names kept, until the records are in and they can be found
+if (KEPT) PICK = { kinds: new Set(KEPT.kinds ?? []), projects: new Set(), when: whens(KEPT.when) }
+let remembered = KEPT ? JSON.stringify(KEPT) : null // null: it opens as it comes, which is nothing to keep
 function remember() {
-  if (!MEMORY) return
+  if (!panel.memory.kept) return
   const data = { kinds: [...PICK.kinds], projects: [...PICK.projects].map((p) => PROJECTS[p]).filter(Boolean), when: [...PICK.when] }
   if (remembered === null) { remembered = JSON.stringify(data); return }
-  if (JSON.stringify(data) !== remembered) { remembered = JSON.stringify(data); MEMORY.save(data) }
+  if (JSON.stringify(data) !== remembered) { remembered = JSON.stringify(data); panel.memory.save(data) }
 }
 /** the items of the window a set of filters and the search leave */
 const pass = (f) => { const T = now(), days = Math.max(0, ...f.when), since = T - days * DAY, live = f.when.has(NOW), words = Q.toLowerCase().split(/\s+/).filter(Boolean); return WINDOW.filter((it) => (!f.kinds.size || f.kinds.has(it.k)) && (!f.projects.size || f.projects.has(it.p)) && (it === SEL || MORE.has(it.key) || ((!days || it.b >= since) && (!live || going(it, T)))) && words.every((wd) => it.text.includes(wd))) }
@@ -209,7 +205,7 @@ function title(it) {
 }
 /** how long a run still going has been going, as a clock that counts up: 00:23:41 */
 const since = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)); return `${String(Math.floor(s / 3600)).padStart(2, '0')}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}` }
-setInterval(() => { const T = now(); for (const el of list.content.querySelectorAll('.wl-up')) el.textContent = since(T - el.dataset.a) }, 1000)
+panel.every(1000, () => { const T = now(); for (const el of list.content.querySelectorAll('.wl-up')) el.textContent = since(T - el.dataset.a) })
 function rows() {
   const top = list.viewport.scrollTop, h = list.viewport.clientHeight, i0 = Math.max(0, Math.floor(top / ROW) - 4), i1 = Math.min(SHOWN.length, Math.ceil((top + h) / ROW) + 4), key = `${i0}:${i1}:${SHOWN.length}`
   if (key === drawn) return
@@ -220,17 +216,17 @@ function rows() {
   for (let i = i0; i < i1; i++) {
     // two lines: what it is and whose on the left; on the right, when — a run still going its clock over what it is
     // (1 feature), a past one its day over how long it took
-    const it = SHOWN[i], on = going(it, T), over = (it === SEL || MORE.has(it.key)) && !on && PICK.when.has(NOW), what = it.sub.join(' · '), full = `${what} · started ${when(it)} · ${on ? 'still going' : `took ${durationMinutes(it.b - it.a)}`}${store.shared ? ` · ${CMD}click to pick several` : ''}`
+    const it = SHOWN[i], on = going(it, T), over = (it === SEL || MORE.has(it.key)) && !on && PICK.when.has(NOW), what = it.sub.join(' · '), full = `${what} · started ${when(it)} · ${on ? 'still going' : `took ${durationMinutes(it.b - it.a)}`}${panel.clock.shared ? ` · ${CMD}click to pick several` : ''}`
     s += `<div class="wl-row${it.k === 'fleet' ? ' fleet' : ''}${it === SEL || MORE.has(it.key) ? ' sel' : ''}${over ? ' over' : ''}" data-i=${i} style="top:${i * ROW}px" title="${esc(full)}"><i style="background:${COLOR[it.p]}"></i><div class=wl-a><b>${esc(title(it))}</b>${on ? `<span class=wl-up data-a=${it.a}>${since(T - it.a)}</span>` : `<span>${over ? 'done · ' : ''}${day(it)}</span>`}</div><div class=wl-b><em>${esc(PROJECTS[it.p])}</em><span>${on ? esc(what) : took(it.b - it.a)}</span></div></div>`
   }
   list.content.innerHTML = s
 }
 list.viewport.addEventListener('scroll', rows, { passive: true })
-new ResizeObserver(() => { drawn = ''; rows() }).observe(list.viewport)
+panel.observe(list.viewport, () => { drawn = ''; rows() })
 
-/** the item the dashboard says is picked (store.context.run), if it is in the records */
+/** the item the dashboard says is picked (panel.context.run), if it is in the records */
 function chosenRun() {
-  const r = store.shared ? store.context.run : null
+  const r = panel.clock.shared ? panel.context.run : null
   if (!r) return null
   const it = itemOf(r)
   if (it) SELKEY = it.key
@@ -240,37 +236,37 @@ const CMD = /Mac/.test(navigator.platform) ? '⌘-' : 'Ctrl-'
 const asRun = (it) => (it.k === 'fleet' ? { kind: 'fleet', id: it.id } : { kind: it.k, ids: it.ids, at: it.a })
 const itemOf = (r) => (r.kind === 'fleet' ? ITEMS.find((x) => x.k === 'fleet' && x.id === r.id) : ITEMS.find((x) => x.k !== 'fleet' && x.a === r.at && x.ids.some((id) => r.ids?.includes(id))) ?? ITEMS.find((x) => x.k !== 'fleet' && x.ids.some((id) => r.ids?.includes(id))))
 /** the others the dashboard says are picked */
-function also() { MORE = new Set(store.shared ? store.context.runs.slice(1).map((r) => itemOf(r)?.key).filter((k) => k && k !== SELKEY) : []) }
+function also() { MORE = new Set(panel.clock.shared ? panel.context.runs.slice(1).map((r) => itemOf(r)?.key).filter((k) => k && k !== SELKEY) : []) }
 /** with ⌘ (or Ctrl): one more, or, when it is picked already, one less — the last one stays */
 function toggle(it) {
   const others = [...MORE].map((k) => ITEMS.find((x) => x.key === k)).filter(Boolean)
   if (it === SEL) return others.length ? go(others[0], others.slice(1)) : undefined
   if (!MORE.has(it.key)) return go(it, SEL ? [SEL, ...others] : others)
   MORE.delete(it.key); drawn = ''; rows()
-  store.setFocus({ more: others.filter((x) => x !== it).map(asRun) })
+  panel.selection.set({ more: others.filter((x) => x !== it).map(asRun) })
 }
 /** to a run: the grid's clock goes to its middle, the timelines' window round it — and every view follows the clock */
 function go(it, more = []) {
-  SEL = it; SELKEY = it.key; MORE = new Set(store.shared ? more.map((x) => x.key) : []); drawn = ''; rows()
-  if (!store.shared) return
+  SEL = it; SELKEY = it.key; MORE = new Set(panel.clock.shared ? more.map((x) => x.key) : []); drawn = ''; rows()
+  if (!panel.clock.shared) return
   // Still going: to now, where it is. And a dashboard that is live stays live when what is picked reaches the present
   // or nearly — a session between two turns is not "going", but it is not the past either; only a run that ended a
   // while ago takes the clock back to itself.
-  const wasLive = store.playing && store.pace === 1 && store.viewEnd == null && store.live() - store.now() < 5000
-  if (it.open || (wasLive && it.b >= store.live() - HOUR)) { store.look(null); store.seek(store.live()) } else {
-    const m = it.a + (Math.min(it.b, now()) - it.a) / 2, end = Math.min(it.b + HOUR / 2, m + (store.viewSpan ?? 12 * HOUR) / 2)
-    store.look(end >= store.live() - 60000 ? null : end)
-    store.seek(m)
+  const wasLive = panel.clock.playing && panel.clock.pace === 1 && panel.timelines.viewEnd == null && panel.clock.live() - panel.clock.now() < 5000
+  if (it.open || (wasLive && it.b >= panel.clock.live() - HOUR)) { panel.timelines.look(null); panel.clock.seek(panel.clock.live()) } else {
+    const m = it.a + (Math.min(it.b, now()) - it.a) / 2, end = Math.min(it.b + HOUR / 2, m + (panel.timelines.viewSpan ?? 12 * HOUR) / 2)
+    panel.timelines.look(end >= panel.clock.live() - 60000 ? null : end)
+    panel.clock.seek(m)
   }
   // and the dashboard looks at that run's project: the views of one project's fleet load it (a project no fleet has run in has nothing for them to show)
   // and what was picked, by kind: a panel that shows a run draws a fleet run or a session as that kind is drawn (scenes/23-run.js)
   const run = asRun(it), picks = { run, more: more.map(asRun) }
-  if (FLEETS.has(it.p) && IDS[it.p]) store.setFocus({ project: IDS[it.p], fleetRun: it.k === 'fleet' ? it.id ?? null : store.focus?.fleetRun ?? null, ...picks })
-  else store.setFocus(picks)
+  if (FLEETS.has(it.p) && IDS[it.p]) panel.selection.set({ project: IDS[it.p], fleetRun: it.k === 'fleet' ? it.id ?? null : panel.selection.now?.fleetRun ?? null, ...picks })
+  else panel.selection.set(picks)
 }
-list.content.addEventListener('click', (e) => { const r = e.target.closest('.wl-row'); if (r) (store.shared && (e.metaKey || e.ctrlKey) ? toggle : go)(SHOWN[+r.dataset.i]) })
+list.content.addEventListener('click', (e) => { const r = e.target.closest('.wl-row'); if (r) (panel.clock.shared && (e.metaKey || e.ctrlKey) ? toggle : go)(SHOWN[+r.dataset.i]) })
 // what was running and has stopped leaves the list of what is running, with no news from the records needed
-setInterval(() => { if (PICK.when.size && ITEMS.length && !document.querySelector('.wl-modal, .fm')) apply() }, 30000)
+panel.every(30000, () => { if (PICK.when.size && ITEMS.length) apply() })
 /** bring a row on screen */
 const reveal = (i) => { const top = i * ROW, v = list.viewport; if (top < v.scrollTop) v.scrollTop = top; else if (top + ROW > v.scrollTop + v.clientHeight) v.scrollTop = top + ROW - v.clientHeight }
 
@@ -357,11 +353,11 @@ const SECTIONS = [
   { key: 'when', title: 'When', words: () => WHEN.map(([, n]) => n).concat('time', 'date', 'recent'), open: false },
 ]
 const modal = (() => {
-  let layer = null, hiding = 0, DRAFT = blank(), find = '', pfind = '', ptab = 'all', folds = {}
+  let layer = null, hiding = null, DRAFT = blank(), find = '', pfind = '', ptab = 'all', folds = {}
   const outer = scrollView(), inner = scrollView()
   const $m = (s) => layer.root.querySelector(s)
   function make() {
-    layer = floatLayer(MODAL_CSS)
+    layer = floatLayer(panel, MODAL_CSS)
     const wrap = document.createElement('div')
     wrap.innerHTML = `<div class=scrim></div><div class=fm role=dialog aria-label="Filters">
       <div class=bar><label class=box>${ICON.search}<input class=find type=search placeholder="Search all filters" spellcheck=false autocomplete=off aria-label="Search all filters"></label><button class=btn data-do=clear>Clear all</button><button class="btn go" data-do=apply></button></div>
@@ -428,7 +424,7 @@ const modal = (() => {
     if (!layer) make()
     DRAFT = copy(PICK); find = pfind = ''; ptab = 'all'; folds = {}
     $m('.find').value = $m('.pfind').value = ''
-    clearTimeout(hiding); layer.show(true); api.open = true; fbtn.classList.add('open'); fbtn.setAttribute('aria-expanded', true)
+    hiding?.(); layer.show(true); api.open = true; fbtn.classList.add('open'); fbtn.setAttribute('aria-expanded', true)
     update(); outer.viewport.scrollTop = 0
     $m('.fm').getBoundingClientRect() // the start of the transition is drawn before its end is asked for
     for (const el of [$m('.scrim'), $m('.fm')]) el.classList.add('in')
@@ -439,7 +435,7 @@ const modal = (() => {
     if (!api.open) return
     for (const el of [$m('.scrim'), $m('.fm')]) el.classList.remove('in')
     layer.host.style.pointerEvents = 'none' // the grid is back in reach at once; the layer goes when it has faded
-    hiding = setTimeout(() => layer.show(false), 200); api.open = false; fbtn.classList.remove('open'); fbtn.setAttribute('aria-expanded', false) }
+    hiding = panel.after(200, () => layer.show(false)); api.open = false; fbtn.classList.remove('open'); fbtn.setAttribute('aria-expanded', false) }
   /** the draft becomes what is filtered on */
   function done() { PICK = copy(DRAFT); close(); list.viewport.scrollTop = 0; apply() }
   const api = { open: false, toggle: () => (api.open ? close() : open()), update, close }
@@ -447,7 +443,7 @@ const modal = (() => {
 })()
 const flip = (set, v) => { if (set.has(v)) set.delete(v); else set.add(v) }
 fbtn.addEventListener('click', () => modal.toggle())
-addEventListener('resize', () => { if (modal.open) modal.update() }) // it stays open, put again where the button now is
+panel.observe(app, () => { if (modal.open) modal.update() }) // it stays open, put again where the button now is
 // the tags under the search: a cross takes that filter off, Clear takes them all off
 tags.addEventListener('click', (e) => {
   const b = e.target.closest('button')
@@ -465,9 +461,10 @@ let asking = false
 async function refresh() {
   if (asking || document.hidden) return
   asking = true
-  const w = await data.work()
+  const w = await panel.data.work()
   if (w && w.exported !== exported) take(w); else apply()
   asking = false
 }
-data.on('work', refresh)
-setInterval(() => { if (!asking && !document.hidden) apply() }, 30000) // the grid's now has moved on: runs that have started since come in
+panel.data.on('work', refresh)
+panel.every(30000, () => { if (!asking && !document.hidden) apply() }) // the grid's now has moved on: runs that have started since come in
+}

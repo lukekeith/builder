@@ -2,24 +2,24 @@
 // over its socket (monitor/live.mjs). A view never fetches a file and never polls: it asks here, and is told when
 // what it asked for has changed.
 //
-//   data.work()        all the agent work on this machine, and every fleet run of every project
-//   data.fleet()       the fleet sessions → features → runs             ┐ of what the page is looking at: the project this
-//   data.activity()    their agents' tool calls, and parks and failures  │ panel is pinned to, else the dashboard's context —
-//   data.spend()       what each kind of their agents cost              ┘ one project, or all of them (lib/context.js)
-//                      The panel's title bar says whose they are, unless they are besides the point: data.fleet({ besides: true })
-//   data.fleet({ one: true })   the same for a view that can only draw one project's: of all of them, the one with a fleet running, or that ran last
-//   data.projects()    every project
+//   panel.data.work()        all the agent work on this machine, and every fleet run of every project
+//   panel.data.fleet()       the fleet sessions → features → runs             ┐ of what the page is looking at: the project this
+//   panel.data.activity()    their agents' tool calls, and parks and failures  │ panel is pinned to, else the dashboard's context —
+//   panel.data.spend()       what each kind of their agents cost              ┘ one project, or all of them (lib/context.js)
+//                      The panel's title bar says whose they are, unless they are besides the point: panel.data.fleet({ besides: true })
+//   panel.data.fleet({ one: true })   the same for a view that can only draw one project's: of all of them, the one with a fleet running, or that ran last
+//   panel.data.projects()    every project
 //   records.json(path) any other record of the API, kept the same way (one run's detail, one session's work)
 //   records.watch(topic, path, fn)   a figure or a list the monitor keeps up to date and sends as it changes (monitor/states.mjs):
 //                      fn(state) now and each time it moves, until the off() it returns is called · off.first: once there is one
-//   data.on('work' | 'project', fn)    fn() when those records have changed (at most every few seconds)
+//   panel.data.on('work' | 'project', fn)    fn() when those records have changed (at most every few seconds)
 //
-// Each caller gets a copy of its own to reshape. On a grid the cells are separate frames; they share the records and
-// the one socket of the page that holds them (as they share its clock, lib/store.js). A view that follows the
-// dashboard's context is loaded again when that moves to another project.
+// Each caller gets a copy of its own to reshape. A panel asks through its own `data` (dataFor), and what it asked to be
+// told of goes with it. On a grid the cells are separate frames; they share the records and the one socket of the page that
+// holds them (as they share its clock, lib/store.js). A view that follows the dashboard's context is drawn anew when that
+// moves to another project.
 import { store } from './store.js'
 import { ALL } from './context.js'
-import { loading } from './loading.js'
 
 const EVERY = { work: 5000, project: 2000 } // how often a listener is told, at most: a fleet at work changes all the time
 
@@ -187,45 +187,4 @@ export function dataFor(panel, { from = records, session = store, pin = null } =
     /** a figure or a list the monitor keeps up to date: fn(state) now and each time it moves; .first: once there is one */
     watch(topic, path, fn) { const off = from.watch(topic, path, fn); return Object.assign(panel.cleanup(off), { first: still(off.first) }) },
   }
-}
-
-const PIN = (() => { try { return window.frameElement?.pin ?? null } catch { return null } })() // the project this panel is pinned to, if it is (lib/gridview.js)
-/** the project this view is looking at, ALL for every one; '' when nothing says, and the server then gives the one whose fleet is running, or ran last */
-export const project = () => PIN ?? store.context?.project ?? ''
-let following = false
-/** a view that draws one project is loaded again when the dashboard's context moves to another */
-function follow() {
-  if (following || PIN || !store.shared) return
-  following = true
-  const off = store.mobx.reaction(() => store.context?.project, () => { loading.start(); location.reload() }) // another project's records: other data
-  addEventListener('pagehide', off)
-}
-const scoped = (kind) => ({ one = false, besides = false } = {}) => {
-  follow()
-  const p = project(), d = records.json(`/api/view/${kind}?project=${encodeURIComponent(one && p === ALL ? '' : p)}`)
-  if (!besides) d.then((x) => tell(x?.project ?? ''))
-  return d
-}
-/** the panel's title bar says whose records its view shows */
-const tell = (name) => { try { window.frameElement?.titlebar?.scope(name) } catch { /* no bar over it */ } }
-tell('')
-export const data = {
-  work: () => records.json('/api/view/work'),
-  fleet: scoped('fleet'), activity: scoped('activity'), spend: scoped('spend'),
-  /** only what is picked (store.context.runs), in the shapes of fleet() and activity(): { fleet, activity } — null when none of it is on record */
-  async selection(runs) {
-    const d = await records.json(`/api/view/selection?${runs.map((r) => `of=${r.kind === 'fleet' ? `fleet:${encodeURIComponent(r.id)}` : `agents:${r.ids.map(encodeURIComponent).join(',')}`}`).join('&')}`)
-    if (d) tell(d.fleet.project)
-    return d
-  },
-  pinned: PIN != null, // held to a project: what is picked elsewhere is not for it
-  projects: () => records.json('/api/projects'),
-  sessions: () => records.fresh('/api/sessions'), // the Claude sessions open now, and which are at work
-  /** fn() when the records have changed: 'work' (any project's) or 'project' (the one this view is looking at) */
-  on(what, fn) {
-    const topic = what === 'project' && project() && project() !== ALL ? `project:${project()}` : what === 'project' ? 'work' : what
-    const off = records.on(topic, fn)
-    addEventListener('pagehide', off) // a frame that is loaded again leaves nothing listening behind it
-    return off
-  },
 }

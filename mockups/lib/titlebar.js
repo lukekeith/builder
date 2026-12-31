@@ -252,5 +252,5 @@ export function titlebar({ title, tags = [], picks = null, picked = null, gear =
   }
   set()
   const scope = (name) => { if (wh.textContent === name) return; wh.textContent = name; wh.title = `what this panel shows: ${name}`; fit() }
-  return { el, set, scope, live: !!live, fresh: () => put.clear() }
+  return { el, set, scope, title, live: !!live, fresh: () => put.clear() }
 }

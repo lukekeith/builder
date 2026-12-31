@@ -17,7 +17,7 @@ const fixed = ({ t0, tab }) => {
   const raf = window.requestAnimationFrame.bind(window)
   window.requestAnimationFrame = (fn) => raf(() => fn(Date.now() - t0))
 }
-const still = () => { for (const a of document.getAnimations()) { try { a.pause(); a.currentTime = 250 } catch { /* it is over */ } } }
+const still = () => { const roots = [document, ...[...document.querySelectorAll('*')].map((e) => e.shadowRoot).filter(Boolean)]; for (const a of roots.flatMap((r) => r.getAnimations())) { try { a.pause(); a.currentTime = 250 } catch { /* it is over */ } } }
 
 export async function browser() {
   const b = await chromium.launch()
