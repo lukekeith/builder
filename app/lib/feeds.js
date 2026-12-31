@@ -43,6 +43,7 @@ export const FEEDS = {
       f('units[].model', 'text', 'the model it ran on', nul),
       f('units[].a', 'time', 'when it began'),
       f('units[].b', 'time', 'when it ended'),
+      f('units[].last', 'time', 'of a session: its last tool call', { opt: true, nul: true }),
       f('units[].n', 'number', 'its tool calls'),
       f('units[].bins[]', 'number', 'its tool calls in each bin'),
       f('fleets[].id', 'text', 'the fleet run'),

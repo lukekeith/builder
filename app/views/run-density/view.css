@@ -1,0 +1,84 @@
+:where(.v-run-density) {
+  .rd {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    color: var(--text);
+    background: var(--bg);
+    font-size: 12px;
+    line-height: 16px;
+  }
+  .rd-top {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 4px 18px;
+    height: 34px;
+    padding: 0 12px;
+    color: var(--dim);
+    font-size: 11px;
+    white-space: nowrap;
+    overflow: hidden;
+    font-variant-numeric: tabular-nums;
+  }
+  .rd-top b {
+    color: var(--text);
+    font-weight: 600;
+  }
+  .rd-top .key {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 3px;
+  }
+  .rd-top .key i {
+    width: 11px;
+    height: 11px;
+    background: var(--hue);
+  }
+  .rd-top .key span {
+    margin: 0 4px;
+  }
+  .rd-map {
+    position: relative;
+    flex: 1 1 0;
+    min-height: 0;
+  }
+  .rd-tip {
+    position: absolute;
+    z-index: 2;
+    max-width: 340px;
+    box-sizing: border-box;
+    padding: 5px 9px;
+    border: 1px solid var(--edge);
+    border-radius: 4px;
+    background: var(--pop);
+    color: var(--dim);
+    font-size: 11px;
+    line-height: 16px;
+    pointer-events: none;
+    font-variant-numeric: tabular-nums;
+  }
+  .rd-tip b {
+    color: var(--text);
+    font-weight: 600;
+  }
+  .rd-tip .odd {
+    color: var(--amber-soft);
+  }
+  .rd-none {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    padding: 0 20px;
+    color: var(--dim);
+    text-align: center;
+    pointer-events: none;
+  }
+  .rd [hidden] {
+    display: none;
+  }
+}

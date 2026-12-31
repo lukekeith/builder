@@ -904,5 +904,78 @@
     ]
    }
   }
+ },
+ "run-density": {
+  "title": "Run density",
+  "options": {
+   "drawn": {
+    "title": "Drawn as",
+    "values": [
+     "hexagons",
+     "contours"
+    ]
+   },
+   "kind": {
+    "title": "Kind of work",
+    "values": [
+     "all",
+     "building",
+     "reviewing",
+     "fixing",
+     "auditing",
+     "walking",
+     "fleet",
+     "headless",
+     "keyboard"
+    ],
+    "names": [
+     "all work",
+     "building",
+     "reviewing",
+     "fixing",
+     "auditing",
+     "walking",
+     "fleet runs",
+     "headless runs",
+     "at the keyboard"
+    ]
+   },
+   "period": {
+    "title": "Finished in",
+    "values": [
+     "7",
+     "30"
+    ],
+    "names": [
+     "the last 7 days",
+     "the last 30 days"
+    ]
+   },
+   "running": {
+    "title": "Runs at work",
+    "values": [
+     "on",
+     "off"
+    ],
+    "names": [
+     "shown",
+     "hidden"
+    ]
+   },
+   "totals": {
+    "title": "Total bars",
+    "values": [
+     "on",
+     "off"
+    ],
+    "names": [
+     "shown",
+     "hidden"
+    ]
+   },
+   "color": {
+    "title": "Color"
+   }
+  }
  }
 }

@@ -78,3 +78,14 @@ test('a field that is gone, of another type, or with nothing to look at', () => 
   for (const junk of [null, undefined, 0, 'x', [], { a: 3, m: null }, { a: [null, 4] }])
     assert.equal(states(junk).length, 5)
 })
+test('a session says when its last tool call was; thinking is none, and no other work says it', () => {
+  const db = sampleDb(),
+    units = V.workView(db).units,
+    s = units.find((u) => u.k === 'session' && u.last)
+  assert.equal(
+    s.last,
+    db.get("select max(at) t from call where agent_id = ? and at <= ? and at >= ? and band <> 'think'", s.id, s.b, s.a)
+      .t,
+  )
+  assert.ok(units.every((u) => u.k === 'session' || !('last' in u)))
+})

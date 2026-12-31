@@ -44,7 +44,8 @@ export function workView(db, { days = 35, now = Date.now() } = {}) {
   const name = new Map(db.all('select id, name from project').map((r) => [r.id, r.name]))
   const units = db
     .all(
-      `select s.a, s.b, s.n, s.bins, a.id, a.project_id, a.kind, a.role, a.what, a.feature, a.model, a.title from stretch s join agent a on a.id = s.agent_id where s.b >= ? order by s.a`,
+      `select s.a, s.b, s.n, s.bins, case a.kind when 'session' then (select max(c.at) from call c where c.agent_id = a.id and c.at between s.a and s.b and c.band <> 'think') end last,
+          a.id, a.project_id, a.kind, a.role, a.what, a.feature, a.model, a.title from stretch s join agent a on a.id = s.agent_id where s.b >= ? order by s.a`,
       since,
     )
     .map((u) => ({
@@ -58,6 +59,7 @@ export function workView(db, { days = 35, now = Date.now() } = {}) {
       model: u.model,
       a: u.a,
       b: u.b,
+      ...(u.last ? { last: u.last } : null),
       n: u.n,
       bins: parse(u.bins, []),
     }))
