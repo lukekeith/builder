@@ -1,5 +1,5 @@
 // What lint holds the code to. Style is Prettier's; this is for mistakes, and for the rules of the restructure
-// (docs/specs/2026-12-30-monitor-structure/SPEC.md), which are added as the code comes to meet them.
+// (docs/specs/_archive/2026-12-30-monitor-structure/SPEC.md), which are added as the code comes to meet them.
 import js from '@eslint/js'
 import globals from 'globals'
 

@@ -1,5 +1,5 @@
-// The rules this code is held to (docs/specs/2026-12-30-monitor-structure/SPEC.md, Rules). Each looks at the text of
-// the files, and has an example of the mistake it is there for: rules.test.mjs has it find that one first.
+// The rules this code is held to (docs/specs/_archive/2026-12-30-monitor-structure/SPEC.md, Rules). Each looks at the
+// text of the files, and has an example of the mistake it is there for: rules.test.mjs has it find that one first.
 //
 //   RULES   [{ name, why, check(files) → what breaks it, broken: files that do }]
 //     files   { path from app/: its text }
