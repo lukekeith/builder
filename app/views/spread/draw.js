@@ -44,19 +44,30 @@ const mix = (a, b, k) =>
     .join('')}`
 
 export async function mount(panel) {
-  const set = panel.options,
-    m = SPREADS[set.measure],
-    timed = set.measure === 'active-time',
-    state = { by: set.by, size: set.size },
+  // its settings, and what goes with them: they may become others while it is up (take)
+  let set = panel.options,
+    m,
+    timed,
+    named,
+    late,
+    labels
+  const state = { by: set.by, size: set.size },
     choice = (key) => {
       const o = panel.view.options.find((x) => x.key === key)
       return { values: o.values, names: o.names.map((n) => n[0].toUpperCase() + n.slice(1)), said: o.names }
     },
     BY = choice('by'),
     SIZE = choice('size'),
-    named = choice('measure').said[choice('measure').values.indexOf(set.measure)],
-    late = colorOf(set.late),
+    ALONG = choice('measure'),
+    side = () => (set.legend === 'kpis' || set.legend === 'both' ? set.side : null)
+  function settle() {
+    m = SPREADS[set.measure]
+    timed = set.measure === 'active-time'
+    named = ALONG.said[ALONG.values.indexOf(set.measure)]
+    late = colorOf(set.late)
     labels = set.legend === 'peaks' || set.legend === 'both'
+  }
+  settle()
   panel.el.innerHTML = `<div class=sp><div class=sp-body><div class=sp-land><div class=sp-top></div><div class=sp-map><canvas></canvas><canvas></canvas><div class=sp-none hidden></div></div></div><div class=sp-grip role=separator tabindex=0 aria-label="the size of the KPIs" title="drag to resize · double click to put it back"></div><div class=sp-row></div></div><div class=sp-tip role=tooltip hidden></div></div>`
   const $ = (s) => panel.el.querySelector(s),
     root = $('.sp'),
@@ -76,12 +87,13 @@ export async function mount(panel) {
     throw new Nothing('This browser can’t draw in 3D: WebGL is off or not there.')
   }
   panel.cleanup(() => three.dispose())
+  three.zoom(set.zoom / 10, true)
   const keys = tiles(panel, {
     root,
     body: $('.sp-body'),
     row: $('.sp-row'),
     grip: $('.sp-grip'),
-    side: set.legend === 'kpis' || set.legend === 'both' ? set.side : null,
+    side: side(),
     lit: (i) => {
       if (i === tile) return
       tile = i
@@ -271,7 +283,7 @@ export async function mount(panel) {
     const w = map.clientWidth,
       h = map.clientHeight
     if (w < 20 || h < 20) return
-    three.fit({ w, h, zoom: set.zoom / 10, ...roomOf(w, h, labels) })
+    three.fit({ w, h, ...roomOf(w, h, labels) })
     dirty = true
   }
   /** the dots, each told where along its peak to be */
@@ -493,11 +505,14 @@ export async function mount(panel) {
 
   const read = async () => {
     work = await panel.still(panel.data.work())
-    runs = every = runsOf(work)
-    if (timed || set.measure === 'tool-calls') return
-    const d = await panel.data.read('measure', { of: set.measure })
-    reading = d.reading
-    runs = measured(runs, d)
+    every = runsOf(work)
+    ;({ runs, reading } = await along(set.measure))
+  }
+  /** the runs, with how much of a measure each has */
+  async function along(measure) {
+    if (measure === 'active-time' || measure === 'tool-calls') return { runs: every, reading: false }
+    const d = await panel.data.read('measure', { of: measure })
+    return { runs: measured(every, d), reading: d.reading }
   }
   await read()
   panel.data.on('work', async () => {
@@ -580,5 +595,36 @@ export async function mount(panel) {
       }
     }
     draw()
+  })
+
+  /** other settings, with all that is up staying as it is: it turns on, and the peaks go on from where they are */
+  function take(to, got) {
+    const was = set,
+      other = (...keys) => keys.some((k) => was[k] !== to[k])
+    set = to
+    settle()
+    if (got) ({ runs, reading } = got)
+    if (other('by')) state.by = set.by
+    if (other('size')) state.size = set.size
+    if (other('by', 'size', 'measure')) {
+      seen.clear()
+      globs.clear()
+    }
+    if (other('turning')) turning = set.turning && !still()
+    three.zoom(set.zoom / 10)
+    keys.side(side())
+    told = ''
+    dirty = true
+    if (Object.keys(to).some((k) => !['zoom', 'speed', 'turning', 'pace'].includes(k) && other(k))) build()
+    else head()
+  }
+  let asked = 0
+  panel.changes((to) => {
+    const mine = ++asked
+    if (to.measure === set.measure) return take(to)
+    // drawn as it was until what the runs have of the other measure is here
+    along(to.measure).then((got) => {
+      if (mine === asked) take(to, got)
+    })
   })
 }

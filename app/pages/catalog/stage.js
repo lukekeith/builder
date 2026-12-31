@@ -23,6 +23,7 @@ export function stage({ onActions, onSize, onSet }) {
   const parts = states()
   const all = [] // the views on show
   let shown = '',
+    same = '', // what is on show, but for its settings
     kept = null,
     fit = () => {}
   new ResizeObserver(() => fit()).observe(el)
@@ -51,8 +52,11 @@ export function stage({ onActions, onSize, onSet }) {
       onActions([])
       return seat(scene, set, given)
     },
+    reset: (set) => change(set),
     onSet,
   })
+  /** what is on show takes other settings as it is → false: it is to be drawn again */
+  const change = (set) => all.length > 0 && all.every((v) => v.change(set))
   return {
     el,
     shown: () => (all[0]?.shown ? all[0] : null),
@@ -74,6 +78,12 @@ export function stage({ onActions, onSize, onSet }) {
       if (shown === 'configure') setUp.leave()
       const key = JSON.stringify([s.tab, s.id, s.mode, s.size, s.params, s.preset, sample])
       if (key === shown) return
+      const of = JSON.stringify([s.tab, s.id, s.mode, s.size, s.preset, sample])
+      if (s.tab === 'viz' && of === same && shown !== 'configure' && change(s.params)) {
+        shown = key
+        return
+      }
+      same = of
       parts.leave()
       shown = key
       kept = s.tab === 'viz' ? (known(LISTED.find((x) => x.name === s.id).id, s.preset)?.memory ?? null) : null

@@ -3,9 +3,10 @@
 // (pages/settings/form.js). Down the left are its presets, to edit, add to or start from (pages/settings/presets.js).
 // The two stand side by side in the middle until either is dragged by its handle; a double-click on a handle puts them
 // back. What is set shows at once, and is in the address (state.js).
-//   configure({ seat, onSet }) → { el, show(state, scene, sample), leave() }
-//     seat(scene, set, { sample, … }) → the view in an element, as the stage makes them onSet({ params, panel, size,
-//     preset })
+//   configure({ seat, reset, onSet }) → { el, show(state, scene, sample), leave() }
+//     seat(scene, set, { sample, … }) → the view in an element, as the stage makes them
+//     reset(set): other settings, taken by it as it is → false: it is to be drawn again
+//     onSet({ params, panel, size, preset })
 import { titlebar, seat as under } from '../../ui/layout/titlebar/titlebar.js'
 import { field, textBox } from '../../ui/primitive/field/field.js'
 import { optionSections, panelSection } from '../settings/form.js'
@@ -22,7 +23,7 @@ const DOTS =
   '<svg viewBox="0 0 10 16" width="8" height="13" fill="currentColor" aria-hidden="true"><circle cx="2.5" cy="3" r="1.3"/><circle cx="7.5" cy="3" r="1.3"/><circle cx="2.5" cy="8" r="1.3"/><circle cx="7.5" cy="8" r="1.3"/><circle cx="2.5" cy="13" r="1.3"/><circle cx="7.5" cy="13" r="1.3"/></svg>'
 const GAP = 24,
   NAMES = { n: 'top', s: 'bottom', e: 'right', w: 'left' }
-export function configure({ seat, onSet }) {
+export function configure({ seat, reset, onSet }) {
   const view = h('div', { class: 'cfg-view' }),
     says = h('span'),
     hint = 'drag to move · double-click to put both back in the middle',
@@ -226,9 +227,12 @@ export function configure({ seat, onSet }) {
   // ── the panel: the view in it, under its title bar ──
   function draw() {
     const set = ownConfig(scene, draft.config),
-      key = JSON.stringify([scene.id, records, set, draft.title, draft.bar, draft.live])
+      of = JSON.stringify([scene.id, records, draft.title, draft.bar, draft.live]),
+      key = of + JSON.stringify(set)
     if (key === drawn) return
+    const same = drawn.startsWith(of)
     drawn = key
+    if (same && reset(set)) return
     const bar =
       draft.bar === 'none'
         ? null

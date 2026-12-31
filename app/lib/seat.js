@@ -7,6 +7,7 @@
 //     and what else the host of a panel has (lib/cell.js): cell, id, title, preview, pin, linked, bar, live, memory,
 //     waiting, settings, actions, snapped
 //   v.drawn         settles once it has been drawn the first time · v.shown  is it drawn now?
+//   v.change(set)   other settings, taken as it is → false: it can't, and is to be drawn again
 //   v.pause(on)     its frames stop, and go on where they were
 //   v.dispose()     it goes, and leaves nothing behind
 //   goesWith(el, fn)   fn() once el has left the page: for what is not told when it goes
@@ -53,6 +54,11 @@ export function seatView(el, { view: name, set = {}, session = new Session(), ..
     drawn,
     get shown() {
       return shown
+    },
+    change(to) {
+      if (!shown || !panel?.change(to)) return false
+      set = to
+      return true
     },
     pause(on) {
       still = on

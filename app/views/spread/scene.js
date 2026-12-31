@@ -14,10 +14,10 @@
 //                                  ticks: places along the scale with a line over the surface
 //   s.heights([{ tall, warm }])    the same peaks, on their way to other heights
 //   s.move(ms)                     so much further on that way → are they still on it? Infinity: they are there
-//   s.fit({ w, h, head, foot, zoom })   the size, and what is left for words over and under it. It is framed so that
+//   s.fit({ w, h, head, foot })    the size, and what is left for words over and under it. It is framed so that
 //                                  every peak is in view from any side, at its tallest, and turning it changes nothing
 //                                  of that. As they rise and sink they are kept in the middle, summits to surface
-//                                  zoom: how much larger than that it is drawn, 1 for as it fits
+//   s.zoom(k, at once?)            how much larger than that it is drawn, 1 for as it fits. It glides there (move)
 //   s.start()                      the side it is first seen from, in front: left or right, as spreads them more
 //   s.turn(yaw)                    the side it is seen from, in radians. It turns on the spot, and is never tilted
 //   s.slow                         there is no graphics card: it has fewer particles, and is best left still
@@ -137,7 +137,9 @@ export function scene(el) {
     grain = GRAIN[2],
     high = 300, // the tallest
     half = 0, // from the middle to the first peak and to the last
-    size = { w: 1, h: 1, head: 0, foot: 0, zoom: 1 }, // zoom: how much larger than what fits
+    size = { w: 1, h: 1, head: 0, foot: 0 },
+    zoom = 1, // how much larger than what fits it is
+    aim = 1, // and is to be
     yaw = SIDE,
     mid = 0, // the middle of the peaks, along the scale: what it turns on
     framed = null // how it is framed: { far }
@@ -287,7 +289,7 @@ export function scene(el) {
       if (wide > room.w || tall > room.h) near = at
       else far = at
     }
-    camera.zoom = size.zoom
+    camera.zoom = zoom
     camera.updateProjectionMatrix()
     return { far }
   }
@@ -299,15 +301,26 @@ export function scene(el) {
     const next = frame()
     if (anew || !framed || next.far > framed.far * 1.02 || next.far < framed.far * 0.85) framed = next
     center()
-    // as large as they are far apart, in the screen's own pixels
-    uniforms.px.value = (grain * size.zoom * size.h * ratio()) / (2 * Math.tan((camera.fov * Math.PI) / 360))
+    dots()
     look()
+  }
+  /** as large as they are far apart, in the screen's own pixels */
+  const dots = () => {
+    uniforms.px.value = (grain * zoom * size.h * ratio()) / (2 * Math.tan((camera.fov * Math.PI) / 360))
   }
 
   /** how far apart they are to be, for each to be seen as one */
   function spaced() {
-    const px = (size.zoom * size.h) / (2 * Math.tan((camera.fov * Math.PI) / 360) * framed.far)
+    const px = (aim * size.h) / (2 * Math.tan((camera.fov * Math.PI) / 360) * framed.far)
     return Math.max(asked, 2.9 / px)
+  }
+  /** as many of them as there is room for now, where that is not what there is */
+  function refill() {
+    const wide = spaced()
+    if (!made || drawn === 'surface' || Math.abs(wide / apart - 1) < 0.15) return
+    apart = wide
+    made = `${drawn} ${apart}`
+    make()
   }
   /** they are of other heights */
   function raise() {
@@ -375,6 +388,16 @@ export function scene(el) {
           p[key] = Math.abs(by) < 0.001 ? p.goal[key] : p[key] + by * k
         }
       if (on) raise()
+      if (zoom !== aim && framed) {
+        zoom += (aim - zoom) * (1 - Math.exp(-ms * 0.012))
+        if (Math.abs(aim - zoom) < 0.002) zoom = aim
+        camera.zoom = zoom
+        camera.updateProjectionMatrix()
+        dots()
+        center()
+        if (zoom === aim) refill()
+        on = true
+      }
       if (stale && stream) {
         stream.bend()
         stale--
@@ -392,11 +415,11 @@ export function scene(el) {
         stale = 3
       }
       reframe(true)
-      const wide = spaced()
-      if (!made || drawn === 'surface' || Math.abs(wide / apart - 1) < 0.15) return
-      apart = wide
-      made = `${drawn} ${apart}`
-      make()
+      refill()
+    },
+    zoom(to, now = false) {
+      aim = to
+      if (now) zoom = to
     },
     start() {
       let k = 0

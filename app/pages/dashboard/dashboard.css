@@ -551,6 +551,7 @@
   overflow: hidden;
 }
 .pm .shot > i {
+  grid-area: 1 / 1; /* the next one is drawn in the same place, before it is seen */
   display: block;
   position: relative;
   overflow: hidden;

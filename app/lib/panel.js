@@ -8,6 +8,8 @@
 //   p.dispose()         undoes everything added through the panel, and takes its element away
 //   p.panel             the panel as it is now: a new one after each restart
 //   p.pause(on)         its frames stop, and go on where they were
+//   p.change(values)    other settings, taken by the view as it is (panel.changes) → false: it can't, and is to be
+//                       drawn again
 //
 // host: what the panel is in (lib/cell.js, lib/pagehost.js):
 //   { named?(view), form, id, title, preview, pin, session, data(panel), element(), keys, bar, live, memory, waiting,
@@ -51,7 +53,8 @@ function one(view, host, values, { restart, choose }) {
     frames = new Set(),
     el = host.element(classOf(view.name))
   let gone = false,
-    paused = false
+    paused = false,
+    takes = null // how the view takes other settings without being drawn again
   /** keeps the way to undo something; asked for once the panel has gone, it is undone at once */
   const keep = (off) => {
     if (gone) {
@@ -160,6 +163,13 @@ function one(view, host, values, { restart, choose }) {
         host.choose?.(key, value)
       }
     },
+    /**
+     * fn(options, was): it has other settings, and goes on as it is with them. A view that never asks for them, or
+     * whose fn gives false, is drawn again instead
+     */
+    changes(fn) {
+      takes = fn
+    },
     restart(why) {
       if (!gone) restart(why)
     },
@@ -260,6 +270,16 @@ function one(view, host, values, { restart, choose }) {
   return {
     panel,
     el,
+    change(values) {
+      if (gone || !takes) return false
+      const was = panel.options,
+        to = Object.freeze(read(view, values))
+      if (JSON.stringify(was) === JSON.stringify(to)) return true
+      panel.options = to
+      if (takes(to, was) !== false) return true
+      panel.options = was
+      return false
+    },
     pause(on) {
       if (paused === on) return
       paused = on
@@ -345,6 +365,11 @@ export function makePanel(view, host, values = {}) {
       return now?.panel ?? null
     },
     mount,
+    change(next) {
+      if (!now?.change(next)) return false
+      values = next
+      return true
+    },
     pause(on) {
       paused = on
       now?.pause(on)

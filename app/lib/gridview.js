@@ -5,6 +5,7 @@
 //   grid.pause(on) every view's frames stop, and go on where they were · grid.dispose() it goes, and all its views with
 //   it
 //   grid.refresh(cell)   draw one cell again, after its view or its options were changed
+//   grid.change(cell)    it has other settings and nothing else: the view takes them as it is, or is drawn again
 //   grid.set()           the sizes in the layout were put back: every cell takes its own
 //   grid.box(cell)       how big the cell is drawn: { width, height }
 //
@@ -47,6 +48,7 @@ export function gridView(
   const timelines = () => session.timelines.set(timelinesIn(leaves(layout).map((c) => ({ ...c, id: idOf(c) }))))
   timelines()
 
+  const setOf = (c) => Object.fromEntries(Object.entries(c.params ?? {}).filter(([, v]) => v !== '' && v != null))
   const choose = (c) => settings && (() => settings(c))
   function cell(c) {
     const s = LISTED.find((x) => x.id === c.m)
@@ -55,7 +57,7 @@ export function gridView(
     // The view is its chart alone; the title bar, above it or below it (c.bar), is the cell's, the same one on every
     // cell.
     // The view is given its bar before it is drawn, and hands the bar its controls and figures.
-    const set = Object.fromEntries(Object.entries(c.params ?? {}).filter(([, v]) => v !== '' && v != null))
+    const set = setOf(c)
     const bar =
       c.bar === 'none'
         ? null
@@ -139,6 +141,7 @@ export function gridView(
       ...made,
       place,
       pause: view.pause,
+      change: view.change,
       drop() {
         view.dispose()
         given.bar?.dispose()
@@ -176,6 +179,9 @@ export function gridView(
     old.replaceChildren(...el.childNodes)
     views.get(c)?.place?.()
   }
+  const change = (c) => {
+    if (!views.get(c)?.change?.(setOf(c))) refresh(c)
+  }
   /** how big a cell is drawn, in px: { width, height } — null for one that is not on the page */
   const box = (c) => {
     const r = frames.get(c)?.getBoundingClientRect()
@@ -183,6 +189,7 @@ export function gridView(
   }
   return {
     refresh,
+    change,
     box,
     set: cells.set,
     pause(on) {

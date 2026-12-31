@@ -211,7 +211,7 @@ export function optionSections(v, draft, { change, redraw }) {
           max: o.max,
           title: o.title,
           said: (n) => o.said?.[n - o.min] ?? String(n),
-          onInput: (n) => set(o, String(n), 300),
+          onInput: (n) => set(o, String(n), 16),
         }).el,
         { hint, full: true },
       )

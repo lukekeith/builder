@@ -14,3 +14,7 @@
   inset: 0;
   background: var(--bg);
 }
+/* drawn, and not to be seen until it is whole: the one before it is still there */
+.preview-coming {
+  visibility: hidden;
+}

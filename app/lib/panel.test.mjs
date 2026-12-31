@@ -222,6 +222,33 @@ test('restart: undone and drawn again on a fresh element, once, and the first is
   p.dispose()
   assert.deepEqual(counts(), before)
 })
+test('other settings are taken as it is by a view that can, and by no other', async () => {
+  const got = []
+  const make = (mount) => makePanel({ name: 'x', options: OPT, addressing: [], mount }, host(), { rows: '7' })
+  const can = make((panel) => {
+    panel.changes((to, was) => {
+      got.push([was.rows, to.rows, panel.options.rows])
+      return to.rows !== 9
+    })
+  })
+  await settle(can.mount())
+  const { panel } = can
+  assert.equal(can.change({ rows: '8' }), true)
+  assert.equal(can.change({ rows: 8 }), true, 'nothing is another')
+  assert.equal(can.change({ rows: '9' }), false)
+  assert.equal(panel.options.rows, 8, 'as it was, where it can not')
+  assert.equal(can.panel, panel)
+  assert.deepEqual(got, [
+    [7, 8, 8],
+    [8, 9, 9],
+  ])
+  can.dispose()
+  assert.equal(can.change({ rows: '3' }), false)
+  const not = make(() => {})
+  await settle(not.mount())
+  assert.equal(not.change({ rows: '8' }), false)
+  not.dispose()
+})
 test('its frames can be held still, and one that throws stops alone', async () => {
   let a = 0,
     b = 0

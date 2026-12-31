@@ -6,6 +6,7 @@
 //     root: it is told how it is laid out, by its classes · lit(i): the tile pointed at, or -1
 //   t.set(list)     [{ name, value, says, hue, late, idle }] in order; those there is no room for are left
 //                   out, the ones where nothing goes on (idle) before the others
+//   t.side(s)       they are on another side
 //   t.layout()      after a change of size
 //   t.light(i)      the tile that is brighter, or -1
 import { arrange, held } from '../../lib/tiles.js'
@@ -110,6 +111,11 @@ export function tiles(panel, { root, body, row, grip, side, lit }) {
 
   return {
     layout,
+    side(to) {
+      if (to === side) return
+      side = to
+      layout()
+    },
     set(next) {
       list = next
       layout()

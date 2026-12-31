@@ -331,6 +331,18 @@ export function panelSettings(
       await board.relayout(savedOf(board.tree))
       return reload()
     }
+    const kept = (x) =>
+        JSON.stringify([
+          x.m,
+          x.title || null,
+          x.pin ?? null,
+          x.bar ?? 'top',
+          x.live !== false,
+          x.picks ?? null,
+          x.memory ?? null,
+          x.tags ?? null,
+        ]),
+      was = kept(c)
     Object.assign(
       c,
       { m: next.viz, params: config, title: next.title, pin: next.pin, bar: next.bar, live: !!next.live },
@@ -338,7 +350,9 @@ export function panelSettings(
     )
     refreshed() // another view may pick what the last one did not, or the other way round
     close()
-    grid.refresh(c)
+    // where nothing but its settings is another, the view may take them as it is
+    if (kept(c) === was) grid.change(c)
+    else grid.refresh(c)
   }
   el.addEventListener('click', (e) => {
     const what = e.target.closest('[data-do]')?.dataset.do
