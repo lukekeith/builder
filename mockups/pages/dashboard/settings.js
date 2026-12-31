@@ -4,16 +4,17 @@
 //   panelSettings(c, { root, board, grid, vizzes, projects, refreshed, again })
 //     c           the panel, a cell of board.tree · vizzes: every view there is · projects: what a panel can be pinned to
 //     refreshed() the panel shows something else now, and was drawn again · again()   the whole page is to be: a size was changed
-import { choose, optionSections, panelSection, section } from '../../lib/panelform.js'
+import { choose, optionSections, panelSection, section } from '../settings/form.js'
 import { ALL } from '../../lib/context.js'
 import { readSize, resize, savedOf, sizesOf } from '../../lib/layout.js'
-import { presets } from '../../lib/presets.js'
-import { preview as drawView } from '../../lib/preview.js'
+import { presets } from '../settings/presets.js'
+import { preview as drawView } from '../settings/preview.js'
 import { ownConfig, usualBar } from '../../lib/setup.js'
 import { esc } from '../../lib/text.js'
 import { timelinesIn } from '../../lib/timelines.js'
 import { dialog, FADE } from '../../ui/layout/dialog/dialog.js'
 import { scrollView } from '../../ui/layout/scrollview/scrollview.js'
+import { button } from '../../ui/primitive/button/button.js'
 import { field, textBox } from '../../ui/primitive/field/field.js'
 
 let shown = null // closes the one that is open
@@ -32,15 +33,17 @@ export function panelSettings(c, { root, board, grid, vizzes, projects, refreshe
   const fitSays = (o) => (o === 0 ? 'Fits this panel' : Math.abs(o) < 0.5 ? 'Close fit' : o < 0 ? 'Better in a wider panel' : 'Better in a taller panel')
   const ratio = shape >= 1 ? `${+shape.toFixed(1)} : 1` : `1 : ${+(1 / shape).toFixed(1)}`
   const BACK = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.5L5.5 8l4.5 4.5"/></svg>'
-  el.innerHTML = `<div class=bar title="drag to move · double-click to put it back in the middle"><span class=grip><svg viewBox="0 0 10 16" width="8" height="13" fill="currentColor" aria-hidden="true"><circle cx="2.5" cy="3" r="1.3"/><circle cx="7.5" cy="3" r="1.3"/><circle cx="2.5" cy="8" r="1.3"/><circle cx="7.5" cy="8" r="1.3"/><circle cx="2.5" cy="13" r="1.3"/><circle cx="7.5" cy="13" r="1.3"/></svg></span><button class="btn back" data-do=back>${BACK}All views</button><b></b><button class=btn data-do=cancel>Cancel</button><button class="btn go" data-do=apply>Apply</button></div>
+  el.innerHTML = `<div class=bar title="drag to move · double-click to put it back in the middle"><span class=grip><svg viewBox="0 0 10 16" width="8" height="13" fill="currentColor" aria-hidden="true"><circle cx="2.5" cy="3" r="1.3"/><circle cx="7.5" cy="3" r="1.3"/><circle cx="2.5" cy="8" r="1.3"/><circle cx="7.5" cy="8" r="1.3"/><circle cx="2.5" cy="13" r="1.3"/><circle cx="7.5" cy="13" r="1.3"/></svg></span><b></b></div>
     <div class=vl><div class=find><input type=text placeholder="Search views" aria-label="search views" spellcheck=false><small>This panel is ${Math.round(PW)} × ${Math.round(PH)} (${ratio}) · the views that suit that shape come first</small></div></div>
     <div class=pv><div class=see><div class=shot></div><div class=cap></div></div><div class=set></div></div><div class=err hidden></div>`
+  const press = (act, text, more) => button(null, { act, text, look: 'dialog', ...more }).el
+  el.querySelector('.bar b').before(press('back', 'All views', { icon: BACK })); el.querySelector('.bar').append(press('cancel', 'Cancel'), press('apply', 'Apply', { tone: 'go' }))
   const lsv = scrollView(), list = lsv.content, one = (q) => el.querySelector(q)
   list.classList.add('list'); one('.vl').append(lsv.el)
   const find = one('.find input'), shot = one('.pv .shot'), cap = one('.pv .cap'), err = one('.err'), go = one('[data-do=apply]')
   const view = () => vizzes.find((x) => x.id === draft.viz)
   const show = (box, viz, config, most, lazy, as = null) => drawView(box, { viz, config, w: as?.w ?? PW, h: as?.h ?? PH, most, lazy, bar: as?.bar ?? 'none', live: as?.live !== false, title: as?.title, memory: as?.memory ?? null, pin: draft.pin ?? null, panel: c.id })
-  // the chosen view's presets and its form, in two tabs (lib/presets.js)
+  // the chosen view's presets and its form, in two tabs (../settings/presets.js)
   const setUp = () => ({ config: ownConfig(view(), draft.config), look: { bar: draft.bar, live: draft.live }, memory: draft.memory })
   const pre = presets({ read: setUp, shot: (box, p) => show(box, view(), p.config, 700, true, { memory: p.memory }), use: (p) => { draft.config = { ...p.config }; if (p.look) { draft.bar = p.look.bar ?? usualBar(view()); draft.live = p.look.live !== false } draft.memory = p.memory ?? null; draft.fresh = true; draw() } })
   one('.set').append(pre.el)
@@ -67,7 +70,7 @@ export function panelSettings(c, { root, board, grid, vizzes, projects, refreshe
   /** which of the two screens is on: the views to choose from, or the chosen one */
   function screen(which) {
     const views = which === 'views'
-    one('.vl').hidden = !views; one('.pv').hidden = views; one('.back').hidden = views; go.hidden = views; err.hidden = true
+    one('.vl').hidden = !views; one('.pv').hidden = views; one('[data-do=back]').hidden = views; go.hidden = views; err.hidden = true
     one('.bar b').textContent = views ? 'Choose a view' : view().title
     if (!views) return draw()
     if (!list.children.length) cards(); for (const b of list.querySelectorAll('.vc')) b.classList.toggle('on', b.dataset.viz === draft.viz)
@@ -118,7 +121,7 @@ export function panelSettings(c, { root, board, grid, vizzes, projects, refreshe
     close(); grid.refresh(c)
   }
   el.addEventListener('click', (e) => { const what = e.target.closest('[data-do]')?.dataset.do; if (what === 'cancel') close(); else if (what === 'apply') apply(); else if (what === 'back') screen('views') })
-  const onKey = (e) => { if (e.target.closest?.('.prs-name, .prs-menu')) return; if (e.key === 'Escape') { e.stopPropagation(); close() } else if (e.key === 'Enter' && e.target.tagName === 'INPUT' && e.target.type !== 'checkbox' && !go.hidden) apply() }
+  const onKey = (e) => { if (e.target.closest?.('.prs-name, .menu')) return; if (e.key === 'Escape') { e.stopPropagation(); close() } else if (e.key === 'Enter' && e.target.tagName === 'INPUT' && e.target.type !== 'checkbox' && !go.hidden) apply() }
   addEventListener('keydown', onKey, true)
   box.open(); box.moved(one('.bar'))
   if (view()) { screen('one'); opened('configure') } else screen('views') // once it is on the page: the previews are sized from the boxes they sit in

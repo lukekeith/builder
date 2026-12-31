@@ -6,6 +6,7 @@ export const adapter = {
   panels: (page) => page.locator('.panelframe'),
   lines: (page) => page.locator('.split-line'),
   menu: (page) => page.locator('.menu'),
+  another: (page) => page.locator('.strip button[data-do=new]'),
   choice: (page, name) => adapter.menu(page).getByRole('menuitem', { name }),
   view: (page, n) => adapter.panels(page).nth(n).frameLocator('iframe').locator('body'),
   bar: (page, n) => adapter.panels(page).nth(n).locator('.titlebar'),

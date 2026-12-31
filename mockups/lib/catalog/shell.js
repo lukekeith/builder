@@ -8,7 +8,7 @@ import { topBar } from './topbar.js'
 import { stage } from './stage.js'
 import { docsPanel } from './docs.js'
 import { meter } from './fps.js'
-import { presetsOf } from '../presets.js'
+import { presetsOf } from '../../pages/settings/presets.js'
 import { h } from '../../ui/el.js'
 
 const FIRST = 340, LEAST = 240 // px: the list's width to begin with, and the narrowest it goes

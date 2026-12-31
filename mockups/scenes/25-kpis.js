@@ -7,7 +7,7 @@
 // with an edge in its colour. The same tiles are laid out as a grid, a row or a stack.
 //
 // The figures are the monitor's own (lib/kpi-real.js). A KPI that has none yet is drawn with a made-up one
-// (lib/kpi-sample.js) and is marked as a sample. Open waits opens what is waiting (lib/waits.js). Which tiles: ?set=overview|usage|quality|
+// (lib/kpi-sample.js) and is marked as a sample. Open waits opens what is waiting (25-kpis/waits.js). Which tiles: ?set=overview|usage|quality|
 // compare|compact, or ?kpis=<id>[:hero|compact],… ; ?layout=grid|row|stack ; ?period=1|7|30|90 (days).
 import { drawn } from '../ui/chart/sparkline/sparkline.js'
 import { CATALOG, byId, SETS, GROUPS } from '../lib/kpi-sample.js'
@@ -16,9 +16,11 @@ import { scrollView } from '../ui/layout/scrollview/scrollview.js'
 import { hoverTip } from '../ui/primitive/tip/tip.js'
 import { colorOf, THEME } from '../lib/palette.js'
 import { rangeOf, usual, DAYS_IN } from '../lib/buckets.js'
-import { openWaits } from '../lib/waits.js'
+import { openWaits } from './25-kpis/waits.js'
 import { realOf } from '../lib/kpi-real.js'
-import { card, chooser, marked } from '../lib/kpiedit.js'
+import { card } from './25-kpis/card.js'
+import { chooser } from './25-kpis/chooser.js'
+import { marked } from './25-kpis/over.js'
 import { blank as newKpi, fromSet, read as parseKpis, write } from '../schema/tiles.js'
 import { stylesOf } from '../lib/layer.js'
 import { esc } from '../lib/text.js'
@@ -232,7 +234,7 @@ function draw() {
   host.className = `kp-tiles ${state.layout}${editing ? ' edit' : ''}`
   host.innerHTML = ts.map(tile).join('')
   shown = ts
-  adder.hidden = !editing || !!unmark // in a panel, the button is on the outside of the blue line (lib/kpiedit.js marked)
+  adder.hidden = !editing || !!unmark // in a panel, the button is on the outside of the blue line (25-kpis/over.js, marked)
   cut()
   // in a panel, the period and the layout are the title bar's to choose; and what calls for attention is said there
   const hot = ts.filter((t) => alerted(t.k.alert, figure(t.k.id, state.days).cur))

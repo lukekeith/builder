@@ -35,7 +35,8 @@ test('a page links the styles of every component it can draw, and no others', ()
   }
 })
 test('no view has a class a component has, unless it is that component it places', () => {
-  const taken = new Set(parts.map(name)), clash = []
-  for (const f of under('scenes').filter((x) => x.endsWith('.js'))) for (const css of read(f).matchAll(/const \w*CSS = `([\s\S]*?)`\n/g)) for (const c of classes(css[1].replace(/\$\{[^}]*\}/g, 'x'))) if (taken.has(c) && !imports(f).some((to) => name(to) === c)) clash.push(`${relative(ROOT, f)}: .${c}`)
+  const taken = new Set(parts.map(name)), clash = [], scenes = join(ROOT, 'scenes')
+  const placed = (f) => (dirname(f) === scenes ? [f] : readdirSync(dirname(f)).map((x) => join(dirname(f), x)).filter((x) => x.endsWith('.js'))).flatMap(imports).map(name) // a view of several files keeps its styles in one of them
+  for (const f of under('scenes').filter((x) => x.endsWith('.js'))) for (const css of read(f).matchAll(/const \w*CSS = `([\s\S]*?)`\n/g)) for (const c of classes(css[1].replace(/\$\{[^}]*\}/g, 'x'))) if (taken.has(c) && !placed(f).includes(c)) clash.push(`${relative(ROOT, f)}: .${c}`)
   assert.deepEqual(clash, [])
 })

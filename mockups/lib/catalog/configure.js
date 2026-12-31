@@ -1,15 +1,15 @@
 // Configure: a view as it is set up on a dashboard. A panel of its own — title bar and all — taken by any edge or corner
 // to try it at a size, and on its left the settings such a panel has: the very form a dashboard's are made of
-// (lib/panelform.js). Down the left are its presets, to edit, add to or start from (lib/presets.js). The two stand side by side in the middle until either is dragged by its handle; a double-click on
+// (pages/settings/form.js). Down the left are its presets, to edit, add to or start from (pages/settings/presets.js). The two stand side by side in the middle until either is dragged by its handle; a double-click on
 // a handle puts them back. What is set shows at once, and is in the address (state.js).
 //   configure({ frame, onSet }) → { el, show(state, scene, sample), leave() }
 //     frame(title, src) → the view in a frame, as the stage makes them      onSet({ params, panel, size, preset })
 import { titlebar, seat } from '../../ui/layout/titlebar/titlebar.js'
 import { field, textBox } from '../../ui/primitive/field/field.js'
-import { optionSections, panelSection } from '../panelform.js'
+import { optionSections, panelSection } from '../../pages/settings/form.js'
 import { ownConfig, usualBar } from '../setup.js'
-import { known, presets } from '../presets.js'
-import { preview } from '../preview.js'
+import { known, presets } from '../../pages/settings/presets.js'
+import { preview } from '../../pages/settings/preview.js'
 import { panelOf } from './state.js'
 import { sizesFor } from './sizes.js'
 import { EDGES, HEAD, MARGIN, placed, resized, sizeOf } from './box.js'

@@ -1,10 +1,11 @@
 // Button: something to press.
-//   button(into, { text, icon, title, look, tone, on, disabled, href, onPress }) → { el, set(props), dispose() }
+//   button(into, { text, icon, title, label, act, look, tone, on, disabled, href, onPress }) → { el, set(props), dispose() }
 //     look   one of LOOKS: where it is · tone: 'go' (what the page is for), 'primary', 'danger' · icon: its svg, before the text
+//     label  what a screen reader says, where the text or title is not enough · act: a name for what it does, for whoever hears its press higher up
 //     href   it is a link, in a tab of its own
 import { h, names } from '../../el.js'
 
-export const LOOKS = { page: '', dialog: 'button-dialog', card: 'button-card', bar: 'button-bar', tool: 'button-tool' }
+export const LOOKS = { page: '', dialog: 'button-dialog', card: 'button-card', bar: 'button-bar', tool: 'button-tool', small: 'button-small' }
 export const TONES = ['go', 'primary', 'danger']
 
 export function button(into, props = {}) {
@@ -16,7 +17,7 @@ export function button(into, props = {}) {
     el.className = names('button', LOOKS, p.look, { [p.tone]: p.tone, on: p.on })
     if (p.icon) el.innerHTML = p.icon; else el.replaceChildren()
     if (p.text) el.append(p.text)
-    for (const [k, v] of [['title', p.title], ['aria-label', p.icon && !p.text ? p.title : null], ['href', p.href]]) if (v) el.setAttribute(k, v); else el.removeAttribute(k)
+    for (const [k, v] of [['title', p.title], ['aria-label', p.label ?? (p.icon && !p.text ? p.title : null)], ['data-do', p.act], ['href', p.href]]) if (v) el.setAttribute(k, v); else el.removeAttribute(k)
     if (!p.href) el.disabled = !!p.disabled
   }
   draw()

@@ -6,8 +6,9 @@
 //   wasOn(id)     it was on for this dashboard when the page was loaded again
 import { floatbar } from '../../lib/designer.js'
 import { SCENES } from '../../lib/scenes.js'
-import { esc } from '../../lib/text.js'
+import { h } from '../../ui/el.js'
 import { GEAR } from '../../ui/icons.js'
+import { button } from '../../ui/primitive/button/button.js'
 
 const TRASH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-12M9 7V4h6v3"/></svg>'
 const KEY = 'builder.configure'
@@ -17,17 +18,15 @@ export function configure(root, { board, grid, settings, remove, gone }) {
   try { sessionStorage.setItem(KEY, board.id) } catch { /* no storage: the mode ends with the page */ }
   const bar = floatbar(root, `<button class=on data-do=done title="configure mode — press to leave it (Esc)">${GEAR}Configure</button>`, 'builder.configure.bar')
   const name = (c) => c.title || SCENES.find((x) => x.id === c.m)?.title || (c.m === 'empty' ? 'Empty panel' : c.m)
-  const tools = (o) => { o.innerHTML = `<b>${esc(name(o.c))}</b><div class=cfgt role=toolbar><button data-do=set title="Settings" aria-label="settings for ${esc(name(o.c))}">${GEAR}</button><button class=del data-do=ask title="${board.cells.length < 2 ? 'the last panel is kept' : 'Delete this panel'}" aria-label="delete ${esc(name(o.c))}" ${board.cells.length < 2 ? 'disabled' : ''}>${TRASH}</button></div>` }
-  const cover = () => { for (const c of board.cells) { const el = grid.el(c); if (!el || el.querySelector(':scope > .cfgo')) continue; const o = document.createElement('div'); o.className = 'cfgo' + (el.clientHeight < 88 ? ' thin' : ''); o.c = c; tools(o); el.append(o) } }
-  const click = (e) => {
-    const o = e.target.closest('.cfgo'), what = e.target.closest('button')?.dataset.do
-    if (o && !e.target.closest('.cfgt')) return done() // a press on the cover itself, off the tools: out of configure mode
-    if (!o || !what) return
-    if (what === 'set') settings(o.c)
-    else if (what === 'ask') o.innerHTML = `<b>Delete “${esc(name(o.c))}”?</b><span>Its settings go with it.</span><div class=cfgt><button data-do=keep>Keep</button><button class=del data-do=del>Delete</button></div>`
-    else if (what === 'keep') tools(o)
-    else if (what === 'del') remove(o.c)
+  const cfgt = (...buttons) => h('div', { class: 'cfgt', role: 'toolbar' }, ...buttons.map((b) => button(null, { look: 'tool', ...b }).el))
+  const tools = (o) => {
+    const only = board.cells.length < 2
+    o.replaceChildren(h('b', {}, name(o.c)), cfgt({ icon: GEAR, title: 'Settings', label: `settings for ${name(o.c)}`, onPress: () => settings(o.c) },
+      { icon: TRASH, tone: 'danger', title: only ? 'the last panel is kept' : 'Delete this panel', label: `delete ${name(o.c)}`, disabled: only, onPress: () => ask(o) }))
   }
+  const ask = (o) => o.replaceChildren(h('b', {}, `Delete “${name(o.c)}”?`), h('span', {}, 'Its settings go with it.'), cfgt({ text: 'Keep', onPress: () => tools(o) }, { text: 'Delete', tone: 'danger', onPress: () => remove(o.c) }))
+  const cover = () => { for (const c of board.cells) { const el = grid.el(c); if (!el || el.querySelector(':scope > .cfgo')) continue; const o = document.createElement('div'); o.className = 'cfgo' + (el.clientHeight < 88 ? ' thin' : ''); o.c = c; tools(o); el.append(o) } }
+  const click = (e) => { if (e.target.isConnected && e.target.closest('.cfgo') && !e.target.closest('.cfgt')) done() } // a press on the cover itself, off the tools: out of configure mode
   const key = (e) => { if (e.key === 'Escape' && !document.querySelector('.dialog, .menu, .troubles, .select-menu')) done() }
   const seen = new MutationObserver(cover) // a panel drawn again (its settings applied) is covered again
   const done = () => { try { sessionStorage.removeItem(KEY) } catch { /* nothing kept */ } seen.disconnect(); root.removeEventListener('click', click); removeEventListener('keydown', key); bar.remove(); for (const o of root.querySelectorAll('.cfgo')) o.remove(); gone() }

@@ -8,7 +8,7 @@ const LOGO = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke
 const SAID = { live: 'live', polling: 'checking every 5 s', idle: 'connecting…' }
 
 export function bar(top, { domain }) {
-  const tabs = h('nav', { class: 'tabs', role: 'tablist' }), logo = h('a', { class: 'logo', href: '/', title: 'Builder', 'aria-label': 'Builder', html: LOGO })
+  const tabs = h('nav', { class: 'strip', role: 'tablist' }), logo = h('a', { class: 'logo', href: '/', title: 'Builder', 'aria-label': 'Builder', html: LOGO })
   const link = h('span', { class: 'link', title: 'how this page hears of changes' }, h('i'), h('span'))
   top.replaceChildren(logo, tabs, h('i', { class: 'sp' }), troubles(domain), link)
   setInterval(() => { link.className = `link ${domain.server.state}`; link.lastChild.textContent = SAID[domain.server.state] ?? '' }, 1000)

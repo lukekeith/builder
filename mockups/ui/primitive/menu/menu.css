@@ -12,3 +12,9 @@
 .menu-row .menu-item { flex: 1; justify-content: center; font-weight: 600; }
 .menu-row .menu-item + .menu-item { border-left: 1px solid var(--edge); }
 .menu-row .menu-danger:hover { background: #e24d5b; color: var(--bright); }
+
+.menu-card { z-index: 9200; min-width: 132px; max-width: none; padding: 6px; border-color: #2f3642; border-radius: 10px; background: #161a21; box-shadow: 0 10px 28px rgba(0, 0, 0, .55); }
+.menu-card .menu-item { display: block; width: 100%; padding: 5px 10px; border-radius: 6px; color: var(--text); }
+.menu-card .menu-item:hover, .menu-card .menu-item:focus-visible { background: #338ced; color: var(--bright); }
+.menu-card .menu-danger { color: #ff8a94; }
+.menu-card .menu-danger:hover, .menu-card .menu-danger:focus-visible { background: #e5484d; color: var(--bright); }

@@ -13,7 +13,7 @@ const DAYS = 200
 // 'mid' — a median of the days' own; 'max' — the most on any day; 'last' — as it is now
 // base: a usual day; drift: how much the usual day has changed over the half year (+0.4: 40% more now than then)
 // good: the KPI's polarity — 'up' or 'down', whichever way is better, or 'none' for one that has none: more or less of it
-// (work done, features landed) is neither good nor bad, so it is never green or red. A tile can be given another (kpiedit.js)
+// (work done, features landed) is neither good nor bad, so it is never green or red. A tile can be given another (scenes/25-kpis/card.js)
 const K = (id, group, title, unit, good, how, base, drift, about, more = {}) => ({ id, group, title, unit, good, how, base, drift, about, ...more })
 export const CATALOG = [
   // Motion KPIs (motion: true): made to be watched. Every KPI is live; these are of what is running this minute, so

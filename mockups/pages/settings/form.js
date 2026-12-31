@@ -1,5 +1,5 @@
 // What a panel can be set to, as a form: its title, its size, its title bar, its Live button, and the options of the view
-// in it (lib/scenes.js). A dashboard's panel settings (pages/dashboard/settings.js) and the catalog's Configure
+// in it (lib/scenes.js). A dashboard's panel settings (../dashboard/settings.js) and the catalog's Configure
 // (lib/catalog/configure.js) are both made of it, so what is tried in one is what is offered in the other.
 //
 // It is laid out as a design tool's side panel is: sections with a line between them, in each a grid two fields wide (four,
@@ -12,12 +12,12 @@
 //     → elements for a .pform      on: { change(wait) — the draft was changed; show it, after so many ms · redraw() — the
 //                                  form is another one now: what is offered depends on what was set }
 //   section(title, fields) · choose({ … })
-import { check, field as fieldOf, textBox } from '../ui/primitive/field/field.js'
-import { select } from '../ui/primitive/select/select.js'
-import { side } from '../ui/primitive/side/side.js'
-import { swatch } from '../ui/primitive/swatch/swatch.js'
-import { amount, offered } from './kpi.js'
-import { timelineOf, spanName } from './timelines.js'
+import { check, field as fieldOf, textBox } from '../../ui/primitive/field/field.js'
+import { select } from '../../ui/primitive/select/select.js'
+import { side } from '../../ui/primitive/side/side.js'
+import { swatch } from '../../ui/primitive/swatch/swatch.js'
+import { amount, offered } from '../../lib/kpi.js'
+import { timelineOf, spanName } from '../../lib/timelines.js'
 
 const draw = (d, more = '') => `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/>${more}</svg>`
 const dot = (x, y) => `<circle cx="${x}" cy="${y}" r=".9" fill="currentColor" stroke="none"/>`, slab = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="1" fill="currentColor" stroke="none"/>`

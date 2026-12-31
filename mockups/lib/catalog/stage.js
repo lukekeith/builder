@@ -9,7 +9,7 @@ import { scrollView } from '../../ui/layout/scrollview/scrollview.js'
 import { SCENES } from '../scenes.js'
 import { sizesFor } from './sizes.js'
 import { configure } from './configure.js'
-import { known } from '../presets.js'
+import { known } from '../../pages/settings/presets.js'
 import { h } from '../../ui/el.js'
 
 export function stage({ onActions, onSize, onSet }) {

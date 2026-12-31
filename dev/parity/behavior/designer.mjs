@@ -1,5 +1,5 @@
 // The layout designer: its layouts, and lines drawn, moved, taken away and taken back. CAPABILITIES C14, C15, C16.
-const fresh = async (w) => { await w.go({ board: 0 }); await w.page.locator('.tabs button[data-do=new]').click(); await w.settle() }
+const fresh = async (w) => { await w.go({ board: 0 }); await w.a.another(w.page).click(); await w.settle() }
 const board = (w) => w.page.locator('.dz'), at = async (w, x, y) => { const b = await board(w).boundingBox(); return [b.x + b.width * x, b.y + b.height * y] }
 /** the board as drawn: its lines and words, to the pixel */
 const drawn = (w) => board(w).locator(':scope > svg').evaluate((s) => s.outerHTML.replace(/\d+\.\d+/g, (n) => Math.round(+n)))

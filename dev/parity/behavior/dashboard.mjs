@@ -71,7 +71,7 @@ export default [
   } },
   { name: 'a draft: left empty it is nothing, named it is a dashboard, a layout makes one', covers: 'C16', async run(w) {
     await w.go({ board: 0 })
-    const add = async () => { await w.page.locator('.tabs button[data-do=new]').click(); await w.settle() }
+    const add = async () => { await w.a.another(w.page).click(); await w.settle() }
     await add(); await w.look('open'); await w.page.keyboard.press('Escape'); await w.settle(); await w.look('left by Escape')
     await add(); await w.page.getByText('Sidebar and main').click(); await w.settle(); await w.look('a layout was picked')
     await w.shot('its panels are empty')

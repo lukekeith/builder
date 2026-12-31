@@ -8,7 +8,7 @@
 //   scope     whose records: machine · project · fleet · feature
 //   options   what can be set on it (schema/options.js), in the order the form has them. More on each:
 //             section  the heading it is under in the form (Options, unless it says) · hint  a line that explains it
-//             icons    its choices drawn, by name (lib/panelform.js)
+//             icons    its choices drawn, by name (pages/settings/form.js)
 //             when     { base: ['target'] }: offered only while another is set to one of those. It is read all the same
 //             A title, and the words for a choice, are kept with a panel that has it chosen in its title bar: rewording one
 //             loses that. names.json holds them to what they are
