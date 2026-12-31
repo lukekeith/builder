@@ -58,8 +58,11 @@ It is then offered in both KPI panels. A test fails while a KPI has no figure.
 node --test 'app/**/*.test.mjs' 'monitor/**/*.test.mjs' 'dev/*.test.mjs'
 npm --prefix dev ci               # once
 npm --prefix dev run lint         # and: format · types
-npm --prefix dev run pictures     # and: behavior · mounts · together · bars · answers
+npm --prefix dev run mounts       # and: together · bars
 ```
 
-`dev/rules.mjs` has the rules this code is held to, each with the reason for it. The last line compares the pages with
-the monitor as it was at one commit, pixel by pixel and step by step (`dev/parity/`).
+`dev/rules.mjs` has the rules this code is held to, each with the reason for it. The last line draws every view in a real
+browser (`dev/parity/`).
+
+`npm --prefix dev run behavior`, `pictures` and `answers` compare the monitor with what it was before its restructure, at
+one commit. They are for another change that must alter nothing, run by hand: what was changed on purpose since differs.
