@@ -1,0 +1,30 @@
+// Where things are on the page, on the pinned side: a panel's view is a document of its own, in an iframe. The other
+// side's adapter (next.mjs) answers the same questions; a scenario asks only these, and is the same for both.
+export const adapter = {
+  /** panel n of the dashboard, in reading order */
+  panel: (page, n) => page.locator('.cell').nth(n),
+  /** the root of its view: what a scenario looks for a control in, and reads text from */
+  view: (page, n) => page.locator('.cell').nth(n).frameLocator('iframe').locator('body'),
+  /** a view shown alone: /view.html, or the catalog's stage */
+  alone: (page) => page.locator('body'),
+  stage: (page, n = 0) => page.locator('.stage iframe').nth(n).contentFrame().locator('body'),
+  stages: (page) => page.locator('.stage iframe').count(),
+  /** a panel's title bar, and the settings button in it */
+  bar: (page, n) => page.locator('.cell').nth(n).locator('.tbar'),
+  gear: (page, n) => page.locator('.cell').nth(n).getByRole('button', { name: /^settings for/ }),
+  /** line n between panels */
+  line: (page, n) => page.locator('.gv .line').nth(n),
+  /** the timeline strip in a view: where the pointer works it, and the cursor it shows */
+  strip: (view) => view.locator('.tl .track').first(),
+  /** the catalog: its bar, and the part beside its list */
+  modes: (page) => page.locator('header.top'),
+  stageBox: (page) => page.locator('.stage'),
+  /** row n of a work list, tile n of the KPIs */
+  row: (view, n) => view.locator('.wl-row').nth(n),
+  tile: (view, n) => view.locator('.kt').nth(n),
+  /** a file of the site that one view alone is made of, and one that every view uses */
+  files: { view: (id) => `mockups/scenes/${id}.js`, shared: 'mockups/lib/flat.js' },
+  dialog: (page) => page.getByRole('dialog', { name: 'panel settings' }),
+  menu: (page) => page.locator('.dmenu'),
+  tabs: (page) => page.getByRole('tab'),
+}

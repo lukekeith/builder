@@ -1,6 +1,6 @@
 // Loaded before a side's own code (node --import): the time, ids and names it sees are the same on every run, and it
 // can start no process. The time moves only when the tool that started it says so: process.send({ at }).
-import { syncBuiltinESMExports } from 'node:module'
+import { registerHooks, syncBuiltinESMExports } from 'node:module'
 import crypto from 'node:crypto'
 import os from 'node:os'
 import child from 'node:child_process'
@@ -12,8 +12,17 @@ globalThis.Date = class Date extends Real {
   constructor(...a) { a.length ? super(...a) : super(at) }
   static now() { return at }
 }
+// A record can be added while a side runs, the way the collectors add one: the database it opened is kept hold of
+registerHooks({ load(url, context, next) {
+  const r = next(url, context)
+  if (!url.endsWith('/monitor/store.mjs')) return r
+  const text = String(r.source), last = text.lastIndexOf('  return db\n}', text.indexOf('does a listener on these topics'))
+  if (last < 0) throw new Error('monitor/store.mjs: open() does not end as it did, so no record can be added')
+  return { ...r, source: `${text.slice(0, last)}  if (path !== ':memory:') globalThis.parityDb = db\n${text.slice(last)}` }
+} })
 process.on('message', (m) => {
   if (m?.at) at = m.at
+  if (m?.put) globalThis.parityDb.tx(() => { for (const [table, row] of m.put) globalThis.parityDb.put(table, row) })
   process.send?.({ at })
 })
 process.on('disconnect', () => process.exit()) // whoever started it is gone

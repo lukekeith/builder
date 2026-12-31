@@ -85,5 +85,7 @@ async function begin(side, { change = null, port = null, dev = false, git = fals
   } catch (e) { await stop(); throw e }
   /** move its time on; answers when it has */
   const tick = (ms) => new Promise((yes) => { now += ms; child.once('message', yes); child.send({ at: now }) })
-  return { side, url, at, folder: folder(own), get, tick, now: () => now, stop, log: () => log }
+  /** write records as its collectors would: [[table, row], …] */
+  const put = (...rows) => new Promise((yes) => { child.once('message', yes); child.send({ put: rows }) })
+  return { side, url, at, folder: folder(own), get, tick, put, now: () => now, stop, log: () => log }
 }

@@ -37,9 +37,11 @@ export async function browser() {
       // nothing but the side itself is ever asked for anything
       // — and what it answers arrives only while time stands still, so an answer never lands a different number of frames in
       let moving = false, held = []
-      const when = (fn) => { stir(); moving ? held.push(fn) : fn() }
-      await page.route('**/*', (r) => when(() => (r.request().url().startsWith(side.url) || /^(data|blob):/.test(r.request().url()) ? r.continue() : r.abort()).catch(() => {})))
-      await page.routeWebSocket(/.*/, (ws) => { const to = ws.connectToServer(); ws.onMessage((m) => { stir(); to.send(m) }); to.onMessage((m) => when(() => ws.send(m))) })
+      const when = (fn, now = false) => { stir(); moving && !now ? held.push(fn) : fn() }
+      await page.route('**/*', (r) => when(() => (r.request().url().startsWith(side.url) || /^(data|blob):/.test(r.request().url()) ? r.continue() : r.abort()).catch(() => {}), r.request().isNavigationRequest())) // a document is never held: moving time waits for it, and would wait for ever
+      let cut = false, tries = 0
+      const socks = new Set()
+      await page.routeWebSocket(/.*/, (ws) => { tries++; if (cut) return void ws.close({ code: 1001 }); socks.add(ws); const to = ws.connectToServer(); ws.onMessage((m) => { stir(); to.send(m) }); to.onMessage((m) => when(() => ws.send(m))) })
       const now = side.now()
       await page.clock.install({ time: now - 60000 }) // it runs until it is stopped: started early, it is stopped on time
       await page.addInitScript(fixed, { t0: T0, tab })
@@ -59,8 +61,10 @@ export async function browser() {
       stir(); await quiet(200) // the view itself is read and started before time moves at all
       await pass(1500)
       for (let i = 0; i < 10 && (await waiting()); i++) await pass(1500) // still loading: as long again, never a part of it
+      /** the socket: closed, and every new one refused, until it is let back; tries: how many were made */
+      const line = { tries: () => tries, async cut() { cut = true; for (const s of socks) await s.close({ code: 1001 }); socks.clear() }, mend() { cut = false } }
       return {
-        page, context, errors, pass, waiting,
+        line, page, context, errors, pass, waiting,
         async shot(clip) { for (const f of page.frames()) await f.evaluate(still).catch(() => {}); return page.screenshot({ clip, animations: 'allow', caret: 'hide' }) },
         close: () => (own ? context.close() : page.close()),
       }
