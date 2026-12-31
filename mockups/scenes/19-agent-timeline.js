@@ -30,10 +30,13 @@ import { projectColors, isWork } from '../lib/projects.js'
 import { KIND, LANE, card } from '../lib/fleet.js'
 import { clock, durationMinutes, monthDay } from '../lib/text.js'
 import { DAY, HOUR } from '../schema/units.js'
+import { given } from '../lib/address.js'
+import { read } from '../schema/options.js'
+import view from './19-agent-timeline/view.js'
 
 const WORK = await data.work()
 if (!WORK) throw new Error('The monitor has no work on record yet.\nIs it running? npm run dev:all')
-const q = new URLSearchParams(location.search), FLEETC = C.st.running
+const FLEETC = C.st.running
 const KINDS = [
   { id: 'session', name: 'your session', c: '#e8ecf2' }, { id: 'run', name: 'headless run', c: LANE.build }, { id: 'audit', name: 'audit', c: KIND.audit }, { id: 'implement', name: 'implement', c: KIND.implement },
   { id: 'review', name: 'review', c: KIND['task-review'] }, { id: 'fix', name: 'fix round', c: KIND.fix }, { id: 'walk', name: 'walk', c: KIND.walk }, { id: 'other', name: 'other agent', c: '#77819a' },
@@ -81,13 +84,13 @@ pg.chart.style.position = 'relative'; pg.chart.append(cv)
 // ── what is on show ───────────────────────────────────────────────────────────────────────────────────────────────
 // only the stretches there are records to fill: a year is not offered over two months of records
 // ?limit=30d: no further back than that — the strip shows the last 30 days and nothing before them, whatever is on record
-const LIMIT = (+/^(\d+)d$/.exec(q.get('limit') ?? '')?.[1] || 0) * DAY
+const set = read(view, given()), LIMIT = set.limit
 const low = () => (LIMIT ? Math.max(FIRST, now() - LIMIT) : FIRST) // the earliest moment there is to show
 const SPANS = [['1d', DAY], ['7d', 7 * DAY], ['1mo', 30 * DAY], ['3mo', 91 * DAY], ['1y', 365 * DAY], ['all', 0]].filter(([, ms]) => ms < Math.min(Date.now() - FIRST, LIMIT || Infinity))
 const allSpan = () => (LIMIT ? Math.max(DAY, Math.min(LIMIT, now() - FIRST)) : Math.max(DAY, (now() - FIRST) * 1.02))
 let SPAN = 0, END = null // SPAN: ms of time across the chart · END: the moment at its right edge, or null while that is now
-let SHOW = ['fleets', 'agents'].includes(q.get('show')) ? q.get('show') : 'both'
-const ALIGN = q.get('align') === 'top' ? 'top' : 'bottom' // where the rows sit when they do not need all the height
+let SHOW = set.show
+const ALIGN = set.align // where the rows sit when they do not need all the height
 const group = (title, items, cur, on) => {
   const el = document.createElement('div')
   el.className = 'views'; el.title = title
@@ -96,7 +99,7 @@ const group = (title, items, cur, on) => {
   el.addEventListener('click', (e) => { if (e.target.dataset?.v != null) { on(e.target.dataset.v); el.mark(e.target.dataset.v); e.target.blur() } })
   el.mark(cur); return el
 }
-const P0 = SPANS.some(([id]) => id === q.get('p')) ? q.get('p') : 'all'
+const P0 = SPANS.some(([id]) => id === set.p) ? set.p : 'all'
 const setSpan = (id) => { const ms = SPANS.find(([k]) => k === id)[1]; SPAN = ms || allSpan(); END = null }
 const spans = group('how much time is on show', SPANS.map(([id]) => [id, id.replace(/(\d+)/, '$1 ')]), P0, setSpan)
 const shows = group('what is drawn', [['both'], ['fleets'], ['agents']], SHOW, (v) => { SHOW = v })

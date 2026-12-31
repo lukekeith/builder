@@ -25,8 +25,11 @@ import { KIND, LANE, card } from '../lib/fleet.js'
 import { scale } from '../lib/tunnel.js'
 import { esc, clock as hhmm, monthDay } from '../lib/text.js'
 import { HOUR } from '../schema/units.js'
+import { given } from '../lib/address.js'
+import { read as settings } from '../schema/options.js'
+import view from './20-trends/view.js'
 
-const q = new URLSearchParams(location.search), TAU = Math.PI * 2, BG = C.bg, OTHERS = '#77819a'
+const q = new URLSearchParams(location.search), set = settings(view, given()), TAU = Math.PI * 2, BG = C.bg, OTHERS = '#77819a'
 const WORK = await data.work()
 if (!WORK) throw new Error('The monitor has no work on record yet.\nIs it running? npm run dev:all')
 
@@ -51,7 +54,7 @@ const rgbOf = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16))
 // at work). Time is cut into steps of BIN; for each step and group: the tool calls made (CALLS),
 // and how much of each shade was at work, in units × hours (MIX).
 const BIN = 2 / 60, NB = Math.ceil(N / BIN), MAXLINES = 20
-let BY = q.get('by') === 'project' ? 'project' : 'kind' // what a line is: a kind of work, unless a project is asked for
+let BY = set.by // what a line is: a kind of work, unless a project is asked for
 let UNITS = [], PROJECTS = [], exported = '', GROUPS = [], SHADES = [], CALLS = null, MIX = null, LEFT = 0
 function take(work) {
   exported = work.exported; PROJECTS = work.projects
@@ -90,8 +93,6 @@ function gcd(a, b) { return b ? gcd(b, a % b) : a }
 take(WORK)
 
 // The range: how far back the view looks, in hours — as in 17. SPAN is where it has been sent, SPANNOW where it is.
-const UNIT = { h: 1, d: 24, w: 168, mo: 720 }
-const hoursOf = (txt) => { const m = /^\s*(\d+(?:\.\d+)?)\s*(h|d|w|mo)[a-z]*\s*$/i.exec(txt ?? ''); return m && +m[1] > 0 ? +m[1] * UNIT[m[2].toLowerCase()] : null }
 const lengthName = (h) => (h < 47.5 ? `${Math.round(h)} h` : `${Math.round(h / 24)} d`)
 const ZOOM = [3, N], zoomed = (h) => Math.max(ZOOM[0], Math.min(ZOOM[1], h))
 const PRESETS = [{ id: 'day', name: 'today' }, { id: 'week', name: 'this week' }, { id: 'month', name: 'this month' }, { id: 'all', name: 'all' }]
@@ -102,8 +103,8 @@ function startOf(id, T) {
 }
 const spanOf = (id, T) => zoomed(T - startOf(id, T))
 const gearFor = (h) => (h <= 8 ? 2 : h <= 48 ? 3 : h <= 400 ? 4 : 5)
-let PRESET = PRESETS.some((x) => x.id === q.get('p')) ? q.get('p') : null
-let SPAN = PRESET ? spanOf(PRESET, wall()) : zoomed(hoursOf(q.get('p')) ?? 24), SPANNOW = SPAN
+let PRESET = typeof set.p === 'string' ? set.p : null // a shortcut, or a length in hours
+let SPAN = PRESET ? spanOf(PRESET, wall()) : zoomed(set.p), SPANNOW = SPAN
 
 const pg = page({
   n: '20', title: 'Time trends', question: 'Which work is growing, which has gone quiet — and since when?',
@@ -125,7 +126,7 @@ const flat = pg.chart.closest('.flat'), playBtn = flat.querySelector('.scrub but
 
 // Live: the outer circle is the clock on the wall. Anything that moves time by hand — the scrubber, play, a speed —
 // looks back instead; catching up with the clock, or the live button, goes back to live.
-let LABELS = !['0', 'off', 'false'].includes(q.get('labels')) // the names of the lines, at the edges of the page: on unless ?labels=off
+let LABELS = set.labels // the names of the lines, at the edges of the page: on unless ?labels=off
 let LIVE = true, auto = false, FLY = null // FLY: the moment the wheel has asked for, held until the scrubber or live takes over
 const live = document.createElement('div')
 live.className = 'views'

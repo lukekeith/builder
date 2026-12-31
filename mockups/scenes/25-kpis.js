@@ -21,19 +21,18 @@ import { card, chooser, marked } from '../lib/kpiedit.js'
 import { blank as newKpi, fromSet, read as parseKpis, write } from '../schema/tiles.js'
 import { esc } from '../lib/text.js'
 import { PERIODS as DAYS } from '../schema/units.js'
+import { given } from '../lib/address.js'
+import { read } from '../schema/options.js'
+import view from './25-kpis/view.js'
 
-const q = new URLSearchParams(location.search)
+const q = new URLSearchParams(location.search), set = read(view, given())
 const PERIODS = DAYS.map(([days, name]) => [days, name, `the ${name} before`])
 const LAYOUTS = ['grid', 'row', 'stack'], COLOR = { good: THEME.green[0], warn: THEME.amber[0], bad: THEME.red[0], neutral: THEME.grey[0] }
-const state = {
-  set: q.get('set') in SETS || q.get('set') === 'states' ? q.get('set') : 'overview',
-  layout: LAYOUTS.includes(q.get('layout')) ? q.get('layout') : 'grid',
-  days: PERIODS.some(([d]) => d === +q.get('period')) ? +q.get('period') : 7,
-}
+const state = { set: set.set, layout: set.layout, days: +set.period }
 // The panel's own list, once it has been edited on the panel (its edit mode, below): kept in the panel's memory, so it
 // is saved with the dashboard. Until then the list is the one asked for: ?kpis=, or a ready-made set.
 const MEMORY = (() => { try { return q.has('widget') ? (window.frameElement?.memory ?? null) : null } catch { return null } })()
-let own = MEMORY?.data?.kpis != null ? parseKpis(MEMORY.data.kpis) : q.get('kpis') ? parseKpis(q.get('kpis')) : null
+let own = MEMORY?.data?.kpis != null ? parseKpis(MEMORY.data.kpis) : set.kpis
 let editing = false
 const mine = () => (own ??= fromSet(state.set)) // the list as it is shown, made the panel's own to change
 const keep = () => { MEMORY?.save({ ...(MEMORY.data ?? {}), kpis: write(own) }) }

@@ -24,6 +24,9 @@ import { GEAR, RESET } from '../lib/titlebar.js'
 import { timelineOf, settingsOf, shownOn, zoomed, ticks, spanName, nameOf } from '../lib/timelines.js'
 import { clock as hhmm, clockSeconds, monthDay } from '../lib/text.js'
 import { DAY, MINUTE as MIN } from '../schema/units.js'
+import { given } from '../lib/address.js'
+import { read } from '../schema/options.js'
+import view from './18-timeline/view.js'
 
 const [DATA, ACT, WORK] = await Promise.all([data.fleet(), data.activity(), data.work()])
 if (!DATA?.sessions.length) throw new Error('No fleet has run in this project yet — or the monitor is not running (npm run dev:all).')
@@ -62,19 +65,17 @@ const OPEN = (() => { try { return window.frameElement?.settings ?? null } catch
 const FRAME = (() => { try { return window.frameElement ?? null } catch { return null } })(), SHOWN = !!FRAME?.preview // a preview reads the page's state and changes none of it
 const BARRED = !!FRAME?.titlebar, RESETS = 'reset this timeline: live, at the zoom it is set to' // under a title bar the reset button is up there, left of the settings button
 const CTL = 32 // px: the controls' row, as tall as a panel's title bar (lib/titlebar.js); the strip takes the rest of the height
-const CONTROLS = ['above', 'none'].includes(q.get('controls')) ? q.get('controls') : 'below'
-const HEAD = ['show', 'hide'].includes(q.get('head')) ? q.get('head') : 'drag', on = (key) => q.get(key) !== 'off'
-const ZOOM = on('zoom'), FOLLOW = on('follow'), GRAB = on('grab'), STEPS = on('steps'), PACES = on('speeds'), DRAW = q.get('draw') === 'busy' ? 'busy' : 'runs', TICKS = on('merges')
-const HIDDEN = (q.get('hide') ?? '').split(',').filter(Boolean)
+const set = read(view, given()), CONTROLS = set.controls
+const { head: HEAD, zoom: ZOOM, follow: FOLLOW, grab: GRAB, steps: STEPS, speeds: PACES, draw: DRAW, merges: TICKS, hide: HIDDEN } = set
 // which of the page's timelines this is. The page that lays the panels out has told the store of them all; a preview is one of its own
-const ME = FRAME?.panel ?? 'timeline', PARAMS = Object.fromEntries(['span', 'zoom'].filter((k) => q.has(k)).map((k) => [k, q.get(k)])), LONG = 'timeline-long'
+const ME = FRAME?.panel ?? 'timeline', PARAMS = { span: set.span, zoom: ZOOM ? 'on' : 'off' }, LONG = 'timeline-long'
 const COPY = SHOWN || !FRAME?.panel ? timelineOf(ME, { title: FRAME?.panelTitle, params: PARAMS }) : null
 if (!SHOWN && !store.timeline(ME)) store.setTimelines([...store.timelines, timelineOf(ME, { params: PARAMS }), ...(q.has('widget') ? [] : [timelineOf(LONG, { params: { span: '30d' } })])])
 const timeline = (id) => (SHOWN ? COPY : store.timeline(id) ?? COPY ?? timelineOf(id, { params: PARAMS }))
 /** something of the page to do when the store's state moves, for as long as this view is there */
 const whenever = (fn) => { const off = store.mobx.autorun(fn); addEventListener('pagehide', off) }
 const SPEEDS = [1, 10, 60, 300] // replay speeds, × real time: offered only while the playhead is behind now
-const SKIP = Math.max(1, +q.get('skip') || 30) // ?skip=30: minutes the skip buttons jump
+const SKIP = set.skip // skip=30: minutes the skip buttons jump
 const pg = page({
   n: '18', title: 'Master timeline', question: 'What moment is every view showing — and where in the run is that?',
   source: 'lib/store.js (the shared clock) · .builder/fleet/archive.json · agent transcripts', real: 'real records',

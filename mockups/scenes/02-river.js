@@ -26,10 +26,13 @@ import { label, estimates, place, goOn, doing, stamp, predict, walk1 } from '../
 import { esc, clock as hhmm, duration, monthDay } from '../lib/text.js'
 import { median } from '../lib/num.js'
 import { HOUR } from '../schema/units.js'
+import { given } from '../lib/address.js'
+import { read } from '../schema/options.js'
+import view from './02-river/view.js'
 
 const DATA = await data.fleet()
 if (!DATA?.sessions.length) throw new Error('No fleet has run in this project yet — or the monitor is not running (npm run dev:all).')
-const q = new URLSearchParams(location.search), RECENT = +q.get('recent') || 24, ROWS = +q.get('rows') || Infinity // ?rows=4: no more than this many features, however much room there is
+const set = read(view, given()), RECENT = set.recent, ROWS = +set.rows || Infinity // rows=4: no more than this many features, however much room there is
 const GREY = '#aebcd6', AMBER = C.st.waiting
 const STAGES = [['queued', 'queued'], ['audit', 'audit'], ['plan', 'plan'], ['build', 'build'], ['towalk', 'waiting for walk'], ['walk', 'walk'], ['after', 'after walk']].map(([id, name]) => ({ id, name }))
 const IDX = Object.fromEntries(STAGES.map((s, i) => [s.id, i]))

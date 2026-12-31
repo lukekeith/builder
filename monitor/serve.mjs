@@ -26,6 +26,7 @@ import { sampleDb } from './sample.mjs'
 import { live } from './live.mjs'
 import { ensureFirst } from './dashboards.mjs'
 import { approve, listed, using } from './approval.mjs'
+import { misfits } from './misfits.mjs'
 import { ownPage } from './waits.mjs'
 
 const pages = join(import.meta.dirname, '..', 'mockups'), args = process.argv.slice(2), port = +args.find((a) => /^\d+$/.test(a)) || 4517, url = `http://localhost:${port}/`
@@ -50,8 +51,10 @@ try { kept = JSON.parse(readFileSync(join(pages, 'data', 'dashboard.json'), 'utf
 if (ensureFirst(db, { kept, start: GRIDS[0].layout })) console.log(kept ? 'the dashboard this machine had (mockups/data/dashboard.json) is now in the database' : 'made the first dashboard')
 const vizOf = (scenes) => scenes.map(({ id, title, scope, question, options, fit, bare, live, approved }) => ({ id, title, scope, question, options, fit, bare: !!bare, live: !!live, approved: !!approved }))
 const allowed = (viz) => viz === 'empty' || vizzes.some((v) => v.id === viz && v.approved) // what a panel can be given
-const vizzes = vizOf(await listed()), presets = [...GRIDS]
-const states = statesOf(db), sockets = live(db, { states }), handle = api(db, { vizzes, presets, allowed, sessions: () => openSessions(configDir()), states, onState: sockets.push })
+let views = await listed()
+const misfit = misfits(() => views), vizzes = vizOf(views), presets = [...GRIDS]
+const listAgain = async () => { views = await listed(Date.now()); vizzes.splice(0, vizzes.length, ...vizOf(views)) }
+const states = statesOf(db), sockets = live(db, { states }), handle = api(db, { misfit, vizzes, presets, allowed, sessions: () => openSessions(configDir()), states, onState: sockets.push })
 
 // --dev: every page is told of each file saved under mockups/, over one long answer that stays open (/dev/changes)
 const DEV = args.includes('--dev'), told = new Set()
@@ -64,7 +67,7 @@ if (DEV) {
   // the list of views and the ready-made dashboards are read again here, so the monitor need not start again for them
   const again = async (path) => {
     try {
-      if (/^scenes\/(\w+|.+\/view)\.js$/.test(path)) vizzes.splice(0, vizzes.length, ...vizOf(await listed(Date.now())))
+      if (/^scenes\/(\w+|.+\/view)\.js$/.test(path)) await listAgain()
       if (path === 'lib/grids.js') presets.splice(0, presets.length, ...(await import(`../mockups/lib/grids.js?at=${Date.now()}`)).GRIDS)
     } catch (e) { console.error(`monitor: ${path} could not be read again —`, e.message) }
   }
@@ -96,7 +99,7 @@ async function approval(req, res, at) {
   try { b = JSON.parse(text) } catch { return say(400, { error: 'JSON' }) }
   if (typeof b?.id !== 'string' || typeof b.approved !== 'boolean') return say(400, { error: 'id and approved' })
   const { status = 200, ...said } = await approve(join(pages, 'scenes', 'approved.js'), b.id, b.approved, vizzes.map((v) => v.id))
-  if (status === 200) vizzes.splice(0, vizzes.length, ...vizOf(await listed(Date.now())))
+  if (status === 200) await listAgain()
   say(status, said)
 }
 

@@ -5,9 +5,12 @@
 // kind asked for (?kind=fleet|session|run): the examples in its docs (docs/23-run.js).
 import { store } from '../lib/store.js'
 import { loading } from '../lib/loading.js'
+import { given } from '../lib/address.js'
+import { read } from '../schema/options.js'
+import view from './23-run/view.js'
 
-const q = new URLSearchParams(location.search), alone = !store.shared
-const kind = () => { if (alone) return q.get('kind') === 'session' || q.get('kind') === 'run' ? 'session' : 'fleet'; const r = store.context.run; return r && r.kind !== 'fleet' && r.ids?.length ? 'session' : 'fleet' }
+const alone = !store.shared
+const kind = () => { if (alone) return read(view, given()).kind === 'fleet' ? 'fleet' : 'session'; const r = store.context.run; return r && r.kind !== 'fleet' && r.ids?.length ? 'session' : 'fleet' }
 const was = kind()
 if (store.shared) { const off = store.mobx.reaction(kind, (now) => { if (now !== was) { loading.start(); location.reload() } }); addEventListener('pagehide', off) }
 if (was === 'session') await import('./22-session.js')

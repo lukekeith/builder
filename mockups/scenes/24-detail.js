@@ -11,8 +11,11 @@ import { records, data } from '../lib/api.js'
 import { scrollView, SV_CSS } from '../lib/scrollview.js'
 import { loading, painted } from '../lib/loading.js'
 import { esc, clock, weekday } from '../lib/text.js'
+import { given } from '../lib/address.js'
+import { read } from '../schema/options.js'
+import view from './24-detail/view.js'
 
-const q = new URLSearchParams(location.search)
+const q = new URLSearchParams(location.search), set = read(view, given())
 const KIND = {
   ask: ['asked', '#e8ecf2'], say: ['said', '#6d778a'], edit: ['edited', '#00a888'], read: ['read', '#338ced'], search: ['searched', '#338ced'], shell: ['ran', '#9887ef'], tests: ['tests', '#d28e05'],
   commit: ['committed', '#3fb950'], agent: ['agent', '#e24d8b'], plan: ['plan', '#8d97a8'], skill: ['skill', '#8d97a8'], web: ['web', '#8d97a8'], tool: ['tool', '#8d97a8'], question: ['asked you', '#81c9fa'],
@@ -78,17 +81,17 @@ const bar = (() => { try { return q.has('widget') ? (window.frameElement?.titleb
 // On a page of its own (the catalog) nothing is picked, so it shows the latest of the kind asked for (?kind=session|run|
 // fleet) that has enough in it to read, or of the first kind there is one of.
 let EX = null
-if (!store.shared && !q.get('ids') && !q.get('fleet')) {
+if (!store.shared && !set.ids && !set.fleet) {
   const w = await data.work().catch(() => null), last = (k) => (w?.units ?? []).filter((u) => u.k === k && u.id && u.n >= 15).sort((x, y) => y.b - x.b)[0]
   const fleet = (w?.fleets ?? []).slice().sort((x, y) => y.a - x.a)[0], by = (u) => u && `/api/view/detail?ids=${encodeURIComponent(u.id)}`
   const all = { session: by(last('session')), run: by(last('run')), fleet: fleet && `/api/view/detail?fleet=${encodeURIComponent(fleet.id)}` }
-  const src = all[q.get('kind')] ?? (q.get('kind') ? null : all.session ?? all.fleet ?? all.run)
+  const src = all[set.kind] ?? (set.kind ? null : all.session ?? all.fleet ?? all.run)
   if (src) EX = { src }
 }
 /** which run to show: asked for in the address, or picked on the dashboard — as the address of its record, or null */
 const source = () => {
-  if (q.get('fleet')) return `/api/view/detail?fleet=${encodeURIComponent(q.get('fleet'))}`
-  if (q.get('ids')) return `/api/view/detail?ids=${q.get('ids').split(',').map(encodeURIComponent).join(',')}`
+  if (set.fleet) return `/api/view/detail?fleet=${encodeURIComponent(set.fleet)}`
+  if (set.ids) return `/api/view/detail?ids=${set.ids.map(encodeURIComponent).join(',')}`
   if (EX) return EX.src
   const r = store.shared ? store.context.run : null
   if (!r) return null
@@ -115,7 +118,7 @@ const head = (p) => `<header><b>${p.going ? '<b class=on title="running now"></b
 // and only the rows in view (and a few either side) are in the page, however many there are. A row's height is a
 // guess until it has been drawn once, then what it measured; the part being read is named in a bar pinned on top.
 const TZ = new Date().getTimezoneOffset() * 60000
-const NEWEST = q.get('order') !== 'oldest' // the latest step first (the default), or the run read from its start (?order=oldest)
+const NEWEST = set.order !== 'oldest' // the latest step first (the default), or the run read from its start (?order=oldest)
 /** is the list on its latest step — the top, newest first; the bottom, oldest first */
 const atEnd = () => { const v = list.viewport; return NEWEST ? v.scrollTop < 2 : v.scrollHeight - v.scrollTop - v.clientHeight < 2 }
 const goEnd = () => { list.viewport.scrollTop = NEWEST ? 0 : OFF[ROWS.length] }
@@ -235,7 +238,7 @@ async function load(fresh = false) {
   const src = source()
   if (fresh) { open.clear(); seen.clear(); D = null; stick = false; draw() }
   const d = src ? await records.json(src) : null // from the page's records (lib/api.js): the monitor's database, told of changes over its socket
-  if (d && +q.get('repeat') > 1) for (const p of d.parts) p.items = Array.from({ length: +q.get('repeat') }, () => p.items).flat() // ?repeat=<n>: the same steps n times over, to try the view at size
+  if (d && set.repeat > 1) for (const p of d.parts) p.items = Array.from({ length: set.repeat }, () => p.items).flat() // ?repeat=<n>: the same steps n times over, to try the view at size
   busy = false
   if (src !== source()) return load(true) // another was picked while this one was read
   const key = JSON.stringify(d?.parts.map((p) => [p.id, p.items.length, p.b, p.items.at(-1)?.ms, p.going, p.items.at(-1)?.running]) ?? null)
@@ -257,6 +260,6 @@ list.content.addEventListener('click', (e) => {
   if (open.has(k)) open.delete(k); else open.add(k)
   stick = false; flatten(); rows(true)
 })
-if (store.shared && !q.get('ids') && !q.get('fleet')) { const stop = store.mobx.reaction(() => JSON.stringify(store.context.run), () => { loading.start(); load(true).finally(() => painted().then(loading.done)) }); addEventListener('pagehide', stop) }
+if (store.shared && !set.ids && !set.fleet) { const stop = store.mobx.reaction(() => JSON.stringify(store.context.run), () => { loading.start(); load(true).finally(() => painted().then(loading.done)) }); addEventListener('pagehide', stop) }
 addEventListener('resize', figures)
 load(true)

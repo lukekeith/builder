@@ -21,17 +21,14 @@ import { THEME } from '../lib/palette.js'
 import { nameOf, rangeOf, usual as usualOf } from '../lib/buckets.js'
 import { esc } from '../lib/text.js'
 import { PERIODS as DAYS } from '../schema/units.js'
+import { given } from '../lib/address.js'
+import { read } from '../schema/options.js'
+import view from './27-chart/view.js'
 
-const q = new URLSearchParams(location.search)
+const q = new URLSearchParams(location.search), set = read(view, given())
 const SHORT = { 1: '1D', 7: '1W', 30: '1M', 90: '3M' }, PERIODS = DAYS.map(([days, name]) => [days, name, SHORT[days]])
 const COLOR = { good: THEME.green[0], warn: THEME.amber[0], bad: THEME.red[0], neutral: THEME.silver[0] }, SECOND = THEME.blue[0], SPANS = ['blue', 'teal', 'purple', 'amber', 'pink', 'sky'].map((n) => THEME[n][0])
-const pick = (key, values, d) => (values.includes(q.get(key)) ? q.get(key) : d)
-const state = {
-  kpi: byId[q.get('kpi')] ? q.get('kpi') : 'spend', vs: byId[q.get('vs')] ? q.get('vs') : '',
-  axes: pick('axes', ['simple', 'full'], 'simple'), sections: pick('sections', ['none', 'usual', 'spans'], 'none'),
-  trends: pick('trends', ['none', 'average', 'fit', 'before', 'all'], 'none'), as: pick('as', ['level', 'total'], 'level'),
-  days: PERIODS.some(([d]) => d === +q.get('period')) ? +q.get('period') : 30,
-}
+const state = { kpi: set.kpi, vs: set.vs, axes: set.axes, sections: set.sections, trends: set.trends, as: set.as, days: +set.period }
 
 document.title = '27 KPI chart — Builder viz'
 document.head.insertAdjacentHTML('beforeend', `<style>

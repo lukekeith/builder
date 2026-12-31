@@ -26,10 +26,13 @@ import { data } from '../lib/api.js'
 import { card } from '../lib/fleet.js'
 import { clock, durationMinutes, monthDay } from '../lib/text.js'
 import { DAY, HOUR, MINUTE as MIN } from '../schema/units.js'
+import { given } from '../lib/address.js'
+import { read } from '../schema/options.js'
+import view from './10-radar/view.js'
 
 const [FLEET, ACT] = await Promise.all([data.fleet(), data.activity()])
 if (!FLEET?.sessions.length || !ACT) throw new Error('No fleet has run in this project yet — or the monitor is not running (npm run dev:all).')
-const q = new URLSearchParams(location.search), TAU = Math.PI * 2, BG = C.bg
+const TAU = Math.PI * 2, BG = C.bg
 const FONT = 'ui-sans-serif, system-ui, sans-serif'
 const KINDS = { open: { c: C.st.waiting, name: 'waiting on you now' }, parked: { c: C.st.parked, name: 'parked, then picked up again' }, failed: { c: C.st.failed, name: 'failed, then picked up again' } }
 
@@ -83,7 +86,7 @@ setLive(!store.shared) // on a grid's shared clock it shows that moment
 
 // How long a wait that is over stays on the radar.
 const KEEPS = [{ id: '1d', name: '1 d', ms: DAY }, { id: '7d', name: '7 d', ms: 7 * DAY }, { id: '1mo', name: '1 mo', ms: 30 * DAY }, { id: 'all', name: 'all', ms: Infinity }]
-let KEEP = KEEPS.find((k) => k.id === q.get('p')) ?? KEEPS[2]
+let KEEP = KEEPS.find((k) => k.id === read(view, given()).p)
 const keeps = select({ title: 'how long a wait that is over stays on the radar', label: 'keep', options: KEEPS, value: KEEP.id, onPick: (id) => { KEEP = KEEPS.find((k) => k.id === id) ?? KEEP } })
 const tag = Object.assign(document.createElement('span'), { className: 'lbl', textContent: 'keep' })
 pg.bar.prepend(...(store.shared ? [] : [live]), tag, keeps.el)

@@ -30,12 +30,14 @@ import { scrollView, SV_CSS } from '../lib/scrollview.js'
 import { floatLayer } from '../lib/layer.js'
 import { esc, clock, count, durationMinutes, monthDay } from '../lib/text.js'
 import { DAY, HOUR } from '../schema/units.js'
+import { given } from '../lib/address.js'
+import { read } from '../schema/options.js'
+import view from './21-worklist/view.js'
 
 const WORK = await data.work()
 if (!WORK) throw new Error('The monitor has no work on record yet.\nIs it running? npm run dev:all')
 
-const q = new URLSearchParams(location.search), ROW = 46
-const LIMIT = (+/^(\d+)d$/.exec(q.get('limit') ?? '')?.[1] || 0) * DAY
+const ROW = 46, LIMIT = read(view, given()).limit
 /** a feature's name as words: cart-totals-page → Cart totals page */
 const words = (slug) => { const s = slug.replace(/[-_]+/g, ' ').trim(); return s.charAt(0).toUpperCase() + s.slice(1) }
 const GAP = 20 * 60000 // headless runs of one feature closer together than this are one agent run (as a fleet run is told: monitor/collect/fleets.mjs)

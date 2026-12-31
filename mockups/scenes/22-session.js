@@ -21,17 +21,20 @@ import { isRunning, mark } from '../lib/running.js'
 import { lanes, fold } from '../lib/lanes.js'
 import { ACTS, actOf, groups, named } from '../lib/stages.js'
 import { esc, clock as hhmm, durationDays, monthDay } from '../lib/text.js'
+import { given } from '../lib/address.js'
+import { read } from '../schema/options.js'
+import view from './22-session/view.js'
 
-const q = new URLSearchParams(location.search)
+const set = read(view, given())
 const ROLE = { audit: KIND.audit, implement: KIND.implement, review: KIND['task-review'], fix: KIND.fix, walk: KIND.walk }, GREY = '#aebcd6', INK = '#e8ecf2', GREEN = '#3fb950'
 const SIT = 20 // minutes: stretches of work closer together than this are one sitting
 
 const picked = () => { const r = store.context.run; return r && r.kind !== 'fleet' && r.ids?.length ? r.ids : null }
-let ids = q.get('ids')?.split(',').filter(Boolean) ?? picked()
-if (!ids?.length) { const w = await data.work(), want = q.get('kind') === 'run' ? 'run' : 'session', last = (w?.units ?? []).filter((u) => u.k === want && u.id && (want === 'session' || !u.feature)).sort((x, y) => y.b - x.b)[0]; ids = last ? [last.id] : null } // ?kind=run: the newest agent run instead (the Run view's switch, on a page of its own)
+let ids = set.ids ?? picked()
+if (!ids?.length) { const w = await data.work(), want = set.kind, last = (w?.units ?? []).filter((u) => u.k === want && u.id && (want === 'session' || !u.feature)).sort((x, y) => y.b - x.b)[0]; ids = last ? [last.id] : null } // ?kind=run: the newest agent run instead (the Run view's switch, on a page of its own)
 if (!ids?.length) throw new Error('No session on record yet — or the monitor is not running (npm run dev:all).')
 // on a dashboard, another session or agent run picked in the work list is loaded in this one's place
-if (store.shared && !q.get('ids')) { const was = ids.join(), off = store.mobx.reaction(() => picked()?.join() ?? was, (now) => { if (now !== was) { loading.start(); location.reload() } }); addEventListener('pagehide', off) }
+if (store.shared && !set.ids) { const was = ids.join(), off = store.mobx.reaction(() => picked()?.join() ?? was, (now) => { if (now !== was) { loading.start(); location.reload() } }); addEventListener('pagehide', off) }
 const SRC = `/api/view/session?ids=${ids.map(encodeURIComponent).join(',')}`
 const load = () => records.json(SRC) // from the page's records (lib/api.js), as every view's are
 let [D, OPEN] = await Promise.all([load(), data.sessions()]) // OPEN: the sessions open now, and which are at work
@@ -108,7 +111,7 @@ const look = (v0, span = SPAN, free = false) => {
 const sitting = (m) => SITS.find((s) => m >= s.a - 1 && m <= s.b + 1) ?? SITS.findLast((s) => s.a <= m) ?? SITS[0]
 /** show one sitting whole, its ends the same few pixels in (up to the present, when it is the one going) */
 const fit = (m) => { const s = sitting(m); if (!s) return look(0, most()); const b = going() && s === SITS.at(-1) ? edge() : s.b, span = Math.max(b - s.a, 4) / (1 - (EDGEPX + afterPx()) / plotW()); look(s.a - (EDGEPX * span) / plotW(), span) }
-const OPENED = +q.get('at') ? MIN(+q.get('at')) : store.shared ? MIN(store.now()) : edge()
+const OPENED = set.at ? MIN(set.at) : store.shared ? MIN(store.now()) : edge()
 fit(OPENED) // ?at=<ms>: open on the sitting round that moment
 
 pg.chart.addEventListener('wheel', (e) => {
@@ -294,7 +297,7 @@ if (D.projectId) { const off = records.on(`project:${D.projectId}`, again); addE
 const asking = setInterval(async () => { if (document.hidden) return; OPEN = await data.sessions(); const was = GOING; tell(); if (GOING !== was) { figures(); dirty = true } }, 2000)
 addEventListener('pagehide', () => clearInterval(asking))
 
-let lastT = store.shared && !+q.get('at') ? OPENED : null, // from the moment it opened on: the clock may be set (by a link) before the first frame
+let lastT = store.shared && !set.at ? OPENED : null, // from the moment it opened on: the clock may be set (by a link) before the first frame
   lastE = 0, shownAt = 0
 pg.onFrame((T, moving) => {
   const E = edge()

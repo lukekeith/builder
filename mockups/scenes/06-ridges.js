@@ -35,10 +35,13 @@ import { KIND, LANE, card } from '../lib/fleet.js'
 import { label, estimates, place, predict, walk1 } from '../lib/forecast.js'
 import { esc, clock as hhmm, monthDay } from '../lib/text.js'
 import { HOUR } from '../schema/units.js'
+import { given } from '../lib/address.js'
+import { read } from '../schema/options.js'
+import view from './06-ridges/view.js'
 
 const [SPEND_IN, FLEET_IN] = await Promise.all([data.spend(), data.fleet()])
 if (!SPEND_IN || !FLEET_IN) throw new Error('No fleet has run in this project yet — or the monitor is not running (npm run dev:all).')
-const DATA = SPEND_IN, FLEET = FLEET_IN, q = new URLSearchParams(location.search)
+const DATA = SPEND_IN, FLEET = FLEET_IN
 if (!DATA.cells?.length) throw new Error('No fleet session of this project recorded what it cost.')
 const GREY = '#aebcd6'
 const COLOR = { orchestrator: LANE.build, audit: KIND.audit, implement: KIND.implement, review: KIND['task-review'], fix: KIND.fix, walk: KIND.walk, other: '#8d97a8' }
@@ -146,7 +149,8 @@ for (const s of LIVE) for (let T = Math.max(s.a, 0); T < Math.min(s.b, (Date.now
 
 // The views. A period view is "the last so much, and this much ahead"; the fleet view is one fleet session.
 const VIEWS = [{ id: '24h', name: 'last 24 h', h: 24 }, { id: '3d', name: '3 d', h: 72 }, { id: '7d', name: '7 d', h: 168 }, { id: 'fleet', name: 'this fleet' }, { id: 'all', name: 'all' }], AHEADS = [1, 6, 24]
-let VIEW = VIEWS.find((v) => v.id === q.get('p')) ?? VIEWS[0], AHEAD = AHEADS.includes(+q.get('ahead')) ? +q.get('ahead') : 1
+const set = read(view, given())
+let VIEW = VIEWS.find((v) => v.id === set.p), AHEAD = +set.ahead
 const last = LIVE.at(-1)
 
 const pg = page({

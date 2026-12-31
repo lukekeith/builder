@@ -19,13 +19,15 @@ import { squarify, label, pivot, possible, agentsBy, steady, MAPS } from '../lib
 import { colorOf, WORK } from '../lib/work.js'
 import { esc } from '../lib/text.js'
 import { PERIODS } from '../schema/units.js'
+import { given } from '../lib/address.js'
+import { read } from '../schema/options.js'
+import view from './26-focus/view.js'
 
-const q = new URLSearchParams(location.search)
+const q = new URLSearchParams(location.search), set = read(view, given())
 const BY = [['time', 'active time', 'hours'], ['spend', 'spend', 'money'], ['tokens', 'tokens', 'count'], ['commits', 'commits', 'count']]
-const DIMS = ['project', 'feature', 'work', 'model', 'act'], one = (key, of) => (of.includes(q.get(key)) ? q.get(key) : null)
 const state = {
-  map: one('map', Object.keys(MAPS)) ?? 'time', group: one('group', DIMS), within: one('within', [...DIMS, 'none']), size: one('by', BY.map(([b]) => b)), color: one('color', ['group', 'within', 'work', 'change']),
-  days: PERIODS.some(([d]) => d === +q.get('period')) ? +q.get('period') : 7, corner: q.get('labels') === 'corner', as: one('as', ['map', 'list']) ?? 'auto',
+  map: set.map, group: set.group || null, within: set.within || null, size: set.by || null, color: set.color || null,
+  days: +set.period, corner: set.labels === 'corner', as: set.as || 'auto',
 }
 
 document.title = '26 Treemap — Builder viz'

@@ -47,8 +47,11 @@ import { label, estimates, place, predict } from '../lib/forecast.js'
 import { TAU, scale, under, lane, bands } from '../lib/tunnel.js'
 import { esc, clock as hhmm, duration, monthDay } from '../lib/text.js'
 import { HOUR } from '../schema/units.js'
+import { given } from '../lib/address.js'
+import { read } from '../schema/options.js'
+import view from './17-tunnel/view.js'
 
-const q = new URLSearchParams(location.search), GREY = '#aebcd6', BG = C.bg
+const q = new URLSearchParams(location.search), set = read(view, given()), GREY = '#aebcd6', BG = C.bg
 const [FLEET, WORK] = await Promise.all([data.fleet({ besides: true }), data.work()])
 if (!WORK) throw new Error('The monitor has no work on record yet.\nIs it running? npm run dev:all')
 
@@ -138,12 +141,12 @@ function gapCard(t) {
   if (g.a == null) return card('Nothing working', 'before the first work on record', [['until', open ? '' : when(b)]])
   return card('Nothing working', open ? 'a gap that is still open' : 'a gap between two stretches of work', [['gap', dur(b - g.a) + (open ? ' so far' : '')], ['from', when(g.a)], ['until', open ? (LIVE ? 'now' : 'this moment') : when(b)]])
 }
-let PRANK = [], COLOR = q.get('c') === 'project' ? 'project' : 'kind'
+let PRANK = [], COLOR = set.c
 const colorOf = (u) => (COLOR === 'project' ? PCOLOR[u.p] : KINDS.find((k) => k.id === u.kind).c)
 // How the work is drawn: "line" — every unit an arc of its own — or "fill" — the coil filled with the colours of
 // what was working, each by its share. The fill reads a tally: for every colour, how many units of it were out,
 // summed along time in steps of BIN, so that the share of any stretch is two look-ups.
-let MODE = q.get('mode') === 'fill' ? 'fill' : 'line', SHADES = [], CUM = new Float64Array(0)
+let MODE = set.mode, SHADES = [], CUM = new Float64Array(0)
 const OTHERS = '#77819a'
 function tally() {
   const proj = COLOR === 'project', top = PRANK.slice(0, 8)
@@ -196,8 +199,6 @@ function aheadLanes(T, n) {
 // SPANNOW where it is on screen, gliding there. The wheel sets any length; a shortcut (PRESET) is a range that keeps
 // reaching back to the same moment as time goes on: the start of today, of this week (Monday), of this month, of the
 // fleet session that is running (or the last that ran), or of the record.
-const UNIT = { h: 1, d: 24, w: 168, mo: 720 }
-const hoursOf = (txt) => { const m = /^\s*(\d+(?:\.\d+)?)\s*(h|d|w|mo)[a-z]*\s*$/i.exec(txt ?? ''); return m && +m[1] > 0 ? +m[1] * UNIT[m[2].toLowerCase()] : null }
 const lengthName = (h) => (h < 47.5 ? `${Math.round(h)} h` : `${Math.round(h / 24)} d`)
 const ZOOM = [3, 1680], zoomed = (h) => Math.max(ZOOM[0], Math.min(ZOOM[1], h)) // hours: how far the wheel goes
 const PRESETS = [{ id: 'day', name: 'today' }, { id: 'week', name: 'this week' }, { id: 'month', name: 'this month' }, { id: 'fleet', name: 'this fleet' }, { id: 'all', name: 'all' }]
@@ -210,13 +211,13 @@ function startOf(id, T) {
 }
 const spanOf = (id, T) => zoomed(T - startOf(id, T))
 const gearFor = (h) => (h <= 8 ? 2 : h <= 48 ? 3 : h <= 400 ? 4 : 5) // the playback speed that suits a range
-let PRESET = PRESETS.some((x) => x.id === q.get('p')) ? q.get('p') : null
-let SPAN = PRESET ? spanOf(PRESET, wall()) : zoomed(hoursOf(q.get('p')) ?? 6), SPANNOW = SPAN
+let PRESET = typeof set.p === 'string' ? set.p : null // a shortcut, or a length in hours
+let SPAN = PRESET ? spanOf(PRESET, wall()) : zoomed(set.p), SPANNOW = SPAN
 // One lap of the coil: as long as the range calls for (auto) — an hour up to two days on screen, a day beyond, with
 // some slack either side of that so it does not flip back and forth — or the length that was picked (?lap=3h).
 const LAPS = [{ id: '1', name: '1 h' }, { id: '3', name: '3 h' }, { id: '6', name: '6 h' }, { id: '12', name: '12 h' }, { id: '24', name: '1 d' }, { id: '168', name: '1 w' }]
 const autoLap = (h, was) => (was === 24 ? (h < 42 ? 1 : 24) : was === 1 ? (h > 54 ? 24 : 1) : h <= 48 ? 1 : 24)
-let LAPSEL = (() => { const h = hoursOf(q.get('lap') ?? ''); return LAPS.some((l) => +l.id === h) ? h : 'auto' })() // what was picked
+let LAPSEL = set.lap // what was picked
 let LAP = LAPSEL === 'auto' ? autoLap(SPAN) : LAPSEL, LAPFROM = LAP, lapFade = 1 // LAP: the lap in use · a change of lap fades from the old picture to the new (draw)
 // a week ring begins on a Monday: how far into its week the first midnight is
 const WOFF = ((at(0).getDay() + 6) % 7) * 24, WEEKDAY = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']

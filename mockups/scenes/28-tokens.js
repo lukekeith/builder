@@ -22,7 +22,7 @@
 // ?period=live|hour|1|7|30|90 ; ?by=none|project|work|model ; ?side=bottom|top|left|right ; ?kpis=on|off ; ?heatmap=on|off ;
 // ?chart=dots|line|bars ; ?base=average|target|none ; ?target=3M ; ?above=<colour> ; ?below=<colour>
 import { records } from '../lib/api.js'
-import { fmt, amount } from '../lib/kpi.js'
+import { fmt } from '../lib/kpi.js'
 import { colorOf as named } from '../lib/palette.js'
 import { nameOf, rangeOf } from '../lib/buckets.js'
 import { colorOf } from '../lib/work.js'
@@ -30,12 +30,14 @@ import { shade, STEPS } from '../lib/heat.js'
 import { arrange, held } from '../lib/tiles.js'
 import { esc } from '../lib/text.js'
 import { PERIODS as DAYS } from '../schema/units.js'
+import { given } from '../lib/address.js'
+import { read } from '../schema/options.js'
+import view from './28-tokens/view.js'
 
-const q = new URLSearchParams(location.search)
+const q = new URLSearchParams(location.search), set = read(view, given())
 const PERIODS = [['live', 'Live', 'the last five minutes'], ['hour', '1 hour', 'the last hour'], ...DAYS.map(([days, name]) => [String(days), name, `the last ${name}`])]
-const BY = [['none', 'all'], ['project', 'project'], ['work', 'type of work'], ['model', 'model']], pick = (key, of) => (of.some(([v]) => v === q.get(key)) ? q.get(key) : of[0][0])
-const state = { period: pick('period', PERIODS), by: pick('by', BY), side: pick('side', [['bottom'], ['top'], ['left'], ['right']]), kpis: q.get('kpis') !== 'off', heatmap: q.get('heatmap') !== 'off',
-  chart: pick('chart', [['dots'], ['line'], ['bars']]), base: pick('base', [['average'], ['target'], ['none']]), target: amount(q.get('target')).v ?? null, above: named(q.get('above')) ?? named('blue'), below: named(q.get('below')) ?? named('amber') }
+const BY = [['none', 'all'], ['project', 'project'], ['work', 'type of work'], ['model', 'model']]
+const state = { ...set, above: named(set.above), below: named(set.below) }
 const SHARE = { live: 1 / 28800, minute: 1 / 480, hour: 1 / 8, day: 1, week: 5 } // what a point is of a work day of eight hours
 const ONE = '#338ced', REST = '#333945', TOP = 6, SPAN = 5 * 60000, BEHIND = 6000 // the chart is drawn this far behind, so its next point is known by the time it slides in
 

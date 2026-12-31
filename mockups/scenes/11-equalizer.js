@@ -26,6 +26,9 @@ import { data } from '../lib/api.js'
 import { levels, rate, quiet, counts, inCall, spent } from '../lib/eq.js'
 import { scrollBar } from '../lib/scrollview.js'
 import { esc, clock as hhmm, duration, monthDay } from '../lib/text.js'
+import { given } from '../lib/address.js'
+import { read } from '../schema/options.js'
+import view from './11-equalizer/view.js'
 
 // On a dashboard it shows what is picked there (store.context.runs) — some fleet runs, sessions and agent runs, alone or
 // several at once — whatever else is running. When nothing is, or the clock has been taken back to a moment outside what
@@ -36,11 +39,11 @@ const within = () => { const s = PICKED?.fleet.sessions[0], t = store.now(); ret
 const MINE = within()
 const [DATA, ACT] = MINE ? [PICKED.fleet, PICKED.activity] : await Promise.all([data.fleet(), data.activity()])
 if (!DATA?.sessions.length || !ACT) throw new Error('No fleet has run in this project yet — or the monitor is not running (npm run dev:all).')
-const q = new URLSearchParams(location.search)
+const q = new URLSearchParams(location.search), set = read(view, given())
 // which fleet run: the one asked for (?s); on a grid, the one the grid's clock is in; else the one the export marked
 const START = (() => { let k = -1; if (store.shared) DATA.sessions.forEach((x, i) => { if (x.a <= store.now()) k = i }); return k < 0 ? DATA.default : k })()
 if (MINE) q.delete('s')
-const SI = q.has('s') && DATA.sessions[Number(q.get('s'))] ? Number(q.get('s')) : START, SES = DATA.sessions[SI], FEATS = SES.features
+const SI = !MINE && DATA.sessions[set.s] ? set.s : START, SES = DATA.sessions[SI], FEATS = SES.features
 for (const f of FEATS) if (f.open) f.b = Infinity // still in flight: not merged at any moment
 const AGENTS = ACT.sessions[SI] ?? [], A = SES.a, END = (SES.b - SES.a) / 60000
 // A feature still in flight has agents working now and agents still to come, and both have a cell.
@@ -88,7 +91,7 @@ pick.innerHTML = DATA.sessions.map((s, i) => `<option value=${i}${i === SI ? ' s
 pick.addEventListener('change', () => { location.search = `?m=11-equalizer&s=${pick.value}&v=${VIEW}&look=${LOOK}${q.has('embed') ? '&embed' : ''}` })
 if (!q.has('widget')) pg.bar.prepend(pick) // on a grid every view shows the same fleet run: there is nothing to choose
 // Two ways to lay out the same agents: a grid of small equalizers, or one row per agent under six shared columns.
-let VIEW = ['rows', 'fleet'].includes(q.get('v')) ? q.get('v') : 'grid' // fleet: only the strip that tops the grid — the whole fleet as one equalizer
+let VIEW = set.v // fleet: only the strip that tops the grid — the whole fleet as one equalizer
 const views = document.createElement('div')
 views.className = 'views'; views.title = 'how the agents are laid out'
 views.innerHTML = ['grid', 'rows', 'fleet'].map((v) => `<button data-v=${v} tabindex=-1>${v}</button>`).join('')
@@ -101,7 +104,7 @@ views.addEventListener('click', (e) => {
 })
 mark(); pick.after(views)
 // Two ways to draw an agent at work: six bars by kind of work, or a heatmap cell that pulses and fills.
-let LOOK = q.get('look') === 'equalizer' ? 'equalizer' : 'heatmap' // the heatmap unless the equalizer is asked for
+let LOOK = set.look // the heatmap unless the equalizer is asked for
 const looks = document.createElement('div')
 looks.className = 'views'; looks.title = 'how a working agent is drawn'
 looks.innerHTML = [['equalizer', 'Equalizer'], ['heatmap', 'Heatmap']].map(([v, t]) => `<button data-v=${v} tabindex=-1>${t}</button>`).join('')
@@ -286,7 +289,7 @@ function grid() {
 // work, added up over every agent running now. For a grid cell of its own (?v=fleet). The agents are still followed,
 // to add them up; they just have nothing of their own on screen. ?size=sm draws the meters 4px high.
 function fleet() {
-  const gw = (W - 2 * PAD) / 6, gl = Math.max(5, Math.floor((gw - 14) / 5) * 5), SM = q.get('size') === 'sm', top = PAD + (SM ? 17 : 19), bh = SM ? 4 : Math.max(8, Math.min(40, H - top - PAD)) // ?size=sm: meters 4px high, for a strip that should take little room
+  const gw = (W - 2 * PAD) / 6, gl = Math.max(5, Math.floor((gw - 14) / 5) * 5), SM = set.size === 'sm', top = PAD + (SM ? 17 : 19), bh = SM ? 4 : Math.max(8, Math.min(40, H - top - PAD)) // ?size=sm: meters 4px high, for a strip that should take little room
   let s = `<svg width=${W} height=${H} viewBox="0 0 ${W} ${H}"><defs><pattern id=gsteps x=${PAD} width=5 height=8 patternUnits=userSpaceOnUse><rect width=4 height=8 fill="#fff"/></pattern><mask id=gmeter maskUnits=userSpaceOnUse x=0 y=0 width=${W} height=${H}><rect width=${W} height=${H} fill="url(#gsteps)"/></mask></defs>`, all = ''
   pg.tips.clear()
   for (let k = 0; k < 6; k++) {

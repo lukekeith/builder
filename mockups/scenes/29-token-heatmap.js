@@ -11,18 +11,20 @@
 // ?period=1|7|30|90 ; ?totals=on|off ; ?gap=on|off ; ?hours= and ?days= how each is written (lib/when.js) ; ?color=<colour> ; ?base=none|average|target ; ?target=3M ; ?above=<colour> ; ?below=<colour>
 import { records } from '../lib/api.js'
 import { store } from '../lib/store.js'
-import { fmt, amount } from '../lib/kpi.js'
+import { fmt } from '../lib/kpi.js'
 import { colorOf } from '../lib/palette.js'
-import { DAYS, HOURS, dayAs, hourAs } from '../lib/when.js'
+import { dayAs, hourAs } from '../lib/when.js'
 import { heldTo, linesOf, shade, STEPS } from '../lib/heat.js'
 import { esc } from '../lib/text.js'
 import { PERIODS as LENGTHS } from '../schema/units.js'
+import { given } from '../lib/address.js'
+import { read } from '../schema/options.js'
+import view from './29-token-heatmap/view.js'
 
-const q = new URLSearchParams(location.search)
+const q = new URLSearchParams(location.search), set = read(view, given())
 const PERIODS = LENGTHS.map(([days, name]) => [String(days), name])
-const state = { period: PERIODS.some(([v]) => v === q.get('period')) ? q.get('period') : '30', totals: q.get('totals') !== 'off', gap: q.get('gap') !== 'off', hours: Object.hasOwn(HOURS, q.get('hours')) ? q.get('hours') : 'ampm', days: Object.hasOwn(DAYS, q.get('days')) ? q.get('days') : null, // no days: a week by its weekdays, more by their dates
-  base: ['average', 'target'].includes(q.get('base')) ? q.get('base') : 'none', target: amount(q.get('target')).v ?? null, above: colorOf(q.get('above')) ?? colorOf('blue'), below: colorOf(q.get('below')) ?? colorOf('amber') }
-const HUE = colorOf(q.get('color')) ?? colorOf('blue'), DIM = '#8d97a8'
+const state = { ...set, days: set.days || null, above: colorOf(set.above), below: colorOf(set.below) } // no days: a week by its weekdays, more by their dates
+const HUE = colorOf(set.color), DIM = '#8d97a8'
 
 document.title = '29 Token heatmap — Builder viz'
 document.head.insertAdjacentHTML('beforeend', `<style>

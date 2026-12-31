@@ -22,13 +22,16 @@ import { KIND, LANE, card } from '../lib/fleet.js'
 import { data } from '../lib/api.js'
 import { label, estimates, place, goOn, doing, standing, stamp as drawnOf, predict as forecast } from '../lib/forecast.js'
 import { esc, clock as hhmm, duration, monthDay } from '../lib/text.js'
+import { given } from '../lib/address.js'
+import { read } from '../schema/options.js'
+import view from './16-run/view.js'
 
 const DATA = await data.fleet({ one: true }) // one fleet run: of all projects', the one running or the last
 if (!DATA?.sessions.length) throw new Error('No fleet has run in this project yet — or the monitor is not running (npm run dev:all).')
-const q = new URLSearchParams(location.search)
+const q = new URLSearchParams(location.search), set = read(view, given())
 // which fleet run: the one asked for (?s); on a grid, the one the grid's clock is in; else the one the export marked
 const START = (() => { let k = -1; if (store.shared) DATA.sessions.forEach((x, i) => { if (x.a <= store.now()) k = i }); return k < 0 ? DATA.default : k })()
-const SES = DATA.sessions[Number(q.get('s') ?? START)] ?? DATA.sessions[DATA.default], FEATS = SES.features, SI = DATA.sessions.indexOf(SES)
+const SES = DATA.sessions[set.s ?? START] ?? DATA.sessions[DATA.default], FEATS = SES.features, SI = DATA.sessions.indexOf(SES)
 const GREY = '#aebcd6'
 // the project these fleet records are of, in its colour — the one it has on the fleet timeline and in the work list
 const PCOL = projectColors(await data.work()).of(DATA.project)
@@ -139,7 +142,7 @@ if (FEATS.length > 1) { // how much height each feature gets: from all of them a
   rows.innerHTML = '<button data-v=auto tabindex=-1 title="as many as the height has room for">auto</button>' + Array.from({ length: n }, (_, i) => `<button data-v="${i + 1}" tabindex=-1>${i + 1}</button>`).join('')
   const mark = () => { for (const b of rows.children) b.classList.toggle('on', AUTO ? b.dataset.v === 'auto' : +b.dataset.v === ROWS) }
   rows.addEventListener('click', (e) => { if (e.target.dataset?.v == null) return; AUTO = e.target.dataset.v === 'auto'; if (!AUTO) ROWS = +e.target.dataset.v; mark(); follow = true; dirty = true; e.target.blur() })
-  if (!(q.has('widget') && q.get('rows') === 'auto')) pg.bar.prepend(rows) // a widget set to auto has nothing to pick; if (!q.has('widget')) pg.bar.prepend(pick) // on a grid every view shows the same fleet run: there is nothing to choose
+  if (!(q.has('widget') && set.rows === 'auto')) pg.bar.prepend(rows) // a widget set to auto has nothing to pick; if (!q.has('widget')) pg.bar.prepend(pick) // on a grid every view shows the same fleet run: there is nothing to choose
   queueMicrotask(mark) // ROWS is declared further down
 }
 document.head.insertAdjacentHTML('beforeend', `<style>
@@ -166,8 +169,8 @@ const AHEAD = 0.28 // how strongly a title is drawn when what it names is past t
 let W, H, PX, ROW, x, rowY, mainY, futures, taskEls = [], V0 = 0, SPANM = END, dirty = true
 // Height works the same way as time: no scrolling. ROWS features share the chart's height, so each gets a readable
 // frame; the rest sit above or below the window, and VY (pixels) says how far up the window has moved.
-let AUTO = q.get('rows') === 'auto', // ?rows=auto: as many features as the height has room for, a readable frame each
-   ROWS = Math.min(FEATS.length, Math.max(1, Math.round(+q.get('rows')) || 2)), // ?rows=3: how many features share the height
+let AUTO = set.rows === 'auto', // rows=auto: as many features as the height has room for, a readable frame each
+   ROWS = Math.min(FEATS.length, +set.rows || 2), // rows=3: how many features share the height
    VY = 0, VYMAX = 0, follow = true, focusKey = ''
 const setVY = (v, free = false) => { if (!free) v = Math.max(0, Math.min(VYMAX, v)); if (v === VY) return; VY = v; placeRows() }
 // Past an edge a drag stretches instead of stopping dead: the further out, the less it gives, and it springs back on release.
