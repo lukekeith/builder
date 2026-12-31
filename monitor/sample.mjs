@@ -8,7 +8,7 @@
 // Nothing here is real: the projects, features, titles and file names are invented.
 import { open } from './store.mjs'
 import { derive, link } from './collect/fleet.mjs'
-import { DAY, HOUR, MINUTE as MIN } from '../mockups/schema/units.js'
+import { DAY, HOUR, MINUTE as MIN } from '../app/schema/units.js'
 
 const PROJECTS = ['shop', 'blog', 'docs', 'billing', 'mobile']
 const FEATURES = {

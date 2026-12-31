@@ -24,7 +24,7 @@ jobs:
       - name: monitor tests
         run: node --test 'monitor/**/*.test.mjs'
       - name: view tests
-        run: node --test 'mockups/**/*.test.mjs'
+        run: node --test 'app/**/*.test.mjs'
       - name: workspace self-test
         run: scripts/workspace --self-test
       - name: response preview matches the skills

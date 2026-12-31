@@ -1,5 +1,5 @@
 // Builder's own list of views, as the monitor reads it, and approving one from the catalog: its id is put in
-// mockups/scenes/approved.js or taken out — a change to that file, to be committed like any other. Only the monitor
+// app/views/approved.js or taken out — a change to that file, to be committed like any other. Only the monitor
 // started for development does it (serve.mjs, --dev).
 //
 //   listed(at)                   the views, each with `approved`. at: something new each time, to read the files again
@@ -12,7 +12,7 @@ import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 export async function listed(at = null) {
-  const from = async (path) => import(`../mockups/scenes/${path}${at == null ? '' : `?at=${at}`}`)
+  const from = async (path) => import(`../app/views/${path}${at == null ? '' : `?at=${at}`}`)
   const { VIEWS } = await from('index.js'), { approved } = await from('approved.js')
   return Promise.all(Object.keys(VIEWS).map(async (id) => ({ ...(at == null ? VIEWS[id] : (await from(`${id}/view.js`)).default), approved: approved.includes(id) })))
 }
@@ -28,7 +28,7 @@ let n = Date.now()
 const read = async (file) => (await import(`${pathToFileURL(file).href}?n=${++n}`)).approved
 export async function approve(file, id, on, ids) {
   if (!ids.includes(id)) return { status: 404, error: 'no such view' }
-  const text = readFileSync(file, 'utf8'), next = marked(text, id, on), no = { status: 409, error: 'the list of approved views could not be changed safely: edit mockups/scenes/approved.js by hand' }
+  const text = readFileSync(file, 'utf8'), next = marked(text, id, on), no = { status: 409, error: 'the list of approved views could not be changed safely: edit app/views/approved.js by hand' }
   if (next == null) return no
   if (next === text) return { id, approved: on }
   const beside = join(dirname(file), `.approved.${process.pid}.mjs`) // a name the watcher of saved files passes over

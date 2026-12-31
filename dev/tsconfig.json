@@ -4,6 +4,6 @@
     "target": "ES2024", "module": "NodeNext", "moduleResolution": "NodeNext",
     "lib": ["ES2025", "DOM", "DOM.Iterable"], "types": ["node"], "typeRoots": ["./node_modules/@types"], "skipLibCheck": true
   },
-  "include": ["../monitor/**/*.mjs", "../mockups/**/*.js"],
-  "exclude": ["../mockups/vendor", "../**/*.test.mjs"]
+  "include": ["../monitor/**/*.mjs", "../app/**/*.js"],
+  "exclude": ["../app/vendor", "../**/*.test.mjs"]
 }

@@ -12,8 +12,8 @@
     "speed": "node parity/speed.mjs",
     "planted": "node parity/planted.mjs",
     "test": "node --test \"parity/*.test.mjs\"",
-    "lint": "cd .. && dev/node_modules/.bin/eslint --config dev/eslint.config.mjs monitor mockups dev/parity",
-    "format": "cd .. && dev/node_modules/.bin/prettier --config dev/prettier.json --check \"mockups/scenes/**/*.{js,css,mjs}\"",
+    "lint": "cd .. && dev/node_modules/.bin/eslint --config dev/eslint.config.mjs monitor app dev/parity",
+    "format": "cd .. && dev/node_modules/.bin/prettier --config dev/prettier.json --check \"app/views/**/*.{js,css,mjs}\"",
     "types": "tsc -p tsconfig.json"
   },
   "devDependencies": {

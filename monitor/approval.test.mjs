@@ -7,7 +7,7 @@ import { marked, approve, listed, using } from './approval.mjs'
 import { open } from './store.mjs'
 import * as D from './repo/dashboards.mjs'
 
-const LIST = join(import.meta.dirname, '..', 'mockups', 'scenes', 'approved.js')
+const LIST = join(import.meta.dirname, '..', 'app', 'views', 'approved.js')
 const copy = () => { const dir = mkdtempSync(join(tmpdir(), 'approval-')), file = join(dir, 'approved.js'); copyFileSync(LIST, file); writeFileSync(join(dir, 'package.json'), '{"type":"module"}'); return { dir, file } }
 const VIEWS = await listed(), IDS = VIEWS.map((v) => v.id)
 

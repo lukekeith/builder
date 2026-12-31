@@ -21,7 +21,7 @@ verify:
   suites:
     scripts: { runner: node-test, files: "scripts/test/*.test.mjs" }
     monitor: { runner: node-test, files: "monitor/**/*.test.mjs" }
-    pages: { runner: node-test, files: "mockups/**/*.test.mjs" }
+    pages: { runner: node-test, files: "app/**/*.test.mjs" }
   checks:
     preview: { run: "node preview/preview.mjs --check", tiers: [phase, merge] }
     workspace: { run: "scripts/workspace --self-test", tiers: [merge] }
@@ -30,7 +30,7 @@ verify:
 # builder — builder config
 
 This repo is the builder plugin (skills, agents, commands, `scripts/`) and its monitor: a local server
-(`monitor/`) and the pages it serves (`mockups/`), in plain JavaScript with no build step and no runtime
+(`monitor/`) and the pages it serves (`app/`), in plain JavaScript with no build step and no runtime
 dependency beyond what is vendored. They are released together under one version.
 
 ## Verification

@@ -1,1 +1,0 @@
-{ "type": "module", "private": true, "description": "Marks the pages under mockups/ as ES modules, so the monitor (monitor/serve.mjs) can read lib/scenes.js and lib/grids.js too." }

@@ -37,12 +37,12 @@
 import { execFile } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { stretches } from './waits.mjs'
-import { bucketsOf, startOf } from '../../mockups/lib/buckets.js'
-import { workOf, ACT, ACTS } from '../../mockups/lib/work.js'
+import { bucketsOf, startOf } from '../../app/lib/buckets.js'
+import { workOf, ACT, ACTS } from '../../app/lib/work.js'
 import { modelOf } from '../collect/tokens.mjs'
 import { about, projectNames } from './tokens.mjs'
 import { THROWAWAY } from '../repo/work.mjs'
-import { DAY, HOUR, PERIODS as LENGTHS } from '../../mockups/schema/units.js'
+import { DAY, HOUR, PERIODS as LENGTHS } from '../../app/schema/units.js'
 
 const PERIODS = LENGTHS.map(([days]) => days)
 const KEPT = 30 * DAY // how long Claude Code keeps a transcript: before the monitor's first reading there is no more than this
@@ -82,7 +82,7 @@ const middle = (xs) => { const s = [...xs].sort((x, y) => x - y); return s.lengt
 
 /**
  * A KPI { at(a, b), sum: is it counted?, over: how far back a point of its line looks at least, since } over the last `days`
- * days. Its line has a value for each bucket of the period (mockups/lib/buckets.js): what is counted, as much as fell in
+ * days. Its line has a value for each bucket of the period (app/lib/buckets.js): what is counted, as much as fell in
  * it; the most of anything, the most in it; a rate or a median, that of the bucket — but an hour holds too few for that, so
  * by the hour it is over the day up to then. look: how far back a point does look, when that is further than its bucket.
  */
@@ -207,13 +207,13 @@ function forecasts(db) {
 }
 
 /**
- * Where the time, spend, tokens and commits of each period went, for the treemap (mockups/lib/treemap.js puts them
+ * Where the time, spend, tokens and commits of each period went, for the treemap (app/lib/treemap.js puts them
  * together any way it is asked): { now, 1: { had, rows }, 7: … }, a row for each project, feature, kind of work and model
  * that had some: { project, feature, work, model, time, spend, tokens, commits, was: { the same, in the period before }, act }.
  *   had    is the period before on record: { time, spend, tokens, commits }
  *   time   hours, shared out: where several are at work at once an hour is one hour, the projects' an equal part each, and
  *          in a project its agents' — so any grouping of the rows adds up to the time something was being worked on
- *   act    how its hours went, in the order of ACTS (mockups/lib/work.js)
+ *   act    how its hours went, in the order of ACTS (app/lib/work.js)
  * Spend is that of headless runs, as the KPI's is; commits are known by their project alone.
  */
 export function focusOf(db, { now = Date.now(), commits = null } = {}) {

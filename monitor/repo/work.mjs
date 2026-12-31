@@ -3,7 +3,7 @@
 const parse = (t, d = null) => { if (t == null) return d; try { return JSON.parse(t) } catch { return d } }
 const none = (project) => ({ project: project?.name ?? null, id: project?.id ?? null })
 export const THROWAWAY = /^\/(private\/)?(tmp|var\/folders)\// // copies made for a test or a benchmark
-/** every project together (?project=*): what a dashboard looks at when nothing on it selects one (mockups/lib/context.js) */
+/** every project together (?project=*): what a dashboard looks at when nothing on it selects one (app/lib/context.js) */
 export const ALL = Object.freeze({ id: '*', name: 'all projects' })
 /** the project meant by an id or a name; with neither, the one whose fleet is running, else the one whose fleet ran last */
 export function projectOf(db, key) {

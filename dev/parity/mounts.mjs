@@ -8,8 +8,8 @@
 import { chromium } from 'playwright'
 import { start, seed } from './serve.mjs'
 import { make } from './trees.mjs'
-import { SCENES } from '../../mockups/lib/scenes.js'
-import { SHOWCASE } from '../../mockups/ui/showcase.js'
+import { LISTED } from '../../app/lib/views.js'
+import { SHOWCASE } from '../../app/ui/showcase.js'
 
 const args = process.argv.slice(2), only = args.includes('--only') ? args[args.indexOf('--only') + 1] : ''
 seed(); make('next')
@@ -45,7 +45,7 @@ async function check(id, form) {
   await page.route('**/blank.html*', (r) => r.fulfill({ contentType: 'text/html', body: BLANK }))
   await page.goto(`${side.url}/blank.html?${form}`)
   wrong.push(...await page.evaluate(async ([id, form]) => {
-    const [{ pageHost }, { loaded, makePanel }, { VIEWS }, { cellHost }, { domain, session }] = await Promise.all(['/lib/pagehost.js', '/lib/panel.js', '/scenes/index.js', '/lib/cell.js', '/lib/here.js'].map((p) => import(p)))
+    const [{ pageHost }, { loaded, makePanel }, { VIEWS }, { cellHost }, { domain, session }] = await Promise.all(['/lib/pagehost.js', '/lib/panel.js', '/views/index.js', '/lib/cell.js', '/lib/here.js'].map((p) => import(p)))
     const out = [], rounds = [], view = await loaded(VIEWS[id])
     for (let round = 0; round < 3; round++) {
       const boxes = [0, 610].map((left) => { const e = document.createElement('div'); e.className = 'box'; e.style.left = `${left}px`; document.body.append(e); return e })
@@ -93,7 +93,7 @@ async function component(id) {
   return wrong
 }
 
-const ids = SCENES.map((v) => v.id)
+const ids = LISTED.map((v) => v.id)
 const jobs = ids.flatMap((id) => ['', 'widget'].map((form) => ({ id, form, name: `${id}${form ? ' · in a panel' : ''}` }))).concat(Object.keys(SHOWCASE).map((id) => ({ id, part: true, name: `component ${id}` }))).filter((j) => j.name.includes(only))
 let bad = 0
 await Promise.all(Array.from({ length: 4 }, async () => { for (let j; (j = jobs.shift());) { const wrong = await (j.part ? component(j.id) : check(j.id, j.form)).catch((e) => [e.message]); if (wrong.length) { bad++; console.log(`HOLDS ON  ${j.name}\n    ${[...new Set(wrong)].join('\n    ')}`) } } }))

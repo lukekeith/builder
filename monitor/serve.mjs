@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 // The Builder monitor: one process that reads every source into the database (collect/), serves the dashboard and
-// the catalog (the pages under mockups/), the API (api.mjs) and the socket that pushes changes (live.mjs).
+// the catalog (the pages under app/), the API (api.mjs) and the socket that pushes changes (live.mjs).
 //   /            the dashboard · /d/<id> one of several · /catalog  the workshop the views are made in
 //   /api/…       what the pages read · /api/live  the socket
 //   npm run dev:all   (or: node monitor/serve.mjs [port])   start it, or say it is already running
-//   --dev             for working on it (dev:all passes it): a page takes a change to a file under mockups/ as it is
-//                     saved, with no reload by hand (mockups/lib/hot.js) — and dev:all runs this under node --watch, so
+//   --dev             for working on it (dev:all passes it): a page takes a change to a file under app/ as it is
+//                     saved, with no reload by hand (app/lib/hot.js) — and dev:all runs this under node --watch, so
 //                     a change under monitor/ starts it again and the open pages load again
 //   npm run dev:stop  (or: node monitor/serve.mjs --stop)   stop the one that is running
 // It listens on this machine only, and writes nowhere but its database (monitor/cli.mjs status says where that is). The
@@ -29,7 +29,7 @@ import { approve, listed, using } from './approval.mjs'
 import { misfits } from './misfits.mjs'
 import { ownPage } from './feeds/waits.mjs'
 
-const pages = join(import.meta.dirname, '..', 'mockups'), args = process.argv.slice(2), port = +args.find((a) => /^\d+$/.test(a)) || 4517, url = `http://localhost:${port}/`
+const pages = join(import.meta.dirname, '..', 'app'), args = process.argv.slice(2), port = +args.find((a) => /^\d+$/.test(a)) || 4517, url = `http://localhost:${port}/`
 const holder = () => { try { return execFileSync('lsof', ['-ti', `tcp:${port}`, '-sTCP:LISTEN'], { encoding: 'utf8' }).trim().split('\n').filter(Boolean).map(Number) } catch { return [] } }
 if (args.includes('--stop')) {
   const pids = holder()
@@ -45,18 +45,18 @@ if (holder().length) { console.log(`the builder dashboard is already running →
 let db
 try { db = open() } catch (e) { console.error(e.message); process.exit(1) }
 db.machine = machineId(db)
-const { GRIDS } = await import('../mockups/lib/grids.js')
+const { GRIDS } = await import('../app/lib/grids.js')
 let kept = null
-try { kept = JSON.parse(readFileSync(join(pages, 'data', 'dashboard.json'), 'utf8')) } catch { /* this machine kept none */ }
+try { kept = JSON.parse(readFileSync(join(import.meta.dirname, '..', 'mockups', 'data', 'dashboard.json'), 'utf8')) } catch { /* this machine kept none */ }
 if (ensureFirst(db, { kept, start: GRIDS[0].layout })) console.log(kept ? 'the dashboard this machine had (mockups/data/dashboard.json) is now in the database' : 'made the first dashboard')
-const vizOf = (scenes) => scenes.map(({ id, title, scope, question, options, fit, bare, live, approved }) => ({ id, title, scope, question, options, fit, bare: !!bare, live: !!live, approved: !!approved }))
+const vizOf = (all) => all.map(({ id, title, scope, question, options, fit, bare, live, approved }) => ({ id, title, scope, question, options, fit, bare: !!bare, live: !!live, approved: !!approved }))
 const allowed = (viz) => viz === 'empty' || vizzes.some((v) => v.id === viz && v.approved) // what a panel can be given
 let views = await listed()
 const misfit = misfits(() => views), vizzes = vizOf(views), presets = [...GRIDS]
 const listAgain = async () => { views = await listed(Date.now()); vizzes.splice(0, vizzes.length, ...vizOf(views)) }
 const states = statesOf(db), sockets = live(db, { states }), handle = api(db, { misfit, vizzes, presets, allowed, sessions: () => openSessions(configDir()), states, onState: sockets.push })
 
-// --dev: every page is told of each file saved under mockups/, over one long answer that stays open (/dev/changes)
+// --dev: every page is told of each file saved under app/, over one long answer that stays open (/dev/changes)
 const DEV = args.includes('--dev'), told = new Set()
 // A change is a file whose time of writing moved — not an event alone: a busy disk (a fleet starting) sends events for
 // files nobody wrote, and a page must not load again for those.
@@ -67,8 +67,8 @@ if (DEV) {
   // the list of views and the ready-made dashboards are read again here, so the monitor need not start again for them
   const again = async (path) => {
     try {
-      if (/^scenes\/(\w+|.+\/view)\.js$/.test(path)) await listAgain()
-      if (path === 'lib/grids.js') presets.splice(0, presets.length, ...(await import(`../mockups/lib/grids.js?at=${Date.now()}`)).GRIDS)
+      if (/^views\/(\w+|.+\/view)\.js$/.test(path)) await listAgain()
+      if (path === 'lib/grids.js') presets.splice(0, presets.length, ...(await import(`../app/lib/grids.js?at=${Date.now()}`)).GRIDS)
     } catch (e) { console.error(`monitor: ${path} could not be read again —`, e.message) }
   }
   watchFiles(pages, { recursive: true }, (_, name) => {
@@ -87,7 +87,7 @@ const sampled = () => {
   return sample.handle
 }
 // Approving a view from the catalog (approval.mjs): asked for, how many panels have the view; sent by a page of this
-// monitor, the mark is written in scenes/approved.js — and the list read again at once, so a panel can be given the view.
+// monitor, the mark is written in views/approved.js — and the list read again at once, so a panel can be given the view.
 async function approval(req, res, at) {
   const say = (status, d) => res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify(d))
   if (req.method === 'GET') { const id = at.searchParams.get('id') ?? '', v = (await listed(Date.now())).find((s) => s.id === id); return v ? say(200, { approved: !!v.approved, ...using(db, id) }) : say(404, { error: 'no such view' }) }
@@ -98,7 +98,7 @@ async function approval(req, res, at) {
   let b
   try { b = JSON.parse(text) } catch { return say(400, { error: 'JSON' }) }
   if (typeof b?.id !== 'string' || typeof b.approved !== 'boolean') return say(400, { error: 'id and approved' })
-  const { status = 200, ...said } = await approve(join(pages, 'scenes', 'approved.js'), b.id, b.approved, vizzes.map((v) => v.id))
+  const { status = 200, ...said } = await approve(join(pages, 'views', 'approved.js'), b.id, b.approved, vizzes.map((v) => v.id))
   if (status === 200) await listAgain()
   say(status, said)
 }
@@ -120,7 +120,7 @@ const serve = async (req, res) => {
   let body
   try { body = await readFile(file) } catch { return res.writeHead(404).end('not found') } // read first: a missing file must not answer twice
   // a view that was saved is asked for again by another name (?at=, lib/hot.js), and so must be the files it is made of, or the page would keep the ones it has
-  const again = DEV && /^\d+$/.test(at.searchParams.get('at') ?? '') && /^\/scenes\/.+\.js$/.test(path)
+  const again = DEV && /^\d+$/.test(at.searchParams.get('at') ?? '') && /^\/views\/.+\.js$/.test(path)
   if (again) body = String(body).replace(/((?:from |import\()')(\.\/[^'?]+\.js)'/g, `$1$2?at=${at.searchParams.get('at')}'`)
   if (DEV && extname(file) === '.html') body = Buffer.concat([body, Buffer.from('\n<script type="module" src="/lib/hot.js"></script>\n')]) // the page listens for changes
   res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-store' }).end(body)

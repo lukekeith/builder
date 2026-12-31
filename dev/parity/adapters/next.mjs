@@ -14,7 +14,7 @@ export const adapter = {
   stage: (page, n = 0) => page.locator('.stage-view').nth(n),
   stages: (page) => page.locator('.stage-view, .stage .preview').count(), // and the pictures of presets beside it
   bar: (page, n) => adapter.panels(page).nth(n).locator('.titlebar'),
-  files: { view: (id) => `mockups/scenes/${id}/draw.js`, shared: 'mockups/lib/flat.js' },
+  files: { view: (id) => `app/views/${id}/draw.js`, shared: 'app/lib/flat.js' },
   gear: (page, n) => adapter.panels(page).nth(n).getByRole('button', { name: /^settings for/ }),
   looks: (page) => page.evaluate(() => { const { selection: { context }, timelines } = window.BUILDER.session; return { scope: context.scope, runs: context.runs.length, windows: timelines.list.map((t) => t.span) } }),
 }

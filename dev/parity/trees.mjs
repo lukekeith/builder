@@ -23,7 +23,7 @@ export const tree = (side) => join(folder(side), 'tree')
 
 /** the catalog's Components tab is new (SPEC D13): the copy is made not to offer it, or every picture of the catalog would differ by it */
 function unlisted(at) {
-  const list = join(at, 'mockups', 'pages', 'catalog', 'list.js'), text = readFileSync(list, 'utf8'), left = text.replace("  ['components', 'Components'],\n", '')
+  const list = join(at, 'app', 'pages', 'catalog', 'list.js'), text = readFileSync(list, 'utf8'), left = text.replace("  ['components', 'Components'],\n", '')
   if (left === text) throw new Error('the catalog does not list its Components tab on a line of its own')
   writeFileSync(list, left)
 }

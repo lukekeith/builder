@@ -8,22 +8,22 @@ import { diff } from './diff.mjs'
 import { browser } from './page.mjs'
 import { seed, start } from './serve.mjs'
 import { tree, WORK } from './trees.mjs'
-import { SCENES } from '../../mockups/lib/scenes.js'
+import { LISTED } from '../../app/lib/views.js'
 
 const args = process.argv.slice(2), only = args.includes('--only') ? args[args.indexOf('--only') + 1] : ''
-const ALL = SCENES.map((v) => v.id), W = 400, H = 260, ACROSS = 6, size = [W * ACROSS, H * Math.ceil((ALL.length * 2) / ACROSS)]
+const ALL = LISTED.map((v) => v.id), W = 400, H = 260, ACROSS = 6, size = [W * ACROSS, H * Math.ceil((ALL.length * 2) / ACROSS)]
 const CELLS = [...ALL, ...ALL].map((id, i) => ({ id, i, clip: { x: (i % ACROSS) * W, y: Math.floor(i / ACROSS) * H, width: W, height: H } }))
 seed()
 const side = await start('next'), b = await browser()
 const styles = ['chart/canvas', 'chart/legend', 'chart/sparkline', 'layout/dialog', 'layout/panelframe', 'layout/scrollview', 'layout/titlebar', 'primitive/badge', 'primitive/button', 'primitive/field', 'primitive/menu', 'primitive/select', 'primitive/side', 'primitive/swatch', 'primitive/tabs', 'primitive/tip'].map((p) => `/ui/${p}/${p.split('/')[1]}.css`)
-writeFileSync(join(tree('next'), 'mockups', 'together.html'), `<!doctype html><meta charset="utf-8"><link rel="icon" href="/logo.svg">${['/ui/tokens.css', '/lib/kit.css', '/lib/flat.css', ...styles].map((h) => `<link rel="stylesheet" href="${h}">`).join('')}
+writeFileSync(join(tree('next'), 'app', 'together.html'), `<!doctype html><meta charset="utf-8"><link rel="icon" href="/logo.svg">${['/ui/tokens.css', '/lib/kit.css', '/lib/flat.css', ...styles].map((h) => `<link rel="stylesheet" href="${h}">`).join('')}
 <style>.box { position: fixed; width: ${W}px; height: ${H}px } #parts { position: fixed; left: ${size[0]}px; top: 0; width: 600px }</style><body><div id="parts"></div>
 <script type="module">
   import { cellHost } from '/lib/cell.js'
   import { domain } from '/lib/here.js'
   import { Session } from '/stores/session/index.js'
   import { loaded, makePanel } from '/lib/panel.js'
-  import { VIEWS } from '/scenes/index.js'
+  import { VIEWS } from '/views/index.js'
   import { states } from '/pages/catalog/components.js'
   import { SHOWCASE } from '/ui/showcase.js'
   const which = new URLSearchParams(location.search).get('cells').split(',').map(Number), CELLS = ${JSON.stringify(CELLS)}

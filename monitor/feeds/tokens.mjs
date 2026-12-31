@@ -1,4 +1,4 @@
-// Tokens written, for the token monitor (mockups/scenes/28-tokens/draw.js), and the agents at work now, for the treemap.
+// Tokens written, for the token monitor (app/views/28-tokens/draw.js), and the agents at work now, for the treemap.
 // Output tokens, as the Tokens a second KPI counts them (pace.mjs): a reply counts when it is finished.
 //
 //   about(db)               agent id → { project, feature, work, model, name } — what it is counted under
@@ -8,12 +8,12 @@
 //       since     the first there is on record · todo: transcripts not read for their tokens yet
 //   tokensNow(db, now)      { now, step, end, landed, rows: as above, a value every `step` ms } — tokens a second over the minute before
 //   agentsNow(db, now)      { now, agents: [{ id, name, project, feature, work, model, a, out }] } — out: in the last ten minutes
-import { bucketsOf, startOf } from '../../mockups/lib/buckets.js'
-import { workOf } from '../../mockups/lib/work.js'
+import { bucketsOf, startOf } from '../../app/lib/buckets.js'
+import { workOf } from '../../app/lib/work.js'
 import { modelOf } from '../collect/tokens.mjs'
 import { STEP, POINTS, aliveOf } from './pace.mjs'
 import { THROWAWAY } from '../repo/work.mjs'
-import { HOUR, MINUTE, PERIODS } from '../../mockups/schema/units.js'
+import { HOUR, MINUTE, PERIODS } from '../../app/schema/units.js'
 
 const DAYS = PERIODS.map(([days]) => days), TEN = 10 * MINUTE
 export const DIMS = ['project', 'work', 'model']

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { FEEDS, check } from '../../mockups/lib/feeds.js'
+import { FEEDS, check } from '../../app/lib/feeds.js'
 import { sampleDb } from '../sample.mjs'
 import * as V from './views.mjs'
 import { projectOf, projects } from '../repo/work.mjs'
