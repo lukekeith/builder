@@ -1,7 +1,8 @@
 // The two ways to find a view: by the metric it is to show, and by the kind of chart it is.
 //
-//   METRICS    [{ id, title, about, group, shown: [{ view, config }] }]
+//   METRICS    [{ id, title, about, group, shown: [{ view, config, look }] }]
 //              view: its name · config: the options that have it show this metric, {} where it shows nothing else
+//              look: how its card has it drawn (looks.js), {} for one that is always drawn alike
 //   GROUPS     the headings the metrics are under
 //   CHARTS     the kinds of chart, { id: its name } · chartOf[view]  which of them a view is
 //   metricOf(view, config)  → the metric a view set up so shows: the one it was told to, else the first that has it;
@@ -15,6 +16,7 @@
 // The metrics are the KPIs (kpi.js): one added there is here at once, as a tile and as a chart. Another view that can
 // be told which metric to show is added to SPLIT or MORE. A new view is given its kind in chartOf (the test asks).
 import { GROUPS, KPIS } from './kpi.js'
+import { lookOf } from './looks.js'
 export { GROUPS }
 
 export const CHARTS = {
@@ -127,7 +129,7 @@ const MORE = {
   waiting: ['radar'],
   'open-waits': ['radar'],
 }
-const as = (view, config = {}) => ({ view, config })
+const as = (view, config = {}) => ({ view, config, look: {} })
 const TOKENS = {
   id: 'tokens',
   title: 'Tokens written',
@@ -163,8 +165,10 @@ export const METRICS = KPIS.map(metric)
 METRICS.splice(METRICS.findIndex((m) => m.id === 'tool-calls') + 1, 0, TOKENS)
 
 const set = (s) => Object.keys(s.config).length > 0
+/** a lone tile is the KPI it is of, however it is drawn (tiles.js) */
+const plain = (k, v) => (k === 'kpis' ? String(v).replace(/^([\w-]+):[^,]*$/, '$1') : String(v))
 const told = (s, view, config) =>
-  s.view === view && Object.entries(s.config).every(([k, v]) => String(config?.[k] || USUAL[view]?.[k] || '') === v)
+  s.view === view && Object.entries(s.config).every(([k, v]) => plain(k, config?.[k] || USUAL[view]?.[k] || '') === v)
 export const shownAs = (m, view, config) => m?.shown.find((s) => told(s, view, config)) ?? null
 export const metricOf = (view, config) =>
   METRICS.find((m) => m.shown.some((s) => set(s) && told(s, view, config))) ??
@@ -173,7 +177,11 @@ export const metricOf = (view, config) =>
 export const eachOf = (view) =>
   METRICS.flatMap((metric) => metric.shown.filter((s) => s.view === view && set(s)).map((shown) => ({ metric, shown })))
 export const apart = (view) => view in APART
+for (const view of Object.keys(APART))
+  eachOf(view)
+    .filter((x) => x.shown.config.map !== 'now')
+    .forEach(({ metric, shown }, i) => (shown.look = lookOf(view, metric.id, i)))
 export const pictureOf = (view, config = {}) => {
-  const of = view === 'focus' && config.map === 'now' ? 'now' : config[APART[view]]
+  const of = view === 'focus' && config.map === 'now' ? 'now' : plain(APART[view], config[APART[view]] ?? '')
   return of ? `thumb-${of}` : 'thumb'
 }

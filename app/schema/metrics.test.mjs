@@ -66,6 +66,23 @@ test('a view set up some way shows a metric, or none', () => {
   assert.equal(shownAs(lines, 'chart', { kpi: 'lines-added', vs: 'none' }).view, 'chart')
   assert.equal(shownAs(lines, 'chart', { kpi: 'spend' }), null)
 })
+test('the cards of a view are mixed, and each still shows its metric', () => {
+  for (const name of Object.keys(VIEWS).filter(apart)) {
+    const all = eachOf(name),
+      looks = all.map(({ metric, shown }) => {
+        const config = { ...shown.config, ...shown.look }
+        assert.deepEqual(check(VIEWS[name], config), [], `${name} ${metric.id}`)
+        assert.equal(metricOf(name, config), metric)
+        assert.equal(shownAs(metric, name, config), shown)
+        assert.equal(pictureOf(name, config), pictureOf(name, shown.config))
+        return JSON.stringify(shown.look).replace(metric.id, '')
+      })
+    assert.ok(new Set(looks).size > 1, `${name}: all alike`)
+  }
+  // the view's own choices alone, each named, so that one look takes the place of another
+  for (const { shown } of eachOf('bars')) assert.deepEqual(Object.keys(shown.look), ['drawn', 'by'])
+  assert.equal(metricOf('kpis', { kpis: 'spend:hero,commits' }), null)
+})
 test('every view has a picture of itself, a small one', () => {
   const files = Object.keys(VIEWS)
     .filter(apart)

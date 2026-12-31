@@ -41,9 +41,10 @@ try {
   const b = await chromium.launch(),
     todo = names.flatMap((name) => [
       { name, to: '', file: 'thumb' },
-      ...(apart(name) ? eachOf(name) : []).map(({ shown: { config } }) => ({
+      ...(apart(name) ? eachOf(name) : []).map(({ shown: { config, look } }) => ({
         name,
-        to: `?${Object.entries(config)
+        to: `?${Object.entries({ ...config, ...look })
+          .filter(([, v]) => v)
           .map(([k, v]) => `o.${k}=${v}`)
           .join('&')}`,
         file: pictureOf(name, config),

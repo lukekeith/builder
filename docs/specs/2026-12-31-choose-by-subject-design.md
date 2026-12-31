@@ -36,3 +36,6 @@ questions too wordy and the groups a bother: the window is for scanning.
   now. A rate or a median has no share of a whole, so it has no treemap. The counts are `monitor/feeds/counts.mjs`.
 - The Heatmap (it was the Token heatmap) takes what adds up over the hours: twelve figures, `monitor/feeds/hours.mjs`.
   Different files do not: one changed in two hours would count twice.
+- The cards of one kind of chart are mixed: some clocks are rings, some bars are by day, some lines have a trend. Which
+  is which is fixed (`app/schema/looks.js`). A card's picture is of its look, and picking it sets the panel up so. The
+  metric a panel shows already keeps the settings it has.

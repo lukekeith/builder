@@ -208,9 +208,16 @@ export function panelSettings(
               ? 'top'
               : draft.bar,
       }) // a strip comes without a title bar
-    metric = of ?? metricOf(view().name, draft.config)
-    const sets = Object.keys(shown?.config ?? {}).length > 0
-    if (sets) draft.config = { ...draft.config, ...shown.config }
+    const sets = Object.keys(shown?.config ?? {}).length > 0,
+      // tiles picked on the panel itself are shown in place of the ones it is set up with
+      own = view().name === 'kpis' && draft.memory?.kpis != null,
+      had = own ? null : metricOf(view().name, draft.config)
+    metric = of ?? had
+    // set up as its picture has it, but for what the panel shows already: that stays as the person has it
+    if (sets && (had !== metric || (other && !back))) {
+      draft.config = { ...draft.config, ...shown.config, ...shown.look }
+      if (own) draft.memory = { ...draft.memory, kpis: undefined }
+    }
     screen('one')
     // told what to show, there is nothing to pick a preset for: one could say something else
     if (other || sets) opened(back || sets ? 'configure' : 'presets')

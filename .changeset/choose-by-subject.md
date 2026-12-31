@@ -15,3 +15,5 @@ kind: changed
   added, test runs, failed steps, tasks completed or features landed by the hour, beside tokens. Saved panels still show
   tokens.
 - Under Number, Line and Heatmap in Choose a view there is a card for each metric, with its own picture.
+- Cards of the same kind of chart are not all alike: they show the different ways it can be drawn, and picking one sets
+  the panel up as its picture has it.
