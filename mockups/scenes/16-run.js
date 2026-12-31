@@ -307,7 +307,7 @@ const focus = (T) => {
   const lo = on[0], hi = on.at(-1), n = Math.max(H - AXIS - MAINH - 14, ROW) / ROW
   return { key: on.join(), vy: Math.max(0, Math.min(VYMAX, hi - lo + 1 > n ? (hi + 1 - n) * ROW : ((lo + hi + 1) / 2 - n / 2) * ROW)) }
 }
-const win = pg.span.querySelector('.win'), nowTick = pg.span.querySelector('.now')
+const win = pg.span.querySelector('.win')
 let bar0 = null
 pg.span.addEventListener('pointerdown', (e) => {
   const r = pg.span.getBoundingClientRect(), m = ((e.clientX - r.left) / r.width) * END
@@ -391,7 +391,7 @@ pg.onFrame((T, moving) => {
   if (follow && !(VY < 0 || VY > VYMAX) && fo.vy !== VY) setVY(Math.abs(fo.vy - VY) < 0.5 ? fo.vy : VY + (fo.vy - VY) * (1 - Math.exp(-dt / 160))) // glide, don't jump
   const w0 = Math.max(0, V0), w1 = Math.min(END, V0 + SPANM)
   win.style.left = (w0 / END) * 100 + '%'; win.style.width = (Math.max(w1 - w0, 0) / END) * 100 + '%' // stretched past an edge, the marker squeezes against it; nowTick.style.left = (T / END) * 100 + '%'
-  let px = x(T)
+  const px = x(T)
   const ex = x(E)
   if (Math.abs(px - drawn) >= 0.4 || Math.abs(ex - drawnE) >= 0.4) {
     drawn = px; drawnE = ex

@@ -47,7 +47,7 @@ test('one that is ignored is not counted, until it stops again', () => {
   try {
     assert.equal(ignore(db, 'p1/cart', true, T0 + 40 * MIN), true)
     assert.equal(ignore(db, 'p1/none'), false)
-    let v = waitsView(db)
+    const v = waitsView(db)
     assert.deepEqual([v.open.map((w) => w.feature), v.ignored.map((w) => w.feature)], [['tax'], ['cart']])
     db.put('stop', { id: 's3', project_id: 'p1', feature: 'cart', at: T0 + 50 * MIN, status: 'parked', why: 'again' })
     assert.deepEqual(waitsView(db).ignored, [])

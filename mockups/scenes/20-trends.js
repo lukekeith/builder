@@ -50,7 +50,7 @@ const rgbOf = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16))
 // and how much of each shade was at work, in units × hours (MIX).
 const BIN = 2 / 60, NB = Math.ceil(N / BIN), MAXLINES = 20
 let BY = q.get('by') === 'project' ? 'project' : 'kind' // what a line is: a kind of work, unless a project is asked for
-let UNITS = [], PROJECTS = [], exported = '', GROUPS = [], SHADES = [], CALLS = null, MIX = null, PEAK = 1, LEFT = 0
+let UNITS = [], PROJECTS = [], exported = '', GROUPS = [], SHADES = [], CALLS = null, MIX = null, LEFT = 0
 function take(work) {
   exported = work.exported; PROJECTS = work.projects
   const at0 = Date.parse(work.exported)
@@ -83,10 +83,6 @@ function tally() {
     const a = Math.max(0, u.a), b = Math.min(N, u.open ? N : u.b) // work still going when last read is taken to be going still
     for (let i = Math.floor(a / BIN), e = Math.min(NB - 1, Math.floor(b / BIN)); i <= e; i++) MIX[(i * G + g) * S + s] += Math.max(0, Math.min(b, (i + 1) * BIN) - Math.max(a, i * BIN))
   }
-  // the busiest a line gets, give or take: full width is this many tool calls a minute or more
-  const v = []
-  for (let i = 0; i < CALLS.length; i++) if (CALLS[i] > 0) v.push(CALLS[i] / (BIN * 60))
-  v.sort((p, n) => p - n); PEAK = v[Math.floor(v.length * 0.97)] || 1
 }
 function gcd(a, b) { return b ? gcd(b, a % b) : a }
 take(WORK)

@@ -112,7 +112,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
   .chart .row:hover .bg { fill-opacity: .045; }
 </style>`)
 
-let dirty = true, shown = -1, NOW = 0
+let dirty = true, shown = -1
 new ResizeObserver(() => (dirty = true)).observe(pg.chart)
 
 function draw(T) {
@@ -183,7 +183,6 @@ function draw(T) {
 }
 
 pg.onFrame((T) => {
-  NOW = T
   const key = Math.floor(T * 240) // bars move every fifteen seconds of fleet time
   if (!dirty && key === shown) return
   dirty = false; shown = key

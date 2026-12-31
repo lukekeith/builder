@@ -195,7 +195,8 @@ export function titlebar({ title, tags = [], picks = null, picked = null, gear =
   }
   new ResizeObserver(() => { if (el.clientWidth !== wide) fit() }).observe(el)
   if (live) live.fit = fit
-  let controls = [], actions = [], sels = [], shown = { c: null, s: null, a: null }
+  let controls = [], actions = [], sels = []
+  const shown = { c: null, s: null, a: null }
   // What was chosen in the dropdowns is kept by each control's name, as the option's name (picks), and put back when
   // the view under the bar comes up showing something else — once for each time the view loads (fresh), and not again
   // if putting it back keeps making the view load: then the view's own choice stands.

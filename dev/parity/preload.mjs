@@ -12,6 +12,17 @@ globalThis.Date = class Date extends Real {
   constructor(...a) { a.length ? super(...a) : super(at) }
   static now() { return at }
 }
+// What it does every few seconds or minutes, it does when its time has moved on by so much, and not by a real clock
+const every = new Set(), Interval = globalThis.setInterval, clear = globalThis.clearInterval
+globalThis.setInterval = (fn, ms, ...a) => {
+  if (!(ms >= 1000)) return Interval(fn, ms, ...a)
+  const one = { fn: () => fn(...a), ms, next: at + ms, ref: () => one, unref: () => one, hasRef: () => false, close: () => every.delete(one) }
+  every.add(one)
+  return one
+}
+globalThis.clearInterval = (t) => (every.has(t) ? every.delete(t) : clear(t))
+const due = () => { for (const one of every) if (one.next <= at) { one.next = at + one.ms; one.fn() } }
+
 // A record can be added while a side runs, the way the collectors add one: the database it opened is kept hold of
 registerHooks({ load(url, context, next) {
   const r = next(url, context)
@@ -21,7 +32,7 @@ registerHooks({ load(url, context, next) {
   return { ...r, source: `${text.slice(0, last)}  if (path !== ':memory:') globalThis.parityDb = db\n${text.slice(last)}` }
 } })
 process.on('message', (m) => {
-  if (m?.at) at = m.at
+  if (m?.at) { at = m.at; due() }
   if (m?.put) globalThis.parityDb.tx(() => { for (const [table, row] of m.put) globalThis.parityDb.put(table, row) })
   process.send?.({ at })
 })

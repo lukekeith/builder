@@ -87,7 +87,7 @@ export function readFleet(db, root, { now = Date.now(), alive } = {}) {
   const sig = [join(dir(root), 'archive.jsonl'), join(dir(root), 'fleet.json'), out].map((f) => { try { const s = statSync(f); return `${s.size}:${Math.round(s.mtimeMs)}` } catch { return '-' } }).join(',')
   const pid = projectFor(db, root, basename(root), now)
   let inflight = {}
-  try { inflight = JSON.parse(flying ?? '{}')?.features ?? {} } catch (e) { throw new Error(`fleet.json is not whole: ${e.message}`) } // the fleet puts it in place in one go, so it is never half written
+  try { inflight = JSON.parse(flying ?? '{}')?.features ?? {} } catch (e) { throw new Error(`fleet.json is not whole: ${e.message}`, { cause: e }) } // the fleet puts it in place in one go, so it is never half written
   const going = Object.values(inflight).some((f) => f?.status && !['done', 'parked', 'failed'].includes(f.status))
   // nothing has changed and nothing is in flight: there is nothing new to read
   if (!going && db.get('select sig from source_pos where path = ?', dir(root))?.sig === sig) return true

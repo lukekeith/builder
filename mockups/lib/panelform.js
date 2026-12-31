@@ -18,7 +18,6 @@ import { swatch } from './swatch.js'
 import { amount, offered } from './kpi.js'
 import { timelineOf, spanName } from './timelines.js'
 
-const esc = (t) => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;')
 export const FORM_CSS = `
   .pform { --fill: #1d222b; --line: #2a303b; container-type: inline-size; color: #e8ecf2; font-size: 12px; line-height: 16px; }
   .ps { padding: 14px 16px 16px; } .ps + .ps { border-top: 1px solid var(--line); }

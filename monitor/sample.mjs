@@ -10,7 +10,6 @@ import { open } from './store.mjs'
 import { derive, link } from './collect/fleet.mjs'
 
 const MIN = 60000, HOUR = 60 * MIN, DAY = 24 * HOUR
-const BANDS = ['read', 'edit', 'shell', 'tests', 'agents', 'think']
 const PROJECTS = ['shop', 'blog', 'docs', 'billing', 'mobile']
 const FEATURES = {
   shop: ['cart-totals', 'saved-carts', 'gift-cards', 'order-tracking', 'product-reviews', 'stock-alerts', 'wish-lists', 'price-history', 'store-locator', 'guest-checkout', 'coupon-codes', 'size-guide', 'recently-viewed', 'loyalty-points', 'back-in-stock', 'quick-reorder', 'checkout-address-book', 'returns-portal', 'bundle-pricing'],

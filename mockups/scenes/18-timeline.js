@@ -64,7 +64,7 @@ const OPEN = (() => { try { return window.frameElement?.settings ?? null } catch
 const FRAME = (() => { try { return window.frameElement ?? null } catch { return null } })(), SHOWN = !!FRAME?.preview // a preview reads the page's state and changes none of it
 const BARRED = !!FRAME?.titlebar, RESETS = 'reset this timeline: live, at the zoom it is set to' // under a title bar the reset button is up there, left of the settings button
 const CTL = 32 // px: the controls' row, as tall as a panel's title bar (lib/titlebar.js); the strip takes the rest of the height
-const CONTROLS = ['above', 'none'].includes(q.get('controls')) ? q.get('controls') : 'below', ABOVE = CONTROLS === 'above'
+const CONTROLS = ['above', 'none'].includes(q.get('controls')) ? q.get('controls') : 'below'
 const HEAD = ['show', 'hide'].includes(q.get('head')) ? q.get('head') : 'drag', on = (key) => q.get(key) !== 'off'
 const ZOOM = on('zoom'), FOLLOW = on('follow'), GRAB = on('grab'), STEPS = on('steps'), PACES = on('speeds'), DRAW = q.get('draw') === 'busy' ? 'busy' : 'runs', TICKS = on('merges')
 const HIDDEN = (q.get('hide') ?? '').split(',').filter(Boolean)

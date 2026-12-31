@@ -19,7 +19,6 @@
 const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
 const PITCH = 28 // px between the matrix's points, near enough: the page is divided into whole cells
 const MINC = 2 // cells: the least a panel can be, across or down
-const EPS = 1e-6
 const P = () => ({}), row = (sizes, ...parts) => ({ split: 'row', sizes, parts }), col = (sizes, ...parts) => ({ split: 'col', sizes, parts })
 
 /** the layouts offered first; Custom is the eighth choice, drawn by hand */
@@ -220,7 +219,7 @@ export function designer(root, { done, start = null, cancel = null, presets = []
   const say = tools.querySelector('.say')
   tools.classList.add('off')
 
-  let W = 1, H = 1, cols = 8, rows = 6, cw = 1, ch = 1
+  let W = 1, H = 1, cw = 1, ch = 1
   let drawing = false, tree = {}, past = [], sent = false
   let down = null, line = null // a line being drawn: where the press was, and what it would cut
   let mv = null, over = null // a line being moved; the line under the pointer
@@ -228,7 +227,7 @@ export function designer(root, { done, start = null, cancel = null, presets = []
   let sel = null, ed = null, overEnd = -1 // a line picked out (its end handles show); one of its ends being dragged; the handle under the pointer
   let here = null, chosen = null, dim = null, dimKey = '' // the pointer; the panel whose size is being set, and its box
   let L = null // the layout as laid out now: every node's rectangle and parent, the panels, the lines between them
-  const size = () => { W = el.clientWidth || 1; H = el.clientHeight || 1; ({ cols, rows, cw, ch } = cells(W, H)) }
+  const size = () => { W = el.clientWidth || 1; H = el.clientHeight || 1; ({ cw, ch } = cells(W, H)) }
   const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi), E = 0.5
   const at = (e) => { const b = el.getBoundingClientRect(); return { x: clamp(e.clientX - b.left, 0, b.width), y: clamp(e.clientY - b.top, 0, b.height) } }
   const pct = (v, of) => `${Math.round((v / of) * 100)}%`
@@ -447,7 +446,7 @@ export function designer(root, { done, start = null, cancel = null, presets = []
     if (drawing) {
       const all = L.leaves, hit = new Set(line?.white.map((r) => r.leaf))
       all.forEach((r, i) => {
-        const w = r.x1 - r.x0, h = r.y1 - r.y0, on = r.leaf === chosen, sw = sizeOf(r.leaf, 'row'), sh = sizeOf(r.leaf, 'col')
+        const w = r.x1 - r.x0, h = r.y1 - r.y0, on = r.leaf === chosen
         s += `<rect x="${r.x0 + 0.5}" y="${r.y0 + 0.5}" width="${Math.max(0, w - 1)}" height="${Math.max(0, h - 1)}" fill="#fff" fill-opacity="${hit.has(r.leaf) || on ? 0.045 : 0.012}" stroke="#fff" stroke-opacity="${on ? 0.9 : 0.3}"/>`
         if (w > 70 && h > 44 && !on) s += `<text x="${r.x0 + 14}" y="${r.y0 + 34}" fill-opacity=".9" style="font-size:24px;font-weight:700">${r.leaf.name ? esc(r.leaf.name) : i + 1}</text>`
       })
@@ -555,9 +554,7 @@ export function designer(root, { done, start = null, cancel = null, presets = []
       mv = null; return draw()
     }
     if (!down) return
-    const { leaf } = down
     if (ok && line) { keep(); for (const r of line.white) cut(r.leaf, line.h ? 'col' : 'row', line.pos) }
-    const click = ok && !line
     down = line = null
     draw()
   }

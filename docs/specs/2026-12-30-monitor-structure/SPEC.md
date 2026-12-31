@@ -188,7 +188,7 @@ dev/         tools and the comparison, never shipped code
 
 ### Phases
 
-0. **Safety net.** `dev/` with the tools of D14 and the comparison of D1, shown to catch a planted change of one color, one label and one drag, and to find the pin equal to itself. CI runs the `mockups` tests, and in a job of its own lint and the behavior half; the pin must be on `origin/main` for that job. Type errors are reported, not failed.
+0. **Safety net.** `dev/` with the tools of D14 and the comparison of D1, shown to catch a planted change of one color, one label and one drag, and to find the pin equal to itself. CI runs the `mockups` tests, and in a job of its own lint and the behavior half; that job reads the whole history, which holds the pin. Type errors are reported, not failed.
 1. **Shared pieces.** `schema/units.js`, helpers and tokens (D9), in views and libraries alike. Nothing kept imports `lib/kit.js`. The nine views of D12 go.
 2. **Schema.** Options, addressing, view definitions, panels with `picks` and `memory`, dashboards and presets. Every view reads its settings through `read()`. Approval gets its own file. The server reports misfits. Starters and every docs example pass `check()` in a test.
 3. **Panel object.** `flat.js` first, then every view becomes `mount(panel)`, run by a host inside `view.html`, still in its iframe. `panel.restart()` replaces every `location` navigation in a view. Title bars are told by data; the `MutationObserver` that copies buttons goes. View styles are scoped and ids made unique. No view reads `frameElement` or `window.parent`.

@@ -7,7 +7,8 @@ const clamp = (x, [lo, hi]) => Math.max(lo, Math.min(hi, x))
 
 /** a panel of about `area`, this many times as wide as it is high, kept to what a dashboard could hold */
 function box(area, shape) {
-  let h = clamp(Math.sqrt(area / shape), H), w = clamp(h * shape, W)
+  let h = clamp(Math.sqrt(area / shape), H)
+  const w = clamp(h * shape, W)
   h = clamp(w / shape, H) // a width that was cut takes the height with it, so the shape is kept where it can be
   return { w: Math.round(w), h: Math.round(h) }
 }

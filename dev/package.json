@@ -4,9 +4,13 @@
   "type": "module",
   "description": "Tools for working on this repo: the comparison of old with new (parity/), lint, formatting and type checks. Nothing shipped imports them, and running the monitor needs none of them.",
   "scripts": {
-    "parity": "node parity/index.mjs",
+    "parity": "node parity/index.mjs && node parity/behavior/index.mjs && node parity/speed.mjs",
+    "pictures": "node parity/index.mjs",
+    "behavior": "node parity/behavior/index.mjs",
+    "speed": "node parity/speed.mjs",
+    "planted": "node parity/planted.mjs",
     "test": "node --test \"parity/*.test.mjs\"",
-    "lint": "eslint --config eslint.config.mjs ../monitor ../mockups",
+    "lint": "cd .. && dev/node_modules/.bin/eslint --config dev/eslint.config.mjs monitor mockups dev/parity",
     "types": "tsc -p tsconfig.json"
   },
   "devDependencies": {

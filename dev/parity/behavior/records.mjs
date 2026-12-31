@@ -16,7 +16,7 @@ export default [0, 1].map((board) => ({ name: `a run starts, moves on, ends, and
     await all(w, 'after'); await w.look('the page')
   } },
   { name: 'an hour goes by, and midnight', covers: 'C26', async run(w) {
-    await w.go({ board: 1 }); const jump = async (ms, name) => { await w.side.tick(ms); await w.page.clock.fastForward(ms); await w.pass(3000); await w.settle(); await all(w, name) }
+    await w.go({ board: 1 }); const jump = async (ms, name) => { await w.side.tick(ms); await real(900); await w.page.clock.fastForward(ms); await w.pass(3000); await w.settle(); await all(w, name) }
     await jump(3600000, 'an hour on'); await jump(11.5 * 3600000, 'past midnight')
   } },
   { name: 'the monitor goes away and comes back', covers: 'C5 C27', async run(w) {

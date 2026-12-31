@@ -2,7 +2,7 @@
 // a permanent slab on each area it changed, so nothing is ever removed from the picture. Height is
 // how much was built there, brightness is how recently, and arcs join the slabs one feature laid.
 // Work still in flight sits on top as a wireframe. Scrub or press R to replay the growth from the start.
-import { THREE, C, V, stage, basic, add, line, floor, seq, rng } from '../lib/kit.js'
+import { THREE, C, V, stage, basic, line, floor, seq, rng } from '../lib/kit.js'
 import { SIZES } from '../lib/data.js'
 
 const st = stage({

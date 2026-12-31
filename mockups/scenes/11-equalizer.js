@@ -314,7 +314,7 @@ function rows() {
   const lab = colW >= 420 ? Math.min(240, colW * 0.3) : 0, note = colW >= 560 ? 190 : 0, fs = Math.min(11.5, rh - 4)
   const mw = Math.floor(((colW - DOT - lab - note - 8) / 6 - COLGAP) / STEP) * STEP - 1, bw = mw + COLGAP, x0 = PAD, mx = x0 + DOT + lab, tall = n * rh + PAD
   // bars are cut into steps, like a level meter: one mask, used by each column in its own coordinates, so every column starts on a whole step
-  let s = `<svg width=${W} height=${H} viewBox="0 0 ${W} ${H}"><defs><pattern id=steps width=${STEP} height=8 patternUnits=userSpaceOnUse><rect width=${STEP - 1} height=8 fill="#fff"/></pattern><mask id=meter maskUnits=userSpaceOnUse x=0 y=0 width=${mw} height=${tall}><rect width=${mw} height=${tall} fill="url(#steps)"/></mask><clipPath id=under><rect x=0 y=${HEAD} width=${W} height=${H - HEAD} /></clipPath></defs>`
+  const s = `<svg width=${W} height=${H} viewBox="0 0 ${W} ${H}"><defs><pattern id=steps width=${STEP} height=8 patternUnits=userSpaceOnUse><rect width=${STEP - 1} height=8 fill="#fff"/></pattern><mask id=meter maskUnits=userSpaceOnUse x=0 y=0 width=${mw} height=${tall}><rect width=${mw} height=${tall} fill="url(#steps)"/></mask><clipPath id=under><rect x=0 y=${HEAD} width=${W} height=${H - HEAD} /></clipPath></defs>`
   let body = ''
   const meters = ['', '', '', '', '', '']
   pg.tips.clear()

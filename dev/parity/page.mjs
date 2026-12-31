@@ -6,7 +6,7 @@
 import { chromium } from 'playwright'
 import { T0, ZONE } from './serve.mjs'
 
-const STEP = 100
+const STEP = 100 // ms of the page's time: one frame is drawn in each, not the six there would be
 const CALM = 60 // ms, real ones
 
 // in the page and every frame in it, before its own code: time as the clock has it, and random numbers that are the
@@ -36,7 +36,8 @@ export async function browser() {
       for (const over of ['requestfinished', 'requestfailed']) page.on(over, (r) => { stir(); busy.delete(r) })
       // nothing but the side itself is ever asked for anything
       // — and what it answers arrives only while time stands still, so an answer never lands a different number of frames in
-      let moving = false, held = []
+      let moving = false
+      const held = []
       const when = (fn, now = false) => { stir(); moving && !now ? held.push(fn) : fn() }
       await page.route('**/*', (r) => when(() => (r.request().url().startsWith(side.url) || /^(data|blob):/.test(r.request().url()) ? r.continue() : r.abort()).catch(() => {}), r.request().isNavigationRequest())) // a document is never held: moving time waits for it, and would wait for ever
       let cut = false, tries = 0
@@ -55,10 +56,10 @@ export async function browser() {
           if (was === last && !busy.size) return
         }
       }
-      const pass = async (ms) => { for (let t = 0; t < ms; t += STEP) { await quiet(); moving = true; await page.clock.runFor(STEP); moving = false; for (const fn of held.splice(0)) fn() } await quiet() }
+      const pass = async (ms) => { for (let t = 0; t < ms; t += STEP) { await quiet(); moving = true; await page.clock.fastForward(STEP); moving = false; for (const fn of held.splice(0)) fn() } await quiet() }
       const waiting = () => Promise.all(page.frames().map((f) => f.evaluate(() => document.querySelectorAll('[aria-busy="true"]').length).catch(() => 0))).then((n) => n.reduce((a, b) => a + b, 0))
       await page.goto(side.url + path, { waitUntil: 'load' })
-      stir(); await quiet(200) // the view itself is read and started before time moves at all
+      stir(); await quiet(400) // the view itself is read and started before time moves at all
       await pass(1500)
       for (let i = 0; i < 10 && (await waiting()); i++) await pass(1500) // still loading: as long again, never a part of it
       /** the socket: closed, and every new one refused, until it is let back; tries: how many were made */

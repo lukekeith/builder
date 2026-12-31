@@ -27,7 +27,7 @@ import { page } from '../lib/flat.js'
 import { store } from '../lib/store.js'
 import { data } from '../lib/api.js'
 import { projectColors, isWork } from '../lib/projects.js'
-import { KIND, LANE, card, esc } from '../lib/fleet.js'
+import { KIND, LANE, card } from '../lib/fleet.js'
 
 const WORK = await data.work()
 if (!WORK) throw new Error('The monitor has no work on record yet.\nIs it running? npm run dev:all')
@@ -158,7 +158,7 @@ function ticks(t0, t1) {
   }
   return out
 }
-let ROWH = { fleet: 0, agent: 0 } // the row heights on screen, eased so they do not jump as the view moves
+const ROWH = { fleet: 0, agent: 0 } // the row heights on screen, eased so they do not jump as the view moves
 function draw() {
   settle()
   const LOW = LIMIT ? low() : -Infinity

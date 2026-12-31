@@ -1,7 +1,7 @@
 // Every plan as a tower: one block per task, four blocks to a floor, a gap between phases.
 // Finished blocks are lit, the task being built pulses, blocks that needed a fix round are orange.
 import { THREE, C, V, stage, floor, col, rng } from '../lib/kit.js'
-import { PROJECTS, FEATURES, STAGES, featureTip } from '../lib/data.js'
+import { PROJECTS, FEATURES, STAGES } from '../lib/data.js'
 
 const st = stage({
   n: '05', title: 'Plan skyline', question: 'How much of each plan is built, and where are the fix rounds?',

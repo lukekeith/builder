@@ -11,7 +11,6 @@
 import { store } from './store.js'
 import { records } from './api.js'
 import { gridView } from './gridview.js'
-import { select } from './select.js'
 import { FORM_CSS, boxed, choose, field, input, optionSections, panelSection, section } from './panelform.js'
 import { ownConfig, usualBar } from './setup.js'
 import { presets } from './presets.js'

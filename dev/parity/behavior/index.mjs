@@ -10,6 +10,7 @@ import { browser } from '../page.mjs'
 import { diff } from '../diff.mjs'
 import { start, seed } from '../serve.mjs'
 import { PIN, WORK, make } from '../trees.mjs'
+import { planted } from '../planted.mjs'
 
 const args = process.argv.slice(2), only = args.includes('--only') ? args[args.indexOf('--only') + 1] : null, self = args.includes('--self')
 const files = readdirSync(import.meta.dirname).filter((f) => f !== 'index.mjs' && f.endsWith('.mjs'))
@@ -63,7 +64,7 @@ async function play(b, side, s) {
 
 const began = Date.now(), LANES = Math.max(2, Math.min(5, Math.floor(cpus().length / 2)))
 const mark = createHash('sha256').update(PIN + ['../page.mjs', '../preload.mjs', '../seed.mjs', '../serve.mjs', '../adapters/pin.mjs', './index.mjs'].map((f) => readFileSync(join(import.meta.dirname, f))).join('')).digest('hex').slice(0, 12)
-seed(); make('pin'); if (!self) make('next')
+seed(); make('pin'); if (!self) make('next', { change: planted(args) })
 const one = async (which, s, b) => { const side = await start(which === 'self' ? 'pin' : which, { own: `${which}-${all.indexOf(s)}`, dev: s.dev }); side.adapter = which === 'next' ? 'next' : 'pin'; try { return await play(b, side, s) } finally { await side.stop() } }
 /** the pin's own answers never change while the script does not: they are kept */
 const old = async (s, b, afresh = false) => {
@@ -82,18 +83,20 @@ const compare = (s, p, n) => {
   p.shots.forEach(([name, png], i) => { const m = n.shots[i]?.[1], d = m && diff(png, m); if (d?.failed || !m) { const f = join(OUT, `${s.name} ${name}`.replace(/[^\w-]+/g, '_')); writeFileSync(`${f}.pin.png`, png); if (m) writeFileSync(`${f}.next.png`, m); why.push(`picture "${name}": ${m ? `worst ${d.worst} at ${d.at}` : 'not taken'}`) } })
   return why
 }
-const again = []
+const again = [], took = []
 let bad = 0, next = 0, steps = 0
 const lines = []
 await Promise.all(Array.from({ length: LANES }, async () => {
   const b = await browser() // one for each lane: a page drawing hard does not hold up the others
   for (let s; (s = all[next++]);) {
     let p, n, why
+    const from = Date.now()
     for (let i = 0; i < 3; i++) { // different: played again on both, twice at most, before it counts
       [p, n] = await Promise.all([old(s, b, i > 0), one(self ? 'self' : 'next', s, b)]); why = compare(s, p, n)
       if (!why.length) { if (i) again.push(s.name); break }
       if (p.failed && p.failed === n.failed) break
     }
+    took.push([Math.round((Date.now() - from) / 1000), s.name])
     steps += p.said.length + p.shots.length
     if (args.includes('--show')) console.log(`${s.name}\n${n.said.map(([k, v]) => `    ${k}: ${JSON.stringify(v)}`).join('\n')}`)
     if (why.length) { bad++; lines.push(`DIFFERS  ${s.name}\n${why.map((x) => `    ${x}`).join('\n')}`) }
@@ -102,4 +105,5 @@ await Promise.all(Array.from({ length: LANES }, async () => {
 }))
 console.log(lines.sort().join('\n'))
 console.log(`${all.length} scenarios, ${steps} things compared, ${bad} differ${again.length ? `, ${again.length} the same only when played again (${again.join('; ')})` : ''} · ${Math.round((Date.now() - began) / 1000)} s`)
+console.log(`longest: ${took.sort((x, y) => y[0] - x[0]).slice(0, 8).map(([t, n]) => `${t} s ${n}`).join(' · ')}`)
 process.exit(bad ? 1 : 0)

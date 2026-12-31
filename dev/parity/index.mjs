@@ -13,6 +13,7 @@ import { diff, LEVEL } from './diff.mjs'
 import { shots } from './pictures.mjs'
 import { start } from './serve.mjs'
 import { PIN, WORK } from './trees.mjs'
+import { planted } from './planted.mjs'
 
 const args = process.argv.slice(2), only = args.includes('--only') ? args[args.indexOf('--only') + 1] : null, self = args.includes('--self')
 const ALLOWED = JSON.parse(readFileSync(join(import.meta.dirname, 'allowed.json'), 'utf8')), OUT = join(WORK, 'out')
@@ -20,7 +21,7 @@ const LANES = Math.max(2, Math.min(8, Math.floor(cpus().length / 2)))
 
 const list = (await shots()).filter((s) => !only || s.name.includes(only)), began = Date.now()
 rmSync(OUT, { recursive: true, force: true }); mkdirSync(OUT, { recursive: true })
-const pin = await start('pin'), next = self ? pin : await start('next'), b = await browser()
+const pin = await start('pin'), next = self ? pin : await start('next', { change: planted(process.argv) }), b = await browser()
 const boards = await pin.get('/api/dashboards'), url = (p) => (typeof p === 'string' ? p : `/d/${boards[p.dashboard].id}`)
 const found = [], noise = []
 const made = createHash('sha256').update(PIN + ['page.mjs', 'preload.mjs', 'seed.mjs', 'serve.mjs', '../package-lock.json'].map((f) => readFileSync(join(import.meta.dirname, f))).join('')).digest('hex').slice(0, 12), KEPT = join(WORK, 'pin-pictures', made)

@@ -23,7 +23,41 @@ jobs:
         run: node --test 'scripts/test/*.test.mjs'
       - name: monitor tests
         run: node --test 'monitor/**/*.test.mjs'
+      - name: view tests
+        run: node --test 'mockups/**/*.test.mjs'
       - name: workspace self-test
         run: scripts/workspace --self-test
       - name: response preview matches the skills
         run: node preview/preview.mjs --check
+
+  # The monitor as it was before its restructure and as it is now, worked by the same script (dev/parity). The commit it
+  # is compared with is named in dev/parity/trees.mjs, so the whole history is needed.
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: dev/package-lock.json
+      - run: npm ci
+        working-directory: dev
+      - name: lint
+        run: npm run lint
+        working-directory: dev
+      - name: types (told, not enforced yet)
+        run: npm run types
+        working-directory: dev
+        continue-on-error: true
+      - run: npx playwright install --with-deps chromium
+        working-directory: dev
+      - name: the comparison's own tests
+        run: npm test
+        working-directory: dev
+      - name: behavior, old against new
+        run: npm run behavior
+        working-directory: dev
