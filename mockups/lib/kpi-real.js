@@ -9,7 +9,7 @@
 export function realOf(panel) {
   const { data } = panel, { kpis, waits } = data
   /** hear a state for as long as the panel is there; resolves once it has been heard */
-  async function hear(topic, path, fn) { const off = data.watch(topic, path, fn); await off.first; return off }
+  async function hear(feed, fn) { const off = data.watch(feed, fn); await off.first; return off }
   const pace = (d) => kpis.pace(d)
   return {
     async on(fn) {
@@ -17,16 +17,16 @@ export function realOf(panel) {
       let ready = false
       const then = () => { if (ready) fn() }
       await Promise.all([
-        hear('kpis', '/api/kpis', (d) => { kpis.take(d); then() }),
-        hear('waits', '/api/waits', (d) => { waits.take(d); then() }),
-        kpis.now ? null : hear('kpis:now', '/api/kpis/now', pace).then((off) => off()), // once: followed only while one is shown
+        hear('kpis', (d) => { kpis.take(d); then() }),
+        hear('waits', (d) => { waits.take(d); then() }),
+        kpis.now ? null : hear('pace', pace).then((off) => off()), // once: followed only while one is shown
       ])
       ready = true
     },
     follow(on) {
       if (data.sample) return
       let off = null
-      const look = () => { const want = !document.hidden && on(); if (want && !off) off = data.watch('kpis:now', '/api/kpis/now', pace); else if (!want && off) { off(); off = null } }
+      const look = () => { const want = !document.hidden && on(); if (want && !off) off = data.watch('pace', pace); else if (!want && off) { off(); off = null } }
       panel.every(1000, look); look()
       panel.on(document, 'visibilitychange', look)
     },

@@ -331,7 +331,7 @@ export async function mount(panel) {
 
   let ready = false,
     failed = false
-  const off = panel.data.watch('tokens', '/api/tokens', (got) => {
+  const off = panel.data.watch('tokens', (got) => {
     d = got
     if (ready) draw()
   })

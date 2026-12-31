@@ -27,6 +27,7 @@
 // the grid's now. Options: ?limit=30d (no further back than that, as the fleet timeline beside it).
 import { projectColors, isWork } from '../../lib/projects.js'
 import { Nothing } from '../../lib/panel.js'
+import { button } from '../../ui/primitive/button/button.js'
 import { dialog, FADE } from '../../ui/layout/dialog/dialog.js'
 import { scrollView } from '../../ui/layout/scrollview/scrollview.js'
 import { floatLayer } from '../../lib/layer.js'
@@ -509,10 +510,6 @@ export async function mount(panel) {
   .box input { flex: 1 1 0; min-width: 0; height: 100%; padding: 0; border: 0; outline: none; background: transparent; color: #e8ecf2; font: inherit; }
   .box input::placeholder { color: #8d97a8; opacity: .75; }
   .box input::-webkit-search-cancel-button { appearance: none; }
-  .btn { height: 30px; padding: 0 12px; border: 1px solid rgba(255, 255, 255, .14); border-radius: 8px; font-weight: 600; line-height: 28px; white-space: nowrap; }
-  .btn:hover { border-color: rgba(255, 255, 255, .3); }
-  .btn.go { border-color: #e8ecf2; background: #e8ecf2; color: #06080c; }
-  .btn.go:hover { background: #fff; }
   section { transition: background-color .12s; }
   section:hover { background: rgba(255, 255, 255, .025); }
   section + section { border-top: 1px solid rgba(255, 255, 255, .1); }
@@ -564,6 +561,7 @@ export async function mount(panel) {
   const modal = (() => {
     let layer = null,
       box = null,
+      show = null,
       hiding = null,
       DRAFT = blank(),
       find = '',
@@ -574,11 +572,14 @@ export async function mount(panel) {
       inner = scrollView()
     const $m = (s) => layer.root.querySelector(s)
     function make() {
-      layer = floatLayer(panel, MODAL_CSS, ['dialog', 'scrollview'])
+      layer = floatLayer(panel, MODAL_CSS, ['dialog', 'scrollview', 'button'])
       box = dialog(layer.root, { label: 'Filters', name: 'fm', onClose: () => close() })
       box.el.innerHTML = `
-      <div class=bar><label class=box>${ICON.search}<input class=find type=search placeholder="Search all filters" spellcheck=false autocomplete=off aria-label="Search all filters"></label><button class=btn data-do=clear>Clear all</button><button class="btn go" data-do=apply></button></div>
+      <div class=bar><label class=box>${ICON.search}<input class=find type=search placeholder="Search all filters" spellcheck=false autocomplete=off aria-label="Search all filters"></label></div>
     `
+      const row = box.el.querySelector('.bar')
+      button(row, { text: 'Clear all', look: 'dialog', act: 'clear' })
+      show = button(row, { look: 'dialog', tone: 'go', act: 'apply' })
       box.el.append(outer.el)
       outer.content.innerHTML =
         SECTIONS.map(
@@ -682,7 +683,7 @@ export async function mount(panel) {
         ([d, name]) =>
           `<button class="${(d === 0 ? !DRAFT.when.size : DRAFT.when.has(d)) ? 'on' : ''}" data-when="${d}">${name}</button>`,
       ).join('')
-      $m('.go').textContent = `Show ${count(pass(DRAFT).length, 'run')}`
+      show.set({ text: `Show ${count(pass(DRAFT).length, 'run')}` })
       place()
       inner.refresh()
       outer.refresh()

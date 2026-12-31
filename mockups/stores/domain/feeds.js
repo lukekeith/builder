@@ -4,6 +4,8 @@
 //                        value: this one's own copy, observed · first: settles once there is something, or nothing to be had
 //                        while: a function: is it wanted now? Asked at look(); until it is, the monitor is not followed
 //   json(path)           any record by its path · fresh(path): the same, no more than a second old · stale(path): it has changed
+//   read(feed, params)   what one of them holds now, this one's own copy, or null
+//   follow(feed, fn)     one the monitor sends as it changes: fn(state) now and each time → its off(), with first: once there is one
 //   on(topic, fn)        fn() when a topic ('work', 'project:<id>') has changed, at most every few seconds; 'dashboard:<id>': fn(change), at once
 //   watch(topic, path, fn)   what the monitor sends as it changes: fn(state) now and each time · first, on what it returns: once there is one
 //
@@ -14,6 +16,7 @@ import { Server } from './server.js'
 
 const EVERY = { work: 5000, project: 2000 } // how often a listener is told, at most: a fleet at work changes all the time
 const query = (o) => { const q = Object.entries(o).filter(([, v]) => v != null).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&'); return q ? `?${q}` : '' }
+const known = (feed) => { if (!FEED[feed]) throw new Error(`no feed called ${feed}`); return FEED[feed] }
 const by = (path, ...keys) => (params) => path + query(Object.fromEntries(keys.map((k) => [k, params[k]])))
 
 /** every feed: path, for its params · on: what it hears of · sent: the topic it comes over, whole */
@@ -25,6 +28,7 @@ export const FEED = {
   session: { path: by('/api/view/session', 'ids', 'at'), on: () => 'work' },
   detail: { path: by('/api/view/detail', 'ids', 'fleet'), on: () => 'work' },
   projects: { path: () => '/api/projects', on: () => 'work' },
+  sessions: { path: () => '/api/sessions', on: () => 'work' },
   kpis: { path: () => '/api/kpis', sent: 'kpis' },
   pace: { path: () => '/api/kpis/now', sent: 'kpis:now' },
   focus: { path: () => '/api/kpis/focus', sent: 'kpis:focus' },
@@ -71,12 +75,13 @@ export class Feeds {
     this.sample = sample
   }
   open(feed, params = {}, { while: wanted = null } = {}) {
-    const f = FEED[feed]
-    if (!f) throw new Error(`no feed called ${feed}`)
-    const path = f.path(params)
+    const f = known(feed), path = f.path(params)
     if (f.sent) return new Opened(this.#sentBy(f.sent, path), () => this.watch(f.sent, path, () => {}), wanted)
     return new Opened(this.#at(path), (res) => { const off = this.on(f.on(params), () => res.load()); return Object.assign(() => off(), { first: res.load() }) }, wanted)
   }
+
+  read(feed, params = {}) { return this.json(known(feed).path(params)) }
+  follow(feed, fn) { const f = known(feed); return this.watch(f.sent, f.path({}), fn) }
 
   #at(path) { if (!this.#kept.has(path)) this.#kept.set(path, new Resource(() => this.server.get(path))); return this.#kept.get(path) }
   async json(path) { const d = await this.#at(path).load(); return d && structuredClone(d) }

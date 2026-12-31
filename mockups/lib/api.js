@@ -9,8 +9,8 @@
 //                      The panel's title bar says whose they are, unless they are besides the point: panel.data.fleet({ besides: true })
 //   panel.data.fleet({ one: true })   the same for a view that can only draw one project's: of all of them, the one with a fleet running, or that ran last
 //   panel.data.projects()    every project
-//   records.json(path) any other record of the API, kept the same way (one run's detail, one session's work)
-//   records.watch(topic, path, fn)   a figure or a list the monitor keeps up to date and sends as it changes (monitor/states.mjs):
+//   panel.data.read(feed, params)   any other of the monitor's feeds (stores/domain/feeds.js), kept the same way: one run's detail, one session's work
+//   panel.data.watch(feed, fn)      a figure or a list the monitor keeps up to date and sends as it changes (monitor/states.mjs):
 //                      fn(state) now and each time it moves, until the off() it returns is called · off.first: once there is one
 //   panel.data.on('work' | 'project', fn)    fn() when those records have changed (at most every few seconds)
 //
@@ -37,13 +37,13 @@ export function dataFor(panel, { domain, session, pin = null }) {
   const tell = (name) => panel.bar.scope(name) // the panel's title bar says whose records its view shows
   const scoped = (kind) => ({ one = false, besides = false } = {}) => {
     follow()
-    const p = project(), d = still(from.json(`/api/view/${kind}?project=${encodeURIComponent(one && p === ALL ? '' : p)}`))
+    const p = project(), d = still(from.read(kind, { project: one && p === ALL ? '' : p }))
     if (!besides) d.then((x) => tell(x?.project ?? ''))
     return d
   }
   tell('')
   return {
-    work: () => still(from.json('/api/view/work')),
+    work: () => still(from.read('work')),
     fleet: scoped('fleet'), activity: scoped('activity'), spend: scoped('spend'),
     /** only what is picked (context.runs), in the shapes of fleet() and activity(): { fleet, activity } — null when none of it is on record */
     async selection(runs) {
@@ -65,14 +65,13 @@ export function dataFor(panel, { domain, session, pin = null }) {
       panel.cleanup(() => o.dispose())
       return Object.create(o, { first: { value: still(o.first) } })
     },
-    projects: () => still(from.json('/api/projects')),
+    projects: () => still(from.read('projects')),
     sessions: () => still(from.fresh('/api/sessions')), // the Claude sessions open now, and which are at work
-    json: (path) => still(from.json(path)),
-    fresh: (path) => still(from.fresh(path)),
-    stale: (path) => from.stale(path),
+    /** what one of the feeds holds now */
+    read: (feed, params) => still(from.read(feed, params)),
     /** fn() when the records have changed: 'work' (any project's) or 'project' (the one this view is looking at) */
     on: (what, fn) => panel.cleanup(from.on(what === 'project' && project() && project() !== ALL ? `project:${project()}` : what === 'project' ? 'work' : what, fn)),
     /** a figure or a list the monitor keeps up to date: fn(state) now and each time it moves; .first: once there is one */
-    watch(topic, path, fn) { const off = from.watch(topic, path, fn); return Object.assign(panel.cleanup(off), { first: still(off.first) }) },
+    watch(feed, fn) { const off = from.follow(feed, fn); return Object.assign(panel.cleanup(off), { first: still(off.first) }) },
   }
 }

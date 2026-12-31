@@ -551,11 +551,11 @@ export async function mount(panel) {
   let ready = false,
     failed = false
   const offs = [
-    panel.data.watch('tokens', '/api/tokens', (d) => {
+    panel.data.watch('tokens', (d) => {
       S.past = d
       if (ready) draw()
     }),
-    panel.data.watch('tokens:now', '/api/tokens/now', (d) => {
+    panel.data.watch('tokensNow', (d) => {
       S.now = d
       if (!ready) return
       if (live()) draw()

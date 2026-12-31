@@ -54,7 +54,7 @@ export async function mount(panel) {
     }
 
   // What is asked for: the figures of a period, or the agents at work now. Only the one that is shown is listened to.
-  const TOPIC = { now: ['kpis:agents', '/api/kpis/agents'], then: ['kpis:focus', '/api/kpis/focus'] },
+  const FEED = { now: 'agents', then: 'focus' },
     got = {}
   let off = null,
     on = null
@@ -63,7 +63,7 @@ export async function mount(panel) {
     if (on === want) return
     off?.()
     on = want
-    off = panel.data.watch(...TOPIC[want], (d) => {
+    off = panel.data.watch(FEED[want], (d) => {
       got[want] = d
       draw(true)
     })

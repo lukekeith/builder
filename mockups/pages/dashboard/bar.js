@@ -26,7 +26,7 @@ function troubles(domain) {
     if (told) return shut()
     told = h('div', { class: 'troubles', role: 'dialog', 'aria-label': 'What the monitor could not read' }); draw(); document.body.append(told); open(true)
   })
-  domain.feeds.watch('problems', '/api/problems', (d) => {
+  domain.feeds.follow('problems', (d) => {
     wrong = d.problems ?? []; button.hidden = !wrong.length; button.lastChild.textContent = `${wrong.length} ${wrong.length === 1 ? 'problem' : 'problems'}`
     if (told) wrong.length ? draw() : shut()
   })

@@ -1,5 +1,5 @@
 // What the run that is picked did, step by step: a vertical timeline to review the work by. For a session, an agent
-// run or a fleet run alike (the monitor reads it from the transcripts: /api/view/detail, monitor/detail.mjs).
+// run or a fleet run alike (the monitor reads it from the transcripts: the feed `detail`, monitor/detail.mjs).
 //
 // A step says what was done, never what was written: a file changed is its path and the lines in and out, a shell
 // command is the line that describes it, a reply is its opening with the code left out. An agent that was sent out is
@@ -58,36 +58,31 @@ export async function mount(panel) {
   app.querySelector('.dt-body').append(list.el)
 
   // On a page of its own (the catalog) nothing is picked, so it shows the latest of the kind asked for
-  // (?kind=session|run|
-  // fleet) that has enough in it to read, or of the first kind there is one of.
+  // (?kind=session|run|fleet) that has enough in it to read, or of the first kind there is one of.
   let EX = null
   if (!panel.clock.shared && !set.ids && !set.fleet) {
     const w = await panel.data.work().catch(() => null),
       last = (k) => (w?.units ?? []).filter((u) => u.k === k && u.id && u.n >= 15).sort((x, y) => y.b - x.b)[0]
     const fleet = (w?.fleets ?? []).slice().sort((x, y) => y.a - x.a)[0],
-      by = (u) => u && `/api/view/detail?ids=${encodeURIComponent(u.id)}`
+      by = (u) => u && { ids: [u.id] }
     const all = {
       session: by(last('session')),
       run: by(last('run')),
-      fleet: fleet && `/api/view/detail?fleet=${encodeURIComponent(fleet.id)}`,
+      fleet: fleet && { fleet: fleet.id },
     }
     const src = all[set.kind] ?? (set.kind ? null : (all.session ?? all.fleet ?? all.run))
     if (src) EX = { src }
   }
-  /** which run to show: asked for in the address, or picked on the dashboard — as the address of its record, or null */
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
+  /** which run to show: asked for in the address, or picked on the dashboard —
+   *  as the feed `detail` is asked for it, or null */
   const source = () => {
-    if (set.fleet) return `/api/view/detail?fleet=${encodeURIComponent(set.fleet)}`
-    if (set.ids) return `/api/view/detail?ids=${set.ids.map(encodeURIComponent).join(',')}`
+    if (set.fleet) return { fleet: set.fleet }
+    if (set.ids) return { ids: set.ids }
     if (EX) return EX.src
     const r = panel.clock.shared ? panel.context.run : null
     if (!r) return null
-    return r.kind === 'fleet'
-      ? r.id
-        ? `/api/view/detail?fleet=${encodeURIComponent(r.id)}`
-        : null
-      : r.ids?.length
-        ? `/api/view/detail?ids=${r.ids.map(encodeURIComponent).join(',')}`
-        : null
+    return r.kind === 'fleet' ? (r.id ? { fleet: r.id } : null) : r.ids?.length ? { ids: [...r.ids] } : null
   }
 
   const open = new Set() // the steps that are opened out: an agent's own steps, a long reply in full
@@ -402,11 +397,11 @@ export async function mount(panel) {
       draw()
     }
     // from the page's records (lib/api.js): the monitor's database, told of changes over its socket
-    const d = src ? await panel.data.json(src) : null
+    const d = src ? await panel.data.read('detail', src) : null
     // ?repeat=<n>: the same steps n times over, to try the view at size
     if (d && set.repeat > 1) for (const p of d.parts) p.items = Array.from({ length: set.repeat }, () => p.items).flat()
     busy = false
-    if (src !== source()) return load(true) // another was picked while this one was read
+    if (!same(src, source())) return load(true) // another was picked while this one was read
     const key = JSON.stringify(
       d?.parts.map((p) => [p.id, p.items.length, p.b, p.items.at(-1)?.ms, p.going, p.items.at(-1)?.running]) ?? null,
     )

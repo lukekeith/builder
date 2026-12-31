@@ -1,5 +1,5 @@
 // One session — or one agent run, the headless runs that built a feature laid end to end — on an even timescale, as
-// Fleet run (16-run.js) draws a fleet. From the monitor: /api/view/session.
+// Fleet run (16-run.js) draws a fleet. From the monitor: the feed `session`.
 //
 //   · the agents it sent out: each a bar from when it was sent to when it came back
 //   · what it did itself, a row for each kind of work (lib/stages.js), the steps close together as one bar — finer the
@@ -63,8 +63,7 @@ export async function mount(panel) {
       },
     )
   }
-  const SRC = `/api/view/session?ids=${ids.map(encodeURIComponent).join(',')}`
-  const load = () => panel.data.json(SRC) // from the page's records (lib/api.js), as every view's are
+  const load = () => panel.data.read('session', { ids }) // from the page's records (lib/api.js), as every view's are
   // OPEN: the sessions open now, and which are at work
   let [D, OPEN] = await Promise.all([load(), panel.data.sessions()])
   if (!D) throw new Nothing('That session is no longer on record.')
