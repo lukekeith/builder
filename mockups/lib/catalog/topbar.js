@@ -3,15 +3,17 @@
 // it, its examples and what can be set on it — the same options a panel's settings have (lib/scenes.js).
 //   topBar({ meter, onSet, onApprove }) → { el, show(state, docs, { sample }), actions(list) }
 //     onSet(change)            something was chosen: { mode, docs, params, size }
-import { select } from '../select.js'
-import { side } from '../side.js'
-import { swatch } from '../swatch.js'
+import { h } from '../../ui/el.js'
+import { select } from '../../ui/primitive/select/select.js'
+import { side } from '../../ui/primitive/side/side.js'
+import { swatch } from '../../ui/primitive/swatch/swatch.js'
+import { tabs } from '../../ui/primitive/tabs/tabs.js'
 import { amount, offered } from '../kpi.js'
 import { SCENES } from '../scenes.js'
 import { GRIDS } from '../grids.js'
 import { domainOf } from '../../stores/root.js'
 import { exampleOf, panelOf, withParam } from './state.js'
-import { h, segment, shutOutside } from './ui.js'
+import { shutOutside } from './ui.js'
 
 const approvals = domainOf(window).approvals
 
@@ -45,7 +47,7 @@ function approval(onChange) {
 
 export function topBar({ meter, onSet, onApprove }) {
   const el = h('header', { class: 'top' }), name = h('h2'), ok = approval(onApprove), acts = h('div', { style: 'display:flex;gap:8px;flex:none' })
-  const mode = segment([['full', 'Full screen'], ['grid', 'Grid'], ['configure', 'Configure']], { value: 'full', label: 'how it is shown', pick: (to) => onSet({ mode: to, size: null }) })
+  const mode = tabs(null, { items: [['full', 'Full screen'], ['grid', 'Grid'], ['configure', 'Configure']], value: 'full', label: 'how it is shown', onPick: (to) => onSet({ mode: to, size: null }) })
   const docsBtn = h('button', { class: 'btn', title: 'what it is for, examples, code and the data it needs', onclick: () => onSet({ docs: !state.docs }) }, 'Docs'), open = h('a', { class: 'btn', target: '_blank', title: 'open the view in a page of its own' }, '↗')
   const sets = h('div', { class: 'top-row' }), row = h('div', { class: 'top-sets' }), opts = h('div', { class: 'top-opts' }), more = h('div', { class: 'top-more', hidden: true }), moreBtn = h('button', { class: 'btn' }, 'Options'), reset = h('button', { class: 'btn', title: 'back to the view\'s own defaults', onclick: () => onSet({ params: {}, panel: {}, preset: null }) }, 'Reset')
   el.append(h('div', { class: 'top-row' }, name, mode.el, h('span', { class: 'sp' }), meter.el, docsBtn, open, ok.el), sets)
@@ -65,13 +67,13 @@ export function topBar({ meter, onSet, onApprove }) {
   const labelled = (text, control, title) => h('label', { title }, text, control)
   function control(scene, o) {
     const now = String(state.params[o.key] ?? o.default ?? ''), set = (v) => onSet({ params: withParam(scene, state.params, o.key, v) })
-    if (o.type === 'choice' || o.type === 'flag') return labelled(o.title, select({ mode: o.values.length > 3 ? 'dropdown' : 'buttons', title: o.title, options: o.values.map((id, i) => ({ id, name: o.names?.[i] ?? id })), value: now, onPick: set }).el, o.hint)
+    if (o.type === 'choice' || o.type === 'flag') return labelled(o.title, select(null, { mode: o.values.length > 3 ? 'dropdown' : 'buttons', title: o.title, options: o.values.map((id, i) => ({ id, name: o.names?.[i] ?? id })), value: now, onPick: set }).el, o.hint)
     if (o.type === 'side') {
-      const box = side({ value: now, title: o.title, onPick: set }).el
+      const box = side(null, { value: now, title: o.title, onPick: set }).el
       box.dataset.key = o.key
       return labelled(o.title, box, o.hint)
     }
-    if (o.type === 'color') return labelled(o.title, swatch({ value: now, title: o.title, onPick: set }).el, o.hint)
+    if (o.type === 'color') return labelled(o.title, swatch(null, { value: now, title: o.title, onPick: set }).el, o.hint)
     const i = h('input', { type: o.type === 'number' ? 'number' : 'text', value: now, placeholder: 'default' })
     const wrong = () => (o.type === 'amount' ? amount(i.value).why ?? '' : '')
     i.addEventListener('input', () => { i.toggleAttribute('aria-invalid', !!wrong()); i.title = wrong() })
@@ -88,7 +90,7 @@ export function topBar({ meter, onSet, onApprove }) {
       for (const x of [ok.el, mode.el, docsBtn]) x.hidden = !viz
       open.href = (viz ? `view.html?${new URLSearchParams({ m: s.id, ...s.params })}` : `grid.html?g=${s.id}`) + (sample ? '&sample' : '')
       if (!viz) { sets.hidden = true; return }
-      ok.show(scene); mode.set(s.mode); docsBtn.classList.toggle('on', s.docs)
+      ok.show(scene); mode.set({ value: s.mode }); docsBtn.classList.toggle('on', s.docs)
       const mine = s.mode === 'configure', set = mine ? [] : (scene.options ?? []).filter((o) => !['note', 'timelines'].includes(o.type) && offered(o, s.params, scene.options)), ready = mine ? [] : [...docs.examples.map((e) => ({ name: e.name, params: e.params })), ...own.map((p) => ({ name: p.name, params: p.config, look: p.look, preset: p.id }))], some = mine || ready.length > 0 || set.length > 0 // Configure has the options in a panel of its own
       sets.hidden = !some
       const key = JSON.stringify([s.id, s.params, mine, s.panel, s.preset, ready]); if (key === drawn) return
@@ -97,7 +99,7 @@ export function topBar({ meter, onSet, onApprove }) {
       shutMore(); more.hidden = true; opts.hidden = false; more.replaceChildren(moreBtn); reset.disabled = !Object.keys({ ...s.params, ...s.panel }).length
       const held = opts.contains(document.activeElement) ? document.activeElement.dataset.key : null // drawn again under the one in use: it stays in use
       opts.replaceChildren(...set.map((o) => control(scene, o)))
-      row.replaceChildren(...(ready.length ? [labelled('Preset', select({ mode: 'dropdown', title: at < 0 ? 'Your own settings' : 'preset', options: ready.map((e, i) => ({ id: i, name: e.name })), value: at < 0 ? null : at, onPick: (i) => onSet({ params: ready[i].params, preset: ready[i].preset ?? null, panel: panelOf(scene, ready[i].look) }) }).el)] : []), opts, more, reset)
+      row.replaceChildren(...(ready.length ? [labelled('Preset', select(null, { mode: 'dropdown', title: at < 0 ? 'Your own settings' : 'preset', options: ready.map((e, i) => ({ id: i, name: e.name })), value: at < 0 ? null : at, onPick: (i) => onSet({ params: ready[i].params, preset: ready[i].preset ?? null, panel: panelOf(scene, ready[i].look) }) }).el)] : []), opts, more, reset)
       need = [...row.children].filter((x) => x !== more).reduce((w, x) => w + x.offsetWidth + 14, 0)
       fold()
       if (held) opts.querySelector(`[data-key="${held}"]`)?.focus()

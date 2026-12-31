@@ -40,7 +40,7 @@
 import { C } from '../lib/colors.js'
 import { page } from '../lib/flat.js'
 import { Nothing } from '../lib/panel.js'
-import { select } from '../lib/select.js'
+import { select } from '../ui/primitive/select/select.js'
 import { KIND, LANE, card } from '../lib/fleet.js'
 import { label, estimates, place, predict } from '../lib/forecast.js'
 import { TAU, scale, under, lane, bands } from '../lib/tunnel.js'
@@ -235,8 +235,8 @@ panel.style(`
   .flat .span { display: none; }
   .views button[data-v=live].on { color: ${C.st.running}; }
 `)
-// every choice is a Select (lib/select.js): a row of buttons here, a dropdown in a grid cell's title bar
-const group = (title, items, on, label = '') => select({ title, label, options: items.map((v) => ({ id: v.id, name: v.name })), onPick: on })
+// every choice is a Select (ui/primitive/select): a row of buttons here, a dropdown in a grid cell's title bar
+const group = (title, items, on, label = '') => select(null, { title, label, options: items.map((v) => ({ id: v.id, name: v.name })), onPick: on })
 // The range: the shortcuts, and — when the range is one the wheel set — its length, so it always says what is on screen.
 const range = group('range: how far back the view looks, up to now — scroll on the chart to zoom it', PRESETS, (id) => pickRange(id))
 let ranged = null

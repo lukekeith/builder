@@ -1,0 +1,14 @@
+/* What can be done with a thing, drawn as a title bar's dropdown is: square, one line round it, each choice a 32px row 8px in. */
+.menu { position: fixed; z-index: 60; box-sizing: border-box; display: flex; flex-direction: column; min-width: 160px; max-width: 360px; border: 1px solid var(--edge); background: var(--bg); font-size: 12px; line-height: 16px; }
+.menu-item { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 8px; padding: 8px; overflow: hidden; color: rgba(255, 255, 255, .7); text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.menu-item:hover { background: rgba(255, 255, 255, .1); color: var(--bright); }
+.menu-on, .menu-on:hover { background: var(--bright); color: var(--bg); }
+.menu-item[disabled] { opacity: .4; pointer-events: none; }
+.menu hr { width: 100%; margin: 0; border: 0; border-top: 1px solid var(--edge); }
+.menu-danger { color: #e5484d; }
+.menu-danger:hover { background: rgba(229, 72, 77, .14); color: #ff6b70; }
+.menu-ask { padding: 8px; color: var(--text); white-space: normal; }
+.menu-row { display: flex; border-top: 1px solid var(--edge); }
+.menu-row .menu-item { flex: 1; justify-content: center; font-weight: 600; }
+.menu-row .menu-item + .menu-item { border-left: 1px solid var(--edge); }
+.menu-row .menu-danger:hover { background: #e24d5b; color: var(--bright); }

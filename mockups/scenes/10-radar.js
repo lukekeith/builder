@@ -21,7 +21,7 @@
 import { C } from '../lib/colors.js'
 import { page } from '../lib/flat.js'
 import { Nothing } from '../lib/panel.js'
-import { select } from '../lib/select.js'
+import { select } from '../ui/primitive/select/select.js'
 import { card } from '../lib/fleet.js'
 import { clock, durationMinutes, monthDay } from '../lib/text.js'
 import { DAY, HOUR, MINUTE as MIN } from '../schema/units.js'
@@ -80,7 +80,7 @@ setLive(!panel.clock.shared) // on a grid's shared clock it shows that moment
 // How long a wait that is over stays on the radar.
 const KEEPS = [{ id: '1d', name: '1 d', ms: DAY }, { id: '7d', name: '7 d', ms: 7 * DAY }, { id: '1mo', name: '1 mo', ms: 30 * DAY }, { id: 'all', name: 'all', ms: Infinity }]
 let KEEP = KEEPS.find((k) => k.id === panel.options.p)
-const keeps = select({ title: 'how long a wait that is over stays on the radar', label: 'keep', options: KEEPS, value: KEEP.id, onPick: (id) => { KEEP = KEEPS.find((k) => k.id === id) ?? KEEP } })
+const keeps = select(null, { title: 'how long a wait that is over stays on the radar', label: 'keep', options: KEEPS, value: KEEP.id, onPick: (id) => { KEEP = KEEPS.find((k) => k.id === id) ?? KEEP } })
 const tag = Object.assign(document.createElement('span'), { className: 'lbl', textContent: 'keep' })
 pg.put(...(panel.clock.shared ? [] : [live]), tag, keeps)
 

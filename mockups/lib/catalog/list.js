@@ -5,7 +5,9 @@ import { SCENES } from '../scenes.js'
 import { GRIDS } from '../grids.js'
 import { scrollView } from '../scrollview.js'
 import { kept } from './state.js'
-import { h, segment, esc } from './ui.js'
+import { h } from '../../ui/el.js'
+import { tabs as choices } from '../../ui/primitive/tabs/tabs.js'
+import { esc } from '../text.js'
 
 const GROUPS = { machine: 'Whole machine', fleet: 'A fleet run', project: 'One project', feature: 'One feature' }
 const ABOUT = { viz: 'Where views are tried, read about and approved before they go on the <a href="/">dashboard</a>. ↑ ↓ to switch.', grids: 'Views laid out together, as ready-made dashboards. Drag the line between two to resize them.' }
@@ -28,11 +30,11 @@ export function catalogList({ onRecords, sample }) {
   const sv = scrollView(), el = h('nav', { class: 'list', 'aria-label': 'views' }, sv.el), rows = h('div', { class: 'list-rows' }), none = h('p', { class: 'list-none', hidden: true }, 'Nothing matches.'), about = h('p')
   const form = kept('form', 'list'), approved = kept('state', 'all')
   let state = null, tab = null, records = sample
-  const tabs = segment([['viz', 'Views'], ['grids', 'Dashboards']], { value: 'viz', label: 'what is listed', pick: (to) => { location.hash = to === 'viz' ? '#' + SCENES[0].id : '#grid:' + GRIDS[0].id } })
-  const whose = segment([['sample', 'Sample data'], ['mine', 'This machine']], { value: records ? 'sample' : 'mine', label: 'which records the views are drawn from', pick: (to) => { records = to === 'sample'; pictures(true); onRecords(records) } })
+  const tabs = choices(null, { items: [['viz', 'Views'], ['grids', 'Dashboards']], value: 'viz', label: 'what is listed', onPick: (to) => { location.hash = to === 'viz' ? '#' + SCENES[0].id : '#grid:' + GRIDS[0].id } })
+  const whose = choices(null, { items: [['sample', 'Sample data'], ['mine', 'This machine']], value: records ? 'sample' : 'mine', label: 'which records the views are drawn from', onPick: (to) => { records = to === 'sample'; pictures(true); onRecords(records) } })
   const words = h('input', { type: 'search', placeholder: 'Filter by name or question…', 'aria-label': 'filter the list', autocomplete: 'off', spellcheck: 'false' })
-  const states = segment([['all', 'All'], ['yes', 'Approved'], ['no', 'Not approved']], { value: approved.get(), label: 'approved or not', group: 'state', pick: (to) => { approved.set(to); filter() } })
-  const forms = segment([['list', 'List'], ['cards', 'Grid']], { value: form.get(), label: 'how the list is drawn', pick: (to) => { form.set(to); shape() } })
+  const states = choices(null, { items: [['all', 'All'], ['yes', 'Approved'], ['no', 'Not approved']], value: approved.get(), label: 'approved or not', group: 'state', onPick: (to) => { approved.set(to); filter() } })
+  const forms = choices(null, { items: [['list', 'List'], ['cards', 'Grid']], value: form.get(), label: 'how the list is drawn', onPick: (to) => { form.set(to); shape() } })
   sv.content.append(h('div', { class: 'list-head' }, h('h1', {}, 'Builder viz catalog'), about, h('div', {}, tabs.el, whose.el)), h('div', { class: 'list-find' }, words, h('div', {}, states.el, forms.el)), rows, none)
 
   // a picture is loaded when it comes into sight and dropped when it leaves, so only a few views run at once
@@ -62,7 +64,7 @@ export function catalogList({ onRecords, sample }) {
       x.hidden = !hit || (!!s && want !== 'all' && want !== is) // a dashboard is neither: only the words count for it
       if (!x.hidden) { any = true; if (head) head.hidden = false }
     }
-    states.el.hidden = tab === 'grids'; states.count(n); none.hidden = any
+    states.el.hidden = tab === 'grids'; states.set({ counts: n }); none.hidden = any
   }
   words.addEventListener('input', filter)
   words.addEventListener('keydown', (e) => { if (e.key === 'Escape') { words.value = ''; filter() } })
@@ -77,7 +79,7 @@ export function catalogList({ onRecords, sample }) {
     show(s) {
       const first = !state
       state = s
-      if (tab !== s.tab) { tab = s.tab; tabs.set(tab); fill() }
+      if (tab !== s.tab) { tab = s.tab; tabs.set({ value: tab }); fill() }
       mark()
       if (first) rows.querySelector('.on')?.scrollIntoView({ block: 'nearest' })
     },

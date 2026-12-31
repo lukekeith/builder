@@ -5,19 +5,19 @@
 //   configure({ frame, onSet }) → { el, show(state, scene, sample), leave() }
 //     frame(title, src) → the view in a frame, as the stage makes them      onSet({ params, panel, size, preset })
 import { titlebar, seat } from '../titlebar.js'
-import { FORM_CSS, boxed, field, input, optionSections, panelSection } from '../panelform.js'
+import { field, textBox } from '../../ui/primitive/field/field.js'
+import { optionSections, panelSection } from '../panelform.js'
 import { ownConfig, usualBar } from '../setup.js'
 import { known, presets } from '../presets.js'
 import { preview } from '../preview.js'
 import { panelOf } from './state.js'
 import { sizesFor } from './sizes.js'
 import { EDGES, HEAD, MARGIN, placed, resized, sizeOf } from './box.js'
-import { h } from './ui.js'
+import { h } from '../../ui/el.js'
 
 const DOTS = '<svg viewBox="0 0 10 16" width="8" height="13" fill="currentColor" aria-hidden="true"><circle cx="2.5" cy="3" r="1.3"/><circle cx="7.5" cy="3" r="1.3"/><circle cx="2.5" cy="8" r="1.3"/><circle cx="7.5" cy="8" r="1.3"/><circle cx="2.5" cy="13" r="1.3"/><circle cx="7.5" cy="13" r="1.3"/></svg>'
 const GAP = 24, NAMES = { n: 'top', s: 'bottom', e: 'right', w: 'left' }
 export function configure({ frame, onSet }) {
-  document.head.append(h('style', {}, FORM_CSS))
   const view = h('div', { class: 'cfg-view' }), says = h('span'), hint = 'drag to move · double-click to put both back in the middle', lift = h('div', { class: 'cfg-lift', title: hint }, h('i', { html: DOTS }), says), box = h('div', { class: 'cfg-box' }, lift, view)
   const pre = presets({ read: () => ({ config: ownConfig(scene, draft.config), look: { bar: draft.bar, live: draft.live }, memory: memory.data }), use, shot: (box, p) => preview(box, { viz: scene, config: p.config, memory: p.memory, w: r.w, h: r.h, lazy: true, sample: records }), onPick: () => { if (scene) change() }, split: true }), name = h('b'), head = h('header', { title: hint }, h('i', { html: DOTS }), name, h('span', {}, 'Panel settings')), panel = h('aside', { class: 'cfg-panel', 'aria-label': 'panel settings' }, head, pre.el), el = h('div', { class: 'cfg' }, panel, box), all = h('div', { class: 'cfg-all' }, h('aside', { class: 'cfg-list', 'aria-label': 'presets' }, pre.list), el)
   let scene = null, draft = null, sent = '', drawn = '', records = null, memory = null, want = null, at = null, r = null, side = null, moved = false, later = 0, W = null, H = null
@@ -99,9 +99,10 @@ export function configure({ frame, onSet }) {
   }
   function form() {
     const on = { change, redraw: () => { form(); change() } }
-    const px = (kind) => { const i = input('number', want[kind], (t) => { if (+t < 40) return; want = { ...want, [kind]: Math.round(+t) }; place(); change(500) }); i.addEventListener('blur', () => { want = { w: r.w, h: r.h }; i.value = r[kind] }); return i } // left, it says what it came to: no more than there is room for
-    W = px('w'); H = px('h')
-    pre.form.replaceChildren(panelSection(scene, draft, on, [field('Width', boxed(W, 'W'), { hint: 'Pixels. Or drag any edge of the panel.' }), field('Height', boxed(H, 'H'))]), ...optionSections(scene, draft, on))
+    const px = (kind) => { const b = textBox(null, { type: 'number', value: want[kind], mark: kind.toUpperCase(), onInput: (t) => { if (+t < 40) return; want = { ...want, [kind]: Math.round(+t) }; place(); change(500) } }), i = b.input; i.addEventListener('blur', () => { want = { w: r.w, h: r.h }; i.value = r[kind] }); return b } // left, it says what it came to: no more than there is room for
+    const w = px('w'), h = px('h')
+    W = w.input; H = h.input
+    pre.form.replaceChildren(panelSection(scene, draft, on, [field(null, { label: 'Width', control: w.el, hint: 'Pixels. Or drag any edge of the panel.' }).el, field(null, { label: 'Height', control: h.el }).el]), ...optionSections(scene, draft, on))
   }
   return {
     el: all,

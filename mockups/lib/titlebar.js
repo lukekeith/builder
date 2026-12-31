@@ -2,7 +2,7 @@
 //
 // A view is its chart and nothing else (?widget). What it has to say for a title bar it hands to the bar of the cell
 // it sits in — set({ controls, stats }) — and the bar draws it: Live, the cell's title, then each choice the view offers as
-// a dropdown with only the chosen value on show (lib/select.js), then its figures, then the settings button. A view that offers
+// a dropdown with only the chosen value on show (ui/primitive/select), then its figures, then the settings button. A view that offers
 // nothing gets the cell's tags there instead: the few words that say what state it is in.
 //
 //   const bar = titlebar({ title, tags, gear })   bar.el goes in the cell; the cell's frame is given bar (frame.titlebar);
@@ -24,7 +24,7 @@
 // A bar too narrow for all it has to say gives it up a step at a time (fitBar): the figures in their short words, then
 // Live as its dot, then the last of the figures one by one into a cell that says how many (+3) and lists them on hover
 // or focus, then the names beside the choices, and at the end the title is cut short. The choices and buttons stay.
-import { select } from './select.js'
+import { select } from '../ui/primitive/select/select.js'
 import { esc } from './text.js'
 
 // The bar is a row of cells, as drawn in Figma (Builder · "Title bar"): 32px tall, no gaps — each cell is 8px in from
@@ -62,13 +62,13 @@ const CSS = `
 .tbar .tc:empty, .tbar .ts:empty, .tbar .tg:empty, .tbar .ta:empty { display: none; }
 /* a choice: the whole cell is the button */
 .tbar .tc > * { cursor: pointer; }
-.tbar .tc > label:hover, .tbar .tc > .sel.sel:hover, .tbar .tc > .sel.sel.open, .tbar .tc > label:has(.sel.open) { background: rgba(255, 255, 255, .1); }
-.tbar .tc .sel { height: auto; border: 0; border-radius: 0; background: none; overflow: visible; font-size: 12px; line-height: 16px; }
-.tbar .tc > .sel.sel { padding: 0; border-right: 1px solid ${LINE}; }
+.tbar .tc > label:hover, .tbar .tc > .select.select:hover, .tbar .tc > .select.select.select-open, .tbar .tc > label:has(.select.select-open) { background: rgba(255, 255, 255, .1); }
+.tbar .tc .select { height: auto; border: 0; border-radius: 0; background: none; overflow: visible; font-size: 12px; line-height: 16px; }
+.tbar .tc > .select.select { padding: 0; border-right: 1px solid ${LINE}; }
 /* the same open as shut: nothing about a cell moves when it is pressed */
-.tbar .tc .sel button, .tbar .tc .sel button.on, .tbar .tc .sel.drop.open button { padding: 0; gap: 8px; color: ${TEXT}; background: none; }
-.tbar .tc > .sel.sel button, .tbar .tc > .sel.sel.drop.open button { align-self: stretch; padding: 0 8px; }
-.tbar .sel.drop button::after { width: 4.5px; height: 4.5px; margin-top: -3px; border-color: ${DIM}; border-width: 0 1.25px 1.25px 0; opacity: 1; }
+.tbar .tc .select button, .tbar .tc .select button.on, .tbar .tc .select.select-drop.select-open button { padding: 0; gap: 8px; color: ${TEXT}; background: none; }
+.tbar .tc > .select.select button, .tbar .tc > .select.select.select-drop.select-open button { align-self: stretch; padding: 0 8px; }
+.tbar .select.select-drop button::after { width: 4.5px; height: 4.5px; margin-top: -3px; border-color: ${DIM}; border-width: 0 1.25px 1.25px 0; opacity: 1; }
 .tbar label { color: ${DIM}; }
 /* icon buttons: a square cell each */
 .tbar .ta button, .tbar .gear { all: unset; box-sizing: border-box; width: ${BAR}px; display: grid; place-content: center; color: ${DIM}; cursor: pointer; }
@@ -221,7 +221,7 @@ export function titlebar({ title, tags = [], picks = null, picked = null, gear =
     const c = JSON.stringify(controls.map((x) => [x.label, x.title])), s = JSON.stringify(v.stats ?? [])
     if (c !== shown.c) { // other choices than before: the dropdowns are made again
       shown.c = c
-      sels = controls.map((x, i) => select({ mode: 'dropdown', small: true, flat: true, title: x.title, onPick: (n) => { const x = controls[i]; if (!x) return; kept[name(x, i)] = x.options[n]; put.add(name(x, i)); picked?.({ ...kept }); x.pick(n) } }))
+      sels = controls.map((x, i) => select(null, { mode: 'dropdown', look: 'bar', title: x.title, onPick: (n) => { const x = controls[i]; if (!x) return; kept[name(x, i)] = x.options[n]; put.add(name(x, i)); picked?.({ ...kept }); x.pick(n) } }))
       tc.replaceChildren(...controls.map((x, i) => {
         if (!x.label) return sels[i].el
         const l = document.createElement('label')

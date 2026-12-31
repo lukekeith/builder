@@ -10,22 +10,10 @@
 //
 // It is put on the page the panel is on — the body of the top document — not inside the view's own frame, so it is
 // never cut off by the edge of a small panel and is above everything on the page.
-const CSS = `
-#hover-tip { position: fixed; z-index: 9500; left: 0; top: 0; box-sizing: border-box; max-width: 300px; padding: 6px 9px; border: 1px solid #454d5c; border-radius: 5px; background: #11151c; color: #e8ecf2; font: 12px/16px system-ui, sans-serif; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity .14s ease, visibility 0s .14s; will-change: transform; }
-#hover-tip.on { opacity: 1; visibility: visible; transition: opacity .14s ease; }
-#hover-tip span { display: block; color: #8d97a8; }
-/* a point of a chart: when it is, then a row for each thing known of it — a name and its figure */
-#hover-tip .kc-tip { min-width: 190px; } #hover-tip .kc-tip b { display: block; margin-bottom: 4px; font-weight: 600; }
-#hover-tip .kc-tip p { display: flex; justify-content: space-between; align-items: baseline; gap: 18px; margin: 2px 0 0; }
-#hover-tip .kc-tip p span { display: inline-flex; align-items: center; gap: 6px; } #hover-tip .kc-tip p em { font-style: normal; color: #e8ecf2; font-variant-numeric: tabular-nums; white-space: nowrap; }
-#hover-tip .kc-tip p i { flex: none; width: 7px; height: 7px; border-radius: 50%; } #hover-tip .kc-tip p i.dot { box-sizing: border-box; border: 1px solid rgba(255, 255, 255, .8); }
-@media (prefers-reduced-motion: reduce) { #hover-tip, #hover-tip.on { transition: none; } }
-`
 const GAP = 14 // from the pointer to the tooltip's corner
 export function hoverTip({ page: { doc, win, at: off }, cleanup }, { delay = 500 } = {}) {
-  if (!doc.getElementById('hover-tip-css')) doc.head.insertAdjacentHTML('beforeend', `<style id="hover-tip-css">${CSS}</style>`)
-  let el = doc.getElementById('hover-tip') // the one tooltip of the page, whichever view is speaking
-  if (!el) { el = doc.createElement('div'); el.id = 'hover-tip'; el.setAttribute('role', 'tooltip'); doc.body.append(el) }
+  let el = doc.querySelector('body > .tip-hover') // the one tooltip of the page, whichever view is speaking
+  if (!el) { el = doc.createElement('div'); el.className = 'tip-hover'; el.setAttribute('role', 'tooltip'); doc.body.append(el) }
   let wait = 0, leave = 0, on = false, html = '', at = { x: 0, y: 0 }
   const place = () => {
     const f = off(), x = f.left + at.x, y = f.top + at.y, w = el.offsetWidth, h = el.offsetHeight
@@ -50,4 +38,22 @@ export function hoverTip({ page: { doc, win, at: off }, cleanup }, { delay = 500
   }
   cleanup(api.off)
   return api
+}
+
+/** an "i" that says something while it is pointed at or has the focus: tipNote(into, { text }) → { el, set({ text }), dispose() } */
+export function tipNote(into, { text = '' } = {}) {
+  const el = document.createElement('span'); let tip = null
+  el.className = 'tip-i'; el.tabIndex = 0; el.setAttribute('role', 'note'); el.setAttribute('aria-label', text)
+  el.innerHTML = '<svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true"><circle cx="6" cy="6" r="5"/><path d="M6 5.600v2.800M6 3.500v.1"/></svg>'
+  const off = () => { tip?.remove(); tip = null }, on = () => {
+    if (tip) return
+    tip = document.createElement('div'); tip.className = 'tip-note'; tip.textContent = text; document.body.append(tip)
+    const r = el.getBoundingClientRect(), x = r.left + r.width / 2 - tip.offsetWidth / 2, y = r.top - tip.offsetHeight - 6
+    tip.style.left = `${Math.max(6, Math.min(innerWidth - tip.offsetWidth - 6, x))}px`; tip.style.top = `${y < 6 ? r.bottom + 6 : y}px`
+    const gone = () => { if (!tip) return; if (el.isConnected) requestAnimationFrame(gone); else off() }; gone() // what it is in was drawn again under it
+  }
+  el.addEventListener('pointerenter', on); el.addEventListener('focus', on); el.addEventListener('pointerleave', off); el.addEventListener('blur', off)
+  el.addEventListener('click', (e) => e.preventDefault()) // not a press on the field it is in
+  into?.append(el)
+  return { el, set: (p = {}) => { if ('text' in p) { text = p.text; el.setAttribute('aria-label', text); if (tip) tip.textContent = text } }, dispose() { off(); el.remove() } }
 }

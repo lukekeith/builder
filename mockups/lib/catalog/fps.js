@@ -1,7 +1,7 @@
 // The meter: how many frames a second the views on show manage. Each asks its own page for the next frame, as a view
 // does, and the slowest of them is what is said.
 //   meter(() => frames) → { el }
-import { h } from './ui.js'
+import { h } from '../../ui/el.js'
 
 export function meter(frames) {
   const el = h('span', { class: 'fps', title: 'Frames a second of what is on show, over the last second. The previews in the list hold still, so they take little of it.' })

@@ -12,7 +12,7 @@
 import { CATALOG, byId, SETS, GROUPS } from '../lib/kpi-sample.js'
 import { fmt, change, status, alerted, fit } from '../lib/kpi.js'
 import { scrollView } from '../lib/scrollview.js'
-import { hoverTip } from '../lib/hovertip.js'
+import { hoverTip } from '../ui/primitive/tip/tip.js'
 import { colorOf, THEME } from '../lib/palette.js'
 import { nameOf, rangeOf, usual, NOW as NOWS, DAYS_IN } from '../lib/buckets.js'
 import { openWaits } from '../lib/waits.js'
@@ -61,7 +61,7 @@ const CSS = `
   /* a motion KPI's mark beside its name: a small square that blinks, flat — no glow */
   .kt .l .mv { display: inline-block; width: 6px; height: 6px; margin-left: 7px; border-radius: 1px; background: #338ced; vertical-align: 1px; animation: kt-mv 1.6s steps(2, jump-none) infinite; }
   .kt .sp.moving .plot { overflow: hidden; } .kt .sp .slide { position: absolute; inset: 0; animation: kt-slide linear both; will-change: transform; }
-  .kt .sp .side { position: absolute; inset: 0; }
+  .kt .sp .half { position: absolute; inset: 0; }
   @keyframes kt-slide { from { transform: translateX(0); } to { transform: translateX(var(--dx)); } }
   @media (prefers-reduced-motion: reduce) { .kt .sp .slide { animation: none; } }
   /* pointing at a chart: the line through the point, and the dots on it */
@@ -221,7 +221,7 @@ function spark(xs, { as = 'area', base = null, axis = 'none', f, show, sides = n
   // moving: the drawing slides one step to the left over the length of a step, at an even pace, and is then drawn again one step on
   if (mo) drawn = `<div class=slide style="--dx:${(-100 / (bars ? m - 0.28 : m - 1)).toFixed(4)}%;animation-duration:${f.step}ms;animation-delay:${-Math.max(0, Math.min(f.step, Date.now() - f.end))}ms">${drawn}</div>`
   // either side of its line in its own colour: the drawing twice, each cut to its side
-  if (sides && base) { const at = pc(base.v); drawn = `<div class=side style="clip-path:inset(-4px -4px ${(100 - at).toFixed(1)}% -4px);color:${sides.above}">${drawn}</div><div class=side style="clip-path:inset(${at}% -4px -4px -4px);color:${sides.below}">${drawn}</div>` }
+  if (sides && base) { const at = pc(base.v); drawn = `<div class=half style="clip-path:inset(-4px -4px ${(100 - at).toFixed(1)}% -4px);color:${sides.above}">${drawn}</div><div class=half style="clip-path:inset(${at}% -4px -4px -4px);color:${sides.below}">${drawn}</div>` }
   const line = base ? `<i class=base style="top:${pc(base.v)}%"><em>${esc(base.name)} ${esc(base.says ?? show(base.v))}</em></i>` : ''
   const vals = axis === 'both' ? `<em class="yv hi">${esc(show(hi))}</em><em class="yv lo">${esc(show(lo))}</em>` : ''
   const at = (i) => (mo ? `${Math.round((((xs.length - 1 - i) * f.step) / 6e4) * 2) / 2} min ago` : nameOf(f.by, f.at[i]))
@@ -438,7 +438,7 @@ function point() {
   const whenText = moving ? ago(Date.now() - (d.last - (d.n - 1 - i) * d.step)) : rangeOf(d, i)
   const avg = d.avg, off = avg ? ((v - avg) / Math.abs(avg)) * 100 : 0, prev = i > 0 ? d.v[i - 1] : null
   const rows = [[`<i style="background:${getComputedStyle(sp).color}"></i>${esc(k.title)}`, show(v)], ['against the average', `${off >= 0 ? '+' : '−'}${Math.abs(off).toFixed(Math.abs(off) < 10 ? 1 : 0)}% · avg ${show(avg)}`], ...(prev == null ? [] : [[moving ? 'from the point before' : `from the ${d.by} before`, `${v - prev >= 0 ? '+' : '−'}${show(Math.abs(v - prev))}`]]), ...(d.base && d.base[0] !== 'avg' ? [[`<i class=dot></i>${esc(d.base[0])}`, d.base[2] ? `${d.base[2]}${d.by === 'day' ? '' : ` · ${show(d.base[1])} in the ${d.by}`}` : show(d.base[1])]] : [])]
-  tip.over(`<div class=kc-tip><b>${esc(whenText)}</b>${rows.map(([a, b]) => `<p><span>${a}</span><em>${esc(b)}</em></p>`).join('')}</div>`, { clientX: hov.x, clientY: hov.y })
+  tip.over(`<div class=tip-rows><b>${esc(whenText)}</b>${rows.map(([a, b]) => `<p><span>${a}</span><em>${esc(b)}</em></p>`).join('')}</div>`, { clientX: hov.x, clientY: hov.y })
 }
 host.addEventListener('pointermove', (e) => { const sp = editing || drag ? null : e.target.closest('.kt')?.querySelector('.sp .plot'), r = sp?.getBoundingClientRect(); if (r && e.clientX >= r.left - 4 && e.clientX <= r.right + 4 && e.clientY >= r.top - 6 && e.clientY <= r.bottom + 6) { hov = { i: +e.target.closest('.kt').dataset.i, x: e.clientX, y: e.clientY }; point() } else unpoint() })
 host.addEventListener('pointerleave', unpoint)

@@ -91,13 +91,13 @@ panel.style(`
   .tl button { all: unset; cursor: pointer; color: var(--dim); display: grid; place-content: center; white-space: nowrap; }
   .tl button:hover { color: var(--text); }
   .tl .mid { display: flex; align-items: center; gap: 6px; }
-  .tl .side { display: flex; align-items: center; align-self: stretch; gap: 8px; min-width: 0; overflow: hidden; white-space: nowrap; color: var(--dim); font-variant-numeric: tabular-nums; }
+  .tl .end { display: flex; align-items: center; align-self: stretch; gap: 8px; min-width: 0; overflow: hidden; white-space: nowrap; color: var(--dim); font-variant-numeric: tabular-nums; }
   .tl .speeds { display: flex; margin-right: auto; height: 24px; box-sizing: border-box; border: 1px solid var(--rule); border-radius: 8px; background: var(--panel); overflow: hidden; }
   .tl .speeds.off { visibility: hidden; }
   .tl .speeds button { padding: 0 9px; }
   .tl .speeds button + button { border-left: 1px solid var(--rule); }
   .tl .speeds button.on { color: var(--text); background: rgba(255, 255, 255, .09); }
-  .tl .side.right { justify-content: flex-end; }
+  .tl .end.right { justify-content: flex-end; }
   .tl .mid > button.prev, .tl .mid > button.next { width: 32px; height: 32px; }
   .tl .mid > button { width: 28px; height: 28px; border-radius: 6px; }
   .tl .mid > button:hover { background: rgba(255, 255, 255, .07); }
@@ -189,7 +189,7 @@ function strip(el, id = ME, { controls = CONTROLS, head = HEAD } = {}) {
   el.className = 'tl' + (controls === 'above' ? ' above' : '')
   el.innerHTML = `<div class=track><canvas></canvas>${BARRED || controls !== 'none' ? '' : `<div class=long><button class=len tabindex=-1></button><button class=back tabindex=-1 title="${RESETS}" aria-label="${RESETS}">${RESET}</button>${panel.settings ? `<button class=set tabindex=-1 title="settings for this timeline" aria-label="settings for this timeline">${GEAR}</button>` : ''}</div>`}</div>
     ${controls === 'none' ? '' : `<div class=ctl>
-      <div class=side><button class=live tabindex=-1 title="follow the clock: what is happening now"><i></i>Live</button><span class=code title="the moment on show"></span></div>
+      <div class=end><button class=live tabindex=-1 title="follow the clock: what is happening now"><i></i>Live</button><span class=code title="the moment on show"></span></div>
       <div class=mid>
         <button class=prev tabindex=-1 title="back ${SKIP} minutes (←)">${jump(-1)}</button>
         ${STEPS ? `<button class=ptask tabindex=-1 title="to the start of the task before (shift ←)">${step(-1)}</button>` : ''}
@@ -197,7 +197,7 @@ function strip(el, id = ME, { controls = CONTROLS, head = HEAD } = {}) {
         ${STEPS ? `<button class=ntask tabindex=-1 title="to the start of the next task (shift →)">${step(1)}</button>` : ''}
         <button class=next tabindex=-1 title="forward ${SKIP} minutes (→)">${jump(1)}</button>
       </div>
-      <div class="side right">${PACES ? `<div class=speeds title="replay speed">${SPEEDS.map((v) => `<button tabindex=-1 data-p=${v}>${v}×</button>`).join('')}</div>` : ''}<span class=nowis title="now"></span>${BARRED ? '' : `<button class="cog len" tabindex=-1></button><button class="cog back" tabindex=-1 title="${RESETS}" aria-label="${RESETS}">${RESET}</button>`}${panel.settings ? `<button class="cog set" tabindex=-1 title="settings for this view" aria-label="settings for Master timeline">${GEAR}</button>` : ''}</div>
+      <div class="end right">${PACES ? `<div class=speeds title="replay speed">${SPEEDS.map((v) => `<button tabindex=-1 data-p=${v}>${v}×</button>`).join('')}</div>` : ''}<span class=nowis title="now"></span>${BARRED ? '' : `<button class="cog len" tabindex=-1></button><button class="cog back" tabindex=-1 title="${RESETS}" aria-label="${RESETS}">${RESET}</button>`}${panel.settings ? `<button class="cog set" tabindex=-1 title="settings for this view" aria-label="settings for Master timeline">${GEAR}</button>` : ''}</div>
     </div>`}`
   const $ = (x) => el.querySelector(x), play = $('.play'), live = $('.live'), when = $('.code'), speeds = $('.speeds'), nowis = $('.nowis'), track = $('.track'), cv = $('canvas'), ctx = cv.getContext('2d'), long = $('.long'), len = $('.len')
   if (long && head === 'drag') long.style.right = '18px' // clear of the playhead's handle, which is at that end while it is live

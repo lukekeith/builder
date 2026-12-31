@@ -1,0 +1,18 @@
+/* What is said of a thing pointed at. Kinds: hover (goes with the pointer), note (over an "i"). */
+.tip-hover { position: fixed; z-index: 9500; left: 0; top: 0; box-sizing: border-box; max-width: 300px; padding: 6px 9px; border: 1px solid #454d5c; border-radius: 5px; background: #11151c; color: #e8ecf2; font: 12px/16px system-ui, sans-serif; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity .14s ease, visibility 0s .14s; will-change: transform; }
+.tip-hover.on { opacity: 1; visibility: visible; transition: opacity .14s ease; }
+.tip-hover span { display: block; color: #8d97a8; }
+/* a point of a chart: when it is, then a row for each thing known of it — a name and its figure */
+.tip-hover .tip-rows { min-width: 190px; }
+.tip-hover .tip-rows b { display: block; margin-bottom: 4px; font-weight: 600; }
+.tip-hover .tip-rows p { display: flex; justify-content: space-between; align-items: baseline; gap: 18px; margin: 2px 0 0; }
+.tip-hover .tip-rows p span { display: inline-flex; align-items: center; gap: 6px; }
+.tip-hover .tip-rows p em { font-style: normal; color: #e8ecf2; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tip-hover .tip-rows p i { flex: none; width: 7px; height: 7px; border-radius: 50%; }
+.tip-hover .tip-rows p i.dot { box-sizing: border-box; border: 1px solid rgba(255, 255, 255, .8); }
+@media (prefers-reduced-motion: reduce) { .tip-hover, .tip-hover.on { transition: none; } }
+
+.tip-note { position: fixed; z-index: 9200; box-sizing: border-box; max-width: 240px; padding: 7px 10px; border: 1px solid #333a47; border-radius: 8px; background: #161a21; color: #c3cad6; font: 11px/15px ui-sans-serif, -apple-system, "SF Pro Text", "Inter", system-ui, sans-serif; pointer-events: none; }
+.tip-i { flex: none; width: 12px; height: 12px; border-radius: 50%; color: #5f6a7d; cursor: help; outline: none; }
+.tip-i:hover, .tip-i:focus-visible { color: #e8ecf2; }
+.tip-i svg { display: block; }

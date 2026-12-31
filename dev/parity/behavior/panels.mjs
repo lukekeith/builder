@@ -6,6 +6,8 @@ import { make } from '../trees.mjs'
 const { SCENES } = await import(pathToFileURL(join(make('pin'), 'mockups/lib/scenes.js')).href)
 const other = (o) => (o.values ? o.values.find((v) => String(v) !== String(o.default ?? '')) : { number: '12', amount: '3M', color: 'green', side: 'top', text: { p: '3d', lap: '6h', limit: '30d' }[o.key] ?? '7d' }[o.type])
 
+const kindOf = (o) => (o.type === 'choice' && o.values.length > 3 ? 'many' : o.type)
+
 // each option set in turn, saved, read back, and cleared again, by what the page is told and what it then draws
 const options = SCENES.filter((v) => v.approved).map((v) => ({ name: `${v.id}: each option set and cleared`, covers: 'C10', async run(w) {
   const id = await w.board(2), panel = Object.keys((await w.get(`/api/dashboards/${id}`)).panels)[1]
@@ -26,6 +28,26 @@ export default [
     await d.getByRole('button', { name: /^Token monitor/ }).click(); await w.pass(1200); w.say('presets of the view', await w.read(d)); await w.shot('presets')
     await d.getByRole('tab', { name: 'Configure' }).or(d.getByRole('button', { name: 'Configure' })).first().click(); await w.pass(800); w.say('its form', await w.read(d)); await w.shot('form')
     await d.getByRole('textbox').first().fill('Tokens here'); await w.page.keyboard.press('Enter'); await w.pass(2500); await w.look('saved')
+  } },
+  { name: 'every kind of control in the form worked by hand', covers: 'C10', async run(w) {
+    const id = await w.board(2), panel = Object.keys((await w.get(`/api/dashboards/${id}`)).panels)[1], seen = new Set(), kinds = ['choice', 'many', 'flag', 'color', 'side', 'amount', 'number', 'text']
+    for (const v of SCENES.filter((x) => x.approved)) {
+      const mine = v.options.filter((o) => o.key && !seen.has(kindOf(o)) && kinds.includes(kindOf(o)) ); if (!mine.length) continue
+      const config = Object.assign({}, ...mine.map((o) => Object.fromEntries(Object.entries(o.when ?? {}).map(([k, x]) => [k, [x].flat()[0]])))) // what has to be chosen before it is offered
+      await w.send('PATCH', `/api/panels/${panel}`, { viz: v.id, config }); if (w.page) { await w.page.goto(w.url(`/d/${id}`)); await w.settle(1500) } else await w.go({ board: 2 })
+      await w.a.gear(w.page, 1).click(); await w.pass(800); const d = w.a.dialog(w.page), conf = d.getByRole('tab', { name: 'Configure' }); if (await conf.count()) await conf.click()
+      await w.pass(500)
+      for (const o of mine) {
+        if (seen.has(kindOf(o))) continue
+        const name = `${kindOf(o)} · ${v.id} ${o.key}`, group = d.getByRole('group', { name: o.title, exact: true }).first(), say = async (when) => { await w.pass(300); w.say(`${name}: ${when}`, await w.read(d)); await w.shot(`${name}: ${when}`) }
+        if (o.type === 'flag') { const box = d.getByRole('checkbox', { name: o.title }).first(); await box.click(); await say('pressed') } else if (o.type === 'choice') { const b = group.getByRole('button'); await b.last().click(); await say('pressed'); await w.page.getByRole('button', { name: String(o.names?.at(-1) ?? o.values.at(-1)), exact: true }).last().click(); await say('picked') } else if (o.type === 'color') { const b = group.getByRole('button', { name: o.title }); await b.click(); await say('its palette'); await w.page.keyboard.press('ArrowRight'); await w.page.keyboard.press('Enter'); await say('picked') } else if (o.type === 'side') { await group.getByRole('radiogroup').focus(); for (const k of ['ArrowUp', 'ArrowLeft']) await w.page.keyboard.press(k); await say('by the arrows') } else { const box = d.getByRole(o.type === 'number' ? 'spinbutton' : 'textbox', { name: o.title }).first(); if (!(await box.count())) continue; await box.fill(o.type === 'number' ? '7' : 'nonsense'); await say('typed') }
+        seen.add(kindOf(o))
+      }
+      const hint = d.getByRole('note').first(); if (await hint.count()) { await hint.hover(); await w.pass(300); await w.shot(`${v.id}: a hint`) }
+      if (await d.count()) await d.locator('[data-do=cancel]').first().click()
+      await w.pass(400); if (seen.size === kinds.length) break
+    }
+    w.say('kinds worked', [...seen].sort()); const left = kinds.filter((k) => !seen.has(k) && SCENES.some((v) => v.approved && v.options.some((o) => o.key && kindOf(o) === k))); if (left.length) throw new Error(`not worked: ${left.join(' ')}`)
   } },
   { name: 'settings left by Escape, by Cancel and by a press outside change nothing', covers: 'C9', async run(w) {
     await w.go({ board: 2 })

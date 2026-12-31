@@ -7,7 +7,7 @@ import { FEEDS, check } from '../feeds.js'
 import { domainOf } from '../../stores/root.js'
 import { codeFor } from './code.js'
 import { exampleOf } from './state.js'
-import { h } from './ui.js'
+import { h } from '../../ui/el.js'
 
 const SAYS = { met: 'met', missing: 'missing', wrong: 'wrong type', none: 'nothing to check' }
 /** a feed's records, as the view gets them: { data } or { why } they are not to be had */

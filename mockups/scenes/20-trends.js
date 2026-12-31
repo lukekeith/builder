@@ -19,7 +19,7 @@
 import { C } from '../lib/colors.js'
 import { page } from '../lib/flat.js'
 import { Nothing } from '../lib/panel.js'
-import { select } from '../lib/select.js'
+import { select } from '../ui/primitive/select/select.js'
 import { KIND, LANE, card } from '../lib/fleet.js'
 import { scale } from '../lib/tunnel.js'
 import { esc, clock as hhmm, monthDay } from '../lib/text.js'
@@ -132,8 +132,8 @@ flat.querySelector('.scrub input').addEventListener('input', () => { FLY = null;
 panel.keys((e) => { if (e.target.tagName !== 'INPUT' && [' ', 'r', 'R'].includes(e.key)) { FLY = null; setLive(false) } })
 setLive(!panel.clock.shared) // on a grid's shared clock it shows that moment
 
-// The choices, each a Select (lib/select.js): the range, and what a line is.
-const range = select({ title: 'range: how much time is on show, which fixes what a circle is — scroll on the chart to fly through time at that scale', options: PRESETS, onPick: (id) => { if (!PRESETS.some((x) => x.id === id)) return; PRESET = id; SPAN = spanOf(id, wall()); mark(); press(flat.querySelector(`.spds button[data-g="${gearFor(SPAN)}"]`)) } })
+// The choices, each a Select (ui/primitive/select): the range, and what a line is.
+const range = select(null, { title: 'range: how much time is on show, which fixes what a circle is — scroll on the chart to fly through time at that scale', options: PRESETS, onPick: (id) => { if (!PRESETS.some((x) => x.id === id)) return; PRESET = id; SPAN = spanOf(id, wall()); mark(); press(flat.querySelector(`.spds button[data-g="${gearFor(SPAN)}"]`)) } })
 let ranged = null
 const mark = () => {
   const name = PRESET ?? 'last ' + lengthName(SPAN)
@@ -141,7 +141,7 @@ const mark = () => {
   ranged = name
   range.set({ options: PRESET ? PRESETS : [{ id: 'zoom', name }, ...PRESETS], value: PRESET ?? 'zoom' })
 }
-const lines = select({ title: 'a line for each: kind of work, or project', label: 'a line per', options: [{ id: 'kind', name: 'kind of work' }, { id: 'project', name: 'project' }], value: BY, onPick: (id) => { BY = id; HOVER = null; tally(); legend() } })
+const lines = select(null, { title: 'a line for each: kind of work, or project', label: 'a line per', options: [{ id: 'kind', name: 'kind of work' }, { id: 'project', name: 'project' }], value: BY, onPick: (id) => { BY = id; HOVER = null; tally(); legend() } })
 const linesTag = Object.assign(document.createElement('span'), { textContent: 'a line per', title: lines.el.title })
 linesTag.style.cssText = 'font-size:11px;color:var(--dim);margin:0 -2px 0 4px'
 const legend = () => {
@@ -151,7 +151,7 @@ const legend = () => {
   if (LEFT) items.push({ c: OTHERS, label: `${LEFT} smaller projects not drawn`, shape: 'sq soft' })
   pg.legend(items)
 }
-const labels = select({ title: 'the names of the lines, at the edges of the page', label: 'labels', options: [{ id: 'on', name: 'on' }, { id: 'off', name: 'off' }], value: LABELS ? 'on' : 'off', onPick: (id) => { LABELS = id === 'on' } })
+const labels = select(null, { title: 'the names of the lines, at the edges of the page', label: 'labels', options: [{ id: 'on', name: 'on' }, { id: 'off', name: 'off' }], value: LABELS ? 'on' : 'off', onPick: (id) => { LABELS = id === 'on' } })
 const labelsTag = Object.assign(document.createElement('span'), { className: linesTag.className, textContent: 'labels' })
 pg.put(...(panel.clock.shared ? [] : [live]), range, linesTag, lines, labelsTag, labels); mark(); legend()
 

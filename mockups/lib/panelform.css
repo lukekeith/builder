@@ -1,0 +1,9 @@
+/* The settings form: sections with a line between them, in each a grid two fields wide, four where there is room. */
+.pform { container-type: inline-size; color: #e8ecf2; font-size: 12px; line-height: 16px; }
+.ps { padding: 14px 16px 16px; } .ps + .ps { border-top: 1px solid #2a303b; }
+.ps h4 { margin: 0 0 12px; font-size: 12px; font-weight: 600; line-height: 16px; }
+.ps-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 8px; align-items: start; }
+@container (min-width: 560px) { .ps-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.ps-note { color: var(--dim); }
+.ps-list { display: grid; gap: 4px; }
+.ps-list .field-name { white-space: normal; }

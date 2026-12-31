@@ -10,7 +10,7 @@ import { SCENES } from '../scenes.js'
 import { sizesFor } from './sizes.js'
 import { configure } from './configure.js'
 import { known } from '../presets.js'
-import { h } from './ui.js'
+import { h } from '../../ui/el.js'
 
 export function stage({ onActions, onSize, onSet }) {
   const el = h('div', { class: 'stage' })

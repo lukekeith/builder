@@ -9,10 +9,6 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); c
 .btn:hover { background: rgba(255, 255, 255, .06); } .btn.on { background: rgba(255, 255, 255, .12); } .btn:disabled { opacity: .5; cursor: default; }
 .btn.primary { background: #1f6fd0; border-color: #1f6fd0; color: var(--bright); font-weight: 600; } .btn.primary:hover { background: #2b7de0; }
 .btn.go { background: var(--text); border-color: var(--text); color: var(--bg); font-weight: 600; } .btn.go:hover { background: var(--bright); }
-.seg { display: flex; flex: none; gap: 2px; padding: 2px; border: 1px solid var(--rule); border-radius: 9px; }
-.seg button { flex: 1 1 auto; padding: 4px 9px; border: 0; border-radius: 7px; background: none; color: var(--dim); font: inherit; font-size: 12px; font-weight: 600; white-space: nowrap; cursor: pointer; }
-.seg button:hover { color: var(--text); } .seg button[aria-pressed=true] { background: var(--rule); color: var(--text); }
-.seg small { font-size: 11px; font-weight: 400; color: var(--dim); font-variant-numeric: tabular-nums; }
 .pop { position: absolute; z-index: 20; top: calc(100% + 6px); padding: 12px; border: 1px solid var(--rule-strong); border-radius: 10px; background: var(--pop); box-shadow: 0 8px 24px rgba(0, 0, 0, .5); }
 
 /* the page: the list, its edge, and the rest */
