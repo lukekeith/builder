@@ -137,13 +137,14 @@ let S = null, C = null, high = 0 // what is divided how · the chart as drawn ·
 function drawChart() {
   const { g, w, h } = sized(chart.querySelector('canvas'))
   if (!S?.length || w < 40 || h < 30) { C = null; return }
-  const len = S[0].v.length, sums = added(S, len), box = { x: 10, y: state.by === 'none' ? 14 : 28, r: 46, b: h > 90 ? 22 : 6 }, L = live(), p = L ? null : past.periods[state.period]
+  const len = S[0].v.length, sums = added(S, len), box = { x: 10, y: state.by === 'none' ? 14 : 28, r: 10, b: h > 90 ? 22 : 6 }, L = live(), p = L ? null : past.periods[state.period]
   box.w = w - box.x - box.r; box.h = h - box.y - box.b
   const B = against(), most = Math.max(...sums, L ? 5 : 1, B?.v ?? 0) * 1.08, whole = state.by === 'none', bars = state.chart === 'bars'
   high = L && high ? high + (most - high) * 0.08 : most
   const Y = (v) => box.y + box.h - (v / high) * box.h, foot = box.y + box.h, right = box.x + box.w, hue = (v) => (!B ? ONE : v >= B.v ? state.above : state.below)
   g.textBaseline = 'middle'; g.textAlign = 'left'
-  for (const v of steps(high)) { const y = Math.round(Y(v)) + 0.5; g.strokeStyle = 'rgba(255,255,255,.07)'; g.beginPath(); g.moveTo(box.x, y); g.lineTo(right, y); g.stroke(); g.fillStyle = '#8d97a8'; g.fillText(L ? rate(v) : n(v), right + 7, y) }
+  const scale = steps(high)
+  for (const v of scale) { const y = Math.round(Y(v)) + 0.5; g.strokeStyle = 'rgba(255,255,255,.07)'; g.beginPath(); g.moveTo(box.x, y); g.lineTo(right, y); g.stroke() }
   g.strokeStyle = '#333945'; g.beginPath(); g.moveTo(box.x, foot + 0.5); g.lineTo(right, foot + 0.5); g.stroke()
   const mark = (text, x) => { const t = g.measureText(text).width / 2; g.fillStyle = '#8d97a8'; g.textAlign = 'center'; g.fillText(text, Math.max(box.x + t, Math.min(right - t, x)), h - 9) }
   // where a point is, and which point is where: live, by its moment, sliding; else side by side
@@ -190,11 +191,18 @@ function drawChart() {
     const y = Y(B.v)
     for (const [c, a, z] of [[state.above, 0, y], [state.below, y, h]]) { if (z <= a) continue; g.save(); g.beginPath(); g.rect(box.x - 2, a, box.w + 8, z - a); g.clip(); draw(c); g.restore() }
   }
+  // what the lines across are: over the chart, each on a dark ground of its own, so the chart has the whole width
+  const tag = (text, x, y, c) => { const t = g.measureText(text).width + 8; g.fillStyle = 'rgba(6,8,12,.85)'; g.fillRect(x, y - 8, t, 16); g.fillStyle = c; g.textAlign = 'left'; g.fillText(text, x + 4, y + 0.5) }
+  let said = null // where the name of the line it is held against is, at the left
   if (B) {
-    const y = Math.round(Y(B.v)) + 0.5, text = `${B.name} ${L ? rate(B.v) : n(Math.round(B.v))}`, t = g.measureText(text).width
+    const y = Math.round(Y(B.v)) + 0.5, text = `${B.name} ${L ? rate(B.v) : n(Math.round(B.v))}`, ty = y - 11 < box.y ? y + 11 : y - 11
     g.setLineDash([2, 4]); g.strokeStyle = 'rgba(255,255,255,.45)'; g.beginPath(); g.moveTo(box.x, y); g.lineTo(right, y); g.stroke(); g.setLineDash([])
-    const ty = y - 10 < box.y ? y + 10 : y - 10
-    g.fillStyle = 'rgba(6,8,12,.8)'; g.fillRect(box.x, ty - 7, t + 8, 14); g.fillStyle = '#c3cad6'; g.textAlign = 'left'; g.fillText(text, box.x + 4, ty)
+    tag(text, box.x, ty, '#c3cad6'); said = { y: ty, to: box.x + g.measureText(text).width + 8 }
+  }
+  for (const v of scale) { // the scale, at the right: clear of the point at the live end
+    const text = L ? rate(v) : n(v), x = right - 10 - g.measureText(text).width - 8, y = Math.max(8, Math.round(Y(v)))
+    if (said && x < said.to + 4 && Math.abs(y - said.y) < 16) continue // no room for both
+    tag(text, x, y, '#a9b2c1')
   }
   const spot = (x, v, ring) => { if (ring) { g.fillStyle = '#06080c'; g.beginPath(); g.arc(x, Y(v), 5.5, 0, 6.2832); g.fill() } g.fillStyle = whole ? hue(v) : '#e8ecf2'; g.beginPath(); g.arc(x, Y(v), 3.5, 0, 6.2832); g.fill() }
   if (!bars) spot(L ? right : X(len - 1), L ? between(sums, right) : sums[len - 1])
