@@ -23,12 +23,15 @@ function tipLayer(panel, el) {
  * the views before and after this one, as links. Only a page of its own has them, so only that one reads what views
  * there are
  */
-const neighbours = async (n, nav) => {
+const neighbours = async (name, nav) => {
   const { LISTED } = await import('./views.js'),
-    i = LISTED.findIndex((s) => s.n === n),
+    i = LISTED.findIndex((s) => s.name === name),
     prev = LISTED.at(i - 1),
     next = LISTED[(i + 1) % LISTED.length]
-  nav.insertAdjacentHTML('beforeend', `<a href="?m=${prev.id}">← ${prev.n}</a><a href="?m=${next.id}">${next.n} →</a>`)
+  nav.insertAdjacentHTML(
+    'beforeend',
+    `<a href="?m=${prev.name}">← ${prev.title}</a><a href="?m=${next.name}">${next.title} →</a>`,
+  )
 }
 
 /**
@@ -49,7 +52,7 @@ export function page(panel, o) {
     time = panel.clock,
     { view } = panel
   app.innerHTML = `<div class=flat>
-    <header><span class=n>${view.n}</span><div><h1>${view.title}</h1><p>${o.question ?? view.question}</p></div>${page ? '<nav><a href="catalog">catalog</a></nav>' : ''}</header>
+    <header><div><h1>${view.title}</h1><p>${o.question ?? view.question}</p></div>${page ? '<nav><a href="catalog">catalog</a></nav>' : ''}</header>
     <div class=bar><div class=stats></div></div>
     <div class=chart></div>
     <div class=span title="the stretch of time on screen, within the whole session — drag to move it"><i class=win></i><i class=now></i></div>
@@ -58,7 +61,7 @@ export function page(panel, o) {
   </div><div class=flat-tip></div>`
   const key = legend(null, { items: o.legend ?? [] })
   app.querySelector('footer').prepend(key.el)
-  if (page) neighbours(view.n, app.querySelector('nav'))
+  if (page) neighbours(view.name, app.querySelector('nav'))
   const $ = (q) => app.querySelector(q),
     chart = $('.chart'),
     layer = tipLayer(panel, $('.flat-tip')),

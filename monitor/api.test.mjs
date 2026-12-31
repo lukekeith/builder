@@ -9,7 +9,7 @@ import { exportTo, importFrom, status } from './cli.mjs'
 import * as D from './repo/dashboards.mjs'
 import * as V from './feeds/views.mjs'
 import { ROUTES } from './routes.mjs'
-import { T0, MIN, seeded, served } from './testing.mjs'
+import { T0, MIN, seeded, served, viz } from './testing.mjs'
 
 test('projects, work, fleet runs, activity, spend and estimates are read from the tables', async () => {
   const s = await served()
@@ -254,7 +254,7 @@ test('a copy is exported whole, imported on another machine, and never written o
   const dir = mkdtempSync(join(tmpdir(), 'monitor-m-')),
     here = seeded(join(dir, 'here.db')),
     file = join(dir, 'out', 'copy.db')
-  D.create(here, { title: 'Mine', tree: { m: '16-run' } })
+  D.create(here, { title: 'Mine', tree: { m: viz('fleet-run') } })
   exportTo(here, file)
   assert.ok(existsSync(file))
   assert.throws(() => exportTo(here, file), /already there/)

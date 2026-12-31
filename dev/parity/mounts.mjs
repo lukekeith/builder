@@ -193,7 +193,7 @@ async function component(id) {
   return wrong
 }
 
-const ids = LISTED.map((v) => v.id)
+const ids = LISTED.map((v) => v.name)
 const jobs = ids
   .flatMap((id) => ['', 'widget'].map((form) => ({ id, form, name: `${id}${form ? ' · in a panel' : ''}` })))
   .concat(Object.keys(SHOWCASE).map((id) => ({ id, part: true, name: `component ${id}` })))

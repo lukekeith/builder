@@ -7,7 +7,7 @@ import { api } from './api.mjs'
 import * as D from './repo/dashboards.mjs'
 import { listed } from './approval.mjs'
 import { misfits } from './misfits.mjs'
-import { seeded, served } from './testing.mjs'
+import { seeded, served, viz } from './testing.mjs'
 
 test('dashboards: a ready-made one is planted whole on a blank dashboard, by its id', async () => {
   const ready = {
@@ -17,8 +17,8 @@ test('dashboards: a ready-made one is planted whole on a blank dashboard, by its
       split: 'row',
       sizes: [0, 100],
       parts: [
-        { m: '21-worklist', params: { limit: '30d' }, title: 'Work', fixed: 320 },
-        { m: '18-timeline', params: { span: '30d', controls: 'none' }, bar: 'none' },
+        { m: viz('worklist'), params: { limit: '30d' }, title: 'Work', fixed: 320 },
+        { m: viz('timeline'), params: { span: '30d', controls: 'none' }, bar: 'none' },
       ],
     },
   }
@@ -46,14 +46,14 @@ test('dashboards: a ready-made one is planted whole on a blank dashboard, by its
     const d = D.get(db, made.id),
       panels = Object.values(d.panels)
     assert.equal(d.title, 'Fleet watch')
-    assert.deepEqual(panels.map((p) => p.viz).sort(), ['18-timeline', '21-worklist'])
+    assert.deepEqual(panels.map((p) => p.viz).sort(), [viz('timeline'), viz('worklist')].sort())
     assert.deepEqual(
       d.layout.parts.map((p) => typeof p.panel),
       ['string', 'string'],
     )
-    const work = panels.find((p) => p.viz === '21-worklist')
+    const work = panels.find((p) => p.viz === viz('worklist'))
     assert.deepEqual([work.title, work.fixed, work.bar, work.config], ['Work', 320, 'top', { limit: '30d' }])
-    assert.equal(panels.find((p) => p.viz === '18-timeline').bar, 'none')
+    assert.equal(panels.find((p) => p.viz === viz('timeline')).bar, 'none')
   } finally {
     server.close()
     db.close?.()
@@ -68,14 +68,14 @@ test('dashboards: made, copied, changed with a revision, and the last one is kep
       sizes: [30, 70],
       parts: [
         {
-          m: '21-worklist',
+          m: viz('worklist'),
           params: { limit: '30d' },
           title: 'Work',
           fixed: 320,
           bar: 'bottom',
           memory: { kinds: ['fleet'] },
         },
-        { m: '16-run', params: { rows: 'auto' }, picks: { range: '3 h' } },
+        { m: viz('fleet-run'), params: { rows: 'auto' }, picks: { range: '3 h' } },
       ],
     }
     const made = (await s.send('POST', '/api/dashboards', { title: 'Watch', layout: tree })).body
@@ -86,7 +86,16 @@ test('dashboards: made, copied, changed with a revision, and the last one is kep
     const [a, b] = made.layout.parts.map((p) => made.panels[p.panel])
     assert.deepEqual(
       [a.viz, a.config, a.title, a.fixed, a.bar, a.memory, b.viz, b.picks],
-      ['21-worklist', { limit: '30d' }, 'Work', 320, 'bottom', { kinds: ['fleet'] }, '16-run', { range: '3 h' }],
+      [
+        viz('worklist'),
+        { limit: '30d' },
+        'Work',
+        320,
+        'bottom',
+        { kinds: ['fleet'] },
+        viz('fleet-run'),
+        { range: '3 h' },
+      ],
     )
     // the Live button is there unless it is hidden, and a copy keeps it hidden
     assert.deepEqual([a.live, b.live], [true, true])
@@ -97,8 +106,8 @@ test('dashboards: made, copied, changed with a revision, and the last one is kep
         .map((p) => [p.viz, p.live])
         .sort(),
       [
-        ['16-run', true],
-        ['21-worklist', false],
+        [viz('fleet-run'), true],
+        [viz('worklist'), false],
       ],
     )
     await s.send('DELETE', `/api/dashboards/${twin.id}`)
@@ -135,9 +144,9 @@ test('dashboards: made, copied, changed with a revision, and the last one is kep
     assert.equal('ties' in (await laid()).layout, false)
     // a panel: its viz and options, and pinning it to a project
     const p = (
-      await s.send('PATCH', `/api/panels/${b.id}`, { viz: '17-tunnel', config: { p: '3h' }, pin: 'p2', by: 'tab-1' })
+      await s.send('PATCH', `/api/panels/${b.id}`, { viz: viz('tunnel'), config: { p: '3h' }, pin: 'p2', by: 'tab-1' })
     ).body
-    assert.deepEqual([p.viz, p.config, p.pin, p.picks], ['17-tunnel', { p: '3h' }, 'p2', { range: '3 h' }])
+    assert.deepEqual([p.viz, p.config, p.pin, p.picks], [viz('tunnel'), { p: '3h' }, 'p2', { range: '3 h' }])
     assert.equal((await s.send('PATCH', `/api/panels/${b.id}`, { viz: '../etc' })).status, 400)
     assert.equal((await s.send('PATCH', '/api/panels/none', { title: 'x' })).status, 404)
     // a copy has panels of its own
@@ -198,7 +207,7 @@ test('a setting that does not fit is refused when it is new, and is no bar to an
   }
   try {
     const bad = { period: 'soon', by: 'model' },
-      made = await send('POST', '/api/dashboards', { title: 'Old', layout: { m: '28-tokens', params: bad } })
+      made = await send('POST', '/api/dashboards', { title: 'Old', layout: { m: viz('tokens'), params: bad } })
     assert.equal(made.status, 201)
     assert.equal(said.length, 1) // a whole dashboard is never refused: it is written down
     const at = `/api/panels/${Object.keys(made.body.panels)[0]}`,
@@ -220,13 +229,13 @@ test('a setting that does not fit is refused when it is new, and is no bar to an
       ['target'],
     ])
     // by the view it will have
-    assert.deepEqual(keys(await patch({ viz: '18-timeline', config: { span: 'long' } })), [400, ['span']])
+    assert.deepEqual(keys(await patch({ viz: viz('timeline'), config: { span: 'long' } })), [400, ['span']])
     assert.equal((await patch({ picks: { period: 'soon' }, memory: { a: 1 } })).status, 200)
     assert.deepEqual(
-      keys(await send('POST', '/api/presets', { viz: '28-tokens', name: 'One', config: { by: 'nothing' } })),
+      keys(await send('POST', '/api/presets', { viz: viz('tokens'), name: 'One', config: { by: 'nothing' } })),
       [400, ['by']],
     )
-    const one = await send('POST', '/api/presets', { viz: '28-tokens', name: 'One', config: { by: 'model' } })
+    const one = await send('POST', '/api/presets', { viz: viz('tokens'), name: 'One', config: { by: 'model' } })
     assert.equal(one.status, 201)
     assert.deepEqual(keys(await send('PATCH', `/api/presets/${one.body.id}`, { config: { by: 'nothing' } })), [
       400,
@@ -243,7 +252,7 @@ test('only an approved view can be given to a panel; the one it already has stay
     views = await listed()
   const db = open(':memory:'),
     handle = api(db, {
-      allowed: (v) => v === 'empty' || v === '16-run',
+      allowed: (v) => v === 'empty' || v === viz('fleet-run'),
       misfit: misfits(
         () => views,
         (t) => said.push(t),
@@ -260,25 +269,31 @@ test('only an approved view can be given to a panel; the one it already has stay
     return { status: r.status, body: await r.json() }
   }
   try {
-    const old = D.create(db, { title: 'Old', tree: { m: '18-timeline', params: {} } }),
+    const old = D.create(db, { title: 'Old', tree: { m: viz('timeline'), params: {} } }),
       pid = Object.keys(old.panels)[0]
-    const kept = await send('PATCH', `/api/panels/${pid}`, { viz: '18-timeline', config: { span: '6h' } })
+    const kept = await send('PATCH', `/api/panels/${pid}`, { viz: viz('timeline'), config: { span: '6h' } })
     assert.deepEqual([kept.status, kept.body.config, said], [200, { span: '6h' }, []])
     // it does not fit, and is not saved
     const odd = await send('PATCH', `/api/panels/${pid}`, { config: { span: 'long' } })
     assert.deepEqual([odd.status, odd.body.fields.map((f) => f.key), said.length], [400, ['span'], 0])
     assert.deepEqual(D.panel(db, pid).config, { span: '6h' })
-    assert.equal((await send('PATCH', `/api/panels/${pid}`, { viz: '26-focus' })).status, 400)
-    assert.equal((await send('PATCH', `/api/panels/${pid}`, { viz: '16-run' })).status, 200)
-    assert.equal((await send('PATCH', `/api/panels/${pid}`, { viz: '18-timeline' })).status, 400)
+    assert.equal((await send('PATCH', `/api/panels/${pid}`, { viz: viz('focus') })).status, 400)
+    assert.equal((await send('PATCH', `/api/panels/${pid}`, { viz: viz('fleet-run') })).status, 200)
+    assert.equal((await send('PATCH', `/api/panels/${pid}`, { viz: viz('timeline') })).status, 400)
     assert.equal(
-      (await send('POST', '/api/dashboards', { layout: { split: 'row', parts: [{ m: '16-run' }, { m: '26-focus' }] } }))
-        .status,
+      (
+        await send('POST', '/api/dashboards', {
+          layout: { split: 'row', parts: [{ m: viz('fleet-run') }, { m: viz('focus') }] },
+        })
+      ).status,
       400,
     )
     assert.equal(
-      (await send('POST', '/api/dashboards', { layout: { split: 'row', parts: [{ m: '16-run' }, { m: 'empty' }] } }))
-        .status,
+      (
+        await send('POST', '/api/dashboards', {
+          layout: { split: 'row', parts: [{ m: viz('fleet-run') }, { m: 'empty' }] },
+        })
+      ).status,
       201,
     )
   } finally {
@@ -320,7 +335,7 @@ test('a dashboard added blank has no layout until one is designed; each panel of
     )
     // the layout edited again: one panel joined away, one cut in two, one freed from its fixed size — a panel still
     // there keeps its view, and the one the layout no longer holds is gone
-    await s.send('PATCH', `/api/panels/${ids[1]}`, { viz: '16-run' })
+    await s.send('PATCH', `/api/panels/${ids[1]}`, { viz: viz('fleet-run') })
     const again = {
       split: 'row',
       sizes: [30, 70],
@@ -339,7 +354,7 @@ test('a dashboard added blank has no layout until one is designed; each panel of
         last.panels[ids[1]].viz,
         last.panels[last.layout.parts[1].parts[1].panel].viz,
       ],
-      [3, false, null, '16-run', 'empty'],
+      [3, false, null, viz('fleet-run'), 'empty'],
     )
   } finally {
     await s.close()
@@ -348,14 +363,14 @@ test('a dashboard added blank has no layout until one is designed; each panel of
 test('the first dashboard is the one this machine had, and only when there is none', () => {
   const db = open(':memory:')
   const first = D.ensureFirst(db, {
-    kept: { layout: { m: '16-run', params: {}, picks: { a: 'b' } } },
-    start: { m: '02-river' },
+    kept: { layout: { m: viz('fleet-run'), params: {}, picks: { a: 'b' } } },
+    start: { m: viz('river') },
   })
   assert.deepEqual(
     [first.title, Object.values(first.panels)[0].viz, Object.values(first.panels)[0].picks],
-    ['Fleet watch', '16-run', { a: 'b' }],
+    ['Fleet watch', viz('fleet-run'), { a: 'b' }],
   )
-  assert.equal(D.ensureFirst(db, { start: { m: '02-river' } }), null)
+  assert.equal(D.ensureFirst(db, { start: { m: viz('river') } }), null)
   assert.equal(db.get('select count(*) n from dashboard').n, 1)
 })
 
@@ -371,9 +386,9 @@ test('presets: made, changed and deleted by a page of this monitor; a panel is n
     return { status: r.status, body: await r.json() }
   }
   try {
-    assert.deepEqual((await s.get('/api/presets?viz=16-run')).body, [])
+    assert.deepEqual((await s.get('/api/presets?viz=' + viz('fleet-run'))).body, [])
     const one = {
-      viz: '16-run',
+      viz: viz('fleet-run'),
       name: '  Four   rows ',
       config: { rows: 4 },
       look: { bar: 'bottom', live: false, other: 1 },
@@ -385,7 +400,7 @@ test('presets: made, changed and deleted by a page of this monitor; a panel is n
     assert.equal(made.status, 201)
     assert.deepEqual(made.body, {
       id,
-      viz: '16-run',
+      viz: viz('fleet-run'),
       name: 'Four rows',
       config: { rows: '4' },
       look: { bar: 'bottom', live: false },
@@ -407,7 +422,7 @@ test('presets: made, changed and deleted by a page of this monitor; a panel is n
       memory: null,
     })
     assert.deepEqual((await s.get('/api/presets?viz=other')).body, [])
-    assert.equal((await s.get('/api/presets?viz=16-run')).body.length, 1)
+    assert.equal((await s.get('/api/presets?viz=' + viz('fleet-run'))).body.length, 1)
     assert.equal((await send('DELETE', `/api/presets/${id}`)).status, 200)
     assert.equal((await send('DELETE', `/api/presets/${id}`)).status, 404)
     assert.equal((await send('PATCH', `/api/presets/${id}`, { name: 'x' })).status, 404)

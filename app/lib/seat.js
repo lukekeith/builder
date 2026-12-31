@@ -1,7 +1,7 @@
 // A view in an element of the page: a panel of a dashboard or a grid, the catalog's stage, a picture of a view.
 //
 //   const v = seatView(el, { view, set, domain, … })
-//     view · set    its id, and its settings · domain   whose records (stores/domain)
+//     view · set    its name, and its settings · domain   whose records (stores/domain)
 //     session       the clock, the timelines and what is picked: one of its own unless it is given one
 //     form          'widget' (the view alone) · 'embed' (with its own heading and player)
 //     and what else the host of a panel has (lib/cell.js): cell, id, title, preview, pin, linked, bar, live, memory,
@@ -16,7 +16,7 @@ import { cellHost, inTurn } from './cell.js'
 import { loaded, makePanel } from './panel.js'
 
 /** @param {any} el @param {any} given what cellHost takes too (lib/cell.js) */
-export function seatView(el, { view: id, set = {}, session = new Session(), ...given }) {
+export function seatView(el, { view: name, set = {}, session = new Session(), ...given }) {
   let panel = null,
     gone = false,
     still = false,
@@ -25,7 +25,7 @@ export function seatView(el, { view: id, set = {}, session = new Session(), ...g
     inTurn(async () => {
       if (gone) return
       try {
-        const view = await loaded(VIEWS[id], again)
+        const view = await loaded(VIEWS[name], again)
         if (gone) return
         panel?.dispose()
         panel = makePanel(view, cellHost(el, { session, ...given }), set)
@@ -42,8 +42,8 @@ export function seatView(el, { view: id, set = {}, session = new Session(), ...g
     })
   const drawn = draw().then((one) => one?.done)
   // for development: its view was saved, and is drawn again where it is (lib/hot.js)
-  const saved = ({ detail: { ids, at } }) => {
-    if (ids.includes(id)) {
+  const saved = ({ detail: { names, at } }) => {
+    if (names.includes(name)) {
       given.bar?.fresh()
       draw(`?at=${at}`)
     }

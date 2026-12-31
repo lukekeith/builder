@@ -6,7 +6,7 @@ import { classOf } from '../lib/style.js'
 import { VIEWS } from './index.js'
 
 const HERE = import.meta.dirname,
-  folders = readdirSync(HERE).filter((f) => /^\d/.test(f)),
+  folders = readdirSync(HERE).filter((f) => !f.includes('.')),
   css = (id) => readFileSync(join(HERE, id, 'view.css'), 'utf8')
 
 test('each view is a folder that says what it is, and how it is drawn', async () => {
@@ -39,7 +39,7 @@ test('a view’s styles reach only the panels that show it', () => {
   }
   // what floats over the page is not in the panel: it is held by classes nothing else has
   const over = ['over', 'pick', 'waits']
-    .map((f) => readFileSync(join(HERE, `25-kpis/${f}.css`), 'utf8'))
+    .map((f) => readFileSync(join(HERE, `kpis/${f}.css`), 'utf8'))
     .join('\n')
     .replace(/\/\*[\s\S]*?\*\//g, '')
   for (const [, selectors] of over.matchAll(/([^{}]+)\{/g))

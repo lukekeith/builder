@@ -56,7 +56,7 @@ test('a value written as text reads back as itself', () => {
       }
 })
 test('what does not fit is said, and what is not known is not a misfit', () => {
-  const v = VIEWS['28-tokens']
+  const v = VIEWS['tokens']
   assert.deepEqual(check(v, { period: '7', target: '3M', above: 'blue-500', side: 'left', kpis: 'off' }), [])
   assert.deepEqual(
     check(v, { period: 'soon', target: 'lots', above: 'blue-555', kpis: {} }).map((x) => x.key),
@@ -68,11 +68,11 @@ test('what does not fit is said, and what is not known is not a misfit', () => {
   assert.deepEqual(check(v, { period: '', by: null }), []) // nothing kept is the default, not a mistake
 })
 test('a timeline as it was once kept is read as it is now', () => {
-  const v = read(VIEWS['18-timeline'], { overview: '30d' })
+  const v = read(VIEWS['timeline'], { overview: '30d' })
   assert.deepEqual([v.span, v.controls, v.head], ['30d', 'none', 'show'])
 })
 test('KPI tiles read and write their text', () => {
-  const v = VIEWS['25-kpis'],
+  const v = VIEWS['kpis'],
     t = 'lead-time:hero:b-avg:t-split,spend:a-rose-300',
     o = v.addressing.find((x) => x.key === 'kpis')
   assert.equal(text(o, read(v, { kpis: t }).kpis), t)

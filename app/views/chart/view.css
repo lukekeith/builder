@@ -1,0 +1,119 @@
+:where(.v-chart) {
+  .kc {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    color: var(--text);
+    background: var(--bg);
+    font-size: 12px;
+    line-height: 16px;
+  }
+  .kc-body {
+    flex: 1 1 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    container-type: size;
+  }
+  .kc-head {
+    flex: none;
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 0 14px;
+    padding: clamp(6px, 4cqh, 18px) clamp(10px, 2.4cqw, 28px) 0;
+    min-width: 0;
+  }
+  .kc-head .l {
+    flex: 0 0 100%;
+    color: var(--dim);
+    font-size: clamp(11px, 3.4cqh, 13px);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .kc-head .v {
+    font-size: clamp(18px, min(13cqh, 7cqw), 56px);
+    line-height: 1.15;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.1em;
+    padding-right: 0.1em;
+    white-space: nowrap;
+  }
+  .kc-head .c {
+    display: flex;
+    align-items: center;
+    gap: 0.45em;
+    font-size: clamp(11px, min(4.4cqh, 2.6cqw), 16px);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    color: var(--st);
+  }
+  .kc-head .c span {
+    color: var(--faint);
+  }
+  .kc-head .c svg {
+    width: 0.8em;
+    height: 0.8em;
+    flex: none;
+  }
+  .kc-head .k2 {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--dim);
+    white-space: nowrap;
+  }
+  .kc-head .k2 i {
+    width: 10px;
+    height: 2px;
+    background: var(--blue);
+  }
+  .kc-head .k2 b {
+    color: var(--text);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  @container (max-height: 150px) {
+    .kc-head .l {
+      flex: 0 1 auto;
+      order: -1;
+    }
+  }
+  .kc-plot {
+    position: relative;
+    flex: 1 1 0;
+    min-height: 0;
+    cursor: crosshair;
+  }
+  .kc-when {
+    position: absolute;
+    top: 2px;
+    padding: 3px 8px;
+    border: 1px solid var(--edge);
+    border-radius: 4px;
+    background: var(--pop);
+    color: var(--dim);
+    font-size: 11px;
+    line-height: 15px;
+    white-space: nowrap;
+    pointer-events: none;
+    transform: translateX(-50%);
+  }
+  .kc-when b {
+    color: var(--text);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .kc-when u {
+    text-decoration: none;
+    color: var(--blue);
+  }
+  .kc-when[hidden] {
+    display: none;
+  }
+}

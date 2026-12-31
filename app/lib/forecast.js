@@ -5,7 +5,7 @@
 //   · every length is an estimate: the median of features that landed earlier
 //   · fix rounds, repeat walks and parks cannot be known ahead; only how long the stretch after the first
 //     walk usually takes in all
-// Times are in whatever unit the caller works in (minutes in 16, hours in 06): `per` is that unit in ms.
+// Times are in whatever unit the caller works in (Fleet run: minutes, Spend ridges: hours): `per` is that unit in ms.
 export const ORDER = ['audit', 'plan', 'build', 'walk', 'ship']
 
 /** what each run was for is not recorded; it follows from what the run dispatched and where it sits */

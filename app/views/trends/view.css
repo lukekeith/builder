@@ -1,0 +1,11 @@
+:where(.v-trends) {
+  .chart {
+    cursor: default !important;
+  }
+  .flat .span {
+    display: none;
+  }
+  .views button[data-v='live'].on {
+    color: var(--running);
+  }
+}

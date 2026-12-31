@@ -1,5 +1,5 @@
 {
- "02-river": {
+ "river": {
   "title": "Pipeline",
   "options": {
    "rows": {
@@ -24,7 +24,7 @@
    }
   }
  },
- "06-ridges": {
+ "ridges": {
   "title": "Spend ridges",
   "options": {
    "p": {
@@ -32,11 +32,11 @@
    }
   }
  },
- "10-radar": {
+ "radar": {
   "title": "Needs-you radar",
   "options": {}
  },
- "11-equalizer": {
+ "equalizer": {
   "title": "Agent activity",
   "options": {
    "v": {
@@ -70,7 +70,7 @@
    }
   }
  },
- "16-run": {
+ "fleet-run": {
   "title": "Fleet run",
   "options": {
    "rows": {
@@ -86,7 +86,7 @@
    }
   }
  },
- "17-tunnel": {
+ "tunnel": {
   "title": "Time tunnel",
   "options": {
    "p": {
@@ -111,7 +111,7 @@
    }
   }
  },
- "18-timeline": {
+ "timeline": {
   "title": "Master timeline",
   "options": {
    "span": {
@@ -221,7 +221,7 @@
    }
   }
  },
- "19-agent-timeline": {
+ "agent-timeline": {
   "title": "Agent timeline",
   "options": {
    "p": {
@@ -255,7 +255,7 @@
    }
   }
  },
- "20-trends": {
+ "trends": {
   "title": "Time trends",
   "options": {
    "p": {
@@ -285,7 +285,7 @@
    }
   }
  },
- "21-worklist": {
+ "worklist": {
   "title": "Work list",
   "options": {
    "limit": {
@@ -293,11 +293,11 @@
    }
   }
  },
- "22-session": {
+ "session": {
   "title": "Session run",
   "options": {}
  },
- "23-run": {
+ "run": {
   "title": "Run",
   "options": {
    "rows": {
@@ -313,7 +313,7 @@
    }
   }
  },
- "24-detail": {
+ "detail": {
   "title": "Run detail",
   "options": {
    "order": {
@@ -329,7 +329,7 @@
    }
   }
  },
- "25-kpis": {
+ "kpis": {
   "title": "KPIs",
   "options": {
    "kpis": {
@@ -360,7 +360,7 @@
    }
   }
  },
- "26-focus": {
+ "focus": {
   "title": "Treemap",
   "options": {
    "map": {
@@ -493,7 +493,7 @@
    }
   }
  },
- "27-chart": {
+ "chart": {
   "title": "KPI chart",
   "options": {
    "kpi": {
@@ -607,7 +607,7 @@
    }
   }
  },
- "28-tokens": {
+ "tokens": {
   "title": "Token monitor",
   "options": {
    "period": {
@@ -712,7 +712,7 @@
    }
   }
  },
- "29-token-heatmap": {
+ "token-heatmap": {
   "title": "Token heatmap",
   "options": {
    "period": {

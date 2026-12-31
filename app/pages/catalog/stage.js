@@ -33,7 +33,7 @@ export function stage({ onActions, onSize, onSet }) {
   function seat(scene, set, { sample, ...given }) {
     const box = h('div', { class: 'stage-view' })
     const view = seatView(box, {
-      view: scene.id,
+      view: scene.name,
       set,
       domain: domainOf(window, sample),
       memory: { data: kept, save() {} },
@@ -67,7 +67,7 @@ export function stage({ onActions, onSize, onSet }) {
         }
         return setUp.show(
           s,
-          LISTED.find((x) => x.id === s.id),
+          LISTED.find((x) => x.name === s.id),
           sample,
         )
       }
@@ -76,7 +76,7 @@ export function stage({ onActions, onSize, onSet }) {
       if (key === shown) return
       parts.leave()
       shown = key
-      kept = known(s.id, s.preset)?.memory ?? null
+      kept = s.tab === 'viz' ? (known(LISTED.find((x) => x.name === s.id).id, s.preset)?.memory ?? null) : null
       clear()
       fit = () => {}
       onActions([])
@@ -96,7 +96,7 @@ export function stage({ onActions, onSize, onSet }) {
         )
         return
       }
-      const scene = LISTED.find((x) => x.id === s.id)
+      const scene = LISTED.find((x) => x.name === s.id)
       if (s.mode === 'full') return el.replaceChildren(seat(scene, s.params, { sample, form: 'embed' }))
       const sizes = sizesFor(scene.fit),
         one = sizes.find((x) => x.id === s.size),

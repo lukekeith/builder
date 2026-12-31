@@ -16,7 +16,7 @@ const copy = () => {
   return { dir, file }
 }
 const VIEWS = await listed(),
-  IDS = VIEWS.map((v) => v.id)
+  NAMES = VIEWS.map((v) => v.name)
 
 test('the views and which are approved, read anew each time', async () => {
   assert.equal(VIEWS.length, 18)
@@ -29,39 +29,39 @@ test('the views and which are approved, read anew each time', async () => {
 test('every view can be approved and taken back, and the file ends as it was', () => {
   const text = readFileSync(LIST, 'utf8')
   for (const s of VIEWS) {
-    const other = marked(text, s.id, !s.approved)
-    assert.notEqual(other, text, s.id)
-    assert.equal(marked(other, s.id, s.approved), text, s.id)
-    assert.equal(marked(text, s.id, s.approved), text, `${s.id}: asked for what it is`)
+    const other = marked(text, s.name, !s.approved)
+    assert.notEqual(other, text, s.name)
+    assert.equal(marked(other, s.name, s.approved), text, s.name)
+    assert.equal(marked(text, s.name, s.approved), text, `${s.name}: asked for what it is`)
   }
   assert.equal(marked(text, "x' }", true), null)
-  assert.equal(marked(text + 'more\n', '26-focus', true), null)
+  assert.equal(marked(text + 'more\n', 'focus', true), null)
 })
 test('it writes the one mark, and leaves nothing behind', async () => {
   const { dir, file } = copy(),
     text = readFileSync(file, 'utf8'),
     s = VIEWS[0]
-  assert.deepEqual(await approve(file, s.id, !s.approved, IDS), { id: s.id, approved: !s.approved })
+  assert.deepEqual(await approve(file, s.name, !s.approved, NAMES), { approved: !s.approved })
   assert.notEqual(readFileSync(file, 'utf8'), text)
-  assert.deepEqual(await approve(file, s.id, !s.approved, IDS), { id: s.id, approved: !s.approved })
-  await approve(file, s.id, s.approved, IDS)
+  assert.deepEqual(await approve(file, s.name, !s.approved, NAMES), { approved: !s.approved })
+  await approve(file, s.name, s.approved, NAMES)
   assert.equal(readFileSync(file, 'utf8'), text)
-  assert.equal((await approve(file, 'nope', true, IDS)).status, 404)
+  assert.equal((await approve(file, 'nope', true, NAMES)).status, 404)
   assert.deepEqual(readdirSync(dir).sort(), ['approved.js', 'package.json'])
 })
 test('a list it cannot read is left alone', async () => {
   const { file } = copy(),
     broken = `export const = 1\n${readFileSync(file, 'utf8')}`
   writeFileSync(file, broken)
-  assert.equal((await approve(file, VIEWS[0].id, !VIEWS[0].approved, IDS)).status, 409)
+  assert.equal((await approve(file, VIEWS[0].name, !VIEWS[0].approved, NAMES)).status, 409)
   assert.equal(readFileSync(file, 'utf8'), broken)
 })
 test('it counts the panels that have the view', () => {
   const db = open(':memory:')
-  D.create(db, { title: 'A', tree: { split: 'row', parts: [{ m: '16-run' }, { m: '16-run' }] } })
-  D.create(db, { title: 'B', tree: { m: '16-run' } })
+  D.create(db, { title: 'A', tree: { split: 'row', parts: [{ m: 'fleet-run' }, { m: 'fleet-run' }] } })
+  D.create(db, { title: 'B', tree: { m: 'fleet-run' } })
   assert.deepEqual(
-    [using(db, '16-run'), using(db, '17-tunnel')],
+    [using(db, 'fleet-run'), using(db, 'tunnel')],
     [
       { panels: 3, dashboards: 2 },
       { panels: 0, dashboards: 0 },

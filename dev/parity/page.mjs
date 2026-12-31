@@ -4,6 +4,7 @@
 //   p.pass(ms)    its time moves on, a tenth of a second at a time, and what it asked for in each is answered first
 //   p.shot()      a picture, with every animation at the same point      p.errors: what its console said was wrong
 import { chromium } from 'playwright'
+import { address } from './ids.mjs'
 import { T0, ZONE } from './serve.mjs'
 
 const STEP = 100 // ms of the page's time: one frame is drawn in each, not the six there would be
@@ -136,7 +137,7 @@ export async function browser() {
             .frames()
             .map((f) => f.evaluate(() => document.querySelectorAll('[aria-busy="true"]').length).catch(() => 0)),
         ).then((n) => n.reduce((a, b) => a + b, 0))
-      await page.goto(side.url + path, { waitUntil: 'load' })
+      await page.goto(side.url + (side.side === 'next' ? address(path) : path), { waitUntil: 'load' })
       stir()
       await quiet(400) // the view itself is read and started before time moves at all
       await pass(1500)

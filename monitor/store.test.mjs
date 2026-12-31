@@ -159,3 +159,28 @@ test('a panel keeps its title bar when the marks for it become one: none stays n
   )
   db.close()
 })
+test('what kept a view by the name of its folder has it by its id', async () => {
+  const at = join(mkdtempSync(join(tmpdir(), 'mon-')), 'monitor.db'),
+    old = open(at, { migrations: MIGRATIONS().filter((m) => m.n < 12) }),
+    were = [
+      ...MIGRATIONS()
+        .find((m) => m.n === 12)
+        .sql.matchAll(/\('(\d\d-[\w-]+)'/g),
+    ].map((m) => m[1])
+  old.run(
+    "insert into dashboard (id, title, position, layout, created, updated, rev) values ('d', 'D', 0, '{}', 1, 1, 1)",
+  )
+  for (const viz of [...were, 'empty', '99-other']) {
+    old.run("insert into panel (id, dashboard_id, viz, config) values (?, 'd', ?, '{}')", viz, viz)
+    old.run("insert into preset (id, viz, name, created, updated) values (?, ?, 'Mine', 1, 1)", viz, viz)
+  }
+  old.close()
+  const db = open(at),
+    { VIEWS } = await import('../app/views/index.js'),
+    named = (was) => VIEWS[was === '16-run' ? 'fleet-run' : was.slice(3)]?.id
+  assert.equal(were.length, 18)
+  for (const table of ['panel', 'preset'])
+    for (const { id, viz } of db.all(`select id, viz from ${table}`))
+      assert.equal(viz, named(id) ?? id, `${table} ${id}`)
+  db.close()
+})

@@ -51,7 +51,7 @@ const offered = async ({ id, ways }) => {
 }
 const now = {},
   jobs = LISTED.map((v) => ({
-    id: v.id,
+    id: v.name,
     ways: [{}, ...v.options.flatMap((o) => (o.values ?? []).map((x) => ({ [o.key]: x })))],
   }))
 await Promise.all(

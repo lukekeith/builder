@@ -15,14 +15,6 @@
     align-items: flex-start;
     flex-wrap: wrap;
   }
-  .flat > header .n {
-    font-size: 12px;
-    color: var(--dim);
-    border: 1px solid var(--rule);
-    border-radius: 6px;
-    padding: 3px 7px;
-    margin-top: 3px;
-  }
   .flat h1 {
     margin: 0;
     font-size: 20px;

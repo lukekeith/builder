@@ -1,6 +1,8 @@
 // Where things are on the page, on the side being changed. It starts as the pin's and is edited as the page is.
 import { adapter as pin } from './pin.mjs'
 
+import { named } from '../ids.mjs'
+
 export const adapter = {
   ...pin,
   // the dashboard's own: a grid shown in the catalog is a view there
@@ -24,7 +26,7 @@ export const adapter = {
   stage: (page, n = 0) => page.locator('.stage-view').nth(n),
   stages: (page) => page.locator('.stage-view, .stage .preview').count(), // and the pictures of presets beside it
   bar: (page, n) => adapter.panels(page).nth(n).locator('.titlebar'),
-  files: { view: (id) => `app/views/${id}/draw.js`, shared: 'app/lib/flat.js' },
+  files: { view: (id) => `app/views/${named(id)}/draw.js`, shared: 'app/lib/flat.js' },
   gear: (page, n) =>
     adapter
       .panels(page)

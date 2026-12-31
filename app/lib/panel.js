@@ -49,7 +49,7 @@ function one(view, host, values, { restart, choose }) {
   const key = `p${++made}`
   const undo = new Set(),
     frames = new Set(),
-    el = host.element(classOf(view.id))
+    el = host.element(classOf(view.name))
   let gone = false,
     paused = false
   /** keeps the way to undo something; asked for once the panel has gone, it is undone at once */
@@ -228,7 +228,7 @@ function one(view, host, values, { restart, choose }) {
      * panel's
      */
     async draw(other) {
-      const name = classOf(other.id)
+      const name = classOf(other.name)
       el.classList.add(name)
       host.named?.(other)
       try {
@@ -293,9 +293,9 @@ function one(view, host, values, { restart, choose }) {
 export async function loaded(view, again = '') {
   if (view.mount) return view
   const [{ mount }] = await Promise.all([
-    again ? import(`../views/${view.id}/draw.js${again}`) : view.load(),
-    sheetOf(view.id, again),
-    ...(view.sheets ?? []).map((file) => sheetOf(view.id, again, file)),
+    again ? import(`../views/${view.name}/draw.js${again}`) : view.load(),
+    sheetOf(view.name, again),
+    ...(view.sheets ?? []).map((file) => sheetOf(view.name, again, file)),
   ])
   return { ...view, mount }
 }

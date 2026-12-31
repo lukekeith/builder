@@ -31,7 +31,7 @@ const GONE = [
   '15-lines',
 ]
 /** what the pinned side is, to name what is kept of it */
-export const BASE = `${PIN} less ${GONE}`
+export const BASE = `${PIN} less ${GONE} and their numbers`
 // the monitor imports from scripts/; app/ is what mockups/ becomes
 const PARTS = ['monitor', 'mockups', 'app', 'scripts']
 const git = (...args) => execFileSync('git', ['-C', REPO, ...args], { maxBuffer: 1 << 28 })
@@ -66,6 +66,16 @@ function pinned() {
   if (lines.length - left.length !== GONE.length)
     throw new Error('the pin does not list each view that is gone on a line of its own')
   writeFileSync(list, left.join('\n'))
+  // a view alone on its page said its number, and its neighbours': it has none now, and says their titles
+  const flat = join(at, 'mockups', 'lib', 'flat.js'),
+    numbered = readFileSync(flat, 'utf8'),
+    text = numbered
+      .replace('<span class=n>${o.n}</span>', '')
+      .replace('← ${prev.n}<', '← ${prev.title}<')
+      .replace('>${next.n} →', '>${next.title} →')
+      .replace('`${o.n} ${o.title} —', '`${o.title} —')
+  if (/\$\{(o|prev|next)\.n\}/.test(text)) throw new Error('the pin still says a number')
+  writeFileSync(flat, text)
   writeFileSync(mark, BASE)
   return at
 }

@@ -82,7 +82,7 @@
   color: var(--text);
   background: var(--bright-a10);
 }
-/* live, as the master timeline's own button has it (views/18-timeline/draw.js) */
+/* live, as the master timeline's own button has it (views/timeline/draw.js) */
 .titlebar .lv.on.on {
   color: var(--sky);
   background: var(--sky-a10);

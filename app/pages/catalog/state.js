@@ -2,7 +2,7 @@
 // open, and what is set on it — so a link opens the same thing, and a page that loads again comes back as it was. In
 // the browser: what belongs to the person and not to the view — the list's form and width, the filters, whose records.
 //
-//   #25-kpis · #25-kpis?mode=configure&size=900x420&p.bar=bottom · #25-kpis?mode=grid&docs&o.period=30 ·
+//   #kpis · #kpis?mode=configure&size=900x420&p.bar=bottom · #kpis?mode=grid&docs&o.period=30 ·
 //   #grid:fleet-watch · #components:button
 import { LISTED } from '../../lib/views.js'
 import { GRIDS } from '../../lib/grids.js'
@@ -11,7 +11,7 @@ import { SHOWCASE } from '../../ui/showcase.js'
 import { BARS } from '../../ui/layout/titlebar/titlebar.js'
 
 /** what an address opens that names no view there is */
-const FIRST = '02-river'
+const FIRST = 'river'
 
 /** a title bar can only be where one can be: anything else is the view's usual */
 const panelIn = (/** @type {any} */ { bar, ...rest }) => ({ ...rest, ...(BARS.includes(bar) ? { bar } : null) })
@@ -28,7 +28,7 @@ export function read(hash) {
     Object.fromEntries([...q].filter(([k, v]) => of.test(k) && v !== '').map(([k, v]) => [k.slice(2), v]))
   return {
     tab: 'viz',
-    id: LISTED.some((s) => s.id === name) ? name : FIRST,
+    id: LISTED.some((s) => s.name === name) ? name : FIRST,
     mode: ['grid', 'configure'].includes(q.get('mode')) ? q.get('mode') : 'full',
     size: q.get('size') || null,
     docs: q.has('docs'),

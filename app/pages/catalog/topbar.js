@@ -123,7 +123,7 @@ export function topBar({ meter, approvals, onSet, onApprove }) {
       state = s
       const viz = s.tab === 'viz',
         part = s.tab === 'components',
-        scene = viz ? LISTED.find((x) => x.id === s.id) : null
+        scene = viz ? LISTED.find((x) => x.name === s.id) : null
       name.textContent = viz ? scene.title : part ? s.id : GRIDS.find((g) => g.id === s.id).title
       for (const x of [ok.el, mode.el, docsBtn.el]) x.hidden = !viz
       meter.el.hidden = open.el.hidden = part

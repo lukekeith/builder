@@ -17,8 +17,8 @@ const imports = (files, which) =>
       posix.join(posix.dirname(f), m[1]),
     ]),
   )
-const viewOf = (f) => /^views\/(\d[^/]*)\//.exec(f)?.[1]
-const RUN = '23-run' // the one view that shows others: a fleet run or a session, whichever is picked
+const viewOf = (f) => /^views\/([^/]+)\//.exec(f)?.[1]
+const RUN = 'run' // the one view that shows others: a fleet run or a session, whichever is picked
 
 export const RULES = [
   {
@@ -41,16 +41,16 @@ export const RULES = [
   {
     name: 'a view imports nothing of another view',
     why: 'a view can be changed or taken out without looking at the rest',
-    broken: { 'views/28-tokens/draw.js': "import { tip } from '../16-run/tip.js'" },
+    broken: { 'views/tokens/draw.js': "import { tip } from '../fleet-run/tip.js'" },
     check: (files) =>
-      imports(files, /^views\/\d.*\.js$/)
+      imports(files, /^views\/[^/]+\/.*\.js$/)
         .filter(([f, to]) => viewOf(to) && viewOf(to) !== viewOf(f) && viewOf(f) !== RUN)
         .map(([f, to]) => `${f} imports ${to}`),
   },
   {
     name: 'only the domain stores speak to the monitor',
     why: 'one place asks, keeps the answer and says when it changed',
-    broken: { 'views/20-trends/draw.js': "const all = await fetch('/api/work')" },
+    broken: { 'views/trends/draw.js': "const all = await fetch('/api/work')" },
     check: (files) =>
       found(files, /\.(js|html)$/, /(?<![.\w])(?:fetch\(|new (?:WebSocket|EventSource)\b)|\bsendBeacon\b/g).filter(
         (x) => !/^(stores\/domain\/|lib\/hot\.js)/.test(x),
@@ -70,29 +70,29 @@ export const RULES = [
   {
     name: 'a view keeps nothing between panels, and waits for nothing to be loaded',
     why: 'two panels show one view at once, and one is drawn again on a fresh element',
-    broken: { 'views/02-river/draw.js': 'let zoom = 1\nconst data = await load()\n' },
+    broken: { 'views/river/draw.js': 'let zoom = 1\nconst data = await load()\n' },
     check: (files) =>
       found(
         files,
-        /^views\/\d.*\.js$/,
+        /^views\/[^/]+\/.*\.js$/,
         /^(?:export )?(?:let|var) \w+|^(?:const [^=]+= |export const [^=]+= )?await\b.*/gm,
       ),
   },
   {
     name: 'a view listens to the page only through its panel',
     why: 'what a panel added is then undone when it goes',
-    broken: { 'views/10-radar/draw.js': "window.addEventListener('keydown', go)" },
+    broken: { 'views/radar/draw.js': "window.addEventListener('keydown', go)" },
     check: (files) =>
       found(
         files,
-        /^views\/\d.*\.js$/,
+        /^views\/[^/]+\/.*\.js$/,
         /\b(?:window|document|globalThis|win|doc)\.(?:addEventListener|on[a-z]+ *=)|(?<![.\w])(?:addEventListener|setInterval|requestAnimationFrame)\(/g,
       ),
   },
   {
     name: 'colors are written in ui/tokens.css and lib/palette.js',
     why: 'a stylesheet and a canvas have the same ones, by the same names',
-    broken: { 'views/06-ridges/view.css': ':where(.v06) { color: #fff; }' },
+    broken: { 'views/ridges/view.css': ':where(.v06) { color: #fff; }' },
     check: (files) =>
       found(
         files,
@@ -103,9 +103,13 @@ export const RULES = [
   {
     name: 'an id in a view is this panel’s own',
     why: 'two of a view may be on one page',
-    broken: { 'views/22-session/draw.js': 's += `<clipPath id="plot">`' },
+    broken: { 'views/session/draw.js': 's += `<clipPath id="plot">`' },
     check: (files) =>
-      found(files, /^views\/\d.*\.js$/, /\sid=(?:"(?!\$\{)[^"]*"|[a-z][\w-]*)|\bgetElementById\(['"`](?!\$\{)[^)]*\)/g),
+      found(
+        files,
+        /^views\/[^/]+\/.*\.js$/,
+        /\sid=(?:"(?!\$\{)[^"]*"|[a-z][\w-]*)|\bgetElementById\(['"`](?!\$\{)[^)]*\)/g,
+      ),
   },
   {
     name: 'no file is over 800 lines',

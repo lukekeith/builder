@@ -54,7 +54,7 @@
 <link rel="modulepreload" href="/lib/timelines.js">
 <div id="app"></div>
 <script type="module">
-  const params = new URLSearchParams(location.search), m = params.get('m') || '02-river', app = document.getElementById('app')
+  const params = new URLSearchParams(location.search), m = params.get('m') || 'river', app = document.getElementById('app')
   if (!/^[\w-]+$/.test(m)) throw new Error('bad mockup id')
   /** why it could not be drawn, over the page */
   const failed = (e) => { console.error(e); app.insertAdjacentHTML('afterend', '<pre class=err></pre>'); document.querySelector('.err').textContent = e.stack || String(e) }

@@ -9,8 +9,9 @@ const NAMES = JSON.parse(readFileSync(new URL('./names.json', import.meta.url), 
 test('every definition loads with no page', () => {
   assert.equal(Object.keys(VIEWS).length, 18)
   assert.equal(typeof document, 'undefined')
-  for (const [id, v] of Object.entries(VIEWS)) {
-    assert.equal(v.id, id)
+  assert.equal(new Set(Object.values(VIEWS).map((v) => v.id)).size, 18)
+  for (const [name, v] of Object.entries(VIEWS)) {
+    assert.equal(v.name, name)
     assert.ok(Object.isFrozen(v) && Object.isFrozen(v.options))
   }
 })
@@ -20,7 +21,7 @@ test('the words settings are chosen by are what they were: a panel keeps what wa
       JSON.stringify(
         Object.fromEntries(
           Object.values(VIEWS).map((v) => [
-            v.id,
+            v.name,
             {
               title: v.title,
               options: Object.fromEntries(
@@ -35,11 +36,19 @@ test('the words settings are chosen by are what they were: a panel keeps what wa
   )
 })
 test('a definition that is wrong says so at once', () => {
-  const ok = { n: '99', id: '99-x', title: 'X', question: 'What?', scope: 'machine', options: [] },
+  const ok = {
+      id: '00000000-0000-4000-8000-000000000001',
+      name: 'x',
+      title: 'X',
+      question: 'What?',
+      scope: 'machine',
+      options: [],
+    },
     c = { key: 'a', title: 'A', type: 'choice', values: ['1', '2'], default: '1' }
   assert.equal(defineView(ok).addressing.length, 0)
   const bad = [
     [{ id: 'x' }, /its id/],
+    [{ name: '99-x' }, /its name/],
     [{ title: '' }, /title is missing/],
     [{ colour: 1 }, /colour is not part/],
     [{ scope: 'all' }, /scope/],

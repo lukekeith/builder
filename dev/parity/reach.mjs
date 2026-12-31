@@ -49,9 +49,9 @@ async function look(path, act = null) {
   for (const x of out) found.add(x)
   await p.close()
 }
-await look('/catalog#02-river')
-await look('/catalog#25-kpis?mode=configure')
-await look('/catalog#21-worklist?mode=grid')
+await look('/catalog#river')
+await look('/catalog#kpis?mode=configure')
+await look('/catalog#worklist?mode=grid')
 await look('/catalog#grid:fleet-watch')
 await look('/', async (p) => {
   await p.page

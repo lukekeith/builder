@@ -9,6 +9,7 @@ import { cpus } from 'node:os'
 import { join } from 'node:path'
 import { browser } from '../page.mjs'
 import { diff } from '../diff.mjs'
+import { address, addressed, kept, sent } from '../ids.mjs'
 import { start, seed } from '../serve.mjs'
 import { BASE, WORK, make } from '../trees.mjs'
 import { planted } from '../planted.mjs'
@@ -35,14 +36,15 @@ const plain = (t) => t.replace(/\s+/g, ' ').trim()
 async function play(b, side, s) {
   const { adapter: a } = await import(`../adapters/${side.adapter}.mjs`),
     said = [],
-    shots = []
+    shots = [],
+    now = side.side === 'next'
   const send = async (method, path, body) => {
-    const r = await fetch(side.url + path, {
+    const r = await fetch(w.url(path), {
         method,
         headers: { 'content-type': 'application/json', origin: side.url },
-        body: JSON.stringify(body),
+        body: now && body ? sent(JSON.stringify(body)) : JSON.stringify(body),
       }),
-      t = await r.text()
+      t = now ? kept(await r.text()) : await r.text()
     let v
     try {
       v = JSON.parse(t)
@@ -65,7 +67,7 @@ async function play(b, side, s) {
     on: 0,
     get: side.get,
     send: async (...x) => named(await send(...x)),
-    url: (path) => side.url + path,
+    url: (path) => side.url + (now ? address(path) : path),
     board: async (n) => (await side.get('/api/dashboards'))[n].id,
     async go({ board = null, path = null, size = [1600, 1000] }) {
       if (board != null) {
@@ -129,7 +131,7 @@ async function play(b, side, s) {
     text: async (n) => w.read(await a.view(w.page, n)),
     where: async () => {
       const u = new URL(w.page.url())
-      return named(u.pathname + u.search + u.hash)
+      return named((now ? addressed : String)(u.pathname + u.search + u.hash))
     },
     /**
      * what is kept: the dashboards in order, each with its layout, and its panels in reading order; an id is its place
@@ -150,7 +152,8 @@ async function play(b, side, s) {
       }
       return named({ dashboards })
     },
-    say: (name, value) => said.push([name, value]),
+    say: (name, value) =>
+      said.push([name, now && value !== undefined ? JSON.parse(kept(JSON.stringify(value))) : value]),
     /** the page as a person and the database have it: where it is, its tabs, its title bars, what was saved */
     async look(name) {
       const tabs = await a.tabs(w.page).allInnerTexts(),

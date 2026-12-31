@@ -12,7 +12,7 @@ const leaves = (tree) => (tree?.parts ? tree.parts.flatMap(leaves) : tree?.m ? [
 export function misfits(views, say = console.warn) {
   const panel = (viz, config, where) => {
     const v = views().find((x) => x.id === viz)
-    for (const { key, why } of v ? check(v, config) : []) say(`monitor: ${where}: ${viz} ${key}: ${why}`)
+    for (const { key, why } of v ? check(v, config) : []) say(`monitor: ${where}: ${v.name} ${key}: ${why}`)
   }
   return {
     panel,

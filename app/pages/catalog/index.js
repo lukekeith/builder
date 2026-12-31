@@ -101,6 +101,7 @@ export function mount(root) {
   let state = null
   async function show() {
     const s = (state = read(location.hash)),
+      view = s.tab === 'viz' ? LISTED.find((x) => x.name === s.id) : null,
       d =
         s.tab === 'viz'
           ? (
@@ -110,9 +111,9 @@ export function mount(root) {
               })
             ).default
           : NONE
-    const own = s.tab === 'viz' ? (await presetsOf(s.id)).mine : []
+    const own = view ? (await presetsOf(view)).mine : []
     if (s !== state) return // another was chosen while its docs were read
-    document.title = `${{ viz: LISTED.find((x) => x.id === s.id)?.title, grids: 'Dashboards', components: 'Components' }[s.tab]} — Builder viz catalog`
+    document.title = `${{ viz: view?.title, grids: 'Dashboards', components: 'Components' }[s.tab]} — Builder viz catalog`
     list.show(s)
     bar.show(s, d, { ...from(), own })
     scene.show(s, from())

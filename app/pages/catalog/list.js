@@ -20,7 +20,7 @@ const ABOUT = {
   components: 'What every page is made of, each in every state it can be in.',
 }
 const PARTS = { primitive: 'Controls', layout: 'Layout', chart: 'Of a chart' }
-const FIRST = { viz: LISTED[0].id, grids: GRIDS[0].id, components: Object.keys(SHOWCASE)[0] }
+const FIRST = { viz: LISTED[0].name, grids: GRIDS[0].id, components: Object.keys(SHOWCASE)[0] }
 const TABS = [
   ['viz', 'Views'],
   ['grids', 'Dashboards'],
@@ -186,7 +186,7 @@ export function catalogList({ onRecords, sample }) {
       .filter((c) => c.tagName !== 'SPAN')
       .map((c) => c.textContent)
       .join('')
-  /** every word typed has to be in a row's name, question, number or group; and it is approved, or not */
+  /** every word typed has to be in a row's name, question or group; and it is approved, or not */
   function filter() {
     const q = words.value.toLowerCase().split(/\s+/).filter(Boolean),
       n = { all: 0, yes: 0, no: 0 },
@@ -199,8 +199,8 @@ export function catalogList({ onRecords, sample }) {
         head.hidden = true
         continue
       }
-      const s = LISTED.find((v) => v.id === x.dataset.id),
-        text = `${s?.n ?? ''} ${said(x)} ${head?.textContent ?? ''}`.toLowerCase(),
+      const s = LISTED.find((v) => v.name === x.dataset.id),
+        text = `${said(x)} ${head?.textContent ?? ''}`.toLowerCase(),
         hit = q.every((w) => text.includes(w)),
         is = s?.approved ? 'yes' : 'no'
       if (hit) {
@@ -246,7 +246,7 @@ export function catalogList({ onRecords, sample }) {
                 ([scope, name]) =>
                   `<h2>${name}</h2>` +
                   LISTED.filter((s) => s.scope === scope)
-                    .map((s) => row(s.id, true, s.title, s.question, s.approved))
+                    .map((s) => row(s.name, true, s.title, s.question, s.approved))
                     .join(''),
               )
               .join('')

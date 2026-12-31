@@ -4,11 +4,11 @@ import { read, write, withParam, exampleOf } from './state.js'
 import { codeFor } from './code.js'
 import { LISTED } from '../../lib/views.js'
 
-const KPIS = LISTED.find((s) => s.id === '25-kpis')
+const KPIS = LISTED.find((s) => s.name === 'kpis')
 test('what is shown is kept in the address, and an old link still works', () => {
-  assert.deepEqual(read('#25-kpis'), {
+  assert.deepEqual(read('#kpis'), {
     tab: 'viz',
-    id: '25-kpis',
+    id: 'kpis',
     mode: 'full',
     size: null,
     docs: false,
@@ -17,16 +17,16 @@ test('what is shown is kept in the address, and an old link still works', () => 
     panel: {},
   })
   for (const h of [
-    '#25-kpis',
-    '#25-kpis?mode=grid&docs&o.period=30&o.set=usage',
-    '#16-run?mode=grid&size=tall',
-    '#25-kpis?mode=configure&size=900x420&preset=1a2b3c4d&o.period=30&p.title=Mine&p.live=off&p.bar=bottom',
+    '#kpis',
+    '#kpis?mode=grid&docs&o.period=30&o.set=usage',
+    '#fleet-run?mode=grid&size=tall',
+    '#kpis?mode=configure&size=900x420&preset=1a2b3c4d&o.period=30&p.title=Mine&p.live=off&p.bar=bottom',
     '#grid:fleet-watch',
     '#components:button',
   ])
     assert.equal(write(read(h)), h)
-  assert.equal(read('#nothing').id, '02-river')
-  assert.equal(read('').id, '02-river')
+  assert.equal(read('#nothing').id, 'river')
+  assert.equal(read('').id, 'river')
   assert.equal(read('#grid:nothing').tab, 'grids')
   assert.deepEqual([read('#components:nothing').tab, read('#components:nothing').id], ['components', 'badge'])
 })
@@ -40,8 +40,8 @@ test('which example is on show', () => {
 })
 test('the code is of what is on show', () => {
   const [cell, frame, feed] = codeFor(KPIS, { period: '30', set: "it's" }, ['kpis', 'waits'])
-  assert.equal(cell.text, "{ m: '25-kpis', params: { period: '30', set: 'it\\'s' } }")
-  assert.match(frame.text, /m=25-kpis&amp;period=30/)
+  assert.equal(cell.text, "{ m: id('kpis'), params: { period: '30', set: 'it\\'s' } }")
+  assert.match(frame.text, /m=kpis&amp;period=30/)
   assert.equal(
     feed.text,
     "export async function mount(panel) {\n  panel.data.watch('kpis', (d) => …)\n  const waits = await panel.data.read('waits')\n}",

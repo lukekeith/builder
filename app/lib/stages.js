@@ -1,5 +1,5 @@
 // What a session did, step by step, told in few words: a row for each kind of work, and on it the steps that are close
-// together as one bar (views/22-session/draw.js).
+// together as one bar (views/session/draw.js).
 
 import { INK } from './palette.js'
 

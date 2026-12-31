@@ -1,4 +1,4 @@
-// Geometry of the time tunnel (17): time wound into a coil and seen end-on. One turn of the coil holds one turn of
+// Geometry of the time tunnel: time wound into a coil and seen end-on. One turn of the coil holds one turn of
 // time (an hour, a day), read clockwise from the top. The latest moment on screen sits at the centre
 // edge, the earliest at the outer edge. Everything here is plain numbers, so it can be tested.
 //

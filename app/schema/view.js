@@ -1,8 +1,8 @@
-// What a view is, apart from how it is drawn: views/<id>/view.js, one for each. The monitor reads them as well as the
+// What a view is, apart from how it is drawn: views/<name>/view.js, one for each. The monitor reads them as well as the
 // pages, so nothing here or there may need a page.
 //
-//   n         its number: the catalog's search finds it by that
-//   id        the name it is saved under on every panel that has it: never changed
+//   id        what it is saved as on every panel and preset that has it: a UUID, never changed
+//   name      what the code and the catalog's addresses call it, which is its folder: it can be changed
 //   title     what it is called on a panel until the panel is given a title of its own
 //   question  what it answers, in one line
 //   scope     whose records: machine · project · fleet · feature
@@ -26,8 +26,8 @@ import { TYPES } from './options.js'
 
 const SCOPES = ['machine', 'project', 'fleet', 'feature']
 const KNOWN = new Set([
-  'n',
   'id',
+  'name',
   'title',
   'question',
   'scope',
@@ -42,6 +42,7 @@ const KNOWN = new Set([
   'sheets',
   'load',
 ])
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/
 const freeze = (x) => {
   if (x && typeof x === 'object' && !(x instanceof RegExp)) for (const v of Object.values(Object.freeze(x))) freeze(v)
   return x
@@ -50,12 +51,13 @@ const freeze = (x) => {
 /** a view's definition, frozen — or an error that says what is wrong with it */
 export function defineView(def) {
   const wrong = (why) => {
-    throw new Error(`view ${def?.id ?? '?'}: ${why}`)
+    throw new Error(`view ${def?.name ?? '?'}: ${why}`)
   }
-  for (const k of ['n', 'id', 'title', 'question'])
+  for (const k of ['id', 'name', 'title', 'question'])
     if (typeof def?.[k] !== 'string' || !def[k]) wrong(`${k} is missing`)
   for (const k of Object.keys(def)) if (!KNOWN.has(k)) wrong(`${k} is not part of a view`)
-  if (!/^\d\d-[a-z][a-z-]*$/.test(def.id) || !def.id.startsWith(`${def.n}-`)) wrong('its id is its number and a name')
+  if (!UUID.test(def.id)) wrong('its id is a UUID (randomUUID)')
+  if (!/^[a-z][a-z-]*$/.test(def.name)) wrong('its name is its folder’s: letters and dashes')
   if (!SCOPES.includes(def.scope)) wrong(`scope is one of ${SCOPES.join(', ')}`)
   if (def.load !== undefined && typeof def.load !== 'function') wrong('load gives what draws it')
   const view = { addressing: [], ...def },

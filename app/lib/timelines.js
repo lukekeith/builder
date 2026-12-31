@@ -1,4 +1,4 @@
-// The timelines of a dashboard, and what they are to one another (views/18-timeline/draw.js). Each shows a stretch of
+// The timelines of a dashboard, and what they are to one another (views/timeline/draw.js). Each shows a stretch of
 // time — its window — and they all read one clock. A longer one can draw the windows of the shorter ones, and move
 // them.
 //
@@ -17,7 +17,9 @@
 //                                       moment `at` staying a share f across it
 //   ticks(t0, t1, W)                    the lines to draw over a width: [{ t, day: a midnight?, named }]
 import { DAY, HOUR, MINUTE as MIN } from '../schema/units.js'
-export const TIMELINE = '18-timeline',
+
+/** the id of the view that is one (views/timeline/view.js) */
+export const TIMELINE = '25fccdb4-1f0e-4e86-9b75-11b7a73149a1',
   LEAST = 10 * MIN,
   MOST = 90 * DAY
 const UNIT = { m: MIN, h: HOUR, d: DAY }

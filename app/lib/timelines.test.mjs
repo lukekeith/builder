@@ -2,6 +2,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  TIMELINE,
   spanOf,
   spanName,
   timelineOf,
@@ -38,8 +39,8 @@ test('a panel is a timeline by its settings, the ones of a long view as it used 
   assert.equal(timelineOf('x', { params: { overview: '30d' } }).home, 30 * D)
   assert.deepEqual(
     timelinesIn([
-      { m: '16-run', id: 'r' },
-      { m: '18-timeline', id: 't', params: { span: '3h' } },
+      { m: 'fleet-run', id: 'r' },
+      { m: TIMELINE, id: 't', params: { span: '3h' } },
     ]).map((t) => [t.id, t.span]),
     [['t', 3 * H]],
   )

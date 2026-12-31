@@ -138,7 +138,7 @@ const all = (panel) => {
 }
 test('dispose leaves nothing behind', async () => {
   const before = counts(),
-    p = makePanel({ id: 'x', options: OPT, addressing: [], mount: all }, host())
+    p = makePanel({ name: 'x', options: OPT, addressing: [], mount: all }, host())
   await settle(p.mount())
   const during = counts()
   assert.ok(
@@ -159,7 +159,7 @@ test('one view failing leaves the others, says why, and is done loading', async 
   const wait = host(),
     bad = makePanel(
       {
-        id: 'x',
+        name: 'x',
         options: [],
         addressing: [],
         mount(panel) {
@@ -170,7 +170,7 @@ test('one view failing leaves the others, says why, and is done loading', async 
       },
       wait,
     ),
-    good = makePanel({ id: 'y', options: [], addressing: [], mount: (panel) => panel.el.append('chart') }, host())
+    good = makePanel({ name: 'y', options: [], addressing: [], mount: (panel) => panel.el.append('chart') }, host())
   const before = counts(),
     said = await quiet(() => settle(Promise.all([bad.mount(), good.mount()])))
   assert.equal(said.length, 1)
@@ -191,7 +191,7 @@ test('restart: undone and drawn again on a fresh element, once, and the first is
     before = counts()
   const p = makePanel(
     {
-      id: 'x',
+      name: 'x',
       options: OPT,
       addressing: [],
       async mount(panel) {
@@ -227,7 +227,7 @@ test('its frames can be held still, and one that throws stops alone', async () =
     b = 0
   const p = makePanel(
     {
-      id: 'x',
+      name: 'x',
       options: [],
       addressing: [],
       mount(panel) {
@@ -280,10 +280,10 @@ test('the pointer is in the element’s own pixels, however big it is drawn', ()
 })
 test('a view drawn in another’s place has its own settings and name, and that one’s panel', async () => {
   const names = [],
-    base = host({ named: (v) => names.push(v.id) }),
+    base = host({ named: (v) => names.push(v.name) }),
     got = []
-  const other = (id, mount) => ({
-    id,
+  const other = (name, mount) => ({
+    name,
     options: [{ key: 'ids', type: 'number', default: 7, title: 'Ids' }],
     addressing: [],
     mount,
@@ -298,7 +298,7 @@ test('a view drawn in another’s place has its own settings and name, and that 
   const before = counts(),
     p = makePanel(
       {
-        id: 'one',
+        name: 'one',
         options: OPT,
         addressing: [],
         async mount(panel) {
@@ -315,7 +315,7 @@ test('a view drawn in another’s place has its own settings and name, and that 
     )
   await settle(p.mount())
   assert.deepEqual(
-    [got[0].options.ids, got[0].view.id, got[0].el === p.panel.el, p.panel.options.rows],
+    [got[0].options.ids, got[0].view.name, got[0].el === p.panel.el, p.panel.options.rows],
     [3, 'two', true, 4],
   )
   assert.deepEqual(names, ['one', 'none', 'one', 'two'])
@@ -344,7 +344,7 @@ test('a key in a panel stays there: arrows do not also change the page', async (
   page.append(seat)
   const p = makePanel(
     {
-      id: 'x',
+      name: 'x',
       options: [],
       addressing: [],
       mount(panel) {

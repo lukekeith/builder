@@ -91,7 +91,8 @@ try {
   process.exit(1)
 }
 db.machine = machineId(db)
-const { GRIDS } = await import('../app/lib/grids.js')
+// by its address: named here, the type check would take every view for a part of the monitor (dev/tsconfig.json)
+const { GRIDS } = await import(new URL('../app/lib/grids.js', import.meta.url).href)
 let kept = null
 try {
   kept = JSON.parse(readFileSync(join(import.meta.dirname, '..', 'mockups', 'data', 'dashboard.json'), 'utf8'))
@@ -105,8 +106,9 @@ if (ensureFirst(db, { kept, start: GRIDS[0].layout }))
       : 'made the first dashboard',
   )
 const vizOf = (all) =>
-  all.map(({ id, title, scope, question, options, fit, bare, live, approved }) => ({
+  all.map(({ id, name, title, scope, question, options, fit, bare, live, approved }) => ({
     id,
+    name,
     title,
     scope,
     question,
@@ -241,9 +243,9 @@ async function approval(req, res, at) {
   if (typeof b?.id !== 'string' || typeof b.approved !== 'boolean') return say(400, { error: 'id and approved' })
   const { status = 200, ...said } = await approve(
     join(pages, 'views', 'approved.js'),
-    b.id,
+    vizzes.find((v) => v.id === b.id)?.name,
     b.approved,
-    vizzes.map((v) => v.id),
+    vizzes.map((v) => v.name),
   )
   if (status === 200) await listAgain()
   say(status, said)

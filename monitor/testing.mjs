@@ -4,6 +4,11 @@ import { open } from './store.mjs'
 import { api } from './api.mjs'
 import { live } from './live.mjs'
 import { derive, link } from './collect/fleet.mjs'
+import { listed } from './approval.mjs'
+
+const views = await listed()
+/** a view's id, by its name */
+export const viz = (/** @type {string} */ name) => views.find((v) => v.name === name).id
 
 export const T0 = Date.parse('2026-12-01T10:00:00.000Z'),
   MIN = 60000
@@ -130,7 +135,7 @@ export async function served(db = seeded()) {
   const handle = api(db, {
       vizzes: [
         {
-          id: '16-run',
+          id: viz('fleet-run'),
           title: 'Fleet run',
           options: [{ key: 'rows', type: 'choice', values: ['auto', '4'], default: 'auto' }],
         },

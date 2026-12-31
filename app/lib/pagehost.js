@@ -13,7 +13,7 @@ export const values = Object.fromEntries(
 )
 export const pageHost = (app) => ({
   named: (view) => {
-    document.title = `${view.n} ${view.title} — Builder viz`
+    document.title = `${view.title} — Builder viz`
   },
   form,
   id: null,

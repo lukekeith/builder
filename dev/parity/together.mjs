@@ -12,7 +12,7 @@ import { LISTED } from '../../app/lib/views.js'
 
 const args = process.argv.slice(2),
   only = args.includes('--only') ? args[args.indexOf('--only') + 1] : ''
-const ALL = LISTED.map((v) => v.id),
+const ALL = LISTED.map((v) => v.name),
   W = 400,
   H = 260,
   ACROSS = 6,

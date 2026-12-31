@@ -74,7 +74,7 @@ export function gridView(
       pin: c.pin ?? null,
       live: c.live !== false,
       bar, // live: false where the Live button is hidden in this panel's settings
-      // a view that has a row of controls of its own puts the settings button there (views/18-timeline/draw.js)
+      // a view that has a row of controls of its own puts the settings button there (views/timeline/draw.js)
       settings: bar ? null : choose(c) || null,
       memory: {
         data: c.memory ?? null,
@@ -123,7 +123,7 @@ export function gridView(
     }
     const view = seatView(box, {
       ...given,
-      view: s.id,
+      view: s.name,
       set,
       domain,
       session,

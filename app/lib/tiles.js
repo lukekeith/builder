@@ -1,5 +1,5 @@
 // What fits in a bar of figures and a chart, whatever size it is dragged to (the token monitor's,
-// views/28-tokens/draw.js).
+// views/tokens/draw.js).
 //
 //   arrange({ w, h, count, figures, map })
 //     → { stacked, figures: { w, h, cols, rows, n, tile, form } | null, map: { w, h } | null }

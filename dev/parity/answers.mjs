@@ -2,6 +2,7 @@
 // Everything the monitor can be asked, asked of both sides in one order: status, headers that matter and every byte of
 // the answer. What is refused now and was not (a setting that does not fit its view) is asked last, and named.
 //   node dev/parity/answers.mjs [--show]
+import { address, kept, sent } from './ids.mjs'
 import { seed, start } from './serve.mjs'
 
 seed()
@@ -193,15 +194,18 @@ const WRITE = [
 const asked = [...READ.map((p) => ['GET', p]), ...WRITE],
   made = { pin: 'x', next: 'x' }
 async function ask(side, [method, path, body, from]) {
-  const r = await fetch(side.url + path.replace('$made', made[side.side]), {
+  const now = side.side === 'next',
+    to = path.replace('$made', made[side.side]),
+    said = body === undefined || typeof body === 'string' ? body : JSON.stringify(body)
+  const r = await fetch(side.url + (now ? address(to) : to), {
     method,
     headers: {
       ...(body !== undefined || from ? { 'content-type': 'application/json' } : {}),
       ...(from ? { origin: side.url } : {}),
     },
-    body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body),
+    body: now && said ? sent(said) : said,
   })
-  const text = await r.text()
+  const text = now ? kept(await r.text()) : await r.text()
   if (path === '/api/presets' && r.status === 201) made[side.side] = JSON.parse(text).id
   return `${r.status} ${r.headers.get('content-type')} ${r.headers.get('cache-control')} ${text}`
 }
@@ -209,7 +213,7 @@ async function ask(side, [method, path, body, from]) {
 /** the views: nine are gone, and an option says more of itself than it did */
 const seen = (a) =>
   JSON.stringify(
-    JSON.parse(a.slice(a.indexOf('['))).map(({ options, ...v }) => ({
+    JSON.parse(a.slice(a.indexOf('['))).map(({ options, name: _, ...v }) => ({
       ...v,
       keys: options.map((o) => [o.key, o.title, o.values, o.names]),
     })),

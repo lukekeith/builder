@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { ALL, contextOf, providedBy } from './context.js'
 import { LISTED } from './views.js'
+import { VIEWS } from '../views/index.js'
 
 const picked = { project: 'p1', fleetRun: 'r1', run: { kind: 'fleet', id: 'r1' }, seen: 'r1' }
 test('a dashboard with nothing to pick in looks at everything, whatever was picked before', () => {
@@ -35,7 +36,7 @@ test('what a dashboard can select is what its views declare', () => {
   ]
   assert.deepEqual(providedBy(['chart', 'gone'], listed), [])
   assert.deepEqual(providedBy(['picker', 'chart', 'list'], listed), ['project', 'run'])
-  assert.ok(providedBy(['21-worklist'], LISTED).includes('project'))
+  assert.ok(providedBy([VIEWS.worklist.id], LISTED).includes('project'))
 })
 test('several can be picked: the last is the one a panel of one run shows, and a pick alone lets the others go', async () => {
   const more = [{ kind: 'session', ids: ['s1'], at: 5 }]

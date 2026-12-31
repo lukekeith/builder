@@ -14,7 +14,7 @@
 //   p.open(view, { on, was, fresh }) show a view's · on: the one being worked on · was: the set-up of the panel, to go
 //   back to
 //   p.changed()       the set-up is another one now
-//   presetsOf(viz, fresh) → { builtin, mine } · known(viz, id) → one of the person's own, once they are read
+//   presetsOf(view, fresh) → { builtin, mine } · known(viz, id) → one of the person's own, once they are read
 import { h, nothing } from '../../ui/el.js'
 import { scrollView } from '../../ui/layout/scrollview/scrollview.js'
 import { button } from '../../ui/primitive/button/button.js'
@@ -56,9 +56,9 @@ const small = (text, onPress, tone = null) =>
 
 const store = domainOf(window).presets,
   asked = new Map() // by view: what was asked for
-export function presetsOf(viz, fresh = false) {
+export function presetsOf({ id: viz, name }, fresh = false) {
   if (fresh || !asked.has(viz)) {
-    const docs = import(`../../views/${viz}/docs.js`).then(
+    const docs = import(`../../views/${name}/docs.js`).then(
         (m) => m.default.examples,
         () => [],
       ),
@@ -452,7 +452,7 @@ export function presets({ read, use, shot, onPick = nothing, split = false }) {
         list.content.replaceChildren()
         cards = []
       }
-      const got = await presetsOf(v.id, fresh)
+      const got = await presetsOf(v, fresh)
       if (view !== v) return
       all = got
       if (on && !all.mine.some((p) => p.id === on)) pick(null)

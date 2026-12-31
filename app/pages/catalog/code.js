@@ -12,13 +12,13 @@ export const literal = (o) => {
 }
 
 export function codeFor(scene, params, feeds = []) {
-  const query = new URLSearchParams({ m: scene.id, ...params }),
+  const query = new URLSearchParams({ m: scene.name, ...params }),
     out = []
   if (scene.options)
     out.push({
       name: 'In a ready-made dashboard',
       about: 'a cell of a layout in lib/grids.js',
-      text: `{ m: ${quote(scene.id)}, params: ${literal(params)} }`,
+      text: `{ m: id(${quote(scene.name)}), params: ${literal(params)} }`,
     })
   out.push({
     name: 'In a page of its own',

@@ -78,7 +78,7 @@ export function preview(
   let view = null
   const draw = () => {
     view = seatView(el, {
-      view: viz.id,
+      view: viz.name,
       set,
       session,
       domain,

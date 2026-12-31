@@ -17,13 +17,14 @@ given a `panel` (`lib/panel.js`) and reaches for nothing else.
 
 ## Adding a view
 
-1. Make `views/<nn>-<name>/` with
-   - `view.js`: what it is, `export default defineView({ … })`. `schema/view.js` says what each part means. It is read
+1. Make `views/<name>/` with
+   - `view.js`: what it is, `export default defineView({ … })`. Its `id` is a new UUID (`crypto.randomUUID()`): panels and
+     presets are saved by it, so it never changes, while the folder and `name` can. `schema/view.js` says what each part means. It is read
      without a page, so it draws nothing.
    - `draw.js`: `export function mount(panel) { … }`. It draws in `panel.el`, asks for records with `panel.data`, listens
      with `panel.on`, runs frames with `panel.frame`, waits with `panel.after` and `panel.every`, and is told of what
      changed by `panel.react`. All of that is undone for it when the panel goes.
-   - `view.css`: one rule, `:where(.v-<id>) { … }`, holding all the others.
+   - `view.css`: one rule, `:where(.v-<name>) { … }`, holding all the others.
    - `docs.js`: what the catalog says about it: when to use it, its data, a few examples.
 2. Add it to `views/index.js`.
 3. Look at it in the catalog, at every size. It can be put on a dashboard once the owner approves it there.

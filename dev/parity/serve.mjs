@@ -8,6 +8,7 @@ import { spawn, execFileSync } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, rmSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { dirname, join } from 'node:path'
+import { address, kept as asPinned } from './ids.mjs'
 import { WORK, PIN, folder, make, tree } from './trees.mjs'
 
 export const T0 = Date.UTC(2026, 11, 16, 17, 30) // a Wednesday, half past twelve where the monitor is run
@@ -138,9 +139,9 @@ async function begin(side, { change = null, port = null, dev = false, git = fals
   )
   const url = `http://127.0.0.1:${port}`
   const get = async (path) => {
-    const r = await fetch(url + path)
+    const r = await fetch(url + (side === 'next' ? address(path) : path))
     if (!r.ok) throw new Error(`${r.status} ${path}`)
-    return r.json()
+    return side === 'next' ? JSON.parse(asPinned(await r.text())) : r.json()
   }
   const stop = async () => {
     child.kill()

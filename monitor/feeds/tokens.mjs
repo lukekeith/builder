@@ -1,4 +1,4 @@
-// Tokens written, for the token monitor (app/views/28-tokens/draw.js), and the agents at work now, for the treemap.
+// Tokens written, for the token monitor (app/views/tokens/draw.js), and the agents at work now, for the treemap.
 // Output tokens, as the Tokens a second KPI counts them (pace.mjs): a reply counts when it is finished.
 //
 //   about(db)               agent id → { project, feature, work, model, name } — what it is counted under

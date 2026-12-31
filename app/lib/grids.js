@@ -2,7 +2,7 @@
 // new install starts with, and each is offered when a dashboard is added ("New dashboard"), beside the bare layouts.
 // The catalog shows them too.
 // A layout is a tree of splits: `row` lays its parts side by side, `col` stacks them; `sizes` are their shares.
-// A leaf is one cell: `m` is the view (its folder under views/), `params` its options as they go in the URL,
+// A leaf is one cell: `m` is the view, by its id, `params` its options as they go in the URL,
 // and `tags` the few words in its title bar that say what state the view is in. The title bar has a strip of its own at
 // the top;
 // `moment: 'mid-run'` opens every cell at the same moment, picked at random from the middle of the latest fleet run,
@@ -10,6 +10,11 @@
 // `fixed` gives a cell that many pixels and no more (dragging a line beside it resizes the cells either side of it),
 // and `bar` says where its title bar is: 'top' unless it says 'bottom' or 'none' — a fixed cell with none is a thin
 // strip such as the master timeline.
+import { VIEWS } from '../views/index.js'
+
+/** a view's id, by its name */
+const id = (/** @type {string} */ name) => VIEWS[name].id
+
 export const GRIDS = [
   {
     id: 'fleet-watch',
@@ -22,7 +27,7 @@ export const GRIDS = [
       sizes: [0, 100],
       parts: [
         {
-          m: '21-worklist',
+          m: id('worklist'),
           params: { limit: '30d' },
           title: 'Work',
           tags: ['every project', 'last 30 days'],
@@ -38,30 +43,30 @@ export const GRIDS = [
               sizes: [66, 34],
               parts: [
                 // a fleet run or a session, whichever is picked in the list
-                { m: '23-run', params: { rows: 'auto' }, tags: ['what is picked', 'real time'] },
+                { m: id('run'), params: { rows: 'auto' }, tags: ['what is picked', 'real time'] },
                 {
                   split: 'col',
                   sizes: [50, 0, 50],
                   parts: [
                     // 3 h: as far in as the wheel goes
-                    { m: '17-tunnel', params: { p: '3h', mode: 'fill' }, tags: ['last 3 h', 'fill', 'real time'] },
+                    { m: id('tunnel'), params: { p: '3h', mode: 'fill' }, tags: ['last 3 h', 'fill', 'real time'] },
                     {
-                      m: '11-equalizer',
+                      m: id('equalizer'),
                       params: { v: 'fleet', look: 'equalizer', size: 'sm' },
                       title: 'Fleet equalizer',
                       fixed: 82,
                     }, // the six meters: the whole fleet, by kind of work
                     // the cells alone, so they start under the title bar
-                    { m: '11-equalizer', params: { v: 'grid', look: 'heatmap' } },
+                    { m: id('equalizer'), params: { v: 'grid', look: 'heatmap' } },
                   ],
                 },
               ],
             },
             // the scrubber every cell follows, in a row of its own, under its title bar
-            { m: '18-timeline', params: {}, fixed: 120 },
+            { m: id('timeline'), params: {}, fixed: 120 },
             // the 30 days around it, with a window on the stretch the scrubber shows
-            { m: '18-timeline', params: { span: '30d', controls: 'none', head: 'show' }, fixed: 106, bar: 'none' },
-            { m: '02-river', params: { rows: 4 }, tags: ['up to 4 features', 'real time'] },
+            { m: id('timeline'), params: { span: '30d', controls: 'none', head: 'show' }, fixed: 106, bar: 'none' },
+            { m: id('river'), params: { rows: 4 }, tags: ['up to 4 features', 'real time'] },
           ],
         },
       ],

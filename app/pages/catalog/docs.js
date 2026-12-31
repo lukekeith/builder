@@ -110,7 +110,7 @@ export function docsPanel({ server, onExample }) {
       if (key === was) return
       const top = was && JSON.parse(was)[0] === s.id ? sv.viewport.scrollTop : 0,
         mine = ++turn,
-        scene = LISTED.find((x) => x.id === s.id)
+        scene = LISTED.find((x) => x.name === s.id)
       was = key
       const at = exampleOf(docs.examples, s.params),
         out = [

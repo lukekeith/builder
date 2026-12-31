@@ -32,7 +32,7 @@ export async function looking({ domain, session, focus = null }) {
   }
   // What is picked in the work list is in the address — ?run=fleet:<fleet run> · session:<session>:<when> · run:<agent
   // run>:<when>, once for each — so the address can be copied and opens on the same thing (the work list reads it:
-  // views/21-worklist/draw.js).
+  // views/worklist/draw.js).
   const linked = new URLSearchParams(location.search).get('run')
   if (linked)
     // a link is to what it names: a fleet running now does not take its place

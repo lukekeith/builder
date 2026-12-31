@@ -4,6 +4,7 @@
 import { randomUUID } from 'node:crypto'
 
 const id = () => randomUUID().slice(0, 8)
+const WORK = '3033e6a6-26b8-407d-8609-afa073e08d72' // the work list (app/views/worklist/view.js): what a dashboard starts with
 const BARS = ['top', 'bottom', 'none'] // where a panel's title bar is
 const parse = (t, d = null) => {
   if (t == null) return d
@@ -84,7 +85,7 @@ export function create(
       n.split
         ? { ...n, parts: n.parts.map(grow) }
         : { ...src.panels[n.panel], m: src.panels[n.panel].viz, params: src.panels[n.panel].config }
-    const start = src ? grow(src.layout) : (tree ?? { m: '21-worklist', params: {} })
+    const start = src ? grow(src.layout) : (tree ?? { m: WORK, params: {} })
     db.put(
       'dashboard',
       {
