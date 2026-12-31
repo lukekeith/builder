@@ -659,6 +659,10 @@ if (flag('--detach') && !flag('--dry-run') && !runningPid) {
 }
 
 // ---- dry run -------------------------------------------------------------------------------
+// What waits in the inbox, read BEFORE fleet.json: the running fleet saves a row before it removes the
+// drop, so a spec named earlier is always in one of the two. Read the other way round, one it took in
+// between was in neither, and was queued twice.
+const waiting = new Set(existsSync(INBOX) ? readdirSync(INBOX) : [])
 const fleet = loadFleet(ROOT)
 /**
  * The branch every finished feature is merged into: --into for this run, else the config's
@@ -839,6 +843,7 @@ mkdirSync(DIR, { recursive: true })
 function addToRunning(pid) {
   mkdirSync(INBOX, { recursive: true })
   const drop = (f, verb) => {
+    if (waiting.has(f)) return console.log(`  ↳ ${f} — already queued for the running fleet (pid ${pid})`)
     try {
       // waitsOn still lists the joined dependencies too: a running fleet from before group lanes reads
       // only it, and waits for them to merge. This release's fleet takes dependsOn out of it.

@@ -146,6 +146,8 @@ runs you can watch move through their steps.** Nothing to change in an existing 
 - A panel and a preset keep their view by an id of its own, not by the name of a folder: the numbers are gone from the views' folders and from the catalog's addresses (`/catalog#kpis`), and a view can be renamed without a dashboard noticing. Dashboards and presets already saved are brought over the first time the monitor starts; a catalog link with a number in it opens the first view.
 
 **Fixed:**
+- Naming a spec again while a fleet runs, at the very moment the fleet takes it from its queue, no longer queues it
+  twice.
 - A dashboard added with "+" is a draft until you choose or draw a layout, or name it. Go to another tab first and
   nothing is left behind; press Escape and you are back on the dashboard you were on.
 - A fleet run stays on the monitor's list of what is running while the fleet is between two runs, such as

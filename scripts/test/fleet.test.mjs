@@ -2375,6 +2375,37 @@ test('a spec named while a fleet runs joins its queue and is picked up when a sl
   assert.deepEqual(merges.map((l) => /merge\((\w)\)/.exec(l)?.[1]).sort(), ['a', 'b', 'c'], 'all three merged into main')
 })
 
+test('a spec named again just as the running fleet takes it from the inbox is not queued twice', () => {
+  const root = makeRepo(['b'])
+  const dir = join(root, '.builder/fleet')
+  mkdirSync(join(dir, 'inbox'), { recursive: true })
+  writeFileSync(join(dir, 'lock'), String(process.pid)) // a fleet is running
+  writeFileSync(join(dir, 'fleet.json'), JSON.stringify({ features: {} }))
+  writeFileSync(join(dir, 'inbox/b'), '{}\n') // and b waits for it
+  // The fleet takes b the moment after the second invocation has read fleet.json: row saved, then the drop removed.
+  const shim = join(root, '.stub/takes.mjs')
+  writeFileSync(
+    shim,
+    `import fs from 'node:fs'
+import { syncBuiltinESMExports } from 'node:module'
+const read = fs.readFileSync
+fs.readFileSync = (p, ...x) => {
+  const text = read(p, ...x)
+  if (String(p).endsWith('fleet/fleet.json') && fs.existsSync(${JSON.stringify(join(dir, 'inbox/b'))})) {
+    fs.writeFileSync(p, JSON.stringify({ features: { b: { status: 'queued', runs: 0, branch: 'builder/b' } } }))
+    fs.unlinkSync(${JSON.stringify(join(dir, 'inbox/b'))})
+  }
+  return text
+}
+syncBuiltinESMExports()
+`,
+  )
+  const r = runFleet(root, ['b'], {}, { NODE_OPTIONS: `--import ${shim}` })
+  assert.equal(r.status, 0, r.stderr)
+  assert.match(r.stdout, /b — already queued for the running fleet/)
+  assert.equal(existsSync(join(dir, 'inbox/b')), false, 'no second drop')
+})
+
 test('an added spec that fails admission is refused with the reason and never queued', async () => {
   const root = makeRepo(['a', 'bad'])
   writeFileSync(join(root, 'docs/features/bad/MANIFEST.md'), 'size: md\nstate: spec\nnext: x\nnote: dirty\n') // uncommitted
