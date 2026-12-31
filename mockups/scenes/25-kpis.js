@@ -9,16 +9,18 @@
 // The figures are the monitor's own (lib/kpi-real.js). A KPI that has none yet is drawn with a made-up one
 // (lib/kpi-sample.js) and is marked as a sample. Open waits opens what is waiting (lib/waits.js). Which tiles: ?set=overview|usage|quality|
 // compare|compact, or ?kpis=<id>[:hero|compact],… ; ?layout=grid|row|stack ; ?period=1|7|30|90 (days).
+import { drawn } from '../ui/chart/sparkline/sparkline.js'
 import { CATALOG, byId, SETS, GROUPS } from '../lib/kpi-sample.js'
 import { fmt, change, status, alerted, fit } from '../lib/kpi.js'
-import { scrollView } from '../lib/scrollview.js'
+import { scrollView } from '../ui/layout/scrollview/scrollview.js'
 import { hoverTip } from '../ui/primitive/tip/tip.js'
 import { colorOf, THEME } from '../lib/palette.js'
-import { nameOf, rangeOf, usual, NOW as NOWS, DAYS_IN } from '../lib/buckets.js'
+import { rangeOf, usual, DAYS_IN } from '../lib/buckets.js'
 import { openWaits } from '../lib/waits.js'
 import { realOf } from '../lib/kpi-real.js'
 import { card, chooser, marked } from '../lib/kpiedit.js'
 import { blank as newKpi, fromSet, read as parseKpis, write } from '../schema/tiles.js'
+import { stylesOf } from '../lib/layer.js'
 import { esc } from '../lib/text.js'
 import { PERIODS as DAYS } from '../schema/units.js'
 
@@ -60,17 +62,13 @@ const CSS = `
   .kp-tiles.min .kt { min-height: 64px; }
   /* a motion KPI's mark beside its name: a small square that blinks, flat — no glow */
   .kt .l .mv { display: inline-block; width: 6px; height: 6px; margin-left: 7px; border-radius: 1px; background: #338ced; vertical-align: 1px; animation: kt-mv 1.6s steps(2, jump-none) infinite; }
-  .kt .sp.moving .plot { overflow: hidden; } .kt .sp .slide { position: absolute; inset: 0; animation: kt-slide linear both; will-change: transform; }
-  .kt .sp .half { position: absolute; inset: 0; }
-  @keyframes kt-slide { from { transform: translateX(0); } to { transform: translateX(var(--dx)); } }
-  @media (prefers-reduced-motion: reduce) { .kt .sp .slide { animation: none; } }
   /* pointing at a chart: the line through the point, and the dots on it */
   .kc-line { position: absolute; z-index: 3; width: 1px; margin-left: -.5px; background: rgba(255, 255, 255, .85); pointer-events: none; }
   .kc-dot { position: absolute; z-index: 4; width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; border-radius: 50%; box-shadow: 0 0 0 1.5px #fff; pointer-events: none; }
   .kc-dot.kc-base { width: 5px; height: 5px; margin: -2.5px 0 0 -2.5px; background: #06080c; box-shadow: 0 0 0 1px rgba(255, 255, 255, .8); }
   .kc-line[hidden], .kc-dot[hidden] { display: none; }
   .kp-tiles:not(.edit) .kt.opens { cursor: pointer; } .kp-tiles:not(.edit) .kt.opens .s { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgba(255, 255, 255, .35); } .kp-tiles:not(.edit) .kt.opens:hover .s, .kp-tiles:not(.edit) .kt.opens:focus-visible .s { color: var(--text); text-decoration-color: currentColor; }
-  .kt .sp .plot { cursor: crosshair; } .kp-tiles.edit .kt .sp .plot { cursor: inherit; }
+  .kt .sparkline .plot { cursor: crosshair; } .kp-tiles.edit .kt .sparkline .plot { cursor: inherit; }
   .kt .l .smp { margin-left: 7px; padding: 0 5px; border: 1px solid #454d5c; border-radius: 3px; font-style: normal; font-size: 10px; line-height: 14px; color: #8d97a8; white-space: nowrap; }
   @keyframes kt-mv { from { opacity: 1; } to { opacity: .3; } }
   @media (prefers-reduced-motion: reduce) { .kt .l .mv { animation: none; } }
@@ -84,24 +82,12 @@ const CSS = `
   .kt .c .amt, .kt .c .vs { color: #6d778a; }
   .kt .c svg { flex: none; width: .8em; height: .8em; }
   .kt .s { flex: none; color: #6d778a; font-size: clamp(10px, min(8cqh, 7cqw), 12px); line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .kt .sp { flex: 1 1 0; min-height: 0; width: 100%; margin-top: clamp(2px, 3cqh, 10px); color: var(--ch, var(--st)); display: flex; flex-direction: column; }
-  .kt .sp .plot { position: relative; flex: 1 1 0; min-height: 0; } .kt .sp svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; overflow: visible; }
-  /* a line across the chart at a value to read it against, named at its right end */
-  .kt .sp .base { position: absolute; left: 0; right: 0; height: 0; border-top: 1px dotted rgba(232, 236, 242, .75); }
-  .kt .sp .base em { position: absolute; right: 0; bottom: 2px; padding: 0 3px; font: 10px/12px inherit; font-family: inherit; font-style: normal; color: #c3cad6; background: color-mix(in srgb, var(--bg) 80%, transparent); white-space: nowrap; }
-  /* the marks of time under the chart, and — when asked for — its highest and lowest values in a column at its right */
-  .kt .sp .ax { flex: none; display: flex; justify-content: space-between; padding-top: 3px; margin-top: 2px; border-top: 1px solid rgba(255, 255, 255, .1); color: #8d97a8; font-size: 10px; line-height: 12px; white-space: nowrap; }
-  .kt .sp.yax .plot { margin-right: 44px; } .kt .sp.yax .ax { margin-right: 44px; }
-  .kt .sp .yv { position: absolute; left: calc(100% + 6px); font: 10px/12px inherit; font-family: inherit; font-style: normal; color: #8d97a8; white-space: nowrap; font-variant-numeric: tabular-nums; }
-  .kt .sp .yv.hi { top: 0; } .kt .sp .yv.lo { bottom: 0; }
-  @container (max-height: 140px) { .kt .sp .base em { display: none; } }
-  @container (max-width: 190px) { .kt .sp.yax .plot, .kt .sp.yax .ax { margin-right: 0; } .kt .sp .yv { display: none; } }
-  .kt .sp .dots { position: absolute; inset: 0; background: radial-gradient(circle, currentColor 0 .8px, transparent 1.1px) 0 100% / 4px 4px; -webkit-mask-image: linear-gradient(#000, transparent 96%); mask-image: linear-gradient(#000, transparent 96%); opacity: .85; }
+  .kt .sparkline { flex: 1 1 0; min-height: 0; width: 100%; margin-top: clamp(2px, 3cqh, 10px); color: var(--ch, var(--st)); display: flex; flex-direction: column; }
   /* its details written in the tile: they are the last thing to go as the tile gets smaller, after the chart */
   .kt .d { flex: none; margin: 2px 0 0; color: #aab3c2; font-size: 12px; line-height: 16px; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
   .kt .d span { display: block; color: #6d778a; }
-  .kt.det .sp { min-height: 0; }
-  @container (max-height: 170px) { .kt.det .sp { display: none; } }
+  .kt.det .sparkline { min-height: 0; }
+  @container (max-height: 170px) { .kt.det .sparkline { display: none; } }
   @container (max-height: 132px) { .kt.det .s { display: none; } .kt.det .d { -webkit-line-clamp: 2; } }
   @container (max-height: 104px) { .kt.det .d span { display: none; } .kt.det .d { -webkit-line-clamp: 1; } }
   .kp-tiles.min .kt.det { min-height: 132px; }
@@ -110,14 +96,14 @@ const CSS = `
      Without that room, or with no chart to sit above, they stack under the figure. */
   @container (min-width: 560px) and (min-height: 105px) {
     .kt.det:not(.nosp) .in { display: grid; grid-template-columns: max-content minmax(0, 1fr); grid-template-rows: auto auto auto minmax(0, 1fr); grid-template-areas: 'l .' 'm d' 's d' 'sp sp'; column-gap: clamp(24px, 6cqw, 72px); row-gap: clamp(1px, 2cqh, 6px); justify-content: start; }
-    .kt.det:not(.nosp) .l { grid-area: l; } .kt.det:not(.nosp) .m { grid-area: m; flex-wrap: nowrap; } .kt.det:not(.nosp) .s { grid-area: s; display: block; } .kt.det:not(.nosp) .sp { grid-area: sp; display: flex; }
+    .kt.det:not(.nosp) .l { grid-area: l; } .kt.det:not(.nosp) .m { grid-area: m; flex-wrap: nowrap; } .kt.det:not(.nosp) .s { grid-area: s; display: block; } .kt.det:not(.nosp) .sparkline { grid-area: sp; display: flex; }
     .kt.det:not(.nosp) .d { grid-area: d; align-self: start; margin: 0; max-width: 460px; text-align: left; color: var(--text); font-size: 13px; line-height: 18px; -webkit-line-clamp: 5; }
     .kt.det:not(.nosp) .d span { display: block; margin-top: 2px; color: #8d97a8; font-size: 12px; line-height: 16px; }
   }
-  @container (min-width: 560px) and (min-height: 105px) and (max-height: 150px) { .kt.det:not(.nosp) .sp { display: none; } }
+  @container (min-width: 560px) and (min-height: 105px) and (max-height: 150px) { .kt.det:not(.nosp) .sparkline { display: none; } }
   /* wide and low (a stack, one long line): the details take the middle of the line, where the chart would be */
   @container (min-aspect-ratio: 3/1) and (max-height: 104px) {
-    .kt.det .sp { display: none; }
+    .kt.det .sparkline { display: none; }
     .kt.det .d { position: static; grid-area: sp; width: auto; margin: 0; text-align: left; -webkit-line-clamp: 2; font-size: 11px; line-height: 14px; }
     .kt.det .d span { display: none; }
     .kt.det .l, .kt.det .m, .kt.det .s { max-width: none; }
@@ -126,7 +112,7 @@ const CSS = `
   @container (min-aspect-ratio: 3/1) and (max-height: 104px) and (max-width: 300px) { .kt.det .in { grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr) max-content; grid-template-areas: 'l sp m' 's sp m'; } }
   .kt .note { position: absolute; right: 8px; top: 6px; font-size: 10px; color: #566074; }
   /* less room, less in it — the line of days first, then the line under the label, then the amount — never the figure */
-  @container (max-height: 116px) { .kt .sp { display: none; } .kt .in { justify-content: center; } }
+  @container (max-height: 116px) { .kt .sparkline { display: none; } .kt .in { justify-content: center; } }
   @container (max-height: 96px) { .kt .s { display: none; } }
   @container (max-height: 76px) { .kt .in { padding-top: 4px; padding-bottom: 4px; } } /* too low for it: the sides keep theirs */
   @container (max-width: 150px) { .kt .amt, .kt .vs { display: none; } }
@@ -135,14 +121,14 @@ const CSS = `
     .kt .in { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 22cqw) max-content; grid-template-areas: 'l sp m' 's sp m'; align-content: center; align-items: center; gap: 0 clamp(8px, 3cqw, 20px); padding-top: 2px; padding-bottom: 2px; }
     .kt .l { grid-area: l; color: var(--text); font-size: clamp(11px, 20cqh, 13px); }
     .kt .s { grid-area: s; display: block; }
-    .kt .sp { grid-area: sp; display: flex; height: min(70cqh, 34px); margin: 0; }
-    .kt .sp .ax, .kt .sp .yv, .kt .sp .base em { display: none; } .kt .sp.yax .plot { margin-right: 0; }
+    .kt .sparkline { grid-area: sp; display: flex; height: min(70cqh, 34px); margin: 0; }
+    .kt .sparkline .ax, .kt .sparkline .yv, .kt .sparkline .base em { display: none; } .kt .sparkline.sparkline-yax .plot { margin-right: 0; }
     .kt .m { grid-area: m; flex-direction: column; flex-wrap: nowrap; align-items: flex-end; }
     .kt .v, .kt.hero .v { font-size: clamp(13px, 34cqh, 24px); }
     .kt .c { font-size: clamp(10px, 18cqh, 12px); }
     .kt .amt { display: none; }
   }
-  @container (min-aspect-ratio: 3/1) and (max-height: 104px) and (max-width: 300px) { .kt .sp { display: none; } .kt .in { grid-template-columns: minmax(0, 1fr) max-content; grid-template-areas: 'l m' 's m'; } }
+  @container (min-aspect-ratio: 3/1) and (max-height: 104px) and (max-width: 300px) { .kt .sparkline { display: none; } .kt .in { grid-template-columns: minmax(0, 1fr) max-content; grid-template-areas: 'l m' 's m'; } }
   @container (min-aspect-ratio: 3/1) and (max-height: 44px) { .kt .s { display: none; } .kt .m { flex-direction: row; align-items: baseline; gap: 8px; } .kt .in { grid-template-areas: 'l sp m'; } }
   /* compact: always the one line */
   .kt.compact .in { display: flex; flex-direction: row; align-items: baseline; align-content: center; flex-wrap: wrap; gap: 0 8px; justify-content: flex-start; padding-top: 0; padding-bottom: 0; place-content: center flex-start; }
@@ -151,9 +137,9 @@ const CSS = `
   .kt.compact .c { font-size: 11px; }
   .kt.compact .m { flex-direction: row; align-items: baseline; gap: 8px; }
   /* the one line with a small chart at its end, when it is given a line or bars */
-  .kt.compact.mini .sp { display: flex; flex: 0 1 30%; min-width: 40px; height: clamp(12px, 60cqh, 26px); margin: 0 0 0 auto; align-self: center; }
-  .kt.compact.mini .sp .ax, .kt.compact.mini .sp .base, .kt.compact.mini .sp .yv { display: none; }
-  .kt.compact .s, .kt.compact:not(.mini) .sp, .kt.compact .amt, .kt.compact .vs, .kt.compact .note { display: none; }
+  .kt.compact.mini .sparkline { display: flex; flex: 0 1 30%; min-width: 40px; height: clamp(12px, 60cqh, 26px); margin: 0 0 0 auto; align-self: center; }
+  .kt.compact.mini .sparkline .ax, .kt.compact.mini .sparkline .base, .kt.compact.mini .sparkline .yv { display: none; }
+  .kt.compact .s, .kt.compact:not(.mini) .sparkline, .kt.compact .amt, .kt.compact .vs, .kt.compact .note { display: none; }
   /* being edited: each tile is a thing to pick up, with a way off the panel in its corner; the last one adds */
   .kp-tiles.edit .kt { cursor: grab; user-select: none; touch-action: none; }
   .kp-tiles.edit .kt:hover, .kp-tiles.edit .kt.picked { box-shadow: inset 0 0 0 1px #8d97a8, 0 0 0 1px #333945; background: #0e1219; }
@@ -187,48 +173,6 @@ const tellHost = () => panel.actions([{ name: editing ? 'Done editing' : 'Edit K
 const ARROW = { up: '<svg viewBox="0 0 10 10" width="9" height="9"><path d="M5 1.5 9 8H1z" fill="currentColor"/></svg>', down: '<svg viewBox="0 0 10 10" width="9" height="9"><path d="M5 8.5 1 2h8z" fill="currentColor"/></svg>', flat: '<svg viewBox="0 0 10 10" width="9" height="9"><path d="M1.5 5h7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>' }
 /** the figure day by day: a line, what is under it at low strength, and today's point open — the day is not over */
 const when = (d, days) => (days === 1 ? d.toLocaleTimeString(undefined, { hour: 'numeric' }) : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }))
-/**
- * A tile's chart: xs, a value for each bucket of the period (lib/buckets.js), drawn `as` area · line · dots · bars. counted: its
- * last bucket is not over, so there is less in it for that alone — drawn fainter, and dashed where it is a line.
- * base: { v, name } — a dotted line across it at that value. axis: 'time' — when it starts, its middle and its end,
- * under it; 'both' — and its highest and lowest values beside it. f: the figure (its step, for the times); show: a value as text.
- */
-function spark(xs, { as = 'area', base = null, axis = 'none', f, show, sides = null, counted = false } = {}) {
-  if (xs.length < 2) return ''
-  const mo = !!f?.motion, m = mo ? xs.length - 1 : xs.length // a motion chart's last point is off its right edge, on its way in
-  const bars = as === 'bars' ? xs : null
-  const seen = bars ?? xs, W = 100, H = 28, PAD = 3
-  let lo = Math.min(...seen, ...(base ? [base.v] : [])), hi = Math.max(...seen, ...(base ? [base.v] : []))
-  if (bars) lo = Math.min(0, lo) // bars stand on nothing
-  // a motion chart keeps one scale as it moves — from nothing to a round figure above its highest — so it slides and does not jump
-  if (mo) { lo = 0; const top = Math.max(hi, base?.v ?? 0) * 1.15 || 1, p = 10 ** Math.floor(Math.log10(top)); hi = [1, 1.5, 2, 3, 4, 5, 7.5, 10].map((s) => s * p).find((s) => s >= top) }
-  const y = (v) => (bars ? H - ((v - lo) / (hi - lo || 1)) * (H - PAD) : hi === lo ? H / 2 : H - PAD - ((v - lo) / (hi - lo)) * (H - 2 * PAD)), x = (i) => (m > 1 ? (i / (m - 1)) * W : W / 2), // edge to edge: the chart is as wide as the tile's padding leaves it
-     pc = (v) => ((y(v) / H) * 100).toFixed(1)
-  const svg = (inner) => `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${inner}</svg>`
-  let drawn
-  if (bars) { // a bar a bucket
-    const n = mo ? m : bars.length, bw = W / (n - 0.28) // the first bar starts and the last ends at the edges: the gaps are only between them
-    drawn = svg(bars.map((v, b) => { const top = y(v), h = Math.max(v ? 0.8 : 0.25, H - top); return `<rect x="${(b * bw).toFixed(2)}" y="${(H - h).toFixed(1)}" width="${(bw * 0.72).toFixed(2)}" height="${h.toFixed(1)}" fill="currentColor" opacity="${b === n - 1 ? 0.45 : 0.8}"/>` }).join(''))
-  } else {
-    const pts = xs.map((v, i) => `${x(i).toFixed(2)},${y(v).toFixed(1)}`)
-    const part = counted && !mo && pts.length > 2 ? 1 : 0, stroked = (l, more = '') => `<path d="M${l.join('L')}" fill="none" stroke="currentColor" stroke-width="1.25" vector-effect="non-scaling-stroke" stroke-linejoin="round"${more}/>`
-    const stroke = stroked(part ? pts.slice(0, -1) : pts) + (part ? stroked(pts.slice(-2), ' stroke-dasharray="2 3" opacity=".6"') : '')
-    // dots: a field of them under the line, fading as they fall away from it — not part of the stretched drawing, so they stay round
-    const dots = as === 'dots' ? `<i class=dots style="clip-path:polygon(${xs.map((v, i) => `${x(i).toFixed(2)}% ${pc(v)}%`).join(',')},${x(xs.length - 1).toFixed(2)}% 100%,0% 100%)"></i>` : ''
-    const wash = as === 'area' ? `<path d="M${pts.join('L')}L${x(xs.length - 1).toFixed(1)},${H}L0,${H}z" fill="currentColor" opacity=".14"/>` : ''
-    drawn = dots + svg(wash + stroke)
-  }
-  // moving: the drawing slides one step to the left over the length of a step, at an even pace, and is then drawn again one step on
-  if (mo) drawn = `<div class=slide style="--dx:${(-100 / (bars ? m - 0.28 : m - 1)).toFixed(4)}%;animation-duration:${f.step}ms;animation-delay:${-Math.max(0, Math.min(f.step, Date.now() - f.end))}ms">${drawn}</div>`
-  // either side of its line in its own colour: the drawing twice, each cut to its side
-  if (sides && base) { const at = pc(base.v); drawn = `<div class=half style="clip-path:inset(-4px -4px ${(100 - at).toFixed(1)}% -4px);color:${sides.above}">${drawn}</div><div class=half style="clip-path:inset(${at}% -4px -4px -4px);color:${sides.below}">${drawn}</div>` }
-  const line = base ? `<i class=base style="top:${pc(base.v)}%"><em>${esc(base.name)} ${esc(base.says ?? show(base.v))}</em></i>` : ''
-  const vals = axis === 'both' ? `<em class="yv hi">${esc(show(hi))}</em><em class="yv lo">${esc(show(lo))}</em>` : ''
-  const at = (i) => (mo ? `${Math.round((((xs.length - 1 - i) * f.step) / 6e4) * 2) / 2} min ago` : nameOf(f.by, f.at[i]))
-  const times = axis !== 'none' ? `<div class=ax><span>${esc(at(0))}</span><span>${esc(at((xs.length - 1) >> 1))}</span><span>${mo ? 'now' : NOWS[f.by]}</span></div>` : ''
-  const facts = { v: seen.map((v) => +v.toPrecision(5)), lo, hi, bars: !!bars, base: base ? [base.name, base.v, base.says] : null, avg: usual(xs, counted), counted, ...(mo ? { n: xs.length, last: f.end + f.step, step: f.step } : { by: f.by, at: f.at, look: f.look ?? 0 }) }
-  return `<div class="sp${axis === 'both' ? ' yax' : ''}${mo ? ' moving' : ''}"${mo ? ` data-end=${f.end}` : ''} data-facts='${esc(JSON.stringify(facts))}'><div class=plot>${drawn}${line}${vals}</div>${times}</div>`
-}
 const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length
 /** is it a figure that adds up over time? then a target for it is so much a day, whatever the period: its line is drawn at what that comes to in a bucket */
 const daily = (k) => k.how === 'sum' && !k.motion
@@ -244,7 +188,7 @@ function tile(t, i) {
   const says = { good: 'better', warn: 'a little worse', bad: hot ? 'across its line' : 'worse', neutral: '' }[st]
   const more = f.motion ? `${show(f.cur)} now · ${show(f.prev)} three minutes ago` : ch ? `${show(f.cur)} · was ${show(f.prev)} in ${vs}${says ? ` · ${says}` : ''}` : show(f.cur)
   return `<div class="kt ${t.as === 'compact' && t.details ? 'standard' : t.as === 'full' ? 'hero full' : t.as}${t.details ? ' det' : ''}${t.spark === false ? ' nosp' : ''}${t.as === 'compact' && t.spark !== false && (t.chart === 'line' || t.chart === 'bars') ? ' mini' : ''} ${st}${hot ? ' alert' : ''}${t.accent ? ' accent' : ''}${opens(k.id) ? ' opens' : ''}" tabindex=0 style="--st:${COLOR[st]}${t.accent ? `;--ac:${colorOf(t.accent)}` : ''}${t.tint && !t.split ? `;--ch:${t.tint === 'neutral' ? COLOR.neutral : colorOf(t.tint)}` : ''}" data-i=${i}>`
-    + `<div class=in><span class=l>${esc(k.title)}${k.motion ? '<i class=mv title="a motion KPI: it moves by the second"></i>' : ''}${made(k.id) ? '<i class=smp title="a made-up figure: this KPI is not connected to your records yet">sample</i>' : ''}</span><div class=m><b class=v>${esc(show(f.cur))}</b>${c}</div>${sub ? `<span class=s>${esc(sub)}</span>` : ''}${t.details ? `<p class=d>${esc(k.about)}<span>${esc(more)}</span></p>` : ''}${t.spark === false ? '' : spark(f.detail ?? f.series, { as: t.chart, axis: t.axis, f, show, counted: k.how === 'sum', sides: t.split && good !== 'none' ? { above: good === 'up' ? COLOR.good : wrong, below: good === 'up' ? wrong : COLOR.good } : null, base: t.base === 'target' && t.target != null ? (daily(k) ? { v: t.target * DAYS_IN[f.by], name: 'target', says: `${show(t.target)} a day` } : { v: t.target, name: 'target' }) : t.base === 'avg' ? { v: usual(f.detail ?? f.series, k.how === 'sum'), name: 'avg' } : t.base === 'prev' && f.before?.length ? { v: mean(f.before), name: 'before' } : null })}${t.note ? `<i class=note>${esc(t.note)}</i>` : ''}</div>${editing ? `<button class=x title="take it off the panel" aria-label="remove ${esc(k.title)}"><svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg></button>` : ''}</div>`
+    + `<div class=in><span class=l>${esc(k.title)}${k.motion ? '<i class=mv title="a motion KPI: it moves by the second"></i>' : ''}${made(k.id) ? '<i class=smp title="a made-up figure: this KPI is not connected to your records yet">sample</i>' : ''}</span><div class=m><b class=v>${esc(show(f.cur))}</b>${c}</div>${sub ? `<span class=s>${esc(sub)}</span>` : ''}${t.details ? `<p class=d>${esc(k.about)}<span>${esc(more)}</span></p>` : ''}${t.spark === false ? '' : drawn(f.detail ?? f.series, { as: t.chart, axis: t.axis, f, show, counted: k.how === 'sum', sides: t.split && good !== 'none' ? { above: good === 'up' ? COLOR.good : wrong, below: good === 'up' ? wrong : COLOR.good } : null, base: t.base === 'target' && t.target != null ? (daily(k) ? { v: t.target * DAYS_IN[f.by], name: 'target', says: `${show(t.target)} a day` } : { v: t.target, name: 'target' }) : t.base === 'avg' ? { v: usual(f.detail ?? f.series, k.how === 'sum'), name: 'avg' } : t.base === 'prev' && f.before?.length ? { v: mean(f.before), name: 'before' } : null })}${t.note ? `<i class=note>${esc(t.note)}</i>` : ''}</div>${editing ? `<button class=x title="take it off the panel" aria-label="remove ${esc(k.title)}"><svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg></button>` : ''}</div>`
 }
 
 // Motion KPIs move all the time: their figure counts, and their chart slides a step to the left over each step and is
@@ -257,12 +201,12 @@ panel.frame((now) => {
   if (figures) numbered = now
   shown.forEach((t, i) => {
     if (!t.k.motion) return
-    const el = host.querySelector(`.kt[data-i="${i}"]`), sp = el?.querySelector('.sp.moving')
+    const el = host.querySelector(`.kt[data-i="${i}"]`), sp = el?.querySelector('.sparkline.sparkline-moving')
     if (!el) return
     const due = sp && Date.now() - +sp.dataset.end >= figure(t.k.id, state.days).step
     if (!figures && !due) return
     const next = Object.assign(document.createElement('div'), { innerHTML: tile(t, i) }).firstElementChild
-    for (const part of figures ? ['.v', '.c', '.d', ...(due ? ['.sp'] : [])] : ['.sp']) { const a = el.querySelector(part), b = next.querySelector(part); if (a && b) a.replaceWith(b) }
+    for (const part of figures ? ['.v', '.c', '.d', ...(due ? ['.sparkline'] : [])] : ['.sparkline']) { const a = el.querySelector(part), b = next.querySelector(part); if (a && b) a.replaceWith(b) }
   })
   if (hov && shown[hov.i]?.k.motion) point() // the line stays on its point as the chart moves under it
 })
@@ -322,7 +266,7 @@ const PICTURES = {
   // for one that adds up, of its days: there is no telling a day from one hour
   range: (as) => { const sum = daily(byId[as.id]), f = figure(as.id, sum ? Math.max(7, state.days) : state.days), got = f.detail ?? f.series, by = sum ? DAYS_IN[f.by] : 1, xs = (got.length ? got : [f.cur ?? 0]).map((v) => v / by), whole = sum && xs.length > 1 ? xs.slice(0, -1) : xs; return { lo: Math.min(...whole), avg: mean(whole), hi: Math.max(...whole) } },
   preview: (as) => tile({ ...as, k: byId[as.id], as: as.as ?? 'standard' }, -1),
-  css: () => { const cs = getComputedStyle(app); return `:host { ${['--bg', '--dim', '--text'].map((v) => `${v}: ${cs.getPropertyValue(v)}`).join('; ')} } ${CSS}` },
+  css: () => { const cs = getComputedStyle(app); return `:host { ${['--bg', '--dim', '--text'].map((v) => `${v}: ${cs.getPropertyValue(v)}`).join('; ')} } ${stylesOf(panel.page.doc, ['sparkline'])}${CSS}` },
 }
 const copy = () => own.map((x) => ({ ...x }))
 /** was: the list to go back to on Cancel — from before the KPI was added or swapped, when that is how the card came to open */
@@ -418,7 +362,7 @@ let hov = null // { i: the tile, x, y: where the pointer is }
 const unpoint = () => { hov = null; cline.hidden = cdot.hidden = cbase.hidden = true; tip.out() }
 const ago = (ms) => (ms < 1500 ? 'now' : ms < 9e4 ? `${Math.round(ms / 1000)} s ago` : `${(ms / 6e4).toFixed(1)} min ago`)
 function point() {
-  const el = hov && at(hov.i), sp = el?.querySelector('.sp'), plot = sp?.querySelector('.plot'), t = hov && shown[hov.i]
+  const el = hov && at(hov.i), sp = el?.querySelector('.sparkline'), plot = sp?.querySelector('.plot'), t = hov && shown[hov.i]
   if (!plot || !t || !sp.dataset.facts) return unpoint()
   const d = JSON.parse(sp.dataset.facts), r = plot.getBoundingClientRect(), box = host.parentElement.getBoundingClientRect(), k = t.k, moving = sp.classList.contains('moving')
   const show = (v) => (k.plain ? (+v).toFixed(v < 10 ? 2 : 1) : fmt(k.unit, v)), frac = Math.max(0, Math.min(1, (hov.x - r.left) / r.width))
@@ -440,7 +384,7 @@ function point() {
   const rows = [[`<i style="background:${getComputedStyle(sp).color}"></i>${esc(k.title)}`, show(v)], ['against the average', `${off >= 0 ? '+' : '−'}${Math.abs(off).toFixed(Math.abs(off) < 10 ? 1 : 0)}% · avg ${show(avg)}`], ...(prev == null ? [] : [[moving ? 'from the point before' : `from the ${d.by} before`, `${v - prev >= 0 ? '+' : '−'}${show(Math.abs(v - prev))}`]]), ...(d.base && d.base[0] !== 'avg' ? [[`<i class=dot></i>${esc(d.base[0])}`, d.base[2] ? `${d.base[2]}${d.by === 'day' ? '' : ` · ${show(d.base[1])} in the ${d.by}`}` : show(d.base[1])]] : [])]
   tip.over(`<div class=tip-rows><b>${esc(whenText)}</b>${rows.map(([a, b]) => `<p><span>${a}</span><em>${esc(b)}</em></p>`).join('')}</div>`, { clientX: hov.x, clientY: hov.y })
 }
-host.addEventListener('pointermove', (e) => { const sp = editing || drag ? null : e.target.closest('.kt')?.querySelector('.sp .plot'), r = sp?.getBoundingClientRect(); if (r && e.clientX >= r.left - 4 && e.clientX <= r.right + 4 && e.clientY >= r.top - 6 && e.clientY <= r.bottom + 6) { hov = { i: +e.target.closest('.kt').dataset.i, x: e.clientX, y: e.clientY }; point() } else unpoint() })
+host.addEventListener('pointermove', (e) => { const sp = editing || drag ? null : e.target.closest('.kt')?.querySelector('.sparkline .plot'), r = sp?.getBoundingClientRect(); if (r && e.clientX >= r.left - 4 && e.clientX <= r.right + 4 && e.clientY >= r.top - 6 && e.clientY <= r.bottom + 6) { hov = { i: +e.target.closest('.kt').dataset.i, x: e.clientX, y: e.clientY }; point() } else unpoint() })
 host.addEventListener('pointerleave', unpoint)
 host.addEventListener('pointerdown', () => { unpoint(); tip.off() })
 list.el?.addEventListener?.('scroll', unpoint, { passive: true })

@@ -297,7 +297,7 @@ export function card(panel, anchor, k, { change, swap, remove, cancel, closed, p
   const charts = () => {
     for (const host of el.querySelectorAll('.pc[data-pc]')) {
       const root = host.attachShadow({ mode: 'open' }), z = 0.34
-      root.innerHTML = `<style>${css()} :host { display: block; } .fit { zoom: ${z}; width: ${host.clientWidth / z}px; height: ${host.clientHeight / z}px; pointer-events: none; } .fit .kt { width: 100%; height: 100%; box-shadow: none; background: none; } .fit .kt .in { padding: 10px; } .fit .kt .in > :not(.sp) { display: none; } .fit .kt .sp { display: flex; margin: 0; } .fit .sp path[stroke] { stroke-width: 4px; } .fit .sp .dots { background: radial-gradient(circle, currentColor 0 2.6px, transparent 3.2px) 0 100% / 12px 12px; opacity: 1; }</style><div class=fit>${preview({ ...k, as: 'standard', spark: true, chart: host.dataset.pc, base: 'none', axis: 'none', details: false, split: false, accent: null })}</div>`
+      root.innerHTML = `<style>${css()} :host { display: block; } .fit { zoom: ${z}; width: ${host.clientWidth / z}px; height: ${host.clientHeight / z}px; pointer-events: none; } .fit .kt { width: 100%; height: 100%; box-shadow: none; background: none; } .fit .kt .in { padding: 10px; } .fit .kt .in > :not(.sparkline) { display: none; } .fit .kt .sparkline { display: flex; margin: 0; } .fit .sparkline path[stroke] { stroke-width: 4px; } .fit .sparkline .dots { background: radial-gradient(circle, currentColor 0 2.6px, transparent 3.2px) 0 100% / 12px 12px; opacity: 1; }</style><div class=fit>${preview({ ...k, as: 'standard', spark: true, chart: host.dataset.pc, base: 'none', axis: 'none', details: false, split: false, accent: null })}</div>`
     }
   }
   const pictures = () => {

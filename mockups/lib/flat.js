@@ -1,5 +1,6 @@
 // The page a view is drawn on: a header, a legend and a scrubber, laid out in normal flow so the chart fills whatever
 // space is left.
+import { legend } from '../ui/chart/legend/legend.js'
 import { addStyle } from './style.js'
 
 const CSS = `
@@ -36,9 +37,6 @@ const CSS = `
 .flat .span .now { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: #e8ecf2; pointer-events: none; }
 .flat .chart svg { display: block; }
 .flat > footer { display: flex; justify-content: space-between; align-items: flex-end; gap: 10px 24px; flex-wrap: wrap; }
-.flat .legend { max-width: none; }
-.flat .legend i { box-shadow: none; }
-.flat .legend i.soft { border-radius: 2px; opacity: .35; }
 .flat .src { text-align: left; }
 .flat .scrub { position: static; }
 .flat .spds { display: flex; flex: none; border: 1px solid var(--rule); border-radius: 999px; overflow: hidden; }
@@ -111,12 +109,11 @@ export function page(panel, o) {
     <div class=bar><div class=stats></div></div>
     <div class=chart></div>
     <div class=span title="the stretch of time on screen, within the whole session — drag to move it"><i class=win></i><i class=now></i></div>
-    <footer><ul class=legend></ul>
-    <div class=src>${o.encoding ? `<span>${o.encoding}</span>` : ''}<span>reads <code>${o.source}</code> · ${o.real ?? 'sample data'}</span></div></footer>
+    <footer><div class=src>${o.encoding ? `<span>${o.encoding}</span>` : ''}<span>reads <code>${o.source}</code> · ${o.real ?? 'sample data'}</span></div></footer>
     <div class=scrub><button tabindex=-1 title="play or pause (space) · R restarts"></button><button tabindex=-1 class=spd title="playback speed"></button><div class=spds title="playback speed"></div><input tabindex=-1 type=range min=0 max=1000 value=0 aria-label="time"><output></output></div>
   </div><div class=tip></div>`
-  const key = app.querySelector('.legend'), legend = (items) => { key.innerHTML = items.map((l) => `<li><i class="${l.shape ?? ''}" style="--c:${l.c}"></i>${l.label}</li>`).join('') }
-  legend(o.legend ?? [])
+  const key = legend(null, { items: o.legend ?? [] })
+  app.querySelector('footer').prepend(key.el)
   if (page) neighbours(view.n, app.querySelector('nav'))
   const $ = (q) => app.querySelector(q), chart = $('.chart'), layer = tipLayer(panel, $('.tip')), tipEl = layer.el, btn = $('.scrub button'), spd = $('.spd'), bar = $('.scrub input'), out = $('.scrub output')
 
@@ -196,7 +193,7 @@ export function page(panel, o) {
   chart.addEventListener('pointerleave', () => { if (!scrub) chart.classList.remove('onplay'); tipAt = null; tipEl.style.opacity = 0; api.tip?.(null) })
 
   // As a widget the page is its chart alone: no title, no row of controls of its own. What would be in that row — its
-  // choices, its icon buttons, its figures — is told to the title bar of the panel, which draws them (lib/titlebar.js).
+  // choices, its icon buttons, its figures — is told to the title bar of the panel, which draws them (ui/layout/titlebar).
   const row = $('.bar'), { present } = panel.bar
   let figures = [], tools = [], parts = [], telling = false
   /** once, however much has just changed */
@@ -230,9 +227,9 @@ export function page(panel, o) {
   }
 
   return Object.assign(api, {
-    chart, bar: row, span: $('.span'), tips, seek, onFrame: (f) => frames.push(f), choice, actions, key, legend,
+    chart, bar: row, span: $('.span'), tips, seek, onFrame: (f) => frames.push(f), choice, actions, key: key.el, legend: (items) => key.set({ items }),
     put(...list) { parts = [...list, ...parts]; for (const x of list) if (x.control) x.told = tell; row.prepend(...list.map((x) => (x instanceof Node ? x : x.el))); tell() },
-    /** icon buttons for the title bar of the cell this is in, left of its settings button (lib/titlebar.js). false: there is no bar */
+    /** icon buttons for the title bar of the cell this is in, left of its settings button (ui/layout/titlebar). false: there is no bar */
     tools: (list) => { tools = list; tell(); return present },
     /** rows: [[label, value, colour?], …] */
     stats: (rows) => { figures = rows; tell(); $('.stats').innerHTML = rows.map(([k, v, c]) => `<div><span>${k}</span><b${c ? ` style="color:${c}"` : ''}>${v}</b></div>`).join('') },

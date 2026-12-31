@@ -22,6 +22,8 @@
 //
 // Options: ?p=7d (1d 7d 1mo 3mo 1y all — those the records are long enough for) · ?show=both|fleets|agents · ?limit=30d (no further back than that) · ?align=bottom|top (bottom unless asked: the rows
 // stand on the time axis and stack upward, the fleet band above them; top hangs them from the top edge instead)
+import { timeMarks } from '../ui/chart/axis.js'
+import { canvas } from '../ui/chart/canvas/canvas.js'
 import { C } from '../lib/colors.js'
 import { page } from '../lib/flat.js'
 import { Nothing } from '../lib/panel.js'
@@ -73,10 +75,8 @@ const pg = page(panel, {
 panel.style(`
   .flat > .scrub, .flat > .span { display: none; } /* it follows the clock; there is nothing of its own to play */
   .flat .chart, .flat .chart:active { cursor: grab; }
-  .chart canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 `)
-const cv = document.createElement('canvas'), ctx = cv.getContext('2d')
-pg.chart.style.position = 'relative'; pg.chart.append(cv)
+pg.chart.style.position = 'relative'
 
 // ── what is on show ───────────────────────────────────────────────────────────────────────────────────────────────
 // only the stretches there are records to fill: a year is not offered over two months of records
@@ -121,30 +121,7 @@ function pack(list, cap, key) {
 // ── drawing ───────────────────────────────────────────────────────────────────────────────────────────────────────
 let W = 0, H = 0, hover = null, HIT = [] // HIT: what was drawn last frame, for the pointer: [x0, x1, y0, y1, unit]
 const AXIS = 15, MINROW = 3, MAXROW = 14
-const fit = () => { const d = devicePixelRatio || 1; W = pg.chart.clientWidth; H = pg.chart.clientHeight; cv.width = Math.round(W * d); cv.height = Math.round(H * d); ctx.setTransform(d, 0, 0, d, 0, 0) }
-panel.observe(pg.chart, fit); fit()
-const STEPS = [HOUR, 3 * HOUR, 6 * HOUR, 12 * HOUR, DAY, 2 * DAY, 7 * DAY, 14 * DAY, 'month', 'quarter', 'year']
-/** the tick marks between t0 and t1, at a spacing that leaves room for their names */
-function ticks(t0, t1) {
-  const px = W / (t1 - t0), len = (s) => (s === 'month' ? 30.4 * DAY : s === 'quarter' ? 91 * DAY : s === 'year' ? 365 * DAY : s)
-  const step = STEPS.find((s) => len(s) * px >= 64) ?? 'year', out = []
-  const d = new Date(t0)
-  if (typeof step === 'string') {
-    const m = step === 'month' ? 1 : step === 'quarter' ? 3 : 12
-    d.setHours(0, 0, 0, 0); d.setDate(1); d.setMonth(Math.floor(d.getMonth() / m) * m)
-    for (; +d <= t1; d.setMonth(d.getMonth() + m)) if (+d >= t0) out.push([+d, d.getMonth() === 0 ? String(d.getFullYear()) : d.toLocaleDateString('en-US', { month: 'short' }), d.getMonth() === 0])
-  } else if (step >= DAY) {
-    d.setHours(0, 0, 0, 0)
-    const n = step / DAY, day0 = Math.floor((+d - new Date(d.getFullYear(), 0, 1)) / DAY)
-    d.setDate(d.getDate() - (day0 % n))
-    for (; +d <= t1; d.setDate(d.getDate() + n)) if (+d >= t0) out.push([+d, monthDay(+d), d.getDate() === 1])
-  } else {
-    const h = step / HOUR
-    d.setMinutes(0, 0, 0); d.setHours(Math.floor(d.getHours() / h) * h)
-    for (; +d <= t1; d.setHours(d.getHours() + h)) if (+d >= t0) out.push([+d, d.getHours() === 0 ? monthDay(+d) : clock(+d), d.getHours() === 0])
-  }
-  return out
-}
+const { el: cv, g: ctx } = canvas(pg.chart, { look: 'over', cap: Infinity, observe: panel.observe, onSize(w, h) { W = w; H = h } })
 const ROWH = { fleet: 0, agent: 0 } // the row heights on screen, eased so they do not jump as the view moves
 function draw() {
   settle()
@@ -156,7 +133,7 @@ function draw() {
   const body = Math.max(MINROW, H - AXIS - 2), both = SHOW === 'both' && FLEETS.length && AGENTS.length
   // the hours, days, months
   ctx.font = '10px ui-sans-serif, system-ui, sans-serif'; ctx.textBaseline = 'alphabetic'
-  for (const [t, name, major] of ticks(t0, t1)) {
+  for (const [t, name, major] of timeMarks(t0, t1, W)) {
     const px = Math.round(x(t)) + 0.5
     ctx.strokeStyle = `rgba(232,236,242,${major ? 0.16 : 0.07})`; ctx.beginPath(); ctx.moveTo(px, 0); ctx.lineTo(px, H - AXIS + 3); ctx.stroke()
     if (px + 4 + ctx.measureText(name).width < W) { ctx.fillStyle = major ? '#c3cbd8' : '#8d97a8'; ctx.fillText(name, px + 4, H - 3) }

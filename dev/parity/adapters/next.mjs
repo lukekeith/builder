@@ -3,5 +3,10 @@ import { adapter as pin } from './pin.mjs'
 
 export const adapter = {
   ...pin,
+  panels: (page) => page.locator('.panelframe'),
+  lines: (page) => page.locator('.split-line'),
+  view: (page, n) => adapter.panels(page).nth(n).frameLocator('iframe').locator('body'),
+  bar: (page, n) => adapter.panels(page).nth(n).locator('.titlebar'),
+  gear: (page, n) => adapter.panels(page).nth(n).getByRole('button', { name: /^settings for/ }),
   looks: (page) => page.evaluate(() => { const { selection: { context }, timelines } = window.BUILDER.session; return { scope: context.scope, runs: context.runs.length, windows: timelines.list.map((t) => t.span) } }),
 }

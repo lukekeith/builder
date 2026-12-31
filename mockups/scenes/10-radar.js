@@ -18,6 +18,7 @@
 //   · hover says why it stopped and what the fleet said to do next
 //
 // Options: ?p=7d (1d 7d 1mo all): how long a wait that is over stays on the radar
+import { canvas } from '../ui/chart/canvas/canvas.js'
 import { C } from '../lib/colors.js'
 import { page } from '../lib/flat.js'
 import { Nothing } from '../lib/panel.js'
@@ -59,13 +60,10 @@ const pg = page(panel, {
 })
 panel.style(`
   .chart { cursor: default !important; }
-  .chart canvas { display: block; width: 100%; height: 100%; }
   .flat .span { display: none; }
   .views button[data-v=live].on { color: ${C.st.running}; }
 `)
 const flat = pg.chart.closest('.flat'), playBtn = flat.querySelector('.scrub button')
-const cv = document.createElement('canvas'), ctx = cv.getContext('2d')
-pg.chart.append(cv)
 
 // Live: the radar shows the clock on the wall. Anything that moves time by hand looks back; the live button, or
 // catching up with the clock, goes back to live.
@@ -87,13 +85,10 @@ pg.put(...(panel.clock.shared ? [] : [live]), tag, keeps)
 // ── geometry ──────────────────────────────────────────────────────────────────────────────────────────────────────
 let W = 0, H = 0, CX = 0, CY = 0, R = 0, FAR = 0, ZOOM = 1, ZNOW = 1, lastReal = performance.now(), hover = null, HIT = [] // HIT: what was drawn last frame, for the pointer: [x, y, radius, wait]
 const R0 = 16 // the centre: you
-function fit() {
-  const d = Math.min(devicePixelRatio || 1, 2)
-  W = pg.chart.clientWidth; H = pg.chart.clientHeight
-  cv.width = Math.max(1, Math.round(W * d)); cv.height = Math.max(1, Math.round(H * d)); ctx.setTransform(d, 0, 0, d, 0, 0)
+const { el: cv, g: ctx } = canvas(pg.chart, { observe: panel.observe, onSize(w, h) {
+  W = w; H = h
   CX = W / 2; CY = H / 2; R = Math.max(40, Math.min(W / 2 - 14, H / 2 - 14)); FAR = Math.hypot(W, H) / 2
-}
-panel.observe(pg.chart, fit); fit()
+} })
 // Distance is the length of the wait, on a scale that gives a minute and a day room alike. The rings run on past
 // the edges of the page, so the radar fills whatever it is given. As it opens, the longest wait in the record (a day
 // at least) just fits the page's shorter side; the wheel zooms: in, and the short waits near you spread out; out,

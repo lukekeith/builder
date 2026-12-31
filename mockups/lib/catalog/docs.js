@@ -1,7 +1,7 @@
 // The docs of the view on show: what it answers, when to use it, its examples and options, the code it is used with, and
 // the data it needs — checked against the records it is being drawn from now.
 //   docsPanel({ onExample }) → { el, show(state, docs, { sample }) }
-import { scrollView } from '../scrollview.js'
+import { scrollView } from '../../ui/layout/scrollview/scrollview.js'
 import { SCENES } from '../scenes.js'
 import { FEEDS, check } from '../feeds.js'
 import { domainOf } from '../../stores/root.js'

@@ -20,7 +20,7 @@ test('each has a stylesheet beside it, whose rules begin with its name', () => {
   for (const f of parts) {
     const css = f.replace(/\.js$/, '.css')
     if (!existsSync(css)) { wrong.push(`${name(f)} has none`); continue }
-    for (const rule of read(css).replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/(?:^|\})\s*([^{}@]+)\{/g)) for (const one of rule[1].split(',')) if (!new RegExp(`^\\s*\\.${name(f)}(?![a-z])`).test(one)) wrong.push(`${name(f)}: ${one.trim()}`)
+    for (const rule of read(css).replace(/\/\*[\s\S]*?\*\//g, '').replace(/@keyframes [^{]*\{(?:[^{}]*\{[^{}]*\})*\s*\}/g, '').matchAll(/(?:^|\})\s*([^{}@]+)\{/g)) for (const one of rule[1].split(',')) if (!new RegExp(`^\\s*\\.${name(f)}(?![a-z])`).test(one)) wrong.push(`${name(f)}: ${one.trim()}`)
   }
   assert.deepEqual(wrong, [])
 })
@@ -34,8 +34,8 @@ test('a page links the styles of every component it can draw, and no others', ()
     assert.deepEqual(linked.sort(), needs.sort(), page)
   }
 })
-test('no view has a class a component has', () => {
+test('no view has a class a component has, unless it is that component it places', () => {
   const taken = new Set(parts.map(name)), clash = []
-  for (const f of under('scenes').filter((x) => x.endsWith('.js'))) for (const css of read(f).matchAll(/const \w*CSS = `([\s\S]*?)`\n/g)) for (const c of classes(css[1].replace(/\$\{[^}]*\}/g, 'x'))) if (taken.has(c)) clash.push(`${relative(ROOT, f)}: .${c}`)
+  for (const f of under('scenes').filter((x) => x.endsWith('.js'))) for (const css of read(f).matchAll(/const \w*CSS = `([\s\S]*?)`\n/g)) for (const c of classes(css[1].replace(/\$\{[^}]*\}/g, 'x'))) if (taken.has(c) && !imports(f).some((to) => name(to) === c)) clash.push(`${relative(ROOT, f)}: .${c}`)
   assert.deepEqual(clash, [])
 })

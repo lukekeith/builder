@@ -4,7 +4,7 @@
 // a handle puts them back. What is set shows at once, and is in the address (state.js).
 //   configure({ frame, onSet }) → { el, show(state, scene, sample), leave() }
 //     frame(title, src) → the view in a frame, as the stage makes them      onSet({ params, panel, size, preset })
-import { titlebar, seat } from '../titlebar.js'
+import { titlebar, seat } from '../../ui/layout/titlebar/titlebar.js'
 import { field, textBox } from '../../ui/primitive/field/field.js'
 import { optionSections, panelSection } from '../panelform.js'
 import { ownConfig, usualBar } from '../setup.js'
@@ -80,7 +80,7 @@ export function configure({ frame, onSet }) {
     const f = frame(scene.title, `view.html?${new URLSearchParams({ m: scene.id, ...set })}&embed&widget${records ? '&sample' : ''}`)
     f.memory = memory; f.noLive = !draft.live
     if (draft.bar === 'none') return view.replaceChildren(f)
-    const bar = titlebar({ title: draft.title.trim() || scene.title, clock: draft.live ? 'now' : null, gear: () => panel.querySelector('input, button')?.focus() })
+    const bar = titlebar(null, { title: draft.title.trim() || scene.title, clock: draft.live ? 'now' : null, gear: () => panel.querySelector('input, button')?.focus() })
     f.titlebar = bar; seat(f, bar, draft.bar); f.addEventListener('load', () => bar.fresh())
     view.replaceChildren(f, bar.el)
   }

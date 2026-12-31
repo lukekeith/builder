@@ -3,7 +3,7 @@
 //   catalogList({ onRecords }) → { el, show(state, { sample }), step(by) → the id beside the one on show, refresh() }
 import { SCENES } from '../scenes.js'
 import { GRIDS } from '../grids.js'
-import { scrollView } from '../scrollview.js'
+import { scrollView } from '../../ui/layout/scrollview/scrollview.js'
 import { kept } from './state.js'
 import { h } from '../../ui/el.js'
 import { tabs as choices } from '../../ui/primitive/tabs/tabs.js'

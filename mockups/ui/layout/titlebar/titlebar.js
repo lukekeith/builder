@@ -24,88 +24,24 @@
 // A bar too narrow for all it has to say gives it up a step at a time (fitBar): the figures in their short words, then
 // Live as its dot, then the last of the figures one by one into a cell that says how many (+3) and lists them on hover
 // or focus, then the names beside the choices, and at the end the title is cut short. The choices and buttons stay.
-import { select } from '../ui/primitive/select/select.js'
-import { esc } from './text.js'
+import { select } from '../../primitive/select/select.js'
+import { GEAR } from '../../icons.js'
+import { esc } from '../../../lib/text.js'
 
 // The bar is a row of cells, as drawn in Figma (Builder · "Title bar"): 32px tall, no gaps — each cell is 8px in from
 // its edges with 8px between its parts, and the 1px lines between cells are the cells' own borders. A cell that
 // chooses something is one button over its whole area: its name (if it has one), the chosen value and a chevron.
 export const BAR = 32 // px: how tall the bar is, on every cell
-const LINE = '#333945', DIM = '#8d97a8', TEXT = '#e8ecf2'
 
 /** where a bar can be: in a strip of its own over the view or under it, or not there */
 export const BARS = ['top', 'bottom', 'none']
 /** a view and its bar in a cell: the bar has its strip, the view the rest */
 export function seat(frame, bar, at) { frame.style.top = at === 'bottom' ? '0' : `${BAR}px`; frame.style.bottom = 'auto'; frame.style.height = `calc(100% - ${BAR}px)`; bar.el.classList.toggle('foot', at === 'bottom') }
 
-const CSS = `
-.tbar { position: absolute; inset: 0 0 auto 0; z-index: 2; box-sizing: border-box; height: ${BAR}px; display: flex; align-items: stretch; gap: 0; padding: 0; font: 12px/16px ui-sans-serif, -apple-system, "SF Pro Text", "Inter", system-ui, sans-serif; color: ${TEXT}; background: #06080c; border-bottom: 1px solid ${LINE}; white-space: nowrap; overflow: hidden; user-select: none; -webkit-user-select: none; }
-.tbar.foot { inset: auto 0 0 0; border-top: 1px solid ${LINE}; border-bottom: 0; }
-.tbar > * { flex: none; }
-.tbar .tt, .tbar .tg, .tbar .ts div, .tbar .tc > * { box-sizing: border-box; display: flex; align-items: center; gap: 8px; padding: 0 8px; border-right: 1px solid ${LINE}; }
-.tbar .tt { font-weight: 600; }
-.tbar > .tt { display: block; line-height: ${BAR - 1}px; flex: 0 1 auto; min-width: 32px; overflow: hidden; text-overflow: ellipsis; }
-.tbar .lv { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 8px; padding: 0 8px; border-right: 1px solid ${LINE}; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; color: rgba(255, 255, 255, .55); }
-.tbar .lv i { width: 8px; height: 8px; border-radius: 50%; background: rgba(255, 255, 255, .5); }
-.tbar button.lv { cursor: pointer; } .tbar button.lv:hover, .tbar button.lv:focus-visible { color: ${TEXT}; background: rgba(255, 255, 255, .1); }
-/* live, as the master timeline's own button has it (scenes/18-timeline.js) */
-.tbar .lv.on.on { color: #81c9fa; background: rgba(129, 201, 250, .1); } .tbar .lv.on i { background: #81c9fa; }
-.tbar .tc, .tbar .ts, .tbar .ta { display: flex; align-items: stretch; gap: 0; }
-.tbar .ts i { display: contents; font-style: normal; } .tbar .ts .sh, .tbar.short .ts .fu { display: none; } .tbar.short .ts .sh { display: contents; }
-.tbar .ts div[hidden], .tbar .mo[hidden] { display: none; }
-.tbar.bare .nm, .tbar.bare .wh, .tbar .wh:empty { display: none; }
-.tbar .wh { box-sizing: border-box; display: flex; align-items: center; padding: 0 8px; border-right: 1px solid ${LINE}; color: ${DIM}; } .tbar.bare > .tc { flex: 0 1 auto; min-width: 0; overflow: hidden; }
-.tbar .mo { box-sizing: border-box; display: flex; align-items: center; padding: 0 8px; border-right: 1px solid ${LINE}; color: ${DIM}; font-weight: 600; font-variant-numeric: tabular-nums; cursor: default; outline: none; }
-.tbar .mo:hover, .tbar .mo:focus-visible { color: ${TEXT}; background: rgba(255, 255, 255, .1); }
-#tbar-tip.rows { display: grid; max-width: none; grid-template-columns: auto auto; gap: 4px 16px; padding: 8px; white-space: nowrap; } #tbar-tip.rows[hidden] { display: none; }
-#tbar-tip.rows span { color: ${DIM}; } #tbar-tip.rows b { font-weight: 600; font-variant-numeric: tabular-nums; }
-.tbar .tc:empty, .tbar .ts:empty, .tbar .tg:empty, .tbar .ta:empty { display: none; }
-/* a choice: the whole cell is the button */
-.tbar .tc > * { cursor: pointer; }
-.tbar .tc > label:hover, .tbar .tc > .select.select:hover, .tbar .tc > .select.select.select-open, .tbar .tc > label:has(.select.select-open) { background: rgba(255, 255, 255, .1); }
-.tbar .tc .select { height: auto; border: 0; border-radius: 0; background: none; overflow: visible; font-size: 12px; line-height: 16px; }
-.tbar .tc > .select.select { padding: 0; border-right: 1px solid ${LINE}; }
-/* the same open as shut: nothing about a cell moves when it is pressed */
-.tbar .tc .select button, .tbar .tc .select button.on, .tbar .tc .select.select-drop.select-open button { padding: 0; gap: 8px; color: ${TEXT}; background: none; }
-.tbar .tc > .select.select button, .tbar .tc > .select.select.select-drop.select-open button { align-self: stretch; padding: 0 8px; }
-.tbar .select.select-drop button::after { width: 4.5px; height: 4.5px; margin-top: -3px; border-color: ${DIM}; border-width: 0 1.25px 1.25px 0; opacity: 1; }
-.tbar label { color: ${DIM}; }
-/* icon buttons: a square cell each */
-.tbar .ta button, .tbar .gear { all: unset; box-sizing: border-box; width: ${BAR}px; display: grid; place-content: center; color: ${DIM}; cursor: pointer; }
-.tbar .ta button { border-right: 1px solid ${LINE}; }
-.tbar .ts div[data-hint] { cursor: default; outline: none; }
-.tbar .ts div[data-hint]:hover, .tbar .ts div[data-hint]:focus-visible { background: rgba(255, 255, 255, .1); }
-#tbar-tip { position: fixed; z-index: 1000; max-width: 320px; padding: 4px 8px; border: 1px solid ${LINE}; border-radius: 4px; font: 12px/16px ui-sans-serif, -apple-system, "SF Pro Text", "Inter", system-ui, sans-serif; color: ${TEXT}; background: #11151c; pointer-events: none; white-space: normal; }
-#tbar-tip[hidden] { display: none; }
-.tbar .ta button.wide { width: auto; display: flex; align-items: center; gap: 6px; padding: 0 8px; color: ${TEXT}; white-space: nowrap; } /* a button that says what it does (text), then its icon */
-.tbar .ta button:hover, .tbar .gear:hover { color: ${TEXT}; background: rgba(255, 255, 255, .06); }
-.tbar .ta button:disabled { opacity: .3; pointer-events: none; }
-.tbar .ta svg { width: 18px; height: 18px; fill: currentColor; display: block; }
-.tbar .ts span, .tbar .tg { color: ${DIM}; }
-.tbar .ts b { font-weight: 600; font-variant-numeric: tabular-nums; }
-.tbar .tg { overflow: hidden; text-overflow: ellipsis; }
-.tbar .sp { flex: 1 1 0; min-width: 0; }
-/* the settings button is always there, at the far right, however narrow the bar */
-.tbar > .tg { flex: 0 1 auto; min-width: 0; overflow: hidden; }
-.tbar .ts div { flex: none; }
-.tbar .gear, .tbar .lv { flex: none; } /* (all: unset would let them shrink) */
-.tbar .gear { border-left: 1px solid ${LINE}; }
-.tbar .te { display: flex; align-items: stretch; flex: none; }
-.tbar .te button { all: unset; box-sizing: border-box; width: ${BAR}px; display: grid; place-content: center; color: ${DIM}; cursor: pointer; border-left: 1px solid ${LINE}; }
-.tbar .te button:hover { color: ${TEXT}; background: rgba(255, 255, 255, .06); }
-.tbar .te button.on { color: ${TEXT}; background: rgba(255, 255, 255, .12); }
-.tbar .te svg { display: block; }
-.tbar .te button.words { width: auto; padding: 0 8px; white-space: nowrap; font-variant-numeric: tabular-nums; } .tbar .te button.lit { color: #81c9fa; }
-.tbar .te button:disabled { cursor: default; color: ${DIM}; background: none; }
-.tbar .gear[hidden] { display: none; }
-`
-// an arrow round to where it began: back to how it is set
-export const RESET = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4.500v5h5"/><path d="M4.600 9.500a8 8 0 1 1-.6 4"/></svg>'
-export const GEAR = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7"/><path d="M12 2.500v2.500M12 19v2.500M2.500 12H5M19 12h2.500M5.300 5.300l1.800 1.800M16.900 16.900l1.800 1.800M5.300 18.700l1.800-1.800M16.900 7.100l1.800-1.800"/></svg>'
 
 const tipEl = () => {
-  let t = document.getElementById('tbar-tip')
-  if (!t) { t = document.createElement('div'); t.id = 'tbar-tip'; t.setAttribute('role', 'tooltip'); t.hidden = true; document.body.append(t) }
+  let t = document.querySelector('body > .titlebar-tip')
+  if (!t) { t = document.createElement('div'); t.className = 'titlebar-tip'; t.setAttribute('role', 'tooltip'); t.hidden = true; document.body.append(t) }
   return t
 }
 /** how far behind now, in a few characters: 40 s · 12 min · 3 h 05 min · 2 d 4 h */
@@ -148,10 +84,9 @@ function liveCell(clock, goLive) {
   beat ??= setInterval(() => { for (const x of lives) { if (x.el.isConnected) { x.seen = true; tellLive(x) } else if (x.seen) lives.delete(x) } }, 500)
   return b
 }
-export function titlebar({ title, tags = [], picks = null, picked = null, gear = null, clock = null, goLive = null }) {
-  if (!document.getElementById('tbar-css')) document.head.insertAdjacentHTML('beforeend', `<style id="tbar-css">${CSS}</style>`)
+export function titlebar(into, { title, tags = [], picks = null, picked = null, gear = null, clock = null, goLive = null }) {
   const el = document.createElement('div')
-  el.className = 'tbar'
+  el.className = 'titlebar'
   el.innerHTML = `<b class=tt title="${esc(title)}">${esc(title)}</b><span class=wh></span><div class=tc></div><div class=ta></div><div class=ts></div><span class=mo tabindex=0 hidden></span><span class=tg></span><i class=sp></i><div class=te></div><button class=gear tabindex=-1 title="settings for this view" aria-label="settings for ${esc(title)}">${GEAR}</button>`
   const live = clock && liveCell(clock, goLive), wh = el.querySelector('.wh')
   if (live) el.prepend(live.el) // first of all, the title to its right
@@ -168,7 +103,7 @@ export function titlebar({ title, tags = [], picks = null, picked = null, gear =
     const w = t.offsetWidth, x = Math.max(4, Math.min(innerWidth - w - 4, r.left + r.width / 2 - w / 2)), below = r.bottom + 6
     t.style.left = `${Math.round(x)}px`; t.style.top = `${Math.round(below + t.offsetHeight > innerHeight - 4 ? r.top - t.offsetHeight - 6 : below)}px`
   }
-  const tipOff = () => { const t = document.getElementById('tbar-tip'); if (t) t.hidden = true }
+  const tipOff = () => { const t = document.querySelector('body > .titlebar-tip'); if (t) t.hidden = true }
   ts.addEventListener('pointerover', (e) => { const d = e.target.closest('[data-hint]'); if (d) tipOn(d); else tipOff() })
   ts.addEventListener('pointerleave', tipOff)
   ts.addEventListener('focusin', (e) => { const d = e.target.closest('[data-hint]'); if (d) tipOn(d) })
@@ -193,7 +128,8 @@ export function titlebar({ title, tags = [], picks = null, picked = null, gear =
     mo.setAttribute('aria-label', rest.map(([k, v]) => `${k}: ${v}`).join(', '))
     if (had && mo.hidden) tipOff()
   }
-  new ResizeObserver(() => { if (el.clientWidth !== wide) fit() }).observe(el)
+  const seen = new ResizeObserver(() => { if (el.clientWidth !== wide) fit() })
+  seen.observe(el)
   if (live) live.fit = fit
   let controls = [], actions = [], sels = []
   const shown = { c: null, s: null, a: null }
@@ -252,5 +188,6 @@ export function titlebar({ title, tags = [], picks = null, picked = null, gear =
   }
   set()
   const scope = (name) => { if (wh.textContent === name) return; wh.textContent = name; wh.title = `what this panel shows: ${name}`; fit() }
-  return { el, set, scope, title, live: !!live, fresh: () => put.clear() }
+  into?.append(el)
+  return { el, set, scope, title, live: !!live, fresh: () => put.clear(), dispose() { tipOff(); seen.disconnect(); for (const x of sels) x.dispose(); if (live) lives.delete(live); el.remove() } }
 }

@@ -38,6 +38,7 @@ async function play(b, side, s) {
     async until(loc) { for (let i = 0; !(await loc.count().catch(() => 0)); i++) { if (i > 40) throw new Error(`never came: ${loc}`); await new Promise((yes) => setTimeout(yes, 100)); await w.p.pass(200) } await w.settle(1000) },
     async drag(from, to, { up = true, wait = 700 } = {}) { const m = w.page.mouse; await m.move(...from); await m.down(); for (let i = 1; i <= 8; i++) { await m.move(from[0] + ((to[0] - from[0]) * i) / 8, from[1] + ((to[1] - from[1]) * i) / 8); await w.p.page.clock.runFor(20) } if (up) await m.up(); if (wait) await w.pass(wait) },
     read: async (loc) => plain(await loc.innerText({ timeout: 4000 })),
+    panels: () => a.panels(w.page),
     text: (n) => w.read(a.view(w.page, n)),
     where: async () => { const u = new URL(w.page.url()); return named(u.pathname + u.search + u.hash) },
     /** what is kept: the dashboards in order, each with its layout, and its panels in reading order; an id is its place */
@@ -52,8 +53,8 @@ async function play(b, side, s) {
     },
     say: (name, value) => said.push([name, value]),
     /** the page as a person and the database have it: where it is, its tabs, its title bars, what was saved */
-    async look(name) { const tabs = await a.tabs(w.page).allInnerTexts(), bars = []; for (let i = 0, n = await w.page.locator('.cell').count(); i < n; i++) bars.push((await a.bar(w.page, i).count()) ? await w.read(a.bar(w.page, i)) : null); said.push([name, { at: await w.where(), title: await w.page.title(), tabs: tabs.map(plain), bars, saved: await w.saved() }]) },
-    async shot(name, n = null) { const clip = n == null ? undefined : await (typeof n === 'number' ? a.panel(w.page, n) : n).boundingBox(); shots.push([name, await w.p.shot(clip)]) },
+    async look(name) { const tabs = await a.tabs(w.page).allInnerTexts(), bars = []; for (let i = 0, n = await w.panels().count(); i < n; i++) bars.push((await a.bar(w.page, i).count()) ? await w.read(a.bar(w.page, i)) : null); said.push([name, { at: await w.where(), title: await w.page.title(), tabs: tabs.map(plain), bars, saved: await w.saved() }]) },
+    async shot(name, n = null) { const clip = n == null ? undefined : await (typeof n === 'number' ? a.panels(w.page).nth(n) : n).boundingBox(); shots.push([name, await w.p.shot(clip)]) },
   }
   let failed = null
   try { await Promise.race([s.run(w), new Promise((_, no) => setTimeout(() => no(new Error('took longer than four minutes')), 240000).unref())]) } catch (e) { await w.page?.screenshot({ path: join(OUT, `stopped ${side.adapter} ${s.name}`.replace(/[^\w-]+/g, '_') + '.png') }).catch(() => {}); failed = e.message.split('\n').slice(0, 3).join(' · ') }

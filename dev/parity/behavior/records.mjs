@@ -1,7 +1,7 @@
 // What happens while the page is open: records come in, the clock goes round, the monitor goes away, a file is saved.
 // CAPABILITIES C5, C26, C27, C28.
 const SHOP = 'sample-shop', real = (ms) => new Promise((yes) => setTimeout(yes, ms))
-const all = async (w, name) => { const n = await w.page.locator('.cell').count(), text = []; for (let i = 0; i < n; i++) text.push(await w.text(i)); w.say(name, text); await w.shot(name) }
+const all = async (w, name) => { const n = await w.panels().count(), text = []; for (let i = 0; i < n; i++) text.push(await w.text(i)); w.say(name, text); await w.shot(name) }
 const come = async (w, ...rows) => { await w.side.put(...rows); await real(900); await w.pass(9000); await w.settle() } // the monitor gathers changes for a moment before it tells of them, and a page takes them every few seconds
 
 export default [0, 1].map((board) => ({ name: `a run starts, moves on, ends, and its feature lands · dashboard ${board + 1}`, covers: 'C26', async run(w) {

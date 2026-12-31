@@ -19,13 +19,14 @@
 //   · a click on a row takes the grid's clock into that run — its middle — and brings the timelines' window round it,
 //     so every view on the grid shows it. On a page of its own there is no such clock, and a click only marks the row.
 //
-// The list is virtualized (only the rows on screen exist) and scrolls in a scroll view of our own (lib/scrollview.js).
+// The list is virtualized (only the rows on screen exist) and scrolls in a scroll view of our own (ui/layout/scrollview).
 // The modal is drawn over the whole grid, not inside this panel (lib/layer.js).
 // Records: every project's work, from the monitor (lib/api.js) — read again when it says they have changed. On a grid the list ends at
 // the grid's now. Options: ?limit=30d (no further back than that, as the fleet timeline beside it).
 import { projectColors, isWork } from '../lib/projects.js'
 import { Nothing } from '../lib/panel.js'
-import { scrollView, SV_CSS } from '../lib/scrollview.js'
+import { dialog, FADE } from '../ui/layout/dialog/dialog.js'
+import { scrollView } from '../ui/layout/scrollview/scrollview.js'
 import { floatLayer } from '../lib/layer.js'
 import { esc, clock, count, durationMinutes, monthDay } from '../lib/text.js'
 import { DAY, HOUR } from '../schema/units.js'
@@ -287,17 +288,11 @@ input.addEventListener('keydown', (e) => { // down and up walk the list from the
 // It opens under the filter button, over a scrim, 520px wide — over the whole grid, not in
 // this panel. One row: a search over the filters, Clear all, Show n runs. Then sections that fold, each with how many
 // of its filters are chosen. What is chosen is a draft: Show applies it; the scrim, Escape and the button discard it.
-const MODAL_CSS = SV_CSS + `
+const MODAL_CSS = `
   * { box-sizing: border-box; }
   button { all: unset; cursor: pointer; box-sizing: border-box; }
   svg { width: 14px; height: 14px; display: block; flex: none; }
-  /* shown and hidden with a short fade; the panel also settles down from just under the button (class .in, set when it opens and taken off when it closes) */
-  .scrim { position: absolute; inset: 0; background: rgba(4, 6, 10, .55); opacity: 0; transition: opacity .16s ease-out; }
-  .fm { opacity: 0; transform: translateY(-6px) scale(.985); transform-origin: 0 0; transition: opacity .16s ease-out, transform .18s cubic-bezier(.2, .8, .2, 1); }
-  .in.scrim { opacity: 1; }
-  .in.fm { opacity: 1; transform: none; }
-  @media (prefers-reduced-motion: reduce) { .scrim, .fm { transition: none; } }
-  .fm { position: absolute; display: flex; flex-direction: column; border: 1px solid rgba(255, 255, 255, .16); border-radius: 10px; background: #0b0f17; box-shadow: 0 18px 60px rgba(0, 0, 0, .6); overflow: hidden; user-select: none; -webkit-user-select: none; }
+  .fm { transform-origin: 0 0; /* it settles down from just under the button */ overflow: hidden; user-select: none; -webkit-user-select: none; }
   .bar { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; align-items: center; padding: 14px; border-bottom: 1px solid rgba(255, 255, 255, .1); }
   .box { min-width: 0; display: flex; align-items: center; gap: 7px; height: 30px; padding: 0 8px; border: 1px solid rgba(255, 255, 255, .14); border-radius: 8px; color: #8d97a8; cursor: text; transition: border-color .12s; }
   .box:hover { border-color: rgba(255, 255, 255, .26); }
@@ -321,12 +316,12 @@ const MODAL_CSS = SV_CSS + `
   .fold[aria-expanded=true] svg { transform: rotate(180deg); }
   .content { padding: 0 14px 14px; }
   .fold[aria-expanded=false] + .content { display: none; }
-  .chips, .tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chips, .kinds { display: flex; flex-wrap: wrap; gap: 6px; }
   .chip { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 9px; border: 1px solid rgba(255, 255, 255, .14); border-radius: 8px; color: #aab3c2; white-space: nowrap; }
   .chip:hover { color: #fff; border-color: rgba(255, 255, 255, .3); }
   .chip.on { color: #fff; background: rgba(255, 255, 255, .12); border-color: rgba(255, 255, 255, .45); }
   .chip em { font-style: normal; font-size: 11px; opacity: .7; font-variant-numeric: tabular-nums; }
-  .tabs { margin-bottom: 8px; }
+  .kinds { margin-bottom: 8px; }
   .content > .box { margin-bottom: 6px; }
   .plist { display: flex; flex-direction: column; }
   .proj { display: grid; grid-template-columns: 26px minmax(0, 1fr) 16px; column-gap: 10px; align-items: center; width: 100%; height: 44px; padding: 0 10px 0 2px; border-radius: 6px; }
@@ -353,24 +348,22 @@ const SECTIONS = [
   { key: 'when', title: 'When', words: () => WHEN.map(([, n]) => n).concat('time', 'date', 'recent'), open: false },
 ]
 const modal = (() => {
-  let layer = null, hiding = null, DRAFT = blank(), find = '', pfind = '', ptab = 'all', folds = {}
+  let layer = null, box = null, hiding = null, DRAFT = blank(), find = '', pfind = '', ptab = 'all', folds = {}
   const outer = scrollView(), inner = scrollView()
   const $m = (s) => layer.root.querySelector(s)
   function make() {
-    layer = floatLayer(panel, MODAL_CSS)
-    const wrap = document.createElement('div')
-    wrap.innerHTML = `<div class=scrim></div><div class=fm role=dialog aria-label="Filters">
+    layer = floatLayer(panel, MODAL_CSS, ['dialog', 'scrollview'])
+    box = dialog(layer.root, { label: 'Filters', name: 'fm', onClose: () => close() })
+    box.el.innerHTML = `
       <div class=bar><label class=box>${ICON.search}<input class=find type=search placeholder="Search all filters" spellcheck=false autocomplete=off aria-label="Search all filters"></label><button class=btn data-do=clear>Clear all</button><button class="btn go" data-do=apply></button></div>
-    </div>`
-    layer.root.append(...wrap.children)
-    $m('.fm').append(outer.el)
+    `
+    box.el.append(outer.el)
     outer.content.innerHTML = SECTIONS.map((s) => `<section data-s="${s.key}"><button class=fold data-fold="${s.key}"><span>${s.title}</span><em></em>${CHEVRON}</button><div class=content></div></section>`).join('') + '<div class=none hidden>No filters match</div>'
     const sec = (k) => outer.content.querySelector(`[data-s="${k}"] .content`)
     sec('kind').innerHTML = '<div class=chips></div>'
-    sec('projects').innerHTML = `<div class=tabs></div><label class=box>${ICON.search}<input class=pfind type=search placeholder="Search projects" spellcheck=false autocomplete=off aria-label="Search projects"></label><div class=plist></div>`
+    sec('projects').innerHTML = `<div class=kinds></div><label class=box>${ICON.search}<input class=pfind type=search placeholder="Search projects" spellcheck=false autocomplete=off aria-label="Search projects"></label><div class=plist></div>`
     sec('projects').querySelector('.plist').append(inner.el)
     sec('when').innerHTML = '<div class=seg></div>'
-    $m('.scrim').addEventListener('pointerdown', () => close())
     $m('.find').addEventListener('input', (e) => { find = e.target.value.trim().toLowerCase(); update() })
     $m('.pfind').addEventListener('input', (e) => { pfind = e.target.value.trim().toLowerCase(); inner.viewport.scrollTop = 0; update() })
     layer.root.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); close() } else if (e.key === 'Enter' && e.target.tagName === 'INPUT') done() })
@@ -401,7 +394,7 @@ const modal = (() => {
     outer.content.querySelector('.none').hidden = SECTIONS.some((s) => !outer.content.querySelector(`[data-s="${s.key}"]`).hidden)
     $m('.chips').innerHTML = KINDS.map(([k, name]) => `<button class="chip${DRAFT.kinds.has(k) ? ' on' : ''}" data-kind="${k}">${name}<em>${n[k].toLocaleString('en-US')}</em></button>`).join('')
     const all = SUM.filter((s) => s.fleets + s.runs + s.sessions > 0).sort((x, y) => y.ms - x.ms), tabs = [['all', 'All', all], ['fleet', 'With fleet runs', all.filter((s) => s.fleets)], ['solo', 'No fleet runs', all.filter((s) => !s.fleets)]]
-    $m('.tabs').innerHTML = tabs.map(([id, name, of]) => `<button class="chip${ptab === id ? ' on' : ''}" data-tab="${id}">${name}<em>${of.length}</em></button>`).join('')
+    $m('.kinds').innerHTML = tabs.map(([id, name, of]) => `<button class="chip${ptab === id ? ' on' : ''}" data-tab="${id}">${name}<em>${of.length}</em></button>`).join('')
     const shown = tabs.find(([id]) => id === ptab)[2].filter((s) => !pfind || s.name.toLowerCase().includes(pfind))
     inner.el.parentNode.style.height = Math.min(shown.length || 1, PMAX) * PROW + 'px'
     inner.content.innerHTML = shown.map((s) => {
@@ -426,16 +419,15 @@ const modal = (() => {
     $m('.find').value = $m('.pfind').value = ''
     hiding?.(); layer.show(true); api.open = true; fbtn.classList.add('open'); fbtn.setAttribute('aria-expanded', true)
     update(); outer.viewport.scrollTop = 0
-    $m('.fm').getBoundingClientRect() // the start of the transition is drawn before its end is asked for
-    for (const el of [$m('.scrim'), $m('.fm')]) el.classList.add('in')
+    box.open()
     $m('.find').focus()
   }
   /** shut, the draft dropped */
   function close() {
     if (!api.open) return
-    for (const el of [$m('.scrim'), $m('.fm')]) el.classList.remove('in')
+    box.shut()
     layer.host.style.pointerEvents = 'none' // the grid is back in reach at once; the layer goes when it has faded
-    hiding = panel.after(200, () => layer.show(false)); api.open = false; fbtn.classList.remove('open'); fbtn.setAttribute('aria-expanded', false) }
+    hiding = panel.after(FADE, () => layer.show(false)); api.open = false; fbtn.classList.remove('open'); fbtn.setAttribute('aria-expanded', false) }
   /** the draft becomes what is filtered on */
   function done() { PICK = copy(DRAFT); close(); list.viewport.scrollTop = 0; apply() }
   const api = { open: false, toggle: () => (api.open ? close() : open()), update, close }

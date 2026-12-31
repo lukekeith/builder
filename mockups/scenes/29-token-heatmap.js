@@ -9,6 +9,7 @@
 //
 // Output tokens, from the monitor (monitor/tokens.mjs), drawn again as they land. The cells: lib/heat.js.
 // ?period=1|7|30|90 ; ?totals=on|off ; ?gap=on|off ; ?hours= and ?days= how each is written (lib/when.js) ; ?color=<colour> ; ?base=none|average|target ; ?target=3M ; ?above=<colour> ; ?below=<colour>
+import { canvas, ratio } from '../ui/chart/canvas/canvas.js'
 import { fmt } from '../lib/kpi.js'
 import { colorOf } from '../lib/palette.js'
 import { dayAs, hourAs } from '../lib/when.js'
@@ -26,13 +27,13 @@ panel.style(`
   .th { position: absolute; inset: 0; display: flex; flex-direction: column; color: var(--text); background: var(--bg); font-size: 12px; line-height: 16px; }
   .th-top { flex: none; display: flex; align-items: center; gap: 4px 18px; height: 34px; padding: 0 12px; color: var(--dim); white-space: nowrap; overflow: hidden; font-variant-numeric: tabular-nums; } .th-top b { color: var(--text); font-weight: 600; }
   .th-top .key { margin-left: auto; display: flex; align-items: center; gap: 3px; font-size: 11px; } .th-top .key i { width: 11px; height: 11px; background: var(--hue); } .th-top .key span { margin: 0 4px; }
-  .th-map { position: relative; flex: 1 1 0; min-height: 0; } .th canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .th-map { position: relative; flex: 1 1 0; min-height: 0; }
   .th-tip { position: fixed; z-index: 20; padding: 5px 9px; border: 1px solid #333945; border-radius: 4px; background: #11151c; color: var(--dim); font-size: 11px; line-height: 16px; pointer-events: none; white-space: nowrap; font-variant-numeric: tabular-nums; } .th-tip b { color: var(--text); font-weight: 600; }
   .th-none { position: absolute; inset: 0; display: grid; place-items: center; color: var(--dim); padding: 0 20px; text-align: center; pointer-events: none; }
   .th [hidden] { display: none; }
 `)
 app.innerHTML = `<div class=th style="--hue:${HUE}"><div class=th-top hidden></div><div class=th-map><canvas></canvas><div class=th-none hidden></div></div><div class=th-tip role=tooltip hidden></div></div>`
-const $ = (s) => app.querySelector(s), head = $('.th-top'), map = $('.th-map'), canvas = $('canvas'), none = $('.th-none'), tip = $('.th-tip')
+const $ = (s) => app.querySelector(s), head = $('.th-top'), map = $('.th-map'), onMap = canvas(null, { el: $('canvas'), look: 'over' }), none = $('.th-none'), tip = $('.th-tip')
 
 let B = null // what they are held to
 const sideOf = (v, b) => (!B ? HUE : v >= b ? state.above : state.below)
@@ -45,8 +46,7 @@ const slotName = (k) => (short() ? `${k * 10} to ${k * 10 + 10} past the hour` :
 const back = () => (panel.clock.shared && panel.clock.live() - panel.clock.now() > 60000 ? panel.clock.now() : null)
 
 function drawMap() {
-  const w = map.clientWidth, h = map.clientHeight, dpr = Math.min(devicePixelRatio || 1, 2), g = canvas.getContext('2d')
-  canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h); H = null
+  const { g, w, h } = onMap.clear(), dpr = ratio(); H = null
   if (!L || w < 60 || h < 40) return
   g.font = '11px system-ui, sans-serif'; g.textBaseline = 'middle'
   const many = L.lines.length, sums = state.totals && w >= 260 && h >= 180

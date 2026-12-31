@@ -29,7 +29,7 @@
 // Flat SVG that always exactly fills its container, like 16 · Fleet run.
 import { page } from '../lib/flat.js'
 import { Nothing } from '../lib/panel.js'
-import { scrollBar } from '../lib/scrollview.js'
+import { scrollBar } from '../ui/layout/scrollview/scrollview.js'
 import { KIND, LANE, card } from '../lib/fleet.js'
 import { label, estimates, place, predict, walk1 } from '../lib/forecast.js'
 import { esc, clock as hhmm, monthDay } from '../lib/text.js'
@@ -183,7 +183,7 @@ const stretch = (v, lo, hi, dim, k = 1) => (v < lo ? lo + rub((v - lo) * k, dim)
 // Rows never get too thin to read: a row keeps MINROW px — its two lines of label and a gap to the next. When the
 // panel is too short for all of them at that, it shows as many whole rows as fit and the rest scroll, a row at a time
 // (each row then keeps to its own strip, so none is cut by the top edge). The scrolling is a real scroll position —
-// an unseen box over the chart, with the shared scroll bar (lib/scrollview.js) on it — so the bar can be dragged too.
+// an unseen box over the chart, with the shared scroll bar (ui/layout/scrollview) on it — so the bar can be dragged too.
 const MINROW = 38
 const scroller = document.createElement('div'), spacer = document.createElement('div')
 scroller.style.cssText = 'position:absolute;overflow-y:auto;overflow-x:hidden;pointer-events:none'

@@ -6,7 +6,7 @@
 import { SCENES } from '../scenes.js'
 import { GRIDS } from '../grids.js'
 import { usualBar } from '../setup.js'
-import { BARS } from '../titlebar.js'
+import { BARS } from '../../ui/layout/titlebar/titlebar.js'
 
 /** what an address opens that names no view there is */
 const FIRST = '02-river'

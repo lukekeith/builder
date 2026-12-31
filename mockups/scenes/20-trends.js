@@ -16,6 +16,8 @@
 // The range says how much time is on show, and so what a circle is: today / this week / this month / all reach back
 // exactly that far from now. The wheel does not change it: it flies through time at that scale (?p=week, or a length: ?p=25h). Live it follows the clock and re-reads the
 // transcripts that have grown every half minute; the scrubber looks back. Only times and counts are read, never text.
+import { canvas } from '../ui/chart/canvas/canvas.js'
+import { plate } from '../ui/chart/tag.js'
 import { C } from '../lib/colors.js'
 import { page } from '../lib/flat.js'
 import { Nothing } from '../lib/panel.js'
@@ -114,7 +116,6 @@ const pg = page(panel, {
 })
 panel.style(`
   .chart { cursor: default !important; }
-  .chart canvas { display: block; width: 100%; height: 100%; }
   .flat .span { display: none; }
   .views button[data-v=live].on { color: ${C.st.running}; }
 `)
@@ -155,18 +156,12 @@ const labels = select(null, { title: 'the names of the lines, at the edges of th
 const labelsTag = Object.assign(document.createElement('span'), { className: linesTag.className, textContent: 'labels' })
 pg.put(...(panel.clock.shared ? [] : [live]), range, linesTag, lines, labelsTag, labels); mark(); legend()
 
-const cv = document.createElement('canvas'), ctx = cv.getContext('2d')
-pg.chart.append(cv)
 let W = 0, H = 0, CX = 0, CY = 0, RC = 0, RM = 0, sc = null, NOW = 0, T0 = 0, HOVER = null, HOV = null, HOVS = null, MARKS = [], pointer = null // HOVS: the start of the one slice of time under the pointer, inside that ring · HOVER: the line nearest the pointer · HOV: the ring under it, { a, b } in hours · MARKS: the times of the circles on show
-function fit() {
-  const dpr = Math.min(devicePixelRatio || 1, 2)
-  W = pg.chart.clientWidth; H = pg.chart.clientHeight
-  cv.width = Math.max(1, Math.round(W * dpr)); cv.height = Math.max(1, Math.round(H * dpr))
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+const { el: cv, g: ctx } = canvas(pg.chart, { observe: panel.observe, onSize(w, h) {
+  W = w; H = h
   CX = W / 2; CY = H / 2
   RM = Math.max(30, Math.hypot(W, H) / 2); RC = Math.max(16, Math.min(46, Math.min(W, H) * 0.085)) // the earliest moment is at the corners: the picture fills the container, whatever its shape
-}
-panel.observe(pg.chart, fit); fit()
+} })
 
 const unit = (x) => Math.max(0, Math.min(1, x))
 const widen = () => 1.6 // how much the circles widen toward the viewer: the same at every range, so zooming changes the time on show and nothing else
@@ -282,7 +277,7 @@ function draw(T) {
     // the middle of its tag: as far along the line as keeps the whole tag on the page
     const f = Math.min((W / 2 - bw / 2 - 6) / Math.abs(sx || 1e-9), (H / 2 - bh / 2 - 6) / Math.abs(sy || 1e-9)), x = CX + sx * f, y = CY + sy * f
     ctx.globalAlpha = 1
-    ctx.fillStyle = 'rgba(6,8,12,.86)'; ctx.beginPath(); ctx.roundRect(x - bw / 2, y - bh / 2, bw, bh, 7); ctx.fill()
+    plate(ctx, x - bw / 2, y - bh / 2, bw, bh, { r: 7, fill: 'rgba(6,8,12,.86)' })
     ctx.strokeStyle = lit === g ? G.c : 'rgba(232,236,242,.14)'; ctx.lineWidth = 1; ctx.stroke()
     ctx.fillStyle = G.c; ctx.beginPath(); ctx.arc(x - bw / 2 + 10, y, 3.5, 0, TAU); ctx.fill()
     text(G.name, x - bw / 2 + 18, y + 0.5, WORKING[g] ? C.text : C.dim, font, 'left')

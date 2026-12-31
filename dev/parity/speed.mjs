@@ -25,7 +25,7 @@ async function open(side) {
   await page.goto(`${side.url}/d/${id}`, { waitUntil: 'commit' })
   let last = performance.now()
   while (performance.now() - last < CALM) { if (await loading()) last = performance.now(); if (last - from > 60000) throw new Error(`${side.side} is still loading after a minute`); await wait(5) }
-  const panels = await page.locator('.cell').count()
+  const panels = await page.locator('.cell, .panelframe').count()
   if (panels !== 10) throw new Error(`${side.side} shows ${panels} panels, not ten`)
   return { ms: last - from, page, close: () => context.close() }
 }

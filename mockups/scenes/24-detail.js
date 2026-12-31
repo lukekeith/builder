@@ -6,7 +6,7 @@
 // one step that opens onto its own steps. A fleet run is a part for each of its runs, in the order they began.
 // Which run: ?ids=<agent id>[,…] or ?fleet=<fleet run id>; on a dashboard, the one picked in the work list
 // (panel.context.run). With nothing picked — or nothing on record for it — the view is empty.
-import { scrollView } from '../lib/scrollview.js'
+import { scrollView } from '../ui/layout/scrollview/scrollview.js'
 import { painted } from '../lib/panel.js'
 import { esc, clock, weekday } from '../lib/text.js'
 

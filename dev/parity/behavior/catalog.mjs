@@ -16,8 +16,8 @@ export default [
     await w.go({ path: '/view.html?m=20-trends' }); await w.page.keyboard.press('Space'); await w.pass(300); await w.page.keyboard.press('ArrowLeft'); await w.pass(600); await w.look('keys')
   } },
   { name: 'the grid page: a line dragged is kept in the browser', covers: 'C29', async run(w) {
-    await w.go({ path: '/grid.html?g=fleet-watch&sample' }); const b = await w.a.line(w.page, 0).boundingBox(); await w.drag([b.x + b.width / 2, 400], [b.x + 80, 400]); await w.page.reload(); await w.settle()
-    w.say('line', Math.round((await w.a.line(w.page, 0).boundingBox()).x)); w.say('kept', await w.page.evaluate(() => Object.entries(localStorage).filter(([k]) => k.startsWith('builder-viz-grid'))))
+    await w.go({ path: '/grid.html?g=fleet-watch&sample' }); const b = await w.a.lines(w.page).nth(0).boundingBox(); await w.drag([b.x + b.width / 2, 400], [b.x + 80, 400]); await w.page.reload(); await w.settle()
+    w.say('line', Math.round((await w.a.lines(w.page).nth(0).boundingBox()).x)); w.say('kept', await w.page.evaluate(() => Object.entries(localStorage).filter(([k]) => k.startsWith('builder-viz-grid'))))
   } },
   { name: 'approved and taken back, and where it is in use', covers: 'C24', dev: true, async run(w) {
     await w.go({ path: '/catalog#26-focus' }); const press = async (name) => { await w.a.modes(w.page).getByRole('button', { name }).first().click(); await new Promise((yes) => setTimeout(yes, 800)); await w.page.waitForLoadState('load'); await w.pass(600) /* its file changes, and the page loads again when the disk says so */; await w.look(String(name)); w.say('approved', (await w.get('/api/vizzes')).filter((v) => v.approved).map((v) => v.id)) }

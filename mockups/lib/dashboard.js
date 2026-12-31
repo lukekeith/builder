@@ -16,12 +16,13 @@ import { ownConfig, usualBar } from './setup.js'
 import { presets } from './presets.js'
 import { preview as drawView } from './preview.js'
 import { timelinesIn } from './timelines.js'
-import { scrollView } from './scrollview.js'
+import { dialog, FADE } from '../ui/layout/dialog/dialog.js'
+import { scrollView } from '../ui/layout/scrollview/scrollview.js'
 import { designer, floatbar, leave, arrive, matrix, lay, readSize, LAYOUT_ICON } from './designer.js'
 import { SCENES } from './scenes.js'
 import { ALL, providedBy } from './context.js'
 import { GRIDS } from './grids.js'
-import { GEAR } from './titlebar.js'
+import { GEAR } from '../ui/icons.js'
 import { esc } from './text.js'
 // Builder's mark (logo.svg, the favicon too): a cube drawn as its edges, seen from a corner; the three edges behind it fainter
 const LOGO = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M12 12V3M12 12l-7.8 4.5M12 12l7.8 4.5" opacity=".35"/><path d="M12 3l7.8 4.5v9L12 21l-7.8-4.5v-9z"/><path d="M12 21v-9M12 12L4.2 7.5M12 12l7.8-4.5"/></svg>'
@@ -344,8 +345,7 @@ export async function dashboard(root, top) {
     vizzes ??= (await dashboards.views()).body ?? []
     closeModal(true)
     const draft = { viz: c.m, title: c.title ?? '', config: { ...(c.params ?? {}) }, pin: c.pin ?? null, bar: c.bar ?? 'top', live: c.live !== false, memory: c.memory ?? null, fresh: false, timelines: timelinesIn(leaves(tree).filter((x) => x !== c)) } // timelines: the others on this dashboard · bar: where the title bar is — 'top', 'bottom' or 'none' · fresh: set up from a preset or as another view, so what was picked on the panel goes
-    const scrim = document.createElement('div'), el = document.createElement('div')
-    scrim.className = 'scrim'; el.className = 'pm big'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'panel settings')
+    const box = dialog(document.body, { label: 'panel settings', name: 'pm big', onClose: () => closeModal() }), { el } = box
     // the panel's own size and shape: every view is shown in it, and the ones that suit it come first
     const size = grid.box(c) ?? { width: 800, height: 450 }, PW = Math.max(40, size.width), PH = Math.max(40, size.height), shape = PW / PH
     // only the views approved for dashboards are offered (lib/scenes.js), and the one the panel already has
@@ -464,37 +464,16 @@ export async function dashboard(root, top) {
       closeModal(); grid.refresh(c)
     }
     el.addEventListener('click', (e) => { const what = e.target.closest('[data-do]')?.dataset.do; if (what === 'cancel') closeModal(); else if (what === 'apply') apply(); else if (what === 'back') screen('views') })
-    scrim.addEventListener('pointerdown', () => closeModal())
     const onKey = (e) => { if (e.target.closest?.('.prs-name, .prs-menu')) return; if (e.key === 'Escape') { e.stopPropagation(); closeModal() } else if (e.key === 'Enter' && e.target.tagName === 'INPUT' && e.target.type !== 'checkbox' && !go.hidden) apply() }
     addEventListener('keydown', onKey, true)
-    document.body.append(scrim, el)
-    el.getBoundingClientRect() // the start of the transition is drawn before its end is asked for
-    scrim.classList.add('in'); el.classList.add('in')
-    modal = { scrim, el, onKey }
-    movable(el, one('.bar'))
+    box.open(); box.moved(one('.bar'))
+    modal = { box, onKey }
     if (view()) { screen('one'); opened('configure') } else screen('views') // once it is on the page: the previews are sized from the boxes they sit in
-  }
-  /** a dialog taken by its bar. It opens in the middle; it can go partly off the screen, to see what is under it, but never so far that its bar is out of reach */
-  function movable(el, bar) {
-    let at = null, from = null
-    const place = () => {
-      if (!el.isConnected) return removeEventListener('resize', place)
-      if (!at) { el.style.left = el.style.top = el.style.margin = ''; return }
-      const IN = 160, x = Math.max(IN - el.offsetWidth, Math.min(innerWidth - IN, at.x)), y = Math.max(0, Math.min(innerHeight - bar.offsetHeight, at.y))
-      el.style.margin = '0'; el.style.left = `${Math.round(x)}px`; el.style.top = `${Math.round(y)}px`
-    }
-    const drop = () => { if (!from) return; from = null; el.classList.remove('held'); if (at) at = { x: el.offsetLeft, y: el.offsetTop } }
-    bar.addEventListener('pointerdown', (e) => { if (e.button !== 0 || e.target.closest('button')) return; from = { x: e.clientX, y: e.clientY, left: el.offsetLeft, top: el.offsetTop }; bar.setPointerCapture(e.pointerId); el.classList.add('held') })
-    bar.addEventListener('pointermove', (e) => { if (!from) return; at = { x: from.left + e.clientX - from.x, y: from.top + e.clientY - from.y }; place() })
-    bar.addEventListener('pointerup', drop); bar.addEventListener('lostpointercapture', drop)
-    bar.addEventListener('dblclick', (e) => { if (e.target.closest('button')) return; at = null; place() })
-    addEventListener('resize', place)
   }
   function closeModal(now = false) {
     if (!modal) return
-    const { scrim, el, onKey } = modal; modal = null
+    const { box, onKey } = modal; modal = null
     removeEventListener('keydown', onKey, true)
-    scrim.classList.remove('in'); el.classList.remove('in'); scrim.style.pointerEvents = el.style.pointerEvents = 'none'
-    setTimeout(() => { scrim.remove(); el.remove() }, now ? 0 : 200)
+    box.shut(); setTimeout(() => box.dispose(), now ? 0 : FADE)
   }
 }

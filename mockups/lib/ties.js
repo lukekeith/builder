@@ -13,7 +13,7 @@
 // line before its part 2); a split keeps the names its lines are tied to in `ties`, one per line. A tie that cannot be
 // kept is left out: to a line that is not there or runs the other way, one that depends on itself, or one in a split
 // with nothing after it that can give or take the room.
-const LINE = 1 // px: how thick a line is drawn (lib/gridview.js)
+const LINE = 1 // px: how thick a line is drawn (ui/layout/split)
 const add = (p, q) => [p[0] + q[0], p[1] + q[1]], sub = (p, q) => [p[0] - q[0], p[1] - q[1]], mul = (p, k) => [p[0] * k, p[1] * k]
 
 /** is part k of this split the one a tie sizes — the part before a tied line */

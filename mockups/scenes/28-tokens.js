@@ -21,6 +21,9 @@
 //
 // ?period=live|hour|1|7|30|90 ; ?by=none|project|work|model ; ?side=bottom|top|left|right ; ?kpis=on|off ; ?heatmap=on|off ;
 // ?chart=dots|line|bars ; ?base=average|target|none ; ?target=3M ; ?above=<colour> ; ?below=<colour>
+import { upTo } from '../ui/chart/axis.js'
+import { canvas, ratio } from '../ui/chart/canvas/canvas.js'
+import { tag } from '../ui/chart/tag.js'
 import { fmt } from '../lib/kpi.js'
 import { colorOf as named } from '../lib/palette.js'
 import { nameOf, rangeOf } from '../lib/buckets.js'
@@ -41,7 +44,7 @@ const ONE = '#338ced', REST = '#333945', TOP = 6, SPAN = 5 * 60000, BEHIND = 600
 panel.style(`
   .tk { position: absolute; inset: 0; display: flex; flex-direction: column; min-width: 0; color: var(--text); background: var(--bg); font-size: 12px; line-height: 16px; }
   .tk-body { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
-  .tk-chart { position: relative; flex: 1 1 0; min-height: 0; } .tk canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .tk-chart { position: relative; flex: 1 1 0; min-height: 0; }
   .tk-names { position: absolute; z-index: 1; top: 7px; left: 10px; right: 10px; height: 16px; display: flex; flex-wrap: wrap; gap: 0 14px; overflow: hidden; color: var(--dim); font-size: 11px; pointer-events: none; }
   .tk-names span { display: flex; align-items: center; gap: 5px; white-space: nowrap; } .tk-names i { width: 8px; height: 8px; background: var(--c); }
   .tk-row { flex: none; display: flex; border-width: 1px 0 0; } .tk.stacked .tk-row { flex-direction: column; }
@@ -70,6 +73,7 @@ app.innerHTML = `<div class=tk><div class=tk-body>
   <div class=tk-chart><div class=tk-names></div><canvas></canvas><div class=tk-none hidden></div></div><div class=tk-grip role=separator tabindex=0 aria-label="the size of the KPIs and the heatmap" title="drag to resize · double click to put it back"></div>
   <div class=tk-row><div class=tk-figs></div><div class=tk-heat><canvas></canvas></div></div></div><div class=tk-tip role=tooltip hidden></div></div>`
 const $ = (s) => app.querySelector(s), root = $('.tk'), body = $('.tk-body'), chart = $('.tk-chart'), names = $('.tk-names'), none = $('.tk-none'), row = $('.tk-row'), grip = $('.tk-grip'), figs = $('.tk-figs'), heat = $('.tk-heat'), tip = $('.tk-tip')
+const onChart = canvas(null, { el: chart.querySelector('canvas'), look: 'over' }), onHeat = canvas(null, { el: heat.querySelector('canvas'), look: 'over' })
 
 let past = null, now = null
 const n = (v) => fmt('count', v), rate = (v) => `${v > 0 && v < 10 ? v.toFixed(1) : n(Math.round(v))}/s`, clock = (t, s = false) => new Date(t).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', ...(s ? { second: '2-digit' } : null) })
@@ -115,15 +119,15 @@ function figures() {
   return [...out, [`Average ${p.by}`, over.length ? n(Math.round(over.reduce((a, [v]) => a + v, 0) / over.length)) : '—', `of ${over.length} with any`, over.length ? within(mean(over), lo[0], hi[0], (v) => n(Math.round(v)), sideOf(mean(over), against()?.v)) : null], ...above(over, p.by), ['In all', n(xs.reduce((a, b) => a + b, 0)), PERIODS.find(([k]) => k === state.period)[2].replace('the ', '')]]
 }
 
-function sized(c) { const w = c.parentNode.clientWidth, h = c.parentNode.clientHeight, d = Math.min(devicePixelRatio || 1, 2); if (c.width !== Math.round(w * d) || c.height !== Math.round(h * d)) { c.width = Math.round(w * d); c.height = Math.round(h * d) } const g = c.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, w, h); g.font = '11px system-ui, sans-serif'; return { g, w, h } }
-const steps = (top) => { const raw = top / 3, mag = 10 ** Math.floor(Math.log10(raw)), s = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((x) => x >= raw) ?? raw; return [s, 2 * s, 3 * s].filter((v) => v <= top * 1.001) }
+/** a canvas as big as its box, with nothing on it */
+const cleared = (c) => { const at = c.clear(); at.g.font = '11px system-ui, sans-serif'; return at }
 /** a column of the dots, drawn once for each colour and size: thousands of them a frame would be too many to draw one by one */
 const strips = new Map()
 function strip(c, GAP, rows, far) {
   const k = `${c}|${GAP}|${rows}|${Math.round(far)}`, had = strips.get(k)
   if (had) return had
   if (strips.size > 60) strips.clear()
-  const d = Math.min(devicePixelRatio || 1, 2), el = document.createElement('canvas'), g = el.getContext('2d')
+  const d = ratio(), el = document.createElement('canvas'), g = el.getContext('2d')
   el.width = GAP * d; el.height = Math.max(1, rows) * GAP * d; g.scale(d, d); g.fillStyle = c
   for (let i = 0; i < rows; i++) { const near = 1 - Math.min(1, (i * GAP) / Math.max(40, far)), r = 1.05 * near ** 0.9; if (r < 0.18) break; g.globalAlpha = 0.2 + 0.6 * near; g.beginPath(); g.arc(GAP / 2, (i + 0.5) * GAP, r, 0, 6.2832); g.fill() }
   strips.set(k, el)
@@ -132,7 +136,7 @@ function strip(c, GAP, rows, far) {
 let pointer = null
 let S = null, C = null, high = 0 // what is divided how · the chart as drawn · the top of the live scale, which eases to where it should be
 function drawChart() {
-  const { g, w, h } = sized(chart.querySelector('canvas'))
+  const { g, w, h } = cleared(onChart)
   if (!S?.length || w < 40 || h < 30) { C = null; return }
   const len = S[0].v.length, sums = added(S, len), box = { x: 10, y: state.by === 'none' ? 14 : 28, r: 10, b: h > 90 ? 22 : 6 }, L = live(), p = L ? null : past.periods[state.period]
   box.w = w - box.x - box.r; box.h = h - box.y - box.b
@@ -140,7 +144,7 @@ function drawChart() {
   high = L && high ? high + (most - high) * 0.08 : most
   const Y = (v) => box.y + box.h - (v / high) * box.h, foot = box.y + box.h, right = box.x + box.w, hue = (v) => (!B ? ONE : v >= B.v ? state.above : state.below)
   g.textBaseline = 'middle'; g.textAlign = 'left'
-  const scale = steps(high)
+  const scale = upTo(high)
   for (const v of scale) { const y = Math.round(Y(v)) + 0.5; g.strokeStyle = 'rgba(255,255,255,.07)'; g.beginPath(); g.moveTo(box.x, y); g.lineTo(right, y); g.stroke() }
   g.strokeStyle = '#333945'; g.beginPath(); g.moveTo(box.x, foot + 0.5); g.lineTo(right, foot + 0.5); g.stroke()
   const mark = (text, x) => { const t = g.measureText(text).width / 2; g.fillStyle = '#8d97a8'; g.textAlign = 'center'; g.fillText(text, Math.max(box.x + t, Math.min(right - t, x)), h - 9) }
@@ -189,17 +193,16 @@ function drawChart() {
     for (const [c, a, z] of [[state.above, 0, y], [state.below, y, h]]) { if (z <= a) continue; g.save(); g.beginPath(); g.rect(box.x - 2, a, box.w + 8, z - a); g.clip(); draw(c); g.restore() }
   }
   // what the lines across are: over the chart, each on a dark ground of its own, so the chart has the whole width
-  const tag = (text, x, y, c) => { const t = g.measureText(text).width + 8; g.fillStyle = 'rgba(6,8,12,.85)'; g.fillRect(x, y - 8, t, 16); g.fillStyle = c; g.textAlign = 'left'; g.fillText(text, x + 4, y + 0.5) }
   let said = null // where the name of the line it is held against is, at the left
   if (B) {
     const y = Math.round(Y(B.v)) + 0.5, text = `${B.name} ${L ? rate(B.v) : n(Math.round(B.v))}`, ty = y - 11 < box.y ? y + 11 : y - 11
     g.setLineDash([2, 4]); g.strokeStyle = 'rgba(255,255,255,.45)'; g.beginPath(); g.moveTo(box.x, y); g.lineTo(right, y); g.stroke(); g.setLineDash([])
-    tag(text, box.x, ty, '#c3cad6'); said = { y: ty, to: box.x + g.measureText(text).width + 8 }
+    tag(g, text, box.x, ty, { color: '#c3cad6' }); said = { y: ty, to: box.x + g.measureText(text).width + 8 }
   }
   for (const v of scale) { // the scale, at the right: clear of the point at the live end
     const text = L ? rate(v) : n(v), x = right - 10 - g.measureText(text).width - 8, y = Math.max(8, Math.round(Y(v)))
     if (said && x < said.to + 4 && Math.abs(y - said.y) < 16) continue // no room for both
-    tag(text, x, y, '#a9b2c1')
+    tag(g, text, x, y, { color: '#a9b2c1' })
   }
   const spot = (x, v, ring) => { if (ring) { g.fillStyle = '#06080c'; g.beginPath(); g.arc(x, Y(v), 5.5, 0, 6.2832); g.fill() } g.fillStyle = whole ? hue(v) : '#e8ecf2'; g.beginPath(); g.arc(x, Y(v), 3.5, 0, 6.2832); g.fill() }
   if (!bars) spot(L ? right : X(len - 1), L ? between(sums, right) : sums[len - 1])
@@ -214,7 +217,7 @@ function drawChart() {
 
 let H = null // the heatmap as drawn: a cell → its moment and its tokens
 function drawHeat() {
-  const { g, w, h } = sized(heat.querySelector('canvas')); H = null
+  const { g, w, h } = cleared(onHeat); H = null
   if (!past || w < 60 || h < 30) return
   const short = ['live', 'hour', '1'].includes(state.period), days = short ? 0 : +state.period, cells = [], end = past.now
   const down = h > w * 0.9 // taller than it is wide: time goes down it, not across

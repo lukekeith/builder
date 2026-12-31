@@ -14,12 +14,13 @@
 // The controls sit in a row of their own, as on a film player (?controls=below|above|none): back 30 min, play/pause, forward 30
 // min (?skip=), from task to task (?steps=), replay speeds (?speeds=), the playhead's time, now, and live. As a panel it
 // fills the panel; on its own page it is shown at three heights at once, with a long one under them, all on one clock.
+import { canvas } from '../ui/chart/canvas/canvas.js'
 import { C } from '../lib/colors.js'
 import { page } from '../lib/flat.js'
 import { Nothing } from '../lib/panel.js'
 import { projectColors } from '../lib/projects.js'
 import { place } from '../lib/forecast.js'
-import { GEAR, RESET } from '../lib/titlebar.js'
+import { GEAR, RESET } from '../ui/icons.js'
 import { timelineOf, shownOn, zoomed, ticks, spanName, nameOf } from '../lib/timelines.js'
 import { clock as hhmm, clockSeconds, monthDay } from '../lib/text.js'
 import { DAY, MINUTE as MIN } from '../schema/units.js'
@@ -60,7 +61,7 @@ if (!panel.clock.shared) panel.clock.setTime(Math.round(SES.a + (SES.b - SES.a) 
 // On a dashboard, a timeline with no title bar over it has its row of controls for one: the settings button of the
 // panel sits at the far right of that row.
 const BARRED = panel.bar.present, RESETS = 'reset this timeline: live, at the zoom it is set to' // under a title bar the reset button is up there, left of the settings button
-const CTL = 32 // px: the controls' row, as tall as a panel's title bar (lib/titlebar.js); the strip takes the rest of the height
+const CTL = 32 // px: the controls' row, as tall as a panel's title bar (ui/layout/titlebar); the strip takes the rest of the height
 const CONTROLS = set.controls
 const { head: HEAD, zoom: ZOOM, follow: FOLLOW, grab: GRAB, steps: STEPS, speeds: PACES, draw: DRAW, merges: TICKS, hide: HIDDEN } = set
 // which of the page's timelines this is. The page that lays the panels out has told the store of them all; a preview is one of its own
@@ -130,7 +131,6 @@ panel.style(`
   .tl .long .len { pointer-events: none; } .tl .long.zoomed .len { pointer-events: auto; color: #81c9fa; }
   .tl .long .set, .tl .long .back { display: none; } .tl .track:hover .long .set, .tl .track:hover .long .back { display: grid; place-content: center; } .tl .long svg { width: 12px; height: 12px; }
   .flat .tl .track canvas { cursor: inherit; } /* the strip says what is under the pointer; the shared page gives every chart's canvas a cursor of its own */
-  .tl canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 `)
 
 /** the skip icon streaming players use: an arrow turning back (or forward) round the number of minutes it jumps */
@@ -199,7 +199,7 @@ function strip(el, id = ME, { controls = CONTROLS, head = HEAD } = {}) {
       </div>
       <div class="end right">${PACES ? `<div class=speeds title="replay speed">${SPEEDS.map((v) => `<button tabindex=-1 data-p=${v}>${v}×</button>`).join('')}</div>` : ''}<span class=nowis title="now"></span>${BARRED ? '' : `<button class="cog len" tabindex=-1></button><button class="cog back" tabindex=-1 title="${RESETS}" aria-label="${RESETS}">${RESET}</button>`}${panel.settings ? `<button class="cog set" tabindex=-1 title="settings for this view" aria-label="settings for Master timeline">${GEAR}</button>` : ''}</div>
     </div>`}`
-  const $ = (x) => el.querySelector(x), play = $('.play'), live = $('.live'), when = $('.code'), speeds = $('.speeds'), nowis = $('.nowis'), track = $('.track'), cv = $('canvas'), ctx = cv.getContext('2d'), long = $('.long'), len = $('.len')
+  const $ = (x) => el.querySelector(x), play = $('.play'), live = $('.live'), when = $('.code'), speeds = $('.speeds'), nowis = $('.nowis'), track = $('.track'), long = $('.long'), len = $('.len')
   if (long && head === 'drag') long.style.right = '18px' // clear of the playhead's handle, which is at that end while it is live
   const press = (x, fn) => $(x)?.addEventListener('click', (e) => { fn(e); e.currentTarget.blur() })
   // a press on the controls is kept from the page's own chart handling, which would take the pointer — and the click with it
@@ -208,8 +208,7 @@ function strip(el, id = ME, { controls = CONTROLS, head = HEAD } = {}) {
   press('.set', () => panel.openSettings()); press('.len', () => unzoom(id)); press('.back', () => { if (!SHOWN) panel.timelines.reset(id) })
   press('.prev', () => skip(-1)); press('.next', () => skip(1)); press('.ptask', () => toTask(-1)); press('.ntask', () => toTask(1))
   let W = 0, H = 0, hover = null, hoverX = 0, over = null, held = null, near = null, rowH = 0 // over: where the pointer is · held: what is being dragged · near: what is under the pointer · rowH: the rows' height on screen, eased so it does not jump as the window moves
-  const fit = () => { const r = track.getBoundingClientRect(), d = devicePixelRatio || 1; W = r.width; H = r.height; cv.width = Math.round(W * d); cv.height = Math.round(H * d); ctx.setTransform(d, 0, 0, d, 0, 0); if (long) long.hidden = H < 30 }
-  panel.observe(track, fit); fit()
+  const { g: ctx } = canvas(null, { el: $('canvas'), look: 'over', cap: Infinity, exact: true, observe: panel.observe, onSize(w, h) { W = w; H = h; if (long) long.hidden = H < 30 } })
 
   press('.play', () => { if (panel.clock.playing) panel.clock.pause(); else { if (!panel.clock.shared && panel.clock.now() >= B) panel.clock.seek(start()); panel.clock.play() } })
   if (live) {

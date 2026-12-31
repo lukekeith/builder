@@ -13,6 +13,9 @@
 //
 // The figures are the monitor's own where there are any (lib/kpi-real.js), else made up (lib/kpi-sample.js) and marked so. ?kpi=<id> ; ?vs=<id> ; ?axes=simple|full ;
 // ?sections=none|usual|spans ; ?trends=none|average|fit|before|all ; ?as=level|total ; ?period=1|7|30|90
+import { roundValues } from '../ui/chart/axis.js'
+import { canvas } from '../ui/chart/canvas/canvas.js'
+import { tag } from '../ui/chart/tag.js'
 import { byId } from '../lib/kpi-sample.js'
 import { fmt, change, status } from '../lib/kpi.js'
 import { realOf } from '../lib/kpi-real.js'
@@ -40,14 +43,13 @@ panel.style(`
   .kc-head .k2 i { width: 10px; height: 2px; background: ${SECOND}; } .kc-head .k2 b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
   @container (max-height: 150px) { .kc-head .l { flex: 0 1 auto; order: -1; } }
   .kc-plot { position: relative; flex: 1 1 0; min-height: 0; cursor: crosshair; }
-  .kc-plot canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
   .kc-when { position: absolute; top: 2px; padding: 3px 8px; border: 1px solid #333945; border-radius: 4px; background: #11151c; color: var(--dim); font-size: 11px; line-height: 15px; white-space: nowrap; pointer-events: none; transform: translateX(-50%); }
   .kc-when b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; } .kc-when u { text-decoration: none; color: ${SECOND}; }
   .kc-when[hidden] { display: none; }
 `)
 
 app.innerHTML = `<div class=kc><div class=kc-body><div class=kc-head></div><div class=kc-plot><canvas class=base></canvas><canvas class=over></canvas><div class=kc-when hidden></div></div></div></div>`
-const head = app.querySelector('.kc-head'), plot = app.querySelector('.kc-plot'), base = plot.querySelector('.base'), over = plot.querySelector('.over'), when = plot.querySelector('.kc-when')
+const head = app.querySelector('.kc-head'), plot = app.querySelector('.kc-plot'), under = canvas(null, { el: plot.querySelector('.base'), look: 'over' }), over = canvas(null, { el: plot.querySelector('.over'), look: 'over' }), when = plot.querySelector('.kc-when')
 
 const ARROW = { up: '<svg viewBox="0 0 10 10"><path d="M5 1.5 9 8H1z" fill="currentColor"/></svg>', down: '<svg viewBox="0 0 10 10"><path d="M5 8.5 1 2h8z" fill="currentColor"/></svg>', flat: '<svg viewBox="0 0 10 10"><path d="M1.5 5h7" stroke="currentColor" stroke-width="1.6"/></svg>' }
 const counted = (k) => k.how === 'sum'
@@ -62,12 +64,6 @@ function line(id) {
   const show = (v) => (k.plain ? (+v).toFixed(v < 10 ? 2 : 1) : fmt(k.unit, v))
   return { k, f, ch, st, show, total, xs: shape(f.detail), was: shape(f.before), unit: total || !counted(k) ? '' : ` in the ${f.by}` }
 }
-const nice = (lo, hi, n) => { // round values across lo…hi, about n of them
-  const span = hi - lo || Math.abs(hi) || 1, raw = span / n, mag = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= raw) ?? raw
-  const out = []
-  for (let v = Math.ceil(lo / step) * step; v <= hi + step * 1e-6; v += step) out.push(Math.abs(v) < step * 1e-6 ? 0 : v)
-  return out
-}
 const moment = (L, t) => (L.f.motion ? L.end - (L.xs.length - 1 - t) * L.f.step : L.f.at[t]) // when a bucket began; a real-time figure's points are seconds apart
 const at = (L, t) => new Date(moment(L, t))
 const stamp = (L, t, long) => (L.f.motion ? at(L, t).toLocaleTimeString() : long ? rangeOf(L.f, t) : nameOf(L.f.by, moment(L, t)))
@@ -81,10 +77,9 @@ function draw() {
   head.innerHTML = `<span class=l>${esc(A.k.title)}${A.total ? ' · running total' : ''} · ${A.f.motion ? 'the last three minutes' : PERIODS.find(([d]) => d === state.days)[1].toLowerCase()}</span><b class=v>${esc(A.show(A.total ? A.xs.at(-1) : A.f.cur))}</b>`
     + (A.ch ? `<span class=c>${ARROW[A.ch.dir]}<b>${A.ch.dir === 'flat' ? 'no change' : A.ch.pctText}</b>${A.ch.dir === 'flat' ? '' : `<span>${esc(A.ch.text)}</span>`}</span>` : '')
     + (B ? `<span class=k2><i></i>${esc(B.k.title)} <b>${esc(B.show(B.total ? B.xs.at(-1) : B.f.cur))}</b></span>` : '')
-  const W = plot.clientWidth, H = plot.clientHeight, dpr = Math.min(devicePixelRatio || 1, 2)
+  const { w: W, h: H } = under.box()
   if (W < 20 || H < 20) return
-  for (const c of [base, over]) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr) }
-  const g = base.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H)
+  const { g } = under.clear()
   const full = state.axes === 'full' && W > 220 && H > 90, labels = H > 60
   g.font = '11px system-ui, sans-serif'
   const want = (t) => state.trends === t || state.trends === 'all'
@@ -94,7 +89,7 @@ function draw() {
     let lo = Math.min(...all), hi = Math.max(...all)
     if (lo >= 0 && lo < (hi - lo) * 1.5) lo = 0; else lo -= (hi - lo) * 0.12
     hi += (hi - lo) * 0.08
-    const ticks = nice(lo, hi, n)
+    const ticks = roundValues(lo, hi, n)
     if (full && ticks.length > 1) { lo = Math.min(lo, ticks[0]); hi = Math.max(hi, ticks.at(-1)) }
     return { lo, hi, ticks }
   }
@@ -145,7 +140,7 @@ function draw() {
   g.lineWidth = 1.75
   for (let i = 1, from = 0; i <= A.xs.length; i++) if (i === A.xs.length || hue(i) !== hue(from)) { g.strokeStyle = hue(from); g.beginPath(); for (let j = from; j <= Math.min(i, A.xs.length - 1); j++) (j === from ? g.moveTo(X(j), Y(A.xs[j], sa)) : g.lineTo(X(j), Y(A.xs[j], sa))); g.stroke(); from = i }
   g.fillStyle = hue(A.xs.length - 1); g.beginPath(); g.arc(X(A.xs.length - 1), Y(A.xs.at(-1), sa), 3.5, 0, 6.2832); g.fill()
-  S = { A, B, sa, sb, box, X, Y, W, H, dpr, full, hue }
+  S = { A, B, sa, sb, box, X, Y, W, H, full, hue }
   point(null)
   panel.bar.set({
     sample: made(state.kpi),
@@ -156,15 +151,14 @@ function draw() {
 /** under the pointer: a line down the chart, the moment, each line's value there — and, when the chart is simple, the values up the side */
 function point(px) {
   if (!S) return
-  const { A, B, sa, sb, box, X, Y, W, H, dpr, full, hue } = S, g = over.getContext('2d')
-  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H)
+  const { A, B, sa, sb, box, X, Y, W, full, hue } = S, { g } = over.clear()
   if (px == null || px < box.l - 6 || px > box.l + box.w + 6) { when.hidden = true; return }
   const i = Math.max(0, Math.min(A.xs.length - 1, Math.round(((px - box.l) / box.w) * (A.xs.length - 1)))), x = X(i)
   g.setLineDash([1, 3]); g.strokeStyle = 'rgba(255,255,255,.5)'; g.beginPath(); g.moveTo(Math.round(x) + 0.5, box.t); g.lineTo(Math.round(x) + 0.5, box.t + box.h); g.stroke(); g.setLineDash([])
   const dot = (y, c) => { g.fillStyle = '#06080c'; g.beginPath(); g.arc(x, y, 5.5, 0, 6.2832); g.fill(); g.fillStyle = c; g.beginPath(); g.arc(x, y, 3.5, 0, 6.2832); g.fill() }
   if (B) dot(Y(B.xs[i], sb), SECOND)
   dot(Y(A.xs[i], sa), hue(i))
-  if (!full && W > 220) { g.font = '11px system-ui, sans-serif'; g.textAlign = 'right'; g.textBaseline = 'middle'; for (const v of sa.ticks) { const y = Y(v, sa); if (y < box.t + 6 || y > box.t + box.h - 4) continue; const t = A.show(v), w = g.measureText(t).width; g.fillStyle = 'rgba(6,8,12,.8)'; g.fillRect(box.l + box.w - w - 8, y - 8, w + 8, 16); g.fillStyle = '#8d97a8'; g.fillText(t, box.l + box.w - 2, y) } }
+  if (!full && W > 220) { g.font = '11px system-ui, sans-serif'; g.textBaseline = 'middle'; for (const v of sa.ticks) { const y = Y(v, sa); if (y < box.t + 6 || y > box.t + box.h - 4) continue; const t = A.show(v); tag(g, t, box.l + box.w - g.measureText(t).width - 8, y, { color: '#8d97a8', fill: 'rgba(6,8,12,.8)', pad: [6, 2], drop: 0 }) } }
   when.innerHTML = `${esc(stamp(A, i, true))} · <b>${esc(A.show(A.xs[i]))}</b>${esc(A.unit)}${B ? ` · <u>${esc(B.show(B.xs[i]))}</u>` : ''}`
   when.hidden = false
   when.style.left = `${Math.max(when.offsetWidth / 2 + 2, Math.min(W - when.offsetWidth / 2 - 2, x))}px`

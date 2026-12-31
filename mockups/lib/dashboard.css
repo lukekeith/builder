@@ -61,13 +61,9 @@
 .cfgo .cfgt.cfgt button[disabled] { opacity: .35; pointer-events: none; }
 .cfgt svg { width: 16px; height: 16px; display: block; }
 .dmenu .row button.del:hover { background: #e24d5b; color: #fff; }
-.scrim { position: fixed; inset: 0; z-index: 70; background: rgba(4, 6, 10, .55); opacity: 0; transition: opacity .16s ease-out; }
-.pm { position: fixed; z-index: 71; left: 50%; top: 12vh; width: min(480px, calc(100vw - 24px)); max-height: 76vh; display: flex; flex-direction: column; margin-left: max(-240px, calc(-50vw + 12px)); border: 1px solid rgba(255, 255, 255, .16); border-radius: 10px; background: #0b0f17; box-shadow: 0 18px 60px rgba(0, 0, 0, .6); opacity: 0; transform: translateY(-6px) scale(.985); transition: opacity .16s ease-out, transform .18s cubic-bezier(.2, .8, .2, 1); font-size: 12px; }
-.scrim.in { opacity: 1; } .pm.in { opacity: 1; transform: none; }
-@media (prefers-reduced-motion: reduce) { .scrim, .pm { transition: none; } }
 .pm button { all: unset; cursor: pointer; box-sizing: border-box; }
 .pm .bar { display: flex; align-items: center; gap: 8px; padding: 14px; border-bottom: 1px solid rgba(255, 255, 255, .1); }
-.pm.big .bar { cursor: grab; touch-action: none; user-select: none; } .pm.big.held .bar { cursor: grabbing; } .pm.big .grip { display: flex; color: #6d778a; } .pm.big .bar:hover .grip { color: #e8ecf2; }
+.pm.big .bar { cursor: grab; touch-action: none; user-select: none; } .pm.dialog-held .bar { cursor: grabbing; } .pm.big .grip { display: flex; color: #6d778a; } .pm.big .bar:hover .grip { color: #e8ecf2; }
 .pm .bar b { flex: 1; font-size: 14px; }
 .pm .btn { height: 30px; padding: 0 12px; border: 1px solid rgba(255, 255, 255, .14); border-radius: 8px; font-weight: 600; line-height: 28px; white-space: nowrap; }
 .pm .btn:hover { border-color: rgba(255, 255, 255, .3); }
@@ -80,7 +76,7 @@
 .pm input::placeholder { color: #6d778a; }
 /* panel settings: wide, and two screens — the views to choose from (searched, each drawn small in this panel's own
    shape, the ones that suit the shape first), then the one chosen: how it will look, beside its presets and options */
-.pm.big { top: calc(50vh - min(820px, 90vh) / 2); width: min(1240px, calc(100vw - 48px)); height: min(820px, 90vh); max-height: none; margin-left: calc(min(1240px, 100vw - 48px) / -2); }
+.pm.big { left: 50%; top: calc(50vh - min(820px, 90vh) / 2); width: min(1240px, calc(100vw - 48px)); height: min(820px, 90vh); max-height: none; margin-left: calc(min(1240px, 100vw - 48px) / -2); }
 .pm .vl { display: flex; flex: 1; flex-direction: column; min-height: 0; } .pm .pv { display: grid; flex: 1; grid-template-columns: minmax(0, 1fr) 360px; min-height: 0; } .pm .vl[hidden], .pm .pv[hidden], .pm .btn[hidden] { display: none; }
 .pm .vl .find { display: flex; align-items: center; gap: 14px; padding: 14px 16px 10px; } .pm .vl .find input { height: 32px; max-width: 360px; } .pm .vl .find small { color: #6d778a; }
 .pm .vl .list { padding: 4px 16px 16px; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; align-content: start; }

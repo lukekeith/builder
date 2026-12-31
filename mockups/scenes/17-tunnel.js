@@ -37,6 +37,8 @@
 // only as fresh as their last export.
 // Flat canvas that always exactly fills its container: the outer edge of the tunnel is at the container's corners,
 // so the coil runs off its sides and the clock face sits along its edge.
+import { canvas } from '../ui/chart/canvas/canvas.js'
+import { plate } from '../ui/chart/tag.js'
 import { C } from '../lib/colors.js'
 import { page } from '../lib/flat.js'
 import { Nothing } from '../lib/panel.js'
@@ -231,7 +233,6 @@ const pg = page(panel, {
 })
 panel.style(`
   .chart { cursor: default !important; }
-  .chart canvas { display: block; width: 100%; height: 100%; }
   .flat .span { display: none; }
   .views button[data-v=live].on { color: ${C.st.running}; }
 `)
@@ -316,18 +317,12 @@ const lineOf = (n, h, lap = 1) => { const m = marksOf(lap); return unit((ROOM[1]
 const flown = (T, h, lap = LAP) => { const B = (HELD ?? T) + (lap === 168 ? WOFF : 0); return { turn: lap, fly: h, max: (B + lap) / lap, min: (B - h) / lap, k: HELD == null ? widen(h) : Math.min(widen(h), 0.8) } }
 let cur = null, lastReal = performance.now()
 
-const cv = document.createElement('canvas'), ctx = cv.getContext('2d')
-pg.chart.append(cv)
 let W = 0, H = 0, CX = 0, CY = 0, RC = 0, RM = 0, sc = null, NOW = 0, FC = null, FCL = null
-function fit() {
-  const dpr = Math.min(devicePixelRatio || 1, 2)
-  W = pg.chart.clientWidth; H = pg.chart.clientHeight
-  cv.width = Math.max(1, Math.round(W * dpr)); cv.height = Math.max(1, Math.round(H * dpr))
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+const { el: cv, g: ctx } = canvas(pg.chart, { observe: panel.observe, onSize(w, h) {
+  W = w; H = h
   CX = W / 2; CY = H / 2
   RM = Math.max(30, Math.hypot(W, H) / 2); RC = Math.max(16, Math.min(46, Math.min(W, H) * 0.085)) // the outer edge is at the corners: the tunnel fills the container, whatever its shape
-}
-panel.observe(pg.chart, fit); fit()
+} })
 
 const rgba = (hex, o) => `rgba(${parseInt(hex.slice(1, 3), 16)},${parseInt(hex.slice(3, 5), 16)},${parseInt(hex.slice(5, 7), 16)},${o})`
 const seen = (a, b) => (b + OFF) / cur.turn > cur.min - 1 && (a + OFF) / cur.turn < cur.max + 1
@@ -473,7 +468,7 @@ const PLATE = 5
 const pill = (s, x, y, color) => {
   ctx.font = '11px ui-sans-serif, system-ui, sans-serif'
   const w = ctx.measureText(s).width
-  ctx.fillStyle = 'rgba(24,30,43,.92)'; ctx.beginPath(); ctx.roundRect(x - w / 2 - PLATE, y - 8.5, w + PLATE * 2, 17, 6); ctx.fill()
+  plate(ctx, x - w / 2 - PLATE, y - 8.5, w + PLATE * 2, 17, { r: 6, fill: 'rgba(24,30,43,.92)' })
   ctx.fillStyle = color; ctx.fillText(s, x, y + 0.5)
 }
 

@@ -5,7 +5,7 @@
 //
 // Each frame carries what a view may ask of the page around it: frame.host = { actions(list) } — buttons of the view's
 // own for the top bar, [{ name, title, on, run }].
-import { scrollView } from '../scrollview.js'
+import { scrollView } from '../../ui/layout/scrollview/scrollview.js'
 import { SCENES } from '../scenes.js'
 import { sizesFor } from './sizes.js'
 import { configure } from './configure.js'

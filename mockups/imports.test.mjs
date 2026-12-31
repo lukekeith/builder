@@ -40,7 +40,11 @@ test('only the domain stores speak to the monitor', () => {
   const found = [...files, ...pages].filter((f) => !f.endsWith('.test.mjs') && speaks.test(readFileSync(f, 'utf8'))).map((f) => relative(HERE, f))
   assert.deepEqual(found.sort(), ['lib/hot.js', 'stores/domain/server.js']) // hot.js: for development, told of saved files
 })
-test('the dashboard asks for every store at once', () => {
-  const said = [...readFileSync(join(HERE, 'index.html'), 'utf8').matchAll(/modulepreload" href="\/(stores\/[^"]+)"/g)].map((m) => m[1])
-  assert.deepEqual(said.sort(), files.map((f) => relative(HERE, f)).filter((f) => f.startsWith('stores/') && !f.endsWith('.test.mjs')).sort())
+test('a page asks at once for all it is made of: a file found inside another waits for it, and no panel is drawn until the last', () => {
+  const walk = (f, seen) => { if (seen.has(f)) return seen; seen.add(f); for (const m of readFileSync(f, 'utf8').matchAll(/^\s*(?:import|export)\b[^'"\n]*?['"](\.[^'"]+)['"]/gm)) walk(resolve(dirname(f), m[1]), seen); return seen }
+  for (const [page, roots] of [['index.html', ['lib/dashboard.js']], ['view.html', ['lib/frame.js', 'lib/panel.js']]]) {
+    const seen = new Set(); for (const r of roots) walk(join(HERE, r), seen)
+    const said = [...readFileSync(join(HERE, page), 'utf8').matchAll(/modulepreload" href="\/([^"]+)"/g)].map((m) => m[1])
+    assert.deepEqual(said.sort(), [...seen].map((f) => relative(HERE, f)).sort(), page)
+  }
 })

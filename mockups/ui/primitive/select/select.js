@@ -18,7 +18,7 @@
 //
 // In buttons mode the element is <div class="views select"><button data-v=… class=on>…</button>…</div> — the group of
 // buttons the pages always had, which is also what a widget hands on to its cell's title bar (lib/flat.js).
-import { scrollView } from '../../../lib/scrollview.js'
+import { scrollView } from '../../layout/scrollview/scrollview.js'
 import { esc } from '../../../lib/text.js'
 import { names } from '../../el.js'
 
@@ -75,7 +75,7 @@ export function select(into, { options = [], value = null, mode = 'buttons', tit
   const api = {
     el,
     get value() { return value },
-    /** the choice as a title bar is told of it (lib/titlebar.js); told, when set, hears of each change */
+    /** the choice as a title bar is told of it (ui/layout/titlebar); told, when set, hears of each change */
     control: () => ({ label, title, options: opts.map((o) => o.name), on: opts.findIndex((o) => String(o.id) === String(value)), pick: (n) => opts[n] && pick(String(opts[n].id)) }),
     dispose() { close(); el.remove() },
     set(v = {}) {

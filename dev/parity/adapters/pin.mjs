@@ -3,10 +3,11 @@
 export const adapter = {
   /** what the page's views are told to look at, and how long each timeline shows */
   looks: (page) => page.evaluate(() => { const S = window.BUILDER_STORE; return { scope: S.context.scope, runs: S.context.runs.length, windows: S.timelines.map((t) => t.span) } }),
-  /** panel n of the dashboard, in reading order */
-  panel: (page, n) => page.locator('.cell').nth(n),
+  /** the panels of the dashboard, in reading order, and the lines between them */
+  panels: (page) => page.locator('.cell'),
+  lines: (page) => page.locator('.gv .line'),
   /** the root of its view: what a scenario looks for a control in, and reads text from */
-  view: (page, n) => page.locator('.cell').nth(n).frameLocator('iframe').locator('body'),
+  view: (page, n) => adapter.panels(page).nth(n).frameLocator('iframe').locator('body'),
   /** a view shown alone: /view.html, or the catalog's stage */
   alone: (page) => page.locator('body'),
   stage: (page, n = 0) => page.locator('.stage iframe').nth(n).contentFrame().locator('body'),
@@ -14,8 +15,6 @@ export const adapter = {
   /** a panel's title bar, and the settings button in it */
   bar: (page, n) => page.locator('.cell').nth(n).locator('.tbar'),
   gear: (page, n) => page.locator('.cell').nth(n).getByRole('button', { name: /^settings for/ }),
-  /** line n between panels */
-  line: (page, n) => page.locator('.gv .line').nth(n),
   /** the timeline strip in a view: where the pointer works it, and the cursor it shows */
   strip: (view) => view.locator('.tl .track').first(),
   /** the catalog: its bar, and the part beside its list */

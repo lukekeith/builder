@@ -1,0 +1,68 @@
+/* The row over a view: its name, its choices, its figures, its buttons. 32px tall (BAR, titlebar.js), cells with a line between them. */
+.titlebar { position: absolute; inset: 0 0 auto 0; z-index: 2; box-sizing: border-box; height: 32px; display: flex; align-items: stretch; gap: 0; padding: 0; font: 12px/16px ui-sans-serif, -apple-system, "SF Pro Text", "Inter", system-ui, sans-serif; color: var(--text); background: #06080c; border-bottom: 1px solid var(--edge); white-space: nowrap; overflow: hidden; user-select: none; -webkit-user-select: none; }
+.titlebar.foot { inset: auto 0 0 0; border-top: 1px solid var(--edge); border-bottom: 0; }
+.titlebar > * { flex: none; }
+.titlebar .tt, .titlebar .tg, .titlebar .ts div, .titlebar .tc > * { box-sizing: border-box; display: flex; align-items: center; gap: 8px; padding: 0 8px; border-right: 1px solid var(--edge); }
+.titlebar .tt { font-weight: 600; }
+.titlebar > .tt { display: block; line-height: 31px; flex: 0 1 auto; min-width: 32px; overflow: hidden; text-overflow: ellipsis; }
+.titlebar .lv { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 8px; padding: 0 8px; border-right: 1px solid var(--edge); font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; color: rgba(255, 255, 255, .55); }
+.titlebar .lv i { width: 8px; height: 8px; border-radius: 50%; background: rgba(255, 255, 255, .5); }
+.titlebar button.lv { cursor: pointer; }
+.titlebar button.lv:hover, .titlebar button.lv:focus-visible { color: var(--text); background: rgba(255, 255, 255, .1); }
+/* live, as the master timeline's own button has it (scenes/18-timeline.js) */
+.titlebar .lv.on.on { color: #81c9fa; background: rgba(129, 201, 250, .1); }
+.titlebar .lv.on i { background: #81c9fa; }
+.titlebar .tc, .titlebar .ts, .titlebar .ta { display: flex; align-items: stretch; gap: 0; }
+.titlebar .ts i { display: contents; font-style: normal; }
+.titlebar .ts .sh, .titlebar.short .ts .fu { display: none; }
+.titlebar.short .ts .sh { display: contents; }
+.titlebar .ts div[hidden], .titlebar .mo[hidden] { display: none; }
+.titlebar.bare .nm, .titlebar.bare .wh, .titlebar .wh:empty { display: none; }
+.titlebar .wh { box-sizing: border-box; display: flex; align-items: center; padding: 0 8px; border-right: 1px solid var(--edge); color: var(--dim); }
+.titlebar.bare > .tc { flex: 0 1 auto; min-width: 0; overflow: hidden; }
+.titlebar .mo { box-sizing: border-box; display: flex; align-items: center; padding: 0 8px; border-right: 1px solid var(--edge); color: var(--dim); font-weight: 600; font-variant-numeric: tabular-nums; cursor: default; outline: none; }
+.titlebar .mo:hover, .titlebar .mo:focus-visible { color: var(--text); background: rgba(255, 255, 255, .1); }
+.titlebar-tip.rows { display: grid; max-width: none; grid-template-columns: auto auto; gap: 4px 16px; padding: 8px; white-space: nowrap; }
+.titlebar-tip.rows[hidden] { display: none; }
+.titlebar-tip.rows span { color: var(--dim); }
+.titlebar-tip.rows b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.titlebar .tc:empty, .titlebar .ts:empty, .titlebar .tg:empty, .titlebar .ta:empty { display: none; }
+/* a choice: the whole cell is the button */
+.titlebar .tc > * { cursor: pointer; }
+.titlebar .tc > label:hover, .titlebar .tc > .select.select:hover, .titlebar .tc > .select.select.select-open, .titlebar .tc > label:has(.select.select-open) { background: rgba(255, 255, 255, .1); }
+.titlebar .tc .select { height: auto; border: 0; border-radius: 0; background: none; overflow: visible; font-size: 12px; line-height: 16px; }
+.titlebar .tc > .select.select { padding: 0; border-right: 1px solid var(--edge); }
+/* the same open as shut: nothing about a cell moves when it is pressed */
+.titlebar .tc .select button, .titlebar .tc .select button.on, .titlebar .tc .select.select-drop.select-open button { padding: 0; gap: 8px; color: var(--text); background: none; }
+.titlebar .tc > .select.select button, .titlebar .tc > .select.select.select-drop.select-open button { align-self: stretch; padding: 0 8px; }
+.titlebar .select.select-drop button::after { width: 4.5px; height: 4.5px; margin-top: -3px; border-color: var(--dim); border-width: 0 1.25px 1.25px 0; opacity: 1; }
+.titlebar label { color: var(--dim); }
+/* icon buttons: a square cell each */
+.titlebar .ta button, .titlebar .gear { all: unset; box-sizing: border-box; width: 32px; display: grid; place-content: center; color: var(--dim); cursor: pointer; }
+.titlebar .ta button { border-right: 1px solid var(--edge); }
+.titlebar .ts div[data-hint] { cursor: default; outline: none; }
+.titlebar .ts div[data-hint]:hover, .titlebar .ts div[data-hint]:focus-visible { background: rgba(255, 255, 255, .1); }
+.titlebar-tip { position: fixed; z-index: 1000; max-width: 320px; padding: 4px 8px; border: 1px solid var(--edge); border-radius: 4px; font: 12px/16px ui-sans-serif, -apple-system, "SF Pro Text", "Inter", system-ui, sans-serif; color: var(--text); background: #11151c; pointer-events: none; white-space: normal; }
+.titlebar-tip[hidden] { display: none; }
+.titlebar .ta button.wide { width: auto; display: flex; align-items: center; gap: 6px; padding: 0 8px; color: var(--text); white-space: nowrap; } /* a button that says what it does (text), then its icon */
+.titlebar .ta button:hover, .titlebar .gear:hover { color: var(--text); background: rgba(255, 255, 255, .06); }
+.titlebar .ta button:disabled { opacity: .3; pointer-events: none; }
+.titlebar .ta svg { width: 18px; height: 18px; fill: currentColor; display: block; }
+.titlebar .ts span, .titlebar .tg { color: var(--dim); }
+.titlebar .ts b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.titlebar .tg { overflow: hidden; text-overflow: ellipsis; }
+.titlebar .sp { flex: 1 1 0; min-width: 0; }
+/* the settings button is always there, at the far right, however narrow the bar */
+.titlebar > .tg { flex: 0 1 auto; min-width: 0; overflow: hidden; }
+.titlebar .ts div { flex: none; }
+.titlebar .gear, .titlebar .lv { flex: none; } /* (all: unset would let them shrink) */
+.titlebar .gear { border-left: 1px solid var(--edge); }
+.titlebar .te { display: flex; align-items: stretch; flex: none; }
+.titlebar .te button { all: unset; box-sizing: border-box; width: 32px; display: grid; place-content: center; color: var(--dim); cursor: pointer; border-left: 1px solid var(--edge); }
+.titlebar .te button:hover { color: var(--text); background: rgba(255, 255, 255, .06); }
+.titlebar .te button.on { color: var(--text); background: rgba(255, 255, 255, .12); }
+.titlebar .te svg { display: block; }
+.titlebar .te button.words { width: auto; padding: 0 8px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.titlebar .te button.lit { color: #81c9fa; }
+.titlebar .te button:disabled { cursor: default; color: var(--dim); background: none; }
+.titlebar .gear[hidden] { display: none; }

@@ -12,7 +12,7 @@
 //   p.open(view, { on, was, fresh })   show a view's · on: the one being worked on · was: the set-up of the panel, to go back to
 //   p.changed()       the set-up is another one now
 //   presetsOf(viz, fresh) → { builtin, mine } · known(viz, id) → one of the person's own, once they are read
-import { scrollView } from './scrollview.js'
+import { scrollView } from '../ui/layout/scrollview/scrollview.js'
 import { match, same } from './setup.js'
 import { domainOf } from '../stores/root.js'
 

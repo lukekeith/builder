@@ -45,9 +45,9 @@ export default [
   } },
   { name: 'lines: dragged, snapped to another, freed with Alt', covers: 'C13', async run(w) {
     await w.go({ board: 1 })
-    const at = async (n) => { const b = await w.a.line(w.page, n).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2] }
+    const at = async (n) => { const b = await w.a.lines(w.page).nth(n).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2] }
     for (const [n, dx, dy] of [[1, 90, 0], [3, -60, 0], [4, 0, 50]]) { const p = await at(n); await w.drag(p, [p[0] + dx, p[1] + dy]); await w.look(`line ${n} moved`) }
-    const count = await w.page.locator('.gv .line').count(), xs = []
+    const count = await w.a.lines(w.page).count(), xs = []
     for (let i = 0; i < count; i++) xs.push((await at(i)).map(Math.round))
     w.say('lines', xs)
     const a = await at(1), b = xs.filter((p) => Math.abs(p[1] - a[1]) > 100 && Math.abs(p[0] - a[0]) > 12).sort((p, q) => Math.abs(p[0] - a[0]) - Math.abs(q[0] - a[0]))[0]
@@ -58,7 +58,7 @@ export default [
   { name: 'a double-click opens the settings of a panel with no title bar', covers: 'C11', async run(w) {
     await w.go({ board: 0 })
     const n = (await w.saved()).dashboards[0].order.findIndex((p) => p.bar === 'none'); w.say('panel', n)
-    const b = await w.a.panel(w.page, n).boundingBox()
+    const b = await w.a.panels(w.page).nth(n).boundingBox()
     await w.page.mouse.dblclick(b.x + b.width - 40, b.y + b.height - 8); await w.pass(500); w.say('open', await w.a.dialog(w.page).count())
   } },
   { name: 'an edit in another tab is taken; a change unsaved on leaving is kept', covers: 'C7 C8', async run(w) {
@@ -66,7 +66,7 @@ export default [
     const id = await w.board(2), d = await w.get(`/api/dashboards/${id}`), panel = Object.keys(d.panels)[1]
     await w.send('PATCH', `/api/panels/${panel}`, { config: { kpi: 'tasks' }, title: 'Changed elsewhere' }); await w.settle(); await w.look('the page has the change')
     await w.send('PATCH', `/api/dashboards/${id}`, { title: 'Renamed elsewhere', rev: (await w.get(`/api/dashboards/${id}`)).rev }); await w.settle(); await w.look('and the name')
-    const b = await w.a.line(w.page, 0).boundingBox(); await w.drag([b.x + b.width / 2, 500], [b.x + 120, 500], { wait: 0 })
+    const b = await w.a.lines(w.page).nth(0).boundingBox(); await w.drag([b.x + b.width / 2, 500], [b.x + 120, 500], { wait: 0 })
     await w.page.goto('about:blank'); await new Promise((yes) => setTimeout(yes, 200)); w.say('kept on the way out', await w.saved())
   } },
   { name: 'a draft: left empty it is nothing, named it is a dashboard, a layout makes one', covers: 'C16', async run(w) {
