@@ -13,6 +13,7 @@
 //   bar.scope(name)                          whose records the view shows — a project, or all projects — said after the title
 //   bar.set({ controls, actions, stats })    controls: [{ label?, title, options: [name…], on: index or -1, pick(i) }]
 //                                            tools: [{ icon, title, on?, run() }…] — icon buttons at the far right, left of settings (on: pressed)
+//                                            { text, title, lit?, off?, run() } — one that is words (lit: blue; off: only said, nothing to press)
 //                                            actions: [{ icon (svg), title, text?, off?, run() }…] — icon buttons, after the choices
 //                                            (text: words before the icon, for one that must say what it does)
 //                                            sample: true — what the view shows is made up: the bar says Sample where it would say Live
@@ -93,8 +94,12 @@ const CSS = `
 .tbar .te button:hover { color: ${TEXT}; background: rgba(255, 255, 255, .06); }
 .tbar .te button.on { color: ${TEXT}; background: rgba(255, 255, 255, .12); }
 .tbar .te svg { display: block; }
+.tbar .te button.words { width: auto; padding: 0 8px; white-space: nowrap; font-variant-numeric: tabular-nums; } .tbar .te button.lit { color: #81c9fa; }
+.tbar .te button:disabled { cursor: default; color: ${DIM}; background: none; }
 .tbar .gear[hidden] { display: none; }
 `
+// an arrow round to where it began: back to how it is set
+export const RESET = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4.500v5h5"/><path d="M4.600 9.500a8 8 0 1 1-.6 4"/></svg>'
 export const GEAR = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7"/><path d="M12 2.500v2.500M12 19v2.500M2.500 12H5M19 12h2.500M5.300 5.300l1.800 1.800M16.900 16.900l1.800 1.800M5.300 18.700l1.800-1.800M16.900 7.100l1.800-1.800"/></svg>'
 const esc = (t) => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;')
 
@@ -138,7 +143,7 @@ function tellLive(b) {
 function liveCell(clock) {
   const el = document.createElement(clock === 'now' ? 'span' : 'button'), b = { el, clock, text: null, seen: false }
   el.className = 'lv'; el.append(document.createElement('i'), '')
-  if (clock !== 'now') el.addEventListener('click', () => { clock.look(null); clock.setPace(1); clock.seek(Infinity); clock.play(); for (const x of lives) tellLive(x); el.blur() }) // now, running at real time — and every timeline's window with it
+  if (clock !== 'now') el.addEventListener('click', () => { clock.goLive(); for (const x of lives) tellLive(x); el.blur() }) // now, running at real time — and every timeline's window with it
   lives.add(b); tellLive(b)
   beat ??= setInterval(() => { for (const x of lives) { if (x.el.isConnected) { x.seen = true; tellLive(x) } else if (x.seen) lives.delete(x) } }, 500)
   return b
@@ -227,9 +232,9 @@ export function titlebar({ title, tags = [], picks = null, picked = null, gear =
       tg.textContent = controls.length ? '' : (tags ?? []).join(' · ')
     }
     tools = v.tools ?? []
-    const t = JSON.stringify(tools.map((x) => [x.icon, x.title]))
-    if (t !== shown.t) { shown.t = t; te.innerHTML = tools.map((x, i) => `<button tabindex=-1 data-i=${i} title="${esc(x.title)}" aria-label="${esc(x.title)}">${x.icon}</button>`).join('') }
-    tools.forEach((x, i) => te.children[i].classList.toggle('on', !!x.on))
+    const t = JSON.stringify(tools.map((x) => [x.icon, x.title, x.text]))
+    if (t !== shown.t) { shown.t = t; te.innerHTML = tools.map((x, i) => (x.text ? `<button class=words tabindex=-1 data-i=${i} title="${esc(x.title)}">${esc(x.text)}</button>` : `<button tabindex=-1 data-i=${i} title="${esc(x.title)}" aria-label="${esc(x.title)}">${x.icon}</button>`)).join('') }
+    tools.forEach((x, i) => { const b = te.children[i]; b.classList.toggle('on', !!x.on); b.classList.toggle('lit', !!x.lit); if (b.disabled !== !!x.off) b.disabled = !!x.off })
     actions = v.actions ?? []
     const a = JSON.stringify(actions.map((x) => [x.icon, x.title, x.text]))
     if (a !== shown.a) { shown.a = a; ta.innerHTML = actions.map((x, i) => `<button tabindex=-1 data-i=${i}${x.text ? ' class=wide' : ''} title="${esc(x.title)}">${x.text ? `<span>${esc(x.text)}</span>` : ''}${x.icon}</button>`).join('') }

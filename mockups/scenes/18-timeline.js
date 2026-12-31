@@ -2,14 +2,14 @@
 //
 // Every view on a dashboard reads one clock (lib/store.js). This is that clock's face and its handle:
 //   · the strip is a window of time (?span=12h) that ends at now, unless it is moved back (?zoom=on: the wheel zooms
-//     it round the pointer; sideways, or with shift, moves it)
+//     it round the pointer; sideways, or with shift, moves it — and so does a drag)
 //   · in it, every agent run in its project's colour, and a green line wherever a feature merged
-//   · the playhead is the moment on show. Press or drag to go to another (?head=drag|show|hide); ?follow=on: when it
+//   · the playhead is the moment on show. Drag it, or click the strip, to go to another (?head=drag|show|hide); ?follow=on: when it
 //     runs off the strip, the strip goes with it
 //
 // Several timelines work together. Each one's window is in the store (store.timelines, lib/timelines.js), so a longer
 // one draws the windows of the shorter ones (?hide=<ids> leaves some out), and a window dragged there, or taken by its edge,
-// moves or zooms that timeline (?grab=on). The one under the pointer is lit wherever it is drawn.
+// moves or zooms that timeline (?grab=on); a click beside it brings it there. The one under the pointer is lit wherever it is drawn.
 //
 // The controls sit in a row of their own, as on a film player (?controls=below|above|none): back 30 min, play/pause, forward 30
 // min (?skip=), from task to task (?steps=), replay speeds (?speeds=), the playhead's time, now, and live. As a panel it
@@ -20,7 +20,7 @@ import { store } from '../lib/store.js'
 import { data } from '../lib/api.js'
 import { projectColors } from '../lib/projects.js'
 import { place } from '../lib/forecast.js'
-import { GEAR } from '../lib/titlebar.js'
+import { GEAR, RESET } from '../lib/titlebar.js'
 import { timelineOf, settingsOf, shownOn, zoomed, ticks, spanName, nameOf } from '../lib/timelines.js'
 
 const [DATA, ACT, WORK] = await Promise.all([data.fleet(), data.activity(), data.work()])
@@ -49,6 +49,7 @@ const hm = (ms) => new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', m
 // panel sits at the far right of that row (the cell hands it over: frame.settings — lib/gridview.js).
 const OPEN = (() => { try { return window.frameElement?.settings ?? null } catch { return null } })()
 const FRAME = (() => { try { return window.frameElement ?? null } catch { return null } })(), SHOWN = !!FRAME?.preview // a preview reads the page's state and changes none of it
+const BARRED = !!FRAME?.titlebar, RESETS = 'reset this timeline: live, at the zoom it is set to' // under a title bar the reset button is up there, left of the settings button
 const CTL = 32 // px: the controls' row, as tall as a panel's title bar (lib/titlebar.js); the strip takes the rest of the height
 const CONTROLS = ['above', 'none'].includes(q.get('controls')) ? q.get('controls') : 'below', ABOVE = CONTROLS === 'above'
 const HEAD = ['show', 'hide'].includes(q.get('head')) ? q.get('head') : 'drag', on = (key) => q.get(key) !== 'off'
@@ -79,7 +80,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
   .tl.above { flex-direction: column-reverse; } /* ?controls=above */
   .widget .tl { flex: 1 1 0; min-height: 0; }
   /* the controls: a row of their own, as on a film player — transport, timecode, live */
-  .tl .ctl { flex: none; height: ${CTL}px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; padding: 0 ${OPEN ? 0 : 12}px 0 0; box-sizing: border-box; font-size: 12px; line-height: 16px; }
+  .tl .ctl { flex: none; height: ${CTL}px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; padding: 0 ${BARRED ? 12 : 0}px 0 0; box-sizing: border-box; font-size: 12px; line-height: 16px; }
   .tl button { all: unset; cursor: pointer; color: var(--dim); display: grid; place-content: center; white-space: nowrap; }
   .tl button:hover { color: var(--text); }
   .tl .mid { display: flex; align-items: center; gap: 6px; }
@@ -111,14 +112,17 @@ document.head.insertAdjacentHTML('beforeend', `<style>
   .tl .live.on i, .tl .live.on:hover i { background: #81c9fa; }
   .tl .cog { flex: none; align-self: stretch; width: ${CTL}px; margin-left: 4px; border-left: 1px solid #333945; color: #8d97a8; }
   .tl .cog:hover { color: #e8ecf2; background: rgba(255, 255, 255, .06); }
+  .tl .cog + .cog { margin-left: -8px; }
+  .tl .cog.len { width: auto; padding: 0 8px; } .tl .cog.len:disabled { pointer-events: none; } .tl .cog.len.zoomed { color: #81c9fa; }
   .tl .cog svg { width: 15px; height: 15px; fill: none; }
   .tl .track { flex: 1 1 0; min-height: 0; position: relative; cursor: ew-resize; touch-action: none; }
-  /* how long the strip is, at its right end — so two of them can be told apart; zoomed, a press on it puts it back */
+  /* how long the strip is, said in its corner when it has neither a title bar nor controls to say it in */
   .tl .long { position: absolute; top: 0; right: 0; display: flex; align-items: stretch; height: 18px; background: rgba(6, 8, 12, .82); color: #a9b2c1; font-size: 10px; line-height: 18px; white-space: nowrap; }
   .tl .long[hidden] { display: none; }
   .tl .long button { padding: 0 6px; color: inherit; } .tl .long button:hover { color: #fff; background: rgba(255, 255, 255, .1); }
   .tl .long .len { pointer-events: none; } .tl .long.zoomed .len { pointer-events: auto; color: #81c9fa; }
-  .tl .long .set { display: none; } .tl .track:hover .long .set { display: grid; } .tl .long svg { width: 12px; height: 12px; }
+  .tl .long .set, .tl .long .back { display: none; } .tl .track:hover .long .set, .tl .track:hover .long .back { display: grid; place-content: center; } .tl .long svg { width: 12px; height: 12px; }
+  .flat .tl .track canvas { cursor: inherit; } /* the strip says what is under the pointer; the shared page gives every chart's canvas a cursor of its own */
   .tl canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 </style>`)
 
@@ -161,12 +165,16 @@ function pack(cap) {
   packs.set(cap, row); return row
 }
 
+/** how long a timeline is, as it is said at its right end — so two of them can be told apart; zoomed, a press on it puts it back */
+const lengthOf = (t) => { const zoomed = t.span !== t.home, is = spanName(t.span), was = spanName(t.home); return { zoomed, text: zoomed ? `${is} · back to ${was}` : is, title: zoomed ? `show ${was} again` : `this timeline shows ${is}` } }
+const unzoom = (id) => { const t = timeline(id); if (!SHOWN) store.zoomTimeline(id, { span: t.home, end: t.end }) }
 /** one timeline in el, as tall as el is. id: which of the store's it is */
 function mount(el, id = ME, { controls = CONTROLS, head = HEAD } = {}) {
-  const self = () => timeline(id), end = () => Math.min(last(), self().end ?? Infinity), start = () => end() - self().span
+  let pull = 0, wheeled = 0, settled = 0 // how far the strip is pulled past an end of the record (ms) — it is only drawn there: the window itself stops at the end · when the wheel last turned · the frame before
+  const self = () => timeline(id), rest = () => Math.min(last(), self().end ?? Infinity), end = () => rest() + pull, start = () => end() - self().span
   const shown = () => shownOn(self(), store.timelines, HIDDEN), EARLIEST = M0 * MIN
   el.className = 'tl' + (controls === 'above' ? ' above' : '')
-  el.innerHTML = `<div class=track><canvas></canvas><div class=long><button class=len tabindex=-1></button>${OPEN && controls === 'none' ? `<button class=set tabindex=-1 title="settings for this timeline" aria-label="settings for this timeline">${GEAR}</button>` : ''}</div></div>
+  el.innerHTML = `<div class=track><canvas></canvas>${BARRED || controls !== 'none' ? '' : `<div class=long><button class=len tabindex=-1></button><button class=back tabindex=-1 title="${RESETS}" aria-label="${RESETS}">${RESET}</button>${OPEN ? `<button class=set tabindex=-1 title="settings for this timeline" aria-label="settings for this timeline">${GEAR}</button>` : ''}</div>`}</div>
     ${controls === 'none' ? '' : `<div class=ctl>
       <div class=side><button class=live tabindex=-1 title="follow the clock: what is happening now"><i></i>Live</button><span class=code title="the moment on show"></span></div>
       <div class=mid>
@@ -176,32 +184,33 @@ function mount(el, id = ME, { controls = CONTROLS, head = HEAD } = {}) {
         ${STEPS ? `<button class=ntask tabindex=-1 title="to the start of the next task (shift →)">${step(1)}</button>` : ''}
         <button class=next tabindex=-1 title="forward ${SKIP} minutes (→)">${jump(1)}</button>
       </div>
-      <div class="side right">${PACES ? `<div class=speeds title="replay speed">${SPEEDS.map((v) => `<button tabindex=-1 data-p=${v}>${v}×</button>`).join('')}</div>` : ''}<span class=nowis title="now"></span>${OPEN ? `<button class=cog tabindex=-1 title="settings for this view" aria-label="settings for Master timeline">${GEAR}</button>` : ''}</div>
+      <div class="side right">${PACES ? `<div class=speeds title="replay speed">${SPEEDS.map((v) => `<button tabindex=-1 data-p=${v}>${v}×</button>`).join('')}</div>` : ''}<span class=nowis title="now"></span>${BARRED ? '' : `<button class="cog len" tabindex=-1></button><button class="cog back" tabindex=-1 title="${RESETS}" aria-label="${RESETS}">${RESET}</button>`}${OPEN ? `<button class="cog set" tabindex=-1 title="settings for this view" aria-label="settings for Master timeline">${GEAR}</button>` : ''}</div>
     </div>`}`
   const $ = (x) => el.querySelector(x), play = $('.play'), live = $('.live'), when = $('.code'), speeds = $('.speeds'), nowis = $('.nowis'), track = $('.track'), cv = $('canvas'), ctx = cv.getContext('2d'), long = $('.long'), len = $('.len')
+  if (long && head === 'drag') long.style.right = '18px' // clear of the playhead's handle, which is at that end while it is live
   const press = (x, fn) => $(x)?.addEventListener('click', (e) => { fn(e); e.currentTarget.blur() })
   // a press on the controls is kept from the page's own chart handling, which would take the pointer — and the click with it
   $('.ctl')?.addEventListener('pointerdown', (e) => e.stopPropagation())
-  long.addEventListener('pointerdown', (e) => e.stopPropagation())
-  press('.cog', () => OPEN()); press('.set', () => OPEN()); press('.len', () => { if (!SHOWN) store.resetTimeline(id) })
+  long?.addEventListener('pointerdown', (e) => e.stopPropagation())
+  press('.set', () => OPEN()); press('.len', () => unzoom(id)); press('.back', () => { if (!SHOWN) store.resetTimeline(id) })
   press('.prev', () => skip(-1)); press('.next', () => skip(1)); press('.ptask', () => toTask(-1)); press('.ntask', () => toTask(1))
-  let W = 0, H = 0, hover = null, hoverX = 0, held = null, near = null, rowH = 0 // held: what is being dragged · near: what is under the pointer · rowH: the rows' height on screen, eased so it does not jump as the window moves
-  const fit = () => { const r = track.getBoundingClientRect(), d = devicePixelRatio || 1; W = r.width; H = r.height; cv.width = Math.round(W * d); cv.height = Math.round(H * d); ctx.setTransform(d, 0, 0, d, 0, 0); long.hidden = H < 30 }
+  let W = 0, H = 0, hover = null, hoverX = 0, over = null, held = null, near = null, rowH = 0 // over: where the pointer is · held: what is being dragged · near: what is under the pointer · rowH: the rows' height on screen, eased so it does not jump as the window moves
+  const fit = () => { const r = track.getBoundingClientRect(), d = devicePixelRatio || 1; W = r.width; H = r.height; cv.width = Math.round(W * d); cv.height = Math.round(H * d); ctx.setTransform(d, 0, 0, d, 0, 0); if (long) long.hidden = H < 30 }
   new ResizeObserver(fit).observe(track); fit()
 
   press('.play', () => { if (store.playing) store.pause(); else { if (!store.shared && store.now() >= B) store.seek(start()); store.play() } })
   if (live) {
     live.hidden = !!(FRAME?.noLive || FRAME?.titlebar?.el.querySelector('.lv')) // the panel's title bar has a Live already, and one is enough; or the panel's settings hide it
-    press('.live', () => { store.look(null); store.seek(Infinity); store.play() }) // back to now, and running — every timeline with it
+    press('.live', () => { store.goLive() }) // back to now, and running — every timeline with it
   }
   // what is drawn as elements follows the store's state, whoever changed it
   speeds?.addEventListener('click', (e) => { if (e.target.dataset?.p) { store.setPace(+e.target.dataset.p); e.target.blur() } })
   if (speeds) whenever(() => { for (const b of speeds.children) b.classList.toggle('on', +b.dataset.p === store.pace) })
   if (play) whenever(() => { play.innerHTML = store.playing ? '<svg viewBox="0 0 12 12"><path d="M2.5 1.5h2.4v9H2.5zM7.1 1.5h2.4v9H7.1z"/></svg>' : '<svg viewBox="0 0 12 12"><path d="M2.5 1v10l8-5z"/></svg>' })
   whenever(() => {
-    const t = self(), z = t.span !== t.home
-    len.textContent = z ? `${spanName(t.span)} · back to ${spanName(t.home)}` : spanName(t.span); len.title = z ? `show ${spanName(t.home)} again` : ''; len.disabled = !z
-    long.classList.toggle('zoomed', z)
+    if (!len) return
+    const l = lengthOf(self())
+    len.textContent = l.text; len.title = l.title; len.disabled = !l.zoomed; (long ?? len).classList.toggle('zoomed', l.zoomed)
   })
 
   // ── the pointer: on the playhead, on another timeline's window or its edge, or on the strip itself ──
@@ -209,9 +218,11 @@ function mount(el, id = ME, { controls = CONTROLS, head = HEAD } = {}) {
   const px = (e) => e.clientX - track.getBoundingClientRect().left, X = (ms) => ((ms - start()) / self().span) * W, T = (x) => start() + (x / Math.max(1, W)) * self().span
   const msAt = (e) => { const f = Math.max(0, Math.min(1, px(e) / Math.max(1, W))); atEnd = f > 0.995 && self().end == null; return atEnd ? Infinity : start() + f * self().span }
   const box = (t) => { const b = Math.min(last(), t.end ?? Infinity), x1 = Math.min(W, X(b)), x0 = Math.max(0, X(b - t.span)), w = Math.max(3, x1 - x0); return { t, x0: Math.min(x0, W - w), w, a: b - t.span, b, off: x1 < 0 || X(b - t.span) > W } }
+  /** the handle on top of a playhead that can be moved: wide enough to take hold of, and whole at either end of the strip, where it leans in */
+  const cap = (at) => { const w = Math.min(14, H * 0.5), x = Math.max(0, Math.min(W - w, at - w / 2)); return { x, w, h: w * 0.7 } }
   function under(e) {
-    const x = px(e), at = X(store.now())
-    if (head === 'drag' && Math.abs(x - at) <= 4) return { what: 'head' }
+    const x = px(e), at = X(store.now()), c = cap(at), top = e.clientY - track.getBoundingClientRect().top <= c.h + 4
+    if (head === 'drag' && at >= -2 && at <= W + 2 && (Math.abs(x - at) <= 6 || (top && x >= c.x - 3 && x <= c.x + c.w + 3))) return { what: 'head' }
     for (const w of shown().map(box).filter((w) => !w.off).reverse()) { // the shortest is on top
       const reach = w.w < 12 ? 4 : 0
       if (x < w.x0 - reach || x > w.x0 + w.w + reach) continue
@@ -220,7 +231,26 @@ function mount(el, id = ME, { controls = CONTROLS, head = HEAD } = {}) {
     }
     return { what: 'strip' }
   }
-  const says = (u) => (u.what === 'head' ? 'ew-resize' : u.id ? (!GRAB ? 'default' : u.what === 'window' ? (held ? 'grabbing' : 'grab') : 'col-resize') : head === 'drag' ? 'ew-resize' : GRAB && shown().length ? 'pointer' : 'default')
+  const says = (u) => (u.what === 'head' ? 'move' : u.id ? (!GRAB ? 'default' : u.what === 'window' ? (held ? 'grabbing' : 'grab') : 'col-resize') : head === 'drag' ? (ZOOM ? 'pointer' : 'ew-resize') : GRAB && shown().length ? 'pointer' : ZOOM ? 'grab' : 'default')
+  // Its own window goes no further than now, nor back past the first work on record. Pulled past either, the strip
+  // gives, less the further it is pulled, and let go it springs back — as the Agent timeline does (19).
+  const GIVE = 0.35, ends = () => { const h = last(); return [Math.min(h, EARLIEST + self().span), h] }
+  /** the strip dragged to end here */
+  const pan = (to) => { const [l, h] = ends(), at = Math.max(l, Math.min(h, to)); store.moveTimeline(id, at); pull = (to - at) * GIVE }
+  /** the strip moved along by a turn of the wheel: past an end each turn moves it less */
+  const nudge = (d) => {
+    const [l, h] = ends(), at = rest()
+    wheeled = performance.now()
+    if (pull && Math.sign(d) !== Math.sign(pull)) { pull = Math.abs(d) >= Math.abs(pull) ? 0 : pull + d; return } // back the way it came
+    const to = Math.max(l, Math.min(h, at + d)), over = at + d - to
+    if (to !== at) store.moveTimeline(id, to)
+    pull += over * GIVE * Math.max(0, 1 - Math.abs(pull) / (self().span * 0.12))
+  }
+  const spring = () => {
+    const t = performance.now(), dt = Math.min(100, t - settled); settled = t
+    if (!pull || held || t - wheeled < 140) return
+    pull *= Math.pow(0.8, dt / 16.7); if (Math.abs(pull) < self().span * 0.0008) pull = 0
+  }
   /** another timeline's window put to end here, kept on this strip; at its right edge, when that is now, it is at now again */
   const put = (tid, to) => { const t = store.timeline(tid); if (!t) return; const hi = end(), lo = start() + t.span; store.moveTimeline(tid, self().end == null && to >= hi - self().span / Math.max(1, W) ? null : Math.max(lo, Math.min(hi, to))) }
   // Things move only while the button is held. The press is kept from the page's own chart handling, which would
@@ -230,45 +260,55 @@ function mount(el, id = ME, { controls = CONTROLS, head = HEAD } = {}) {
     e.stopPropagation(); e.preventDefault(); focus() // the keys are this view's from here
     const u = under(e), t = T(px(e))
     if (u.id && GRAB) held = { ...u, grab: u.b - t }
-    else if (head === 'drag') { held = { what: 'head', resume: store.playing }; store.pause(); store.seek(msAt(e)) } else {
-      const first = GRAB ? shown()[0] : null // nowhere to put a playhead: the longest window comes to the pointer
-      if (!first) return
-      put(first.id, t + first.span / 2); held = { what: 'window', id: first.id, grab: (store.timeline(first.id).end ?? last()) - t }
-    }
+    else if (u.what === 'head' || (head === 'drag' && !ZOOM)) { held = { what: 'head', resume: store.playing }; store.pause(); store.seek(msAt(e)) } else held = { what: 'strip', x: px(e), end: end(), moved: false } // a click or a drag: known once it moves, or is let go
     track.setPointerCapture(e.pointerId); track.style.cursor = says(held)
   })
   track.addEventListener('pointermove', (e) => {
     if (SHOWN) return
     if (held && !(e.buttons & 1)) drop() // no button down: it was let go somewhere we did not hear of
-    hover = msAt(e); hoverX = px(e)
-    if (!held) { near = under(e); track.style.cursor = says(near); track.title = near.id && GRAB ? (near.what === 'window' ? 'drag to move this timeline to another time' : 'drag to show more or less time on this timeline') : ''; return store.point(near.id ?? id) }
+    hover = msAt(e); hoverX = px(e); over = { clientX: e.clientX, clientY: e.clientY }
+    if (!held) { near = under(e); track.style.cursor = says(near); track.title = near.id && GRAB ? (near.what === 'window' ? 'drag to move this timeline to another time' : 'drag to show more or less time on this timeline') : near.what === 'head' ? 'drag to go to another moment' : near.what === 'strip' ? [head === 'drag' ? 'click to go to this moment' : GRAB && shown().length ? 'click to bring the window here' : '', ZOOM ? 'drag to move the strip along in time' : ''].filter(Boolean).join(' · ') : ''; return store.point(near.id ?? id) }
     const t = Math.max(start(), Math.min(end(), T(px(e))))
     if (held.what === 'head') store.seek(hover)
-    else if (held.what === 'window') put(held.id, T(px(e)) + held.grab)
+    else if (held.what === 'strip') { // dragged, the strip itself goes along under the pointer; the windows on it stay at their times
+      if (!held.moved && Math.abs(px(e) - held.x) < 4) return
+      held.moved = true
+      if (ZOOM) { track.style.cursor = 'grabbing'; pan(held.end - ((px(e) - held.x) / Math.max(1, W)) * self().span) }
+    } else if (held.what === 'window') put(held.id, T(px(e)) + held.grab)
     else { // by an edge: the other edge stays where it is
       const most = self().span * 0.95, span = Math.max(10 * MIN, Math.min(most, held.what === 'left' ? held.b - t : t - held.a))
       store.zoomTimeline(held.id, { span, end: held.what === 'left' ? store.timeline(held.id).end : held.a + span })
     }
   })
-  const drop = () => { if (!held) return; const h = held; held = null; if (h.what !== 'head') return; if (atEnd) store.seek(Infinity); if (h.resume || atEnd) store.play() } // let go on the right edge: back to now, and running
+  const drop = (e) => {
+    if (!held) return
+    const h = held; held = null
+    const click = h.what === 'strip' && !h.moved && e?.type === 'pointerup'
+    if (click && head === 'drag') { const to = msAt(e); store.seek(to); near = under(e); if (to === Infinity) store.play() } // a click: the playhead comes to it
+    else if (click && GRAB) { const first = shown()[0]; if (first) { put(first.id, T(h.x) + first.span / 2); near = under(e); store.point(near.id ?? id) } } // or, with no playhead to move, the longest window does
+    if (h.what !== 'head') return
+    if (atEnd) store.seek(Infinity); if (h.resume || atEnd) store.play() // let go on the right edge: back to now, and running
+  }
   for (const up of ['pointerup', 'pointercancel', 'lostpointercapture']) track.addEventListener(up, drop)
   addEventListener('pointerup', drop, true); addEventListener('blur', drop)
-  const left = () => { hover = null; near = null; if (!SHOWN && !held) store.point(null) }
+  const left = () => { hover = null; near = over = null; if (!SHOWN && !held) store.point(null) }
   track.addEventListener('pointerleave', left); addEventListener('pagehide', () => { if (!SHOWN) store.point(null) })
   track.addEventListener('wheel', (e) => {
     if (!ZOOM || SHOWN || held) return
     e.preventDefault(); e.stopPropagation()
     const t = self(), line = e.deltaMode === 1 ? 16 : 1, dx = (e.shiftKey && !e.deltaX ? e.deltaY : e.deltaX) * line, dy = e.shiftKey ? 0 : e.deltaY * line
-    if (Math.abs(dx) > Math.abs(dy)) store.moveTimeline(id, Math.max(EARLIEST + t.span, Math.min(last(), end() + (dx / Math.max(1, W)) * t.span)))
+    if (Math.abs(dx) > Math.abs(dy)) nudge((dx / Math.max(1, W)) * t.span)
     else if (dy) { const f = Math.max(0, Math.min(1, px(e) / Math.max(1, W))); store.zoomTimeline(id, zoomed(t, t.span * Math.exp(Math.max(-60, Math.min(60, dy)) * 0.004), start() + f * t.span, f, last())) }
   }, { passive: false })
 
   let was = null // the window and whether the playhead was in it, a frame ago
   return () => {
+    spring()
+    if (over && !held && !SHOWN) { near = under(over); const c = says(near); if (track.style.cursor !== c) track.style.cursor = c } // a click brings the playhead under a pointer that is still, and it runs on from there: the cursor says what is under it now
     const me = self(), at = store.now(), key = `${me.span}|${me.end}`
     if (FOLLOW && !SHOWN && store.shared) { // the playhead has left by itself, not the strip from under it: the strip goes after it
-      const inside = at >= start() - 1000 && at <= end() + 1500
-      if (!inside && was?.in && was.key === key && !held) store.moveTimeline(id, at < start() ? at + me.span * 0.9 : at + me.span * 0.1)
+      const b = rest(), a = b - me.span, inside = at >= a - 1000 && at <= b + 1500
+      if (!inside && was?.in && was.key === key && !held) store.moveTimeline(id, at < a ? at + me.span * 0.9 : at + me.span * 0.1)
       was = { in: inside, key: `${me.span}|${me.end}` }
     }
     const t1 = end(), t0 = t1 - me.span, x = (ms) => ((ms - t0) / me.span) * W, tall = H >= 30, atNow = store.live() - at < 1500
@@ -317,7 +357,7 @@ function mount(el, id = ME, { controls = CONTROLS, head = HEAD } = {}) {
       }
     }
     // the hours and the days, all the way across; named when there is room
-    const free = tall ? W - long.offsetWidth : W // where the names stop: the strip's own length is said there
+    const free = tall && long ? long.offsetLeft : W // where the names stop: the strip's own length is said there
     ctx.font = '9px ui-sans-serif, system-ui, sans-serif'; ctx.textBaseline = 'top'
     for (const k of ticks(t0, t1, W)) {
       const p = Math.round(x(k.t)) + 0.5, text = k.day ? day(k.t) : hm(k.t)
@@ -345,13 +385,19 @@ function mount(el, id = ME, { controls = CONTROLS, head = HEAD } = {}) {
       ctx.fillStyle = 'rgba(232,236,242,.5)'; ctx.fillRect(hx, 0, 1, H)
       ctx.fillStyle = '#e8ecf2'; ctx.textBaseline = 'middle'; ctx.fillText(text, hx + 5 + w > W ? hx - 5 - w : hx + 5, H / 2 + 0.5)
     }
-    if (head !== 'hide' && at >= t0 && at <= t1 + 1500) { const w = head === 'drag' ? 2 : 1; ctx.fillStyle = '#e8ecf2'; ctx.fillRect(Math.max(0, Math.min(W - w, Math.round(x(Math.min(at, t1))) - (w >> 1))), 0, w, H) } // the moment on show — if it is in this window
+    if (head !== 'hide' && at >= t0 && at <= t1 + 1500) { // the moment on show — if it is in this window
+      const w = head === 'drag' ? 2 : 1, hx = Math.max(0, Math.min(W - w, Math.round(x(Math.min(at, t1))) - (w >> 1)))
+      ctx.fillStyle = '#e8ecf2'; ctx.fillRect(hx, 0, w, H)
+      if (head === 'drag') { const c = cap(hx + w / 2); ctx.beginPath(); ctx.moveTo(c.x, 0); ctx.lineTo(c.x + c.w, 0); ctx.lineTo(hx + w, c.h); ctx.lineTo(hx, c.h); ctx.fill() }
+    }
     if (store.pointed === id && !near && store.timelines.length > 1) { ctx.strokeStyle = '#81c9fa'; ctx.lineWidth = 1; ctx.strokeRect(0.5, 0.5, W - 1, H - 1) } // its window is under the pointer, on a longer one
     if (!store.shared && store.playing && store.now() >= B) store.pause() // on a page of its own, the run is over; a grid's clock runs on, live
   }
 }
 
 const draws = []
+// under a title bar both are up there, left of the settings button
+whenever(() => { const l = lengthOf(timeline(ME)); pg.tools([{ text: l.text, title: l.title, lit: l.zoomed, off: !l.zoomed, run: () => unzoom(ME) }, { icon: RESET, title: RESETS, run: () => { if (!SHOWN) store.resetTimeline(ME) } }]) })
 if (q.has('widget')) { const el = document.createElement('div'); pg.chart.append(el); draws.push(mount(el)) }
 else for (const [h, name] of [[16, 'strip 16 px — the default: shades'], [40, 'strip 40 px — a small chart'], [72, 'strip 72 px']]) {
   const box = document.createElement('div'), el = document.createElement('div')
@@ -367,5 +413,5 @@ addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft' || e.key === 'Arr
 pg.onFrame(() => {
   for (const d of draws) d()
   const now = store.now(), busy = busyAt(now)
-  pg.stats([['shows', spanName(timeline(ME).span)], ['the moment on show', `${day(now)} · ${clock(now)}`], ['behind now', store.live() - now < 1500 ? 'live' : `${Math.round((store.live() - now) / MIN)} min`], ['into the run', `${Math.max(0, Math.floor((now - SES.a) / 3600000))} h ${String(Math.max(0, Math.floor(((now - SES.a) % 3600000) / MIN))).padStart(2, '0')} m`], ['agents working', String(busy)], ['merged so far', `${MERGES.filter((m) => m <= now).length} of ${SES.features.length}`]])
+  pg.stats([['the moment on show', `${day(now)} · ${clock(now)}`], ['behind now', store.live() - now < 1500 ? 'live' : `${Math.round((store.live() - now) / MIN)} min`], ['into the run', `${Math.max(0, Math.floor((now - SES.a) / 3600000))} h ${String(Math.max(0, Math.floor(((now - SES.a) % 3600000) / MIN))).padStart(2, '0')} m`], ['agents working', String(busy)], ['merged so far', `${MERGES.filter((m) => m <= now).length} of ${SES.features.length}`]])
 })

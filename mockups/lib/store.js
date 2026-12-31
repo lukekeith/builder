@@ -12,7 +12,9 @@
 //                             in real time whatever the scrubber does; the clock can sit on it or behind it, never past it
 //   store.timelines           every timeline on the page, with the stretch of time each shows (lib/timelines.js). The page that lays
 //                             the views out says which there are (setTimelines); each draws itself, and the others' windows, from here
-//   store.moveTimeline(id, end) · zoomTimeline(id, { span, end }) · resetTimeline(id)   what is done to one, by itself or on another
+//   store.moveTimeline(id, end) · zoomTimeline(id, { span, end }) · resetTimeline(id)   what is done to one, by itself or on another;
+//                             reset: at the length it is set to again, and live
+//   store.goLive()            back to now, every timeline's window with it, each zoomed as it was
 //   store.pointed             the id of the timeline the pointer is on, or on the window of: it is lit on every one
 //   store.viewEnd, viewSpan   the window of the shortest timeline — for a view that marks it on an axis of its own
 //   store.look(end)           have that window end here (null: every window back at now): something was picked at another time
@@ -77,7 +79,7 @@ class Store {
   /** a timeline's window, moved to end here (null: at now); the longer ones come along if it would leave them */
   moveTimeline(id, end) { const t = this.timeline(id); if (t) this.#window(t, t.span, end) }
   zoomTimeline(id, { span, end }) { const t = this.timeline(id); if (t) this.#window(t, span, end) }
-  resetTimeline(id) { const t = this.timeline(id); if (t) this.#window(t, t.home, t.end) }
+  resetTimeline(id) { const t = this.timeline(id); if (t) t.span = t.home; this.goLive() }
   #window(t, span, end) {
     const live = this.live()
     t.span = span; t.end = placed(t, end, live)
@@ -86,6 +88,8 @@ class Store {
   look(end) {
     if (end == null) { for (const t of this.timelines) t.end = null; this.loose = null } else if (this.shortest) this.moveTimeline(this.shortest.id, end); else this.loose = placed({ span: 0 }, end, this.live())
   }
+  /** now, running at real time, and every window back at now. How far each is zoomed is left as it is: resetTimeline puts that back too */
+  goLive() { this.look(null); this.setPace(1); this.seek(Infinity); this.play() }
   point(id) { if (this.pointed !== id) this.pointed = id }
   /** back to no shared clock: every view on its own time */
   release() { this.anchor = this.liveAt = null; this.look(null) }

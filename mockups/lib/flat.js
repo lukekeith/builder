@@ -185,18 +185,20 @@ export function page(o) {
   // in (lib/titlebar.js), which draws them — each group of buttons (.views) as one choice; picking there clicks the button here.
   // Its icon buttons (.acts) go the same way, and are drawn there as icon buttons.
   const host = (() => { try { return new URLSearchParams(location.search).has('widget') ? (window.frameElement?.titlebar ?? null) : null } catch { return null } })()
-  let figures = []
+  let figures = [], tools = [], tell = null
   if (host) {
-    const tell = () => host.set({
+    tell = () => host.set({
       controls: [...$('.bar').querySelectorAll('.views')].map((g) => { const btns = [...g.querySelectorAll('button')]; return { label: g.dataset.label, title: g.title, options: btns.map((x) => x.textContent), on: btns.findIndex((x) => x.classList.contains('on')), pick: (n) => btns[n]?.click() } }),
       actions: [...$('.bar').querySelectorAll('.acts button')].map((b) => ({ icon: b.innerHTML, title: b.title, off: b.disabled, run: () => b.click() })),
-      stats: figures,
+      stats: figures, tools,
     })
     new MutationObserver(tell).observe($('.bar'), { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'disabled'] })
   }
 
   return Object.assign(api, {
     chart, bar: $('.bar'), span: $('.span'), tips, seek, onFrame: (f) => frames.push(f),
+    /** icon buttons for the title bar of the cell this is in, left of its settings button (lib/titlebar.js). false: there is no bar */
+    tools: (list) => { tools = list; tell?.(); return !!host },
     /** rows: [[label, value, colour?], …] */
     stats: (rows) => { figures = rows; $('.stats').innerHTML = rows.map(([k, v, c]) => `<div><span>${k}</span><b${c ? ` style="color:${c}"` : ''}>${v}</b></div>`).join('') },
   })
