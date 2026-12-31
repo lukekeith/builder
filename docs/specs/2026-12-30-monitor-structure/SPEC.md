@@ -255,7 +255,8 @@ spec; every line of it is a step in the script, a test, or marked for the walk. 
 **New tests.** Every option type; every view's definition; mount, dispose and mount again for every view, leaving no
 listener, timer, reaction or frame callback behind; a view that throws in each of D8's places; stores without a page.
 
-**Speed.** D15, at the end of every phase.
+**Speed.** D15, at the end of every phase. At the end: load ×0.942 (0.887–0.971), 274 → 255 ms over 15 pairs; memory ×0.446–0.450, 19.9 → 8.9 MB in
+each of five pairs.
 
 **The end-to-end walk.** On a monitor of its own with invented records: open a starter, pick work, scrub, zoom, reset,
 change a panel's view and settings, apply a preset, edit a KPI, open a second tab, then leave the page open for an hour
@@ -276,7 +277,7 @@ reset the timelines. Open the catalog, try a preset, and look through the Compon
 
 | # | Finding | Resolution |
 |---|---|---|
-| F1 | A dashboard left open lost its project ("all projects") and the 12-hour window on its 30-day timeline. | Found, reproduced and fixed before the pin. When a fleet started, views 11 and 16 loaded again at a relative address, which the browser read from the dashboard's page: a whole dashboard opened in the panel and wrote its own project, picks and timelines to the page's store. Views now name their own page in full, and only a view shares the store of the page around it (`lib/address.js`). Two scenarios in `dev/parity/behavior/records.mjs` watch for it; with no iframes the cause is gone altogether. |
+| F1 | A dashboard left open lost its project ("all projects") and the 12-hour window on its 30-day timeline. | Found, reproduced and fixed before the pin. When a fleet started, views 11 and 16 loaded again at a relative address, which the browser read from the dashboard's page: a whole dashboard opened in the panel and wrote its own project, picks and timelines to the page's store. Views now name their own page in full, and only a view shares the store of the page around it (`lib/address.js`). Two scenarios in `dev/parity/behavior/records.mjs` watch for it; with no iframes the cause is gone altogether. Outcome: a real hour open with 120 fleets started one after another (`dev/parity/hour.mjs`) — on the project at work, its timeline's window kept, the last run in the list, no error the old page did not have; 24.5 MB before, 11.4 MB now. |
 | F2 | The fix that lets timelines take in new records had to be on `main` before the pin. | Done: `8ea0c13`, which the pin has. |
 | F3 | Views share the page's memory and styles once they are mounted in it, so a leak or a loose selector reaches further than before. | The dispose test, the CSS rule and D15. |
 | F4 | Several SVG views use fixed element ids for gradients and the playhead. Two in one page would clash. | The unique-id rule, checked with every view mounted twice. |

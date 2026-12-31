@@ -5,7 +5,12 @@ export const adapter = {
   looks: (page) =>
     page.evaluate(() => {
       const S = window.BUILDER_STORE
-      return { scope: S.context.scope, runs: S.context.runs.length, windows: S.timelines.map((t) => t.span) }
+      return {
+        scope: S.context.scope,
+        project: S.context.project,
+        runs: S.context.runs.length,
+        windows: S.timelines.map((t) => t.span),
+      }
     }),
   /** the panels of the dashboard, in reading order, and the lines between them */
   panels: (page) => page.locator('.cell'),

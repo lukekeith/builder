@@ -10,6 +10,7 @@
     "mounts": "node parity/mounts.mjs",
     "together": "node parity/together.mjs",
     "answers": "node parity/answers.mjs",
+    "hour": "node parity/hour.mjs",
     "bars": "node parity/bars.mjs",
     "speed": "node parity/speed.mjs",
     "planted": "node parity/planted.mjs",

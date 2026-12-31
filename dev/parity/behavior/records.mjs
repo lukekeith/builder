@@ -1,5 +1,7 @@
 // What happens while the page is open: records come in, the clock goes round, the monitor goes away, a file is saved.
 // CAPABILITIES C5, C26, C27, C28.
+import { hourly } from '../hour.mjs'
+
 const SHOP = 'sample-shop',
   real = (ms) => new Promise((yes) => setTimeout(yes, ms))
 const all = async (w, name) => {
@@ -152,6 +154,31 @@ export default [0, 1]
         if (after.scope !== 'project' || after.windows.length !== 2)
           throw new Error(`the page lost what it looks at: ${JSON.stringify(after)}`)
         await all(w, 'after')
+      },
+    },
+    {
+      name: 'an hour open, a fleet every five minutes: it goes to the project at work, and shows the last run',
+      covers: 'C26',
+      async run(w) {
+        const list = await w.get('/api/dashboards'),
+          two = Object.keys((await w.get(`/api/dashboards/${list[2].id}`)).panels)
+        await w.send('PATCH', `/api/panels/${two[1]}`, { viz: '18-timeline', config: { span: '30d' } })
+        await w.go({ board: 2 })
+        const before = await w.a.looks(w.page),
+          written = []
+        w.say('before', before)
+        for (let i = 1; i <= 12; i++) {
+          await w.side.tick(5 * 60000)
+          await w.page.clock.fastForward(5 * 60000)
+          await come(w, ...hourly(i, w.side.now(), written))
+          if (i % 4 === 0) await all(w, `${i * 5} minutes on`)
+        }
+        const after = await w.a.looks(w.page)
+        w.say('an hour later', after)
+        if (after.project !== 'sample-docs' || `${after.windows}` !== `${before.windows}`)
+          throw new Error(`the page lost what it looks at: ${JSON.stringify([before, after])}`)
+        const says = await w.text(0)
+        if (!says.includes(written.at(-1))) throw new Error(`${written.at(-1)} is not in the work list: ${says}`)
       },
     },
     {

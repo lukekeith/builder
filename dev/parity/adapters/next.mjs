@@ -28,6 +28,11 @@ export const adapter = {
         selection: { context },
         timelines,
       } = window.BUILDER.session
-      return { scope: context.scope, runs: context.runs.length, windows: timelines.list.map((t) => t.span) }
+      return {
+        scope: context.scope,
+        project: context.project,
+        runs: context.runs.length,
+        windows: timelines.list.map((t) => t.span),
+      }
     }),
 }
