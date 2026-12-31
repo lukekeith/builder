@@ -4,32 +4,19 @@ import * as B from './testboard.js'
 
 const MIN = 60000
 const run = (id, step = 'queued', o = {}) => ({ id, step, projectId: 'p', feature: id, kind: 'commit', since: 0, result: null, ...o }) // prettier-ignore
-const cells = (b) => Object.fromEntries([...b.cells].filter(([, c]) => c.length).map(([k, c]) => [k, c.join()]))
 
-test('a run keeps its row through every step, back and forth', () => {
-  const b = B.board()
-  B.seat(b, [run('a'), run('b')])
-  const row = B.placeOf(b, 'b').row
-  for (const step of ['preparing', 'checks', 'judging', 'checks', 'suites', 'queued', 'tracing', 'result']) {
-    assert.deepEqual(B.seat(b, [run('a'), run('b', step)]), ['b'])
-    assert.deepEqual(B.placeOf(b, 'b'), { row, col: B.STEPS.indexOf(step), slot: 0, of: 1 })
-  }
-  assert.deepEqual(B.seat(b, [run('a'), run('b', 'result')]), [], 'nothing moved: nothing to draw')
-})
-test('the one that comes takes the first place on the left; those there move right, and close up when one goes', () => {
+test('a new one is at the end, under the others; when one goes, those after it move up', () => {
   const b = B.board(),
-    one = { most: 1 }
-  B.seat(b, [run('a', 'checks'), run('b'), run('c')], one)
-  B.seat(b, [run('a', 'checks'), run('b', 'checks'), run('c')], one)
-  assert.equal(cells(b)['0:2'], 'b,a')
-  B.seat(b, [run('a', 'checks'), run('b', 'checks'), run('c', 'checks')], one)
-  assert.equal(cells(b)['0:2'], 'c,b,a')
-  B.seat(b, [run('a', 'checks'), run('b', 'suites'), run('c', 'checks')], one)
-  assert.deepEqual(cells(b), { '0:2': 'c,a', '0:3': 'b' })
-  // back from judging, it comes in on the left all the same
-  B.seat(b, [run('a', 'judging'), run('b', 'suites'), run('c', 'checks')], one)
-  B.seat(b, [run('a', 'checks'), run('b', 'suites'), run('c', 'checks')], one)
-  assert.equal(cells(b)['0:2'], 'a,c')
+    o = { arrange: 'stack' },
+    order = () => b.piles[0].flat().join('')
+  B.seat(b, [run('a'), run('b'), run('c')], o)
+  B.seat(b, [run('a'), run('b'), run('c'), run('d')], o)
+  assert.equal(order(), 'abcd')
+  assert.deepEqual(B.seat(b, [run('a'), run('b', 'checks'), run('c'), run('d'), run('e')], o), ['b', 'e'])
+  assert.equal(order(), 'acde')
+  assert.deepEqual(B.placeOf(b, 'e'), { row: 3, col: 0, slot: 0, of: 1 })
+  assert.deepEqual(B.seat(b, [run('c'), run('e')], o), [], 'none of them changed its column')
+  assert.equal(order(), 'ce')
 })
 test('none, one, or dozens in one column: each has a place of its own, inside its column', () => {
   for (const n of [0, 1, 7, 24, 90]) {
@@ -38,12 +25,13 @@ test('none, one, or dozens in one column: each has a place of its own, inside it
     B.seat(
       b,
       Array.from({ length: n }, (_, i) => run(`r${i}`, 'suites')),
-      { most: B.mostRows(h) },
+      { w: 1100, h },
     )
     const f = B.fit(b, { w: 1100, h }),
       at = [...b.row.keys()].map((id) => {
         const p = B.placeOf(b, id)
-        return [f.x(p.col, p.slot), f.y(p.row)]
+        const { x, y } = f.at(p)
+        return [x, y]
       })
     assert.equal(new Set(at.map(String)).size, n)
     for (const [i, [x, y]] of at.entries()) {
@@ -53,17 +41,18 @@ test('none, one, or dozens in one column: each has a place of its own, inside it
     assert.ok(f.d >= 10, `${n}: ${f.d}`)
   }
 })
-test('more rows come at once, and go only when half would do; no run changes rows for it', () => {
+test('room is made at once, and taken back only when half would do', () => {
   const b = B.board(),
-    many = Array.from({ length: 20 }, (_, i) => run(`r${i}`))
-  B.seat(b, many, { most: 24 })
-  assert.equal(b.rows, 20)
-  const rows = new Map(b.row)
-  B.seat(b, many.slice(0, 12), { most: 24 })
-  assert.equal(b.rows, 20)
-  B.seat(b, many.slice(0, 5), { most: 24 })
-  assert.equal(b.rows, 8)
-  for (const [id, row] of b.row) assert.equal(row, rows.get(id))
+    many = Array.from({ length: 20 }, (_, i) => run(`r${i}`)),
+    size = (n) => {
+      B.seat(b, many.slice(0, n))
+      return B.fit(b, { w: 1120, h: 480 }).d
+    }
+  const few = size(4),
+    lots = size(20)
+  assert.ok(lots < few)
+  assert.equal(size(13), lots)
+  assert.equal(size(4), few)
 })
 test('in a narrow panel the steps of testing are one column', () => {
   const b = B.board()
@@ -89,9 +78,9 @@ test('when one that is over leaves', () => {
 /** a board with its globs at rest, and what happens to them */
 function scene(runs, o = {}) {
   const b = B.board(),
-    size = { w: 1120, h: 480 },
+    size = { w: 1120, h: 480, ...o },
     globs = new Map()
-  B.seat(b, runs, o)
+  B.seat(b, runs, size)
   let f = B.fit(b, size)
   for (const id of b.row.keys()) globs.set(id, B.start(B.restOf(b, id, f)))
   return {
@@ -101,9 +90,8 @@ function scene(runs, o = {}) {
       return f
     },
     to(next) {
-      const moved = B.seat(b, next, o)
+      B.seat(b, next, size)
       f = B.fit(b, size)
-      for (const id of moved) B.go(globs.get(id))
     },
     /** frames of a sixtieth of a second, each as the globs were after it */
     play(secs, each = () => {}) {
@@ -118,7 +106,7 @@ function scene(runs, o = {}) {
     },
   }
 }
-test('it stretches across, front first, and is a circle again within a second, never leaving its row', () => {
+test('it goes across, always at the same height, and is there within a second', () => {
   for (const [from, to] of [
     ['queued', 'preparing'],
     ['judging', 'suites'],
@@ -128,13 +116,9 @@ test('it stretches across, front first, and is a circle again within a second, n
       at = s.globs.get('a'),
       was = { ...at }
     s.to([run('a', to)])
-    const end = B.restOf(s.b, 'a', s.f).x
-    s.play(0.11)
-    assert.equal(at.back, was.back, 'the back end has not let go yet')
-    assert.ok(Math.abs(at.front - was.front) > Math.abs(end - was.front) * 0.6, 'and the front is most of the way')
     const took = s.play(3, () => assert.deepEqual([at.y, at.d], [was.y, was.d]))
-    assert.ok(took < 1, `${took}s`)
-    assert.deepEqual([at.front, at.back], [end, end])
+    assert.ok(took > 0.2 && took < 1, `${took}s`)
+    assert.equal(at.x, B.restOf(s.b, 'a', s.f).x)
   }
 })
 test('told of another step on the way, it turns to it from where it is: one journey, however many steps', () => {
@@ -143,38 +127,35 @@ test('told of another step on the way, it turns to it from where it is: one jour
   s.to([run('a', 'preparing')])
   s.play(0.1)
   for (const step of ['checks', 'suites', 'judging']) s.to([run('a', step)])
-  const was = at.front
+  const was = at.x
   B.step(s.b, s.globs, s.f, 1 / 60)
-  assert.ok(Math.abs(at.front - was) < 80, 'no jump')
+  assert.ok(Math.abs(at.x - was) < 80, 'no jump')
   assert.ok(s.play(3) < 1.1)
-  assert.equal(at.front, B.restOf(s.b, 'a', s.f).x)
+  assert.equal(at.x, B.restOf(s.b, 'a', s.f).x)
 })
 test('it pushes what is in its way to the right, when it gets there, and they stay solid', () => {
-  const o = { most: 1 },
+  const o = { h: 30 }, // one row
     s = scene([run('a', 'checks'), run('b', 'checks'), run('c')], o),
-    [first, second] = s.b.cells.get('0:2'),
+    [first, second] = s.b.piles[2][0],
     at = (id) => s.globs.get(id),
-    x = [at(first).front, at(second).front],
+    x = [at(first).x, at(second).x],
     gap = s.f.gap
   s.to([run('a', 'checks'), run('b', 'checks'), run('c', 'checks')])
   B.step(s.b, s.globs, s.f, 1 / 60)
-  assert.ok(
-    Math.abs(at(first).front - x[0]) < gap / 4 && Math.abs(at(second).front - x[1]) < gap / 4,
-    'not touched yet',
-  )
+  assert.ok(Math.abs(at(first).x - x[0]) < gap / 4 && Math.abs(at(second).x - x[1]) < gap / 4, 'not touched yet')
   let least = Infinity
   s.play(3, () => {
-    if (at('c').front > x[0] - gap / 2) least = Math.min(least, at(second).front - at(first).front)
-    assert.ok(at(first).front >= at('c').front, 'never past it')
+    if (at('c').x > x[0] - gap / 2) least = Math.min(least, at(second).x - at(first).x)
+    assert.ok(at(first).x >= at('c').x, 'never past it')
   })
   assert.ok(least > gap * 0.75, `${least} of ${gap}`)
-  const ends = [at('c'), at(first), at(second)].map((g) => g.front)
+  const ends = [at('c'), at(first), at(second)].map((g) => g.x)
   assert.ok(ends[0] < ends[1] && ends[1] < ends[2])
   assert.equal(ends[0], s.f.x(2, 0))
   // it goes on, and they close up
   s.to([run('a', 'checks'), run('b', 'checks'), run('c', 'suites')])
   s.play(3)
-  assert.equal(at(first).front, s.f.x(2, 0))
+  assert.equal(at(first).x, s.f.x(2, 0))
 })
 test('dozens, moved at random while they are moving: at rest none is on another, and each is in its column', () => {
   let seed = 11
@@ -182,19 +163,18 @@ test('dozens, moved at random while they are moving: at rest none is on another,
     ids = Array.from({ length: 48 }, (_, i) => `r${i}`),
     at = new Map(ids.map((id) => [id, 'queued'])),
     runs = () => ids.map((id) => run(id, at.get(id))),
-    o = { most: 24 },
-    s = scene(runs(), o)
+    s = scene(runs())
   for (let k = 0; k < 120; k++) {
     at.set(ids[rnd(48)], B.STEPS[rnd(7)])
     s.to(runs())
     s.play(0.05)
-    for (const g of s.globs.values()) assert.ok([g.front, g.back, g.y, g.d].every(Number.isFinite))
+    for (const g of s.globs.values()) assert.ok([g.x, g.y, g.d].every(Number.isFinite))
   }
   assert.ok(s.play(5) < 3)
   const all = [...s.globs].map(([id, g]) => ({ ...g, col: s.b.col.get(id) }))
   for (const [i, g] of all.entries()) {
-    assert.ok(g.front - g.d / 2 >= g.col * s.f.cw && g.front + g.d / 2 <= (g.col + 1) * s.f.cw)
-    for (const h of all.slice(i + 1)) assert.ok(Math.hypot(g.front - h.front, g.y - h.y) >= g.d - 0.01)
+    assert.ok(g.x - g.d / 2 >= g.col * s.f.cw && g.x + g.d / 2 <= (g.col + 1) * s.f.cw)
+    for (const h of all.slice(i + 1)) assert.ok(Math.hypot(g.x - h.x, g.y - h.y) >= g.d - 0.01)
   }
 })
 test('with motion off, or after a long sleep, it is there at once', () => {
@@ -205,7 +185,7 @@ test('with motion off, or after a long sleep, it is there at once', () => {
     const s = scene([run('a')])
     s.to([run('a', 'suites')])
     assert.equal(B.step(s.b, s.globs, s.f, dt, still), false)
-    assert.equal(s.globs.get('a').back, s.f.x(3, 0))
+    assert.equal(s.globs.get('a').x, s.f.x(3, 0))
   }
 })
 test('the time at each step, and what is late', () => {

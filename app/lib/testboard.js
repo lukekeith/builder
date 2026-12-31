@@ -1,22 +1,27 @@
 // Where each test run is on the board of the Test runs view (views/test-runs/), and how it gets from one place to the
 // next. Rules only: nothing here draws, and nothing reads the time by itself.
 //
-// The board is columns, a step each, crossed by rows. A run is given a row when it appears and keeps it until it goes,
-// so all it ever does is go across. In a column, the runs of one row stand side by side: the one that has just come
-// takes the first place on the left, and those there move one to the right.
+// The board is columns, a step each. In a column the dots are drawn up and to the left: a new one appears at the end,
+// under the others, and when one goes the rest move up into its place. A run that moves on goes straight across, never
+// at a slant: it comes in on the left of the next column, level with where it was, and what stands there makes way
+// (testpile.js). How a column is packed can be chosen (arrange):
+//
+//   grid    side by side and one on top of another, as big as they fit
+//   stack   one on top of another, in as few lines as there is height for
 //
 //   shown(runs, { now, green, project, commits }) those to be on the board: the rule for when one that is over leaves
-//   seat(board, runs, { most, fewest, narrow })  puts them on it → the ids whose column changed
+//   seat(board, runs, { w, h, narrow, arrange }) puts them on it → the ids whose column changed
 //   placeOf(board, id)                      { row, col, slot, of }  of: how many stand side by side there
-//   fit(board, { w, h })                    how big things are: { columns, cw, rh, d, gap, y(row), x(col, slot) }
+//   fit(board, { w, h, top, side, from })   how big things are, and where: { columns, cw, rh, d, gap, x(), at(place) }
+//                                           side: left · center   from: top · middle · bottom
 //   step(board, globs, fit, dt, still)      moves them all on: what is pulled, and what is pushed out of the way
 import { HOUR, MINUTE } from '../schema/units.js'
+import { across, add, again, packed, put, take } from './testpile.js'
 
 export const STEPS = ['queued', 'preparing', 'checks', 'suites', 'judging', 'tracing', 'result']
 export const NARROW = ['queued', 'testing', 'result'] // where seven columns do not fit
 const STAY = 2 * HOUR, // the longest one that did not end green stays
-  LEAST = 18, // the least a row can be, in pixels
-  EASY = 58 // and as much as one needs for a glob of full size
+  PAD = 12 // between a column's edge and what is in it
 
 /** the column of a run's step. One that runs without saying its step stands where testing begins: view.js says so */
 export function columnOf(step, narrow) {
@@ -42,101 +47,108 @@ export function shown(runs, { now, green = 10, project = null, commits = true })
   })
 }
 
-/** an empty board: its rows, and in each cell ('row:col') the ids that stand there, left to right */
-export const board = () => ({ rows: 0, narrow: false, row: new Map(), col: new Map(), cells: new Map() })
-const cell = (b, row, col) => {
-  const k = `${row}:${col}`
-  return b.cells.get(k) ?? b.cells.set(k, []).get(k)
-}
-const leave = (b, id) => {
-  const from = cell(b, b.row.get(id), b.col.get(id)),
-    i = from.indexOf(id)
-  if (i >= 0) from.splice(i, 1)
-}
-
-/** most: the most rows the panel has room for · fewest: as many as there always are */
-export function seat(b, runs, { most = 8, fewest = Math.min(8, most), narrow = false } = {}) {
+/** an empty board */
+export const board = () => ({
+  arrange: 'grid',
+  narrow: false,
+  piles: /** @type {string[][][]} */ ([]), // each column's: rows of ids
+  room: 0, // how many a column has room made for
+  across: 1, // and how many of them side by side
+  // the same, to be found by: a run's row and column, and what stands in each row of a column ('row:col')
+  row: new Map(),
+  col: new Map(),
+  cells: new Map(),
+  /** @type {any} */
+  fit: null, // how it was last drawn
+})
+const wide = (w, narrow) => w / (narrow ? NARROW : STEPS).length - 2 * PAD
+export function seat(b, runs, { w = 1120, h = 480, narrow = false, arrange = 'grid' } = {}) {
+  // another board: everything finds its place anew
+  if (arrange !== b.arrange || narrow !== b.narrow) Object.assign(b, board(), { arrange, narrow })
   const moved = [],
-    here = new Set(runs.map((r) => r.id))
-  for (const id of [...b.row.keys()])
+    here = new Set(runs.map((r) => r.id)),
+    pile = (col) => (b.piles[col] ??= []),
+    inEach = [0, 0, 0, 0, 0, 0, 0]
+  // how high each stands, before anything moves
+  const high = new Map(b.fit ? [...b.row.keys()].map((id) => [id, b.fit.at(placeOf(b, id)).y]) : [])
+  for (const [id, col] of [...b.col])
     if (!here.has(id)) {
-      leave(b, id)
-      b.row.delete(id)
+      take(pile(col), id)
       b.col.delete(id)
     }
-  // more rows as soon as they are wanted; fewer only when half would do, so that sizes do not flicker
-  const inEach = [0, 0, 0, 0, 0, 0, 0]
   for (const r of runs) inEach[columnOf(r.step, narrow)]++
-  // as many as the fullest column has: it is by that, and not by how many there are in all, that they get smaller
-  const want = Math.max(1, Math.min(most, Math.max(fewest, ...inEach))),
-    used = Math.max(0, ...b.row.values()) + 1
-  if (want > b.rows || b.rows > most || (want <= b.rows / 2 && used <= want)) b.rows = want
-  if (narrow !== b.narrow || used > b.rows) {
-    // another board: everything finds its place anew
-    b.narrow = narrow
-    b.row.clear()
-    b.col.clear()
-    b.cells.clear()
+  // room is made at once, with some to spare, and taken back only when half would do, so that sizes do not flicker
+  const want = Math.max(4, ...inEach)
+  if (want > b.room || want <= b.room / 2) b.room = want > 4 ? Math.ceil(want * 1.2) : 4
+  const c = across(arrange, b.room, { w: wide(w, narrow), h })
+  if (c !== b.across) {
+    b.across = c
+    b.piles = Array.from(b.piles, (p) => again(p ?? [], c))
   }
-  const load = new Array(b.rows).fill(0)
-  for (const r of b.row.values()) load[r]++
   for (const r of runs) {
-    const col = columnOf(r.step, narrow)
-    if (!b.row.has(r.id)) {
-      // where its place is free, and then the emptiest, the first of them
-      const cost = load.map((n, i) => n + cell(b, i, col).length * 1000),
-        row = cost.indexOf(Math.min(...cost))
-      load[row]++
-      b.row.set(r.id, row)
-    } else if (b.col.get(r.id) === col) continue
-    else leave(b, r.id)
+    const col = columnOf(r.step, narrow),
+      was = b.col.get(r.id)
+    if (was === col) continue
+    const to = pile(col)
+    if (was === undefined) add(to, r.id, c)
+    else {
+      take(pile(was), r.id)
+      const rows = Math.ceil((to.flat().length + 1) / c)
+      put(to, r.id, high.has(r.id) ? Math.max(0, Math.min(rows - 1, b.fit.rowAt(rows, high.get(r.id)))) : rows, c)
+    }
     b.col.set(r.id, col)
-    cell(b, b.row.get(r.id), col).unshift(r.id)
     moved.push(r.id)
   }
+  b.cells.clear()
+  b.row.clear()
+  for (const [col, p] of b.piles.entries())
+    for (const [row, ids] of (p ?? []).entries()) {
+      b.cells.set(`${row}:${col}`, ids)
+      for (const id of ids) b.row.set(id, row)
+    }
   return moved
 }
 export function placeOf(b, id) {
   const row = b.row.get(id)
   if (row === undefined) return null
   const col = b.col.get(id),
-    all = cell(b, row, col)
+    all = b.cells.get(`${row}:${col}`)
   return { row, col, slot: all.indexOf(id), of: all.length }
 }
 
-/** the most rows a board of this height has room for, and as many as it always has */
-export const mostRows = (h) => Math.max(1, Math.floor(h / LEAST))
-export const fewestRows = (h) => Math.max(1, Math.min(8, Math.round(h / EASY)))
-/** every glob is one size: what the row's height allows, and the cell with the most in it */
-export function fit(b, { w, h, top = 0, pad = 12 }) {
+/** every glob is one size: what there is room for in the fullest place */
+export function fit(b, { w, h, top = 0, side = 'left', from = 'top' }) {
   const columns = b.narrow ? NARROW : STEPS,
     cw = w / columns.length,
-    rh = h / Math.max(1, b.rows),
-    side = Math.max(1, ...[...b.cells.values()].map((c) => c.length)),
-    room = cw - 2 * pad,
-    d = Math.max(6, Math.min(48, rh * 0.8, side > 1 ? room / (side + (side - 1) * 0.12) : room)),
-    step = side > 1 ? Math.min(d * 1.12, (room - d) / (side - 1)) : 0
-  return {
+    { d, gap, first } = packed(b.room, b.across, { w: cw - 2 * PAD, h, from }),
+    x = (col, slot = 0, of = 1) => col * cw + slot * gap + (side === 'center' ? (cw - (of - 1) * gap) / 2 : PAD + d / 2)
+  b.fit = {
     columns,
     cw,
-    rh,
     d,
-    gap: step,
-    y: (row) => top + rh * (row + 0.5),
-    x: (col, slot = 0) => col * cw + pad + d / 2 + slot * step,
+    gap,
+    x,
+    // a last row that is not full begins where the others do
+    at: ({ row, col, slot }) => ({
+      x: x(col, slot, b.piles[col][0].length),
+      y: top + first(b.piles[col].length) + row * gap,
+      d,
+    }),
+    /** the row of a pile of so many rows that is level with y */
+    rowAt: (rows, y) => Math.round((y - top - first(rows)) / gap),
   }
+  return b.fit
 }
 
 // Sideways, the globs are things that push each other. Each is drawn to the left wall of its column, and none can be
 // where another is: one that comes in from the left shoves along whatever it meets, and when one goes, those on its
-// right close up. So a glob can come in at any moment, whatever the rest are doing. Up and down there is nothing to
-// push: a run stays in its row, and only the whole board being resized moves that.
+// right close up. So a glob can come in at any moment, whatever the rest are doing. Up and down nothing pushes: a glob
+// goes to its place there, but never while it is still going across, so that nothing ever moves at a slant.
 //
-// One on its way is one shape with two ends. The front goes first, a little past its place and back; the other end lets
-// go a moment later and catches up. One that is only pushed goes in one piece.
-const LAG = 0.14, // seconds the back end waits
-  FRONT = /** @type {const} */ ([260, 24]), // how hard an end is pulled, and how much that is held back
-  BACK = /** @type {const} */ ([240, 27]),
+// at: where one is, { x, y, d } and how fast each of them changes (start() makes one)
+const ACROSS = /** @type {const} */ ([190, 24]), // how hard it is pulled sideways, and how much that is held back
+  SETTLE = /** @type {const} */ ([240, 27]), // the same up and down, and for its size
+  SLOW = 120, // pixels a second: slower than this sideways, it can begin to go up or down
   TICK = 1 / 240
 
 /**
@@ -148,43 +160,31 @@ const pull = (p, v, to, k, c, dt) => {
   return [p + n * dt, n]
 }
 /** a glob at rest at a place: { x, y, d } */
-export function start({ x, y, d }) {
-  return { front: x, back: x, from: x, y, d, vf: 0, vb: 0, vy: 0, vd: 0, wait: 0 }
-}
-/** it has a step to go to: its ends part. Told again on the way, it turns to the new place from where it is */
-export const go = (at) => {
-  at.wait = LAG
-  at.from = at.back
-}
-/** left: the one on its left in the same cell, already moved, or null */
+export const start = ({ x, y, d }) => ({ x, y, d, vx: 0, vy: 0, vd: 0 })
+/** left: the one on its left in the same row, already moved, or null */
 function tick(at, to, wall, gap, left, s) {
-  const apart = at.wait > 0 || Math.abs(at.front - at.back) > 0.5,
-    // one that comes from the right has yet to pass: way is made for it, as nothing it does could push that way
-    met = left && left.front <= at.front,
-    aim = !left ? to.x : met ? Math.max(wall, left.front + gap) : to.x
-  at.wait = Math.max(0, at.wait - s)
-  ;[at.front, at.vf] = pull(at.front, at.vf, aim, ...FRONT, s)
-  if (met && at.front < left.front + gap) {
+  // one that comes from the right has yet to pass: way is made for it, as nothing it does could push that way
+  const met = left && left.x <= at.x,
+    aim = met ? Math.max(wall, left.x + gap) : to.x
+  const was = at.x
+  ;[at.x, at.vx] = pull(at.x, at.vx, aim, ...ACROSS, s)
+  if (met && at.x < left.x + gap) {
     // solid, once it is reached: from then on it is as fast as what pushes it. One it has run into it leaves at a
     // speed of its own
-    const into = left.front + gap - at.front
-    at.front += Math.min(into, Math.max(left.vf * s, 0) + gap * 12 * s)
-    at.vf = Math.max(at.vf, left.vf)
+    at.x += Math.min(left.x + gap - at.x, Math.max(left.vx * s, 0) + gap * 12 * s)
+    at.vx = Math.max(at.vx, left.vx)
   }
-  if (apart) [at.back, at.vb] = pull(at.back, at.vb, at.wait > 0 ? at.from : aim, ...BACK, s)
-  else [at.back, at.vb] = [at.front, at.vf]
-  ;[at.y, at.vy] = pull(at.y, at.vy, to.y, ...BACK, s)
-  ;[at.d, at.vd] = pull(at.d, at.vd, to.d, ...BACK, s)
+  if (Math.abs(at.x - aim) > Math.max(3, at.d * 0.12) || Math.abs(at.x - was) > SLOW * s) at.vy = 0
+  else [at.y, at.vy] = pull(at.y, at.vy, to.y, ...SETTLE, s)
+  ;[at.d, at.vd] = pull(at.d, at.vd, to.d, ...SETTLE, s)
 }
 const rests = (at, to) =>
-  at.wait <= 0 &&
-  Math.abs(at.front - to.x) + Math.abs(at.back - to.x) + Math.abs(at.y - to.y) + Math.abs(at.d - to.d) < 0.2 &&
-  Math.abs(at.vf) + Math.abs(at.vb) + Math.abs(at.vy) + Math.abs(at.vd) < 2
+  Math.abs(at.x - to.x) + Math.abs(at.y - to.y) + Math.abs(at.d - to.d) < 0.2 &&
+  Math.abs(at.vx) + Math.abs(at.vy) + Math.abs(at.vd) < 2
 
 /** where a run comes to rest: { x, y, d } */
 export function restOf(b, id, f) {
-  const p = placeOf(b, id)
-  return { x: f.x(p.col, p.slot), y: f.y(p.row), d: f.d }
+  return f.at(placeOf(b, id))
 }
 /**
  * Move every glob on by dt seconds. globs: Map(id → at) · f: fit() · still: no motion, everything is in its place.

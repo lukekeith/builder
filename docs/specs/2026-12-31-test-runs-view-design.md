@@ -30,8 +30,8 @@ The service writes what it is doing. No guessing from processes, now or later.
 - When the run ends, `steps` goes into its request file, so past runs have theirs from then on.
 - A status file that cannot be written never affects the run.
 
-**Until a project's service has this, its step is `null`:** the run lies across Preparing to Tracing as one long shape,
-with its name and time on it. Where others share its row it is a small ring instead, and hovering says why.
+**Until a project's service has this, its step is `null`:** the run is a hollow dot in Preparing, not counted in its
+heading, and hovering says why.
 
 The monitor reads it as a live state, `tests`, sent over the socket like the others and worked out only while somebody
 looks (`monitor/feeds/tests.mjs`; its fields are in `app/lib/feeds.js`). A finished request is read once; only open ones are read again. `results.jsonl` is never opened.
@@ -39,7 +39,7 @@ No database table, so no migration.
 
 ## The picture
 
-**Style A**, the columns divided by lines. A capsule crossing one line reads as one thing; across B's gaps it would be
+**Style A**, the columns divided by lines. A dot crosses one line; across B's gaps it would be
 crossing between boxes, inside a panel that is itself a box. Lines are `--rule`, the background is the panel's.
 
     QUEUED    │ PREPARING │  CHECKS   │  SUITES   │  JUDGING  │  TRACING  │  RESULT
@@ -64,11 +64,13 @@ crossing between boxes, inside a panel that is itself a box. Lines are `--rule`,
 
 ## The motion
 
-One shape with two edges. The leading edge goes first, passes its place by a few pixels and comes back; the trailing
-edge lets go 140 ms later. It is a circle again in about a second at most, however far it went.
+A dot just moves; it does not stretch (the owner, having seen it do so). It is there in well under a second.
 
-**A run only ever travels across, in a straight line, never diagonally.** It keeps its row from when it appears. It stops
-at the first place on the left of the next column, and whatever stands in its way is pushed to the right.
+**A run only ever travels across, in a straight line, never diagonally.** It comes in on the left of the next column,
+level with where it was, and what stands in its way is pushed along. Only once it is there does it settle up or down.
+
+**A column is drawn up and to the left.** A new dot always appears at the end, under the others. When one goes, the rest
+move up to fill the gap.
 
 **Sideways the globs are bodies, not positions in a table.** Each is pulled to the left wall of its column and none can
 be where another is, so one can come in at any moment and the rest give way, and close up when it goes. It is a small
@@ -77,14 +79,13 @@ input always gives the same picture, which is what lets it be tested.
 
 ## The questions
 
-1. **Stacking: none, one or dozens.** There are as many rows as the fullest column needs, and sizes follow from that, not
-   from how many runs there are in all. A new run takes a row where its place is free. When a cell has more than one they
-   stand side by side and the words go; hovering gives them back. Room is made at once and taken back only when half
-   would do, so sizes don't flicker. Each heading carries its count. Nothing is ever hidden behind "+9 waiting".
+1. **Stacking: none, one or dozens.** Sizes follow from the fullest column, not from how many runs there are in all. Room
+   is made at once and taken back only when half would do, so sizes don't flicker. Each heading carries its count.
+   Nothing is ever hidden behind "+9 waiting". Labels, where they are on, go when a dot has another beside it.
 2. **Faster than the animation, or steps missed.** There is one journey per run: from where the glob is now to where the
    run is now. News that arrives on the way changes where it is heading, and nothing queues. It passes over what it
    missed without stopping. After a hidden tab or a lost connection, everything is simply in its place.
-3. **Backwards and skipping.** The same motion with the left edge leading. Over several columns it is one longer capsule.
+3. **Backwards and skipping.** The same motion the other way round. Over several columns it is one longer way.
    A folded run shrinks away where it stands; the run that took it in says so under the pointer.
 4. **Leaving Result.** Green leaves after 10 minutes; anything else stays until a newer run of its branch finishes, or
    for 2 hours. It shrinks away. The day's count is at the foot of the column.
@@ -94,7 +95,13 @@ input always gives the same picture, which is what lets it be tested.
 7. **Selection and the clock.** It follows the project that is picked, or shows all of them. It always shows the present.
    Replaying the past can follow once finished runs have their steps on record.
 
-**Options:** labels beside the dots (off unless turned on),
+**Arrangement.** *In a grid* (the default) packs the dots as big as they fit; *stacked* is one on top of another. Either is
+at the left of its column or centred in it, and at the top, in the middle or at the bottom.
+
+**Trying it.** The catalog has a slider, 0 to 120 runs, that stands in for the sample records.
+
+**Options:** arrangement, as above,
+labels beside the dots (off unless turned on),
 when green ones leave (5, 10, 30 min, 2 h), kinds shown (all, or without commit runs), columns (lines or
 panels).
 
@@ -105,5 +112,7 @@ panels).
 - The step is recorded first, with no guessing.
 - Style A, the columns divided by lines.
 - A ring is always its centre's colour at half strength, in Result too; under the pointer a glob is white.
-- Seven columns in one line. Movement is horizontal only: to the first place on the left, pushing the rest right.
+- Seven columns in one line. A run travels horizontally only, to the first place on the left, pushing the rest along.
+- A dot moves without stretching.
+- New dots always appear at the bottom, and everything shifts up to fill the gaps.
 - Every bucket must take none, one or dozens.

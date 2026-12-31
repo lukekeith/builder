@@ -12,6 +12,32 @@ export default defineView({
   fit: [1.2, 5],
   options: [
     {
+      key: 'arrange',
+      title: 'Dots',
+      type: 'choice',
+      values: ['grid', 'stack'],
+      names: ['in a grid', 'stacked'],
+      default: 'grid',
+      hint: 'In a grid: as big as they fit. Stacked: one on top of another.',
+    },
+    {
+      key: 'side',
+      title: 'Across',
+      type: 'choice',
+      values: ['left', 'center'],
+      names: ['left', 'centered'],
+      default: 'left',
+      hint: 'Where in its column a dot stands.',
+    },
+    {
+      key: 'from',
+      title: 'Down',
+      type: 'choice',
+      values: ['top', 'middle', 'bottom'],
+      default: 'top',
+      hint: 'Where in its column a dot stands. New ones are always added at the end, and gaps are closed.',
+    },
+    {
       key: 'labels',
       title: 'Labels',
       type: 'flag',

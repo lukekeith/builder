@@ -5,6 +5,7 @@ import { LISTED } from '../../lib/views.js'
 import { read, write, kept } from './state.js'
 import { catalogList } from './list.js'
 import { topBar } from './topbar.js'
+import { amount } from './amount.js'
 import { stage } from './stage.js'
 import { docsPanel } from './docs.js'
 import { meter } from './fps.js'
@@ -85,7 +86,9 @@ export function mount(root) {
       server: (sample) => domainOf(window, sample).server,
       onExample: (params) => change({ params, preset: null }),
     })
+  const many = amount({ feeds: domainOf(window, true).feeds, onSet: change })
   const bar = topBar({
+    amount: many.el,
     approvals: domainOf(window).approvals,
     meter: meter(() => scene.shown()),
     onSet: change,
@@ -115,6 +118,7 @@ export function mount(root) {
     if (s !== state) return // another was chosen while its docs were read
     document.title = `${{ viz: view?.title, grids: 'Dashboards', components: 'Components' }[s.tab]} — Builder viz catalog`
     list.show(s)
+    many.show(d, from(), s.amount)
     bar.show(s, d, { ...from(), own })
     scene.show(s, from())
     docs.el.hidden = !(s.docs && s.tab === 'viz')
@@ -123,7 +127,7 @@ export function mount(root) {
   addEventListener('hashchange', show)
   addEventListener('keydown', (e) => {
     const by = { ArrowDown: 1, ArrowUp: -1 }[e.key]
-    if (!by || e.target.matches?.('input[type=number], [role=separator]')) return
+    if (!by || e.target.matches?.('input[type=number], input[type=range], [role=separator]')) return
     e.preventDefault()
     const id = list.step(by)
     if (id) location.hash = '#' + id

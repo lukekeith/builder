@@ -316,6 +316,16 @@ body {
   display: flex;
   gap: 8px;
 }
+.top label.top-amount input {
+  flex: none;
+  width: 180px;
+  accent-color: var(--blue);
+}
+.top-amount output {
+  min-width: 5ch;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
 .top-sets {
   display: flex;
   flex: 1 1 0;

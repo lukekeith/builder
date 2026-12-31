@@ -12,6 +12,7 @@ test('what is shown is kept in the address, and an old link still works', () => 
     mode: 'full',
     size: null,
     docs: false,
+    amount: null,
     preset: null,
     params: {},
     panel: {},
@@ -47,4 +48,9 @@ test('the code is of what is on show', () => {
     "export async function mount(panel) {\n  panel.data.watch('kpis', (d) => …)\n  const waits = await panel.data.read('waits')\n}",
   )
   assert.equal(codeFor({ ...KPIS, options: undefined }, {}).length, 1)
+})
+test('how many there are of what a view shows is in the address, none of them too', () => {
+  for (const n of [0, 24]) assert.equal(read(write({ ...read('#test-runs'), amount: n })).amount, n)
+  for (const odd of ['', '-3', 'x', '99999']) assert.equal(read(`#test-runs?n=${odd}`).amount, null)
+  assert.equal(write(read('#test-runs')), '#test-runs')
 })

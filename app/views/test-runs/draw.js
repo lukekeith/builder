@@ -1,13 +1,13 @@
 // Test runs: every run of every project's test service, live, in the column of the step it is at. A run is a glob. When
-// it moves on it stretches across to the next column and pulls itself together there: straight along its row, always —
-// it takes the first place on the left, and what stands there is pushed to the right (lib/testboard.js has the rules).
+// it moves on it goes straight across, comes in on the left of the next column, and what stands there makes way
+// (lib/testboard.js has the rules, and the ways the dots of a column can be arranged).
 //
 //   · a glob    in its project's color, with a ring of the same at half strength. In Result its color is how it ended
 //   · beside it, where labels are on, its name and the time it has been at this step; amber past two thirds of its
 //               command's time limit. A glob that shares its place says it under the pointer alone, as all do with
 //               labels off
 //   · pointed at: it is white, and the way it came is drawn along its row, with the time it spent at each step
-//   · a run whose service does not say its step lies across all the steps it might be at, and is in no one of them
+//   · a run whose service does not say its step is hollow, in Preparing, where testing begins, and is not counted there
 //   · in a narrow panel the steps of testing are one column, and the step is a word beside the glob
 //
 // It is still nearly all of the time: it is drawn while something moves, and else once a second, for the time.
@@ -53,9 +53,9 @@ export async function mount(panel) {
         project: project && project !== ALL ? project : null,
         commits: set.kinds === 'all',
       }),
-      h = Math.max(20, size.h - TOP - FOOT),
-      moved = new Set(B.seat(board, runs, { most: B.mostRows(h), fewest: B.fewestRows(h), narrow: size.w < SEVEN })),
-      f = (paint.fit = B.fit(board, { w: size.w, h, top: TOP }))
+      h = Math.max(20, size.h - TOP - FOOT)
+    B.seat(board, runs, { w: size.w, h, narrow: size.w < SEVEN, arrange: set.arrange })
+    const f = (paint.fit = B.fit(board, { w: size.w, h, top: TOP, side: set.side, from: set.from }))
     const here = new Set(runs.map((r) => r.id))
     for (const [id, g] of globs) if (!here.has(id)) g.gone ??= 1
     for (const run of runs) {
@@ -70,7 +70,6 @@ export async function mount(panel) {
       had.run = run
       had.to = to
       if (jump) Object.assign(had.at, B.start(to))
-      else if (moved.has(run.id)) B.go(had.at)
     }
     if (over && !here.has(over)) over = null
     if (jump) for (const [id, g] of globs) if (g.gone) globs.delete(id)
@@ -85,8 +84,7 @@ export async function mount(panel) {
     over = null
     if (pointer)
       for (const [id, g] of globs) {
-        const { front, back, y, d } = g.at,
-          x = Math.max(Math.min(front, back), Math.min(Math.max(front, back), pointer.x))
+        const { x, y, d } = g.at
         if (!g.gone && Math.hypot(pointer.x - x, pointer.y - y) <= d / 2 + 3) over = id
       }
     const g = globs.get(over)

@@ -814,6 +814,36 @@
  "test-runs": {
   "title": "Test runs",
   "options": {
+   "arrange": {
+    "title": "Dots",
+    "values": [
+     "grid",
+     "stack"
+    ],
+    "names": [
+     "in a grid",
+     "stacked"
+    ]
+   },
+   "side": {
+    "title": "Across",
+    "values": [
+     "left",
+     "center"
+    ],
+    "names": [
+     "left",
+     "centered"
+    ]
+   },
+   "from": {
+    "title": "Down",
+    "values": [
+     "top",
+     "middle",
+     "bottom"
+    ]
+   },
    "labels": {
     "title": "Labels",
     "values": [

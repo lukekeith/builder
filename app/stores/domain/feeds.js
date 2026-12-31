@@ -10,6 +10,8 @@
 //   read(feed, params)   what one of them holds now, this one's own copy, or null
 //   follow(feed, fn) one the monitor sends as it changes: fn(state) now and each time → its off(),
 //                        with first: once there is one
+//   standIn(feed, make, every)   of a sample's: make() is what that feed says from now on, asked again every so many
+//                        ms, in place of the records; null: the records again
 //   on(topic, fn) fn() when a topic ('work', 'project:<id>') has changed, at most every few
 //                        seconds; 'dashboard:<id>': fn(change), at once
 //   watch(topic, path, fn) what the monitor sends as it changes: fn(state) now and each time ·
@@ -130,6 +132,7 @@ export class Feeds {
   #subs = new Map() // topic → Set of listeners
   #due = new Map() // topic → the timer that will tell its listeners
   #told = new Map() // topic → when its listeners were last told
+  #made = new Map() // topic → { make, timer }: what stands in for the sample's
 
   constructor({ sample = false, socket = '' } = {}) {
     this.server = new Server({
@@ -169,6 +172,18 @@ export class Feeds {
   follow(feed, fn) {
     const f = known(feed)
     return this.watch(f.sent, f.path({}), fn)
+  }
+
+  standIn(feed, make, every = 1000) {
+    const topic = known(feed).sent
+    if (!this.sample || !topic) return
+    clearInterval(this.#made.get(topic)?.timer)
+    if (!make && !this.#made.delete(topic)) return
+    const ask = () => {
+      if (this.#sent.get(topic)?.on) this.#ask(topic)
+    }
+    if (make) this.#made.set(topic, { make, timer: setInterval(ask, every) })
+    ask()
   }
 
   #at(path) {
@@ -268,7 +283,9 @@ export class Feeds {
   }
   async #ask(topic) {
     const s = this.#sent.get(topic),
-      got = await this.server.get(s.path)
+      made = this.#made.get(topic),
+      got = made ? made.make() : await this.server.get(s.path)
+    if (this.#made.get(topic) !== made) return // asked before something took its place
     if (got) this.#put(topic, got)
     s.there() // nothing to be had: whoever waits goes on without
   }

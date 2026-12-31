@@ -25,7 +25,8 @@ given a `panel` (`lib/panel.js`) and reaches for nothing else.
      with `panel.on`, runs frames with `panel.frame`, waits with `panel.after` and `panel.every`, and is told of what
      changed by `panel.react`. All of that is undone for it when the panel goes.
    - `view.css`: one rule, `:where(.v-<name>) { … }`, holding all the others.
-   - `docs.js`: what the catalog says about it: when to use it, its data, a few examples.
+   - `docs.js`: what the catalog says about it: when to use it, its data, a few examples, and
+     `amount`, where any number of what it shows can be made up: the catalog has a slider for it.
 2. Add it to `views/index.js`.
 3. Look at it in the catalog, at every size. It can be put on a dashboard once the owner approves it there.
 

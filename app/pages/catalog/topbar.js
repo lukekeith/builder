@@ -1,7 +1,8 @@
 // The bar over the stage. On the left, what is shown and how: the view's name, Full screen, Grid or Configure. On the
 // right, what can be done with it: the meter, its docs, its own page, and Approve, the one button in the primary
 // colour. Under it, its examples and what can be set on it — the same options a panel's settings have (lib/views.js).
-//   topBar({ meter, approvals, onSet, onApprove }) → { el, show(state, docs, { sample }), actions(list) }
+//   topBar({ meter, amount, approvals, onSet, onApprove }) → { el, show(state, docs, { sample }), actions(list) }
+//     amount                   the slider of how many there are (amount.js)
 //     onSet(change)            something was chosen: { mode, docs, params, size }
 import { h } from '../../ui/el.js'
 import { button } from '../../ui/primitive/button/button.js'
@@ -16,7 +17,7 @@ import { exampleOf, panelOf, withParam } from './state.js'
 import { approval } from './approval.js'
 import { shutOutside } from './outside.js'
 
-export function topBar({ meter, approvals, onSet, onApprove }) {
+export function topBar({ meter, amount: many, approvals, onSet, onApprove }) {
   const el = h('header', { class: 'top' }),
     name = h('h2'),
     ok = approval({ approvals, onChange: onApprove }),
@@ -45,13 +46,13 @@ export function topBar({ meter, approvals, onSet, onApprove }) {
     reset = button(null, {
       text: 'Reset',
       title: "back to the view's own defaults",
-      onPress: () => onSet({ params: {}, panel: {}, preset: null }),
+      onPress: () => onSet({ params: {}, panel: {}, preset: null, amount: null }),
     })
   el.append(
     h('div', { class: 'top-row' }, name, mode.el, h('span', { class: 'sp' }), meter.el, docsBtn.el, open.el, ok.el),
     sets,
   )
-  sets.append(row, acts)
+  sets.append(row, many, acts)
   let state = null,
     drawn = '',
     need = 0,
@@ -152,8 +153,10 @@ export function topBar({ meter, approvals, onSet, onApprove }) {
               ...docs.examples.map((e) => ({ name: e.name, params: e.params })),
               ...own.map((p) => ({ name: p.name, params: p.config, look: p.look, preset: p.id })),
             ],
-        some = mine || ready.length > 0 || set.length > 0 // Configure has the options in a panel of its own
+        // Configure has the options in a panel of its own
+        some = mine || ready.length > 0 || set.length > 0 || !many.hidden
       sets.hidden = !some
+      reset.set({ disabled: !Object.keys({ ...s.params, ...s.panel }).length && s.amount == null })
       const key = JSON.stringify([s.id, s.params, mine, s.panel, s.preset, ready])
       if (key === drawn) return
       drawn = key
@@ -164,7 +167,6 @@ export function topBar({ meter, approvals, onSet, onApprove }) {
       more.hidden = true
       opts.hidden = false
       more.replaceChildren(moreBtn.el)
-      reset.set({ disabled: !Object.keys({ ...s.params, ...s.panel }).length })
       // drawn again under the one in use: it stays in use
       const held = opts.contains(document.activeElement) ? document.activeElement.dataset.key : null
       opts.replaceChildren(...set.map((o) => control(scene, o)))

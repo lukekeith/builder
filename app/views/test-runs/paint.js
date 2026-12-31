@@ -7,7 +7,6 @@ const FONT = 'Inter, system-ui, sans-serif',
   RING = 1 / 6 // of a glob's width: 8 of 48 pixels
 const ENDS = { green: C.st.done, red: INK.red, 'env-broken': C.st.waiting, conflict: C.st.waiting }
 export const endColor = (result) => ENDS[result] ?? INK.faint
-const TESTING = [1, 5] // the first and the last of its columns
 
 export function painter({ set, color }) {
   const type = (g, size, weight = 500) => {
@@ -49,19 +48,11 @@ export function painter({ set, color }) {
       const all = [...globs.entries()].map(([id, x]) => ({ id, ...x })),
         picked = all.find((x) => x.id === over && !x.gone)
       if (picked) me.trail(g, picked, now)
-      // those on their way pass under those that stand
-      const parted = (x) => Math.abs(x.at.front - x.at.back) + me.reach(x.run, x.at, x.to)
-      all.sort((a, b) => parted(b) - parted(a))
-      // one that could be at any step lies across them all, if it has that much of its row to itself; else it is a ring
-      const taken = (x) => all.some((o) => o !== x && !o.gone && o.to.y === x.to.y && o.to.col > 0 && o.to.col < 6)
-      for (const x of all) x.ring = me.unsaid(x.run) && taken(x)
+      // those on their way pass over those that stand
+      all.sort((a, b) => Math.abs(a.at.vx) - Math.abs(b.at.vx))
       const told = set.labels && !picked
-      if (told) for (const x of all) if (!me.unsaid(x.run)) me.words(g, x, now)
-      for (const x of all) {
-        const dim = picked && x.id !== over ? 0.25 : 1
-        me.glob(g, x, { dim, over: x === picked })
-        if (told && me.unsaid(x.run) && !x.ring) me.words(g, x, now)
-      }
+      if (told) for (const x of all) me.words(g, x, now)
+      for (const x of all) me.glob(g, x, { dim: picked && x.id !== over ? 0.25 : 1, over: x === picked })
     },
 
     columns(g, { w, h, count }) {
@@ -120,60 +111,53 @@ export function painter({ set, color }) {
       say(`last: ${last.feature}, ${last.result}, ${ago}`, h / 2 + 21, 12, INK.dim)
     },
 
-    /** a glob is one color: its center, and round it a ring of the same at half strength */
-    glob(g, { run, at, to, gone, ring }, { dim, over }) {
+    /** a glob is one color: its center, and a ring of the same at half strength. Hollow: its step is unknown */
+    glob(g, { run, at, gone }, { dim, over }) {
       const d = at.d * (gone ?? 1),
         paint = over ? INK.bright : me.color(run),
-        end = at.front + (ring ? 0 : me.reach(run, at, to))
+        dot = (size, style, alpha) => line(g, at.x, at.x, at.y, size, style, alpha)
       if (d < 0.5) return
-      line(g, at.back, end, at.y, d, INK.bg, dim) // the lines of the columns do not show through its ring
-      line(g, at.back, end, at.y, d, paint, 0.5 * dim)
-      line(g, at.back, end, at.y, d * (1 - 2 * RING), INK.bg, dim)
-      if (!ring) line(g, at.back, end, at.y, d * (1 - 2 * RING), paint, dim)
+      dot(d, INK.bg, dim) // the lines of the columns do not show through its ring
+      dot(d, paint, 0.5 * dim)
+      dot(d * (1 - 2 * RING), INK.bg, dim)
+      if (!me.unsaid(run)) dot(d * (1 - 2 * RING), paint, dim)
     },
     /** its project's; once it is over, how it ended; grey when its service went away in the middle of it */
     color: (run) => (run.result ? endColor(run.result) : run.stopped ? INK.faint : color(run)),
-    /** it is being tested, and at which step is not known: it lies across every one it could be at */
-    unsaid: (run) => run.step === null && me.fit.columns.length === STEPS.length,
-    reach(run, at, to) {
-      if (!me.unsaid(run)) return 0
-      const { cw, d } = me.fit,
-        far = Math.max(0, (TESTING[1] + 1) * cw - 12 - d / 2 - at.front)
-      return far * Math.max(0, 1 - Math.abs(at.front - to.x) / cw) // on its way in, as long as its front has come
-    },
+    /** it is being tested, and its service does not say at which step: it stands where testing begins, hollow */
+    unsaid: (run) => run.step === null,
 
     /** the name, and the time at this step, beside a glob that has its place to itself */
     words(g, { run, at, to, gone }, now) {
-      const { cw, rh } = me.fit,
-        apart = Math.abs(at.front - at.back) + Math.abs(at.front - to.x),
-        show = Math.max(0, 1 - apart / 24) * (gone ?? Math.min(1, at.d / Math.max(1, to.d)))
-      if (!to.alone || show <= 0 || rh < 14) return
-      const across = me.unsaid(run),
-        x = at.front + (across ? 0 : at.d / 2 + 8),
-        room = (across ? (TESTING[1] - TESTING[0]) * cw : (to.col + 1) * cw) - x - 6 + (across ? x : 0)
-      if (room < 26 || (across && me.reach(run, at, to) < 60)) return
+      const { cw, gap } = me.fit,
+        show = Math.max(0, 1 - Math.abs(at.x - to.x) / 24) * (gone ?? Math.min(1, at.d / Math.max(1, to.d)))
+      if (!to.alone || show <= 0 || gap < 14) return
+      const x = at.x + at.d / 2 + 8,
+        room = (to.col + 1) * cw - x - 6
+      if (room < 26) return
       const time = me.time(run, now),
         warn = run.result ? endColor(run.result) : late(run, now) ? C.st.waiting : null
       g.textAlign = 'left'
       g.globalAlpha = show
-      const two = rh >= 34 && !across,
-        size = Math.max(10, Math.min(13, rh * 0.42))
+      const two = gap >= 34,
+        size = Math.max(10, Math.min(13, gap * 0.42))
       if (two) {
         type(g, 13, 600)
         g.fillStyle = INK.text
         g.fillText(cut(g, run.feature, room), x, at.y - 3)
         type(g, 12)
         g.fillStyle = warn ?? INK.dim
-        g.fillText(cut(g, me.more(run, time, now), room), x, at.y + 13)
+        const more = me.more(run, time, now)
+        g.fillText(cut(g, g.measureText(more).width > room ? time : more, room), x, at.y + 13)
       } else {
         const wide = () => g.measureText(time).width
         type(g, size)
         const name = cut(g, run.feature, room - wide() - 6)
-        g.fillStyle = across ? INK.bg : INK.text
+        g.fillStyle = INK.text
         g.fillText(name, x, at.y + size * 0.36)
         const from = name ? g.measureText(name).width + 6 : 0
         if (room - from < wide()) return
-        g.fillStyle = across ? INK.bg : (warn ?? INK.dim)
+        g.fillStyle = warn ?? INK.dim
         g.fillText(time, x + from, at.y + size * 0.36)
       }
     },
@@ -198,7 +182,7 @@ export function painter({ set, color }) {
         paint = INK.bright
       if (!been.length) return
       const xs = been.map((i) => x(i))
-      line(g, Math.min(...xs, at.front), Math.max(...xs, at.front), at.y, 2, paint, 0.6)
+      line(g, Math.min(...xs, at.x), Math.max(...xs, at.x), at.y, 2, paint, 0.6)
       type(g, 11)
       g.textAlign = 'center'
       for (const s of spent([...run.path, ...(run.result ? [] : [{ step: null, at: now }])])) {

@@ -20,7 +20,17 @@ export function read(hash) {
     cut = text.indexOf('?'),
     name = decodeURIComponent(cut < 0 ? text : text.slice(0, cut)),
     q = new URLSearchParams(cut < 0 ? '' : text.slice(cut + 1))
-  const whole = (tab, id) => ({ tab, id, mode: 'full', size: null, docs: false, preset: null, params: {}, panel: {} })
+  const whole = (tab, id) => ({
+    tab,
+    id,
+    mode: 'full',
+    size: null,
+    docs: false,
+    amount: null,
+    preset: null,
+    params: {},
+    panel: {},
+  })
   if (name.startsWith('grid:')) return whole('grids', (GRIDS.find((g) => 'grid:' + g.id === name) ?? GRIDS[0]).id)
   if (name.startsWith('components:'))
     return whole('components', name.slice(11) in SHOWCASE ? name.slice(11) : Object.keys(SHOWCASE)[0])
@@ -32,6 +42,7 @@ export function read(hash) {
     mode: ['grid', 'configure'].includes(q.get('mode')) ? q.get('mode') : 'full',
     size: q.get('size') || null,
     docs: q.has('docs'),
+    amount: /^\d{1,4}$/.test(q.get('n') ?? '') ? +q.get('n') : null, // how many there are of what it shows (amount.js)
     // preset: the one of the person's own being worked on
     preset: /^\w+$/.test(q.get('preset') ?? '') ? q.get('preset') : null,
     params: those(/^o\.\w+$/),
@@ -46,6 +57,7 @@ export function write(s) {
   if (s.mode !== 'full') q.set('mode', s.mode)
   if (s.mode !== 'full' && s.size) q.set('size', s.size)
   if (s.docs) q.set('docs', '')
+  if (s.amount != null) q.set('n', s.amount)
   if (s.preset) q.set('preset', s.preset)
   for (const [k, v] of Object.entries(s.params)) if (v !== '' && v != null) q.set('o.' + k, v)
   for (const [k, v] of Object.entries(s.panel ?? {})) if (v !== '' && v != null) q.set('p.' + k, v)
