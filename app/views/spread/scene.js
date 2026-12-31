@@ -68,7 +68,7 @@ const VERTEX = `
     float d = length(gl_PointCoord - 0.5);
     if (d > 0.5) discard;
     vec3 k = normalize(n);
-    vec3 v = body(0.75 + 0.25 * k.y, 0.0) * (0.55 + 0.75 * smoothstep(0.0, 0.5, up));
+    vec3 v = body(0.75 + 0.25 * k.y, 0.0) * mix(1.6, 1.3, smoothstep(0.0, 0.5, up));
     gl_FragColor = vec4(mix(ground, v, left), 1.0);
   }`,
     surface: `${SHARED}
@@ -178,7 +178,7 @@ export function scene(el) {
           normal.set([-sx / len, 1 / len, -sz / len], k * 3)
         } else normal[k * 3 + 1] = 1
         hue.set(all ? c.map((v) => v / all) : c, k * 3)
-        more.set([most, 1 - smooth((near - 0.3) / 0.68), of, u], k * 4)
+        more.set([most, 1 - smooth(drawn === 'surface' ? (near - 0.3) / 0.68 : (near - 0.4) / 0.6), of, u], k * 4)
       }
     const index = new Uint32Array((nx - 1) * (nz - 1) * 6)
     let at = 0

@@ -36,7 +36,7 @@ const VERTEX = `
     }
     c /= all;
     head = grain.z;
-    left = 1.0 - smoothstep(0.3, 0.98, length(vec2(x - mid, z)) / far);
+    left = 1.0 - smoothstep(0.4, 1.0, length(vec2(x - mid, z)) / far);
     vec4 p = modelViewMatrix * vec4(x, (y * high + 2.0) * grown, z, 1.0);
     gl_Position = projectionMatrix * p;
     gl_PointSize = max(1.0, px * (0.85 + 0.6 * head) * (1.0 + 0.4 * up) / -p.z);
@@ -48,9 +48,9 @@ const VERTEX = `
     if (length(gl_PointCoord - 0.5) > 0.5) discard;
     // the surface's own color until it is on a peak, and more of the peak's the higher it gets
     float k = smoothstep(0.05, 0.45, up);
-    vec3 v = mix(sheet * 1.25, c, k);
-    v = mix(v, ink, 0.3 * head * head * k) * (0.6 + 0.65 * k) + v * 0.4 * lit;
-    gl_FragColor = vec4(mix(ground, v, left * (0.3 + 0.7 * head)), 1.0);
+    vec3 v = mix(sheet * 1.7, c, k);
+    v = mix(v, ink, 0.3 * head * head * k) * (0.95 + 0.3 * k) + v * 0.4 * lit;
+    gl_FragColor = vec4(mix(ground, v, left * mix(0.45 + 0.55 * head, 0.3 + 0.7 * head, k)), 1.0);
   }`
 
 /** the same places each time: the streams are not to jump when the figures change a little */
