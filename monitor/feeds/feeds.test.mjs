@@ -10,6 +10,7 @@ import { statesOf } from './states.mjs'
 import { testsView } from './tests.mjs'
 import { hoursOf } from './hours.mjs'
 import { MEASURES, measureView } from './measures.mjs'
+import { DAYS, daysView } from './shares.mjs'
 
 const bad = (id, data) => {
   assert.ok(data, id)
@@ -41,6 +42,7 @@ test('what the monitor sends is what its description says', async () => {
     ...bad('tokens', tokensView(db, now)),
     ...bad('tokensNow', tokensNow(db, now)),
     ...MEASURES.flatMap((of) => bad('measure', measureView(db, of, { now }))),
+    ...DAYS.flatMap((of) => bad('days', daysView(db, of, { now, commits: db.commits }))),
     ...bad('hours', hoursOf(db, { now, commits: db.commits })),
     ...bad('agents', agentsNow(db, now)),
     ...bad('tests', testsView(db, now)),

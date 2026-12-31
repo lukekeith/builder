@@ -42,10 +42,9 @@ import { execFile } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { stretches } from './waits.mjs'
 import { bucketsOf, startOf } from '../../app/lib/buckets.js'
-import { workOf, ACT, ACTS } from '../../app/lib/work.js'
-import { modelOf } from '../collect/tokens.mjs'
+import { ACT, ACTS } from '../../app/lib/work.js'
 import { about, projectNames } from './tokens.mjs'
-import { countsOf } from './counts.mjs'
+import { atWork, pour } from './shares.mjs'
 import { THROWAWAY } from '../repo/work.mjs'
 import { DAY, HOUR, PERIODS as LENGTHS } from '../../app/schema/units.js'
 
@@ -477,8 +476,7 @@ function forecasts(db) {
 export function focusOf(db, { now = Date.now(), commits = null } = {}) {
   const who = about(db),
     names = projectNames(db),
-    first = +(db.meta('first_read') ?? now) - KEPT,
-    day = 6e4
+    first = +(db.meta('first_read') ?? now) - KEPT
   const spans = PERIODS.map((d) => {
     const b = bucketsOf(d, now),
       a = b.at[0] - 1,
@@ -486,10 +484,9 @@ export function focusOf(db, { now = Date.now(), commits = null } = {}) {
     return { d, a, before, then: now - (b.at[0] - b.before[0]) - 1 }
   })
   const cuts = spans.flatMap((p) => [
-      [p.a, now],
-      [p.before, p.then],
-    ]),
-    oldest = Math.min(...cuts.map((c) => c[0]))
+    [p.a, now],
+    [p.before, p.then],
+  ])
   const all = spans.map(() => new Map()),
     KEYS = ['project', 'feature', 'work', 'model']
   const row = (i, x) => {
@@ -508,61 +505,12 @@ export function focusOf(db, { now = Date.now(), commits = null } = {}) {
     for (let i = 0; i < cuts.length; i++) if (t > cuts[i][0] && t <= cuts[i][1]) add(i, x, key, v)
   }
 
-  for (const r of db.all(
-    'select agent_id id, minute, model, out from tokens where minute >= ? and out > 0',
-    Math.floor(oldest / day),
-  )) {
-    const a = who.get(r.id)
-    if (a) events('tokens', r.minute * day, { ...a, model: r.model }, r.out)
-  }
-  for (const r of db.all(
-    "select s.agent_id id, s.step, s.role, s.model, s.usd, a.kind, run.stage from spend s join agent a on a.id = s.agent_id left join run on run.id = a.run_id where a.kind != 'session' and s.step >= ?",
-    Math.floor(oldest / 6e5),
-  )) {
-    const a = who.get(r.id)
-    if (a) events('spend', r.step * 6e5, { ...a, work: workOf(r), model: modelOf(r.model) }, r.usd)
-  }
-  for (const [t, p] of commits ?? []) if (names.has(p)) events('commits', t, { project: names.get(p) }, 1)
-  const counts = countsOf(db, { who, names, cuts, now, from: (t) => Math.max(t, first) })
-  for (const [key, t, x, n] of counts.events) events(key, t, x, n)
-  for (const [key, i, x, n] of counts.whole) add(i, x, key, n)
-
-  // the hours: from one moment something started or stopped to the next, shared among those at work in between
-  const edges = db
-    .all('select agent_id id, a, b from stretch where b > ? and b > a', oldest)
-    .filter((s) => who.has(s.id))
-    .flatMap((s) => [
-      [s.a, 1, s.id],
-      [Math.min(s.b, now), -1, s.id],
-    ])
-    .sort((x, y) => x[0] - y[0])
-  const on = new Map(),
-    shared = new Map(),
-    own = new Map() // project → agent → how many stretches of it are under way
-  let last = 0
-  for (const [t, d, id] of edges) {
-    if (t > last && on.size)
-      for (let i = 0; i < cuts.length; i++) {
-        const len = Math.min(t, cuts[i][1]) - Math.max(last, cuts[i][0])
-        if (len <= 0) continue
-        for (const agents of on.values())
-          for (const a of agents.keys()) {
-            const s = shared.get(a) ?? shared.set(a, new Float64Array(cuts.length)).get(a),
-              o = own.get(a) ?? own.set(a, new Float64Array(cuts.length)).get(a)
-            s[i] += len / on.size / agents.size
-            o[i] += len
-          }
-      }
-    last = t
-    const p = who.get(id).pid,
-      agents = on.get(p) ?? on.set(p, new Map()).get(p),
-      n = (agents.get(id) ?? 0) + d
-    if (n > 0) agents.set(id, n)
-    else {
-      agents.delete(id)
-      if (!agents.size) on.delete(p)
-    }
-  }
+  const counts = pour(
+    db,
+    { who, names, cuts, now, commits, from: (t) => Math.max(t, first) },
+    { event: events, whole: (key, i, x, n) => add(i, x, key, n) },
+  )
+  const { shared, own } = atWork(db, { who, cuts, now })
   const calls = new Map() // agent → for each period, the time of its calls by what they were
   for (const r of db.all(
     `select agent_id id, band, ${spans.map((_, i) => `sum(case when at > ? then ms else 0 end) p${i}`).join(', ')} from call where at > ? group by 1, 2`,

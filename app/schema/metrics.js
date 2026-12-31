@@ -22,6 +22,7 @@ export const CHARTS = {
   line: 'Line',
   timeline: 'Timeline',
   heatmap: 'Heatmap',
+  bar: 'Bar',
   treemap: 'Treemap',
   density: 'Density',
   radial: 'Radial',
@@ -40,8 +41,10 @@ export const chartOf = {
   timeline: 'timeline',
   equalizer: 'heatmap',
   'token-heatmap': 'heatmap',
+  bars: 'bar',
   focus: 'treemap',
   'run-density': 'density',
+  'day-clock': 'radial',
   radar: 'radial',
   trends: 'radial',
   tunnel: 'radial',
@@ -51,7 +54,10 @@ export const chartOf = {
   worklist: 'list',
 }
 
-/** what the treemap calls a metric it can be sized by: anything that can be counted, and so shared out */
+/**
+ * what the treemap calls a metric it can be sized by, and what the bars can rank: anything that can be counted, and so
+ * shared out
+ */
 const SPLIT = {
   'active-time': 'time',
   ...Object.fromEntries(
@@ -75,7 +81,7 @@ const SPLIT = {
 const map = (by) => as('focus', { map: 'time', by })
 /** what Run density can hold a run to, beside its working time */
 const RUNS = ['tool-calls', 'tokens', 'spend', 'lines-added', 'files-changed', 'test-runs']
-/** what adds up over the hours, so the heatmap can show when it happens */
+/** what adds up over the hours, so the heatmap and the clock can show when it happens */
 const HOURS = [
   'tokens',
   'active-time',
@@ -96,9 +102,19 @@ export const USUAL = {
   'run-density': { measure: 'tool-calls' },
   focus: { map: 'time', by: 'time' },
   'token-heatmap': { measure: 'tokens' },
+  bars: { measure: 'tokens' },
+  'day-clock': { measure: 'tokens' },
 }
 /** the views that have a picture, and a card, for each metric they can show: the option that says which */
-const APART = { kpis: 'kpis', chart: 'kpi', 'run-density': 'measure', focus: 'by', 'token-heatmap': 'measure' }
+const APART = {
+  kpis: 'kpis',
+  chart: 'kpi',
+  'run-density': 'measure',
+  focus: 'by',
+  'token-heatmap': 'measure',
+  bars: 'measure',
+  'day-clock': 'measure',
+}
 /** the views, beside those that take any metric, that show this one */
 const MORE = {
   'tokens-rate': ['tokens'],
@@ -120,7 +136,9 @@ const TOKENS = {
   shown: [
     as('tokens'),
     as('token-heatmap', { measure: 'tokens' }),
+    as('bars', { measure: 'tokens' }),
     map('tokens'),
+    as('day-clock', { measure: 'tokens' }),
     as('run-density', { measure: 'tokens' }),
   ],
 }
@@ -133,7 +151,8 @@ const metric = ({ id, title, about, group }) => ({
     as('kpis', { kpis: id }),
     as('chart', { kpi: id }),
     ...(HOURS.includes(id) ? [as('token-heatmap', { measure: id })] : []),
-    ...(SPLIT[id] ? [map(SPLIT[id])] : []),
+    ...(SPLIT[id] ? [as('bars', { measure: id }), map(SPLIT[id])] : []),
+    ...(HOURS.includes(id) ? [as('day-clock', { measure: id })] : []),
     ...(id === 'agents-now' ? [as('focus', { map: 'now' })] : []),
     ...(RUNS.includes(id) ? [as('run-density', { measure: id })] : []),
     ...(MORE[id] ?? []).map((view) => as(view)),

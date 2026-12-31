@@ -14,10 +14,13 @@ import { detailIds, detailView } from './feeds/detail.mjs'
 import { STATES } from './feeds/states.mjs'
 import * as V from './feeds/views.mjs'
 import { MEASURES, measureView } from './feeds/measures.mjs'
+import { commitsBy } from './feeds/kpis.mjs'
+import { DAYS, daysView } from './feeds/shares.mjs'
 import { commandOf, ignore } from './feeds/waits.mjs'
 import * as D from './repo/dashboards.mjs'
 import * as P from './repo/presets.mjs'
 import * as W from './repo/work.mjs'
+import { PERIODS } from '../app/schema/units.js'
 
 export class Answer {
   constructor(status, data) {
@@ -237,6 +240,19 @@ const VIEWS = [
         days = num('days') ?? 35
       if (!MEASURES.includes(of)) return no(400, `of is one of ${MEASURES.join(', ')}`)
       return Number.isNaN(days) ? no(400, 'days') : cached(`measure:${of}:${days}`, () => measureView(db, of, { days }))
+    },
+  },
+  {
+    method: 'GET',
+    path: '/api/view/days',
+    about: `what each hour, day or week of a period came to, and whose: ?of=${DAYS.join(' | ')}, ?days=1 | 7 | 30 | 90`,
+    async run({ db, q, num, cached }) {
+      const of = q.get('of') ?? '',
+        days = num('days') ?? 30
+      if (!DAYS.includes(of)) return no(400, `of is one of ${DAYS.join(', ')}`)
+      if (!PERIODS.some(([d]) => d === days)) return no(400, 'days is 1, 7, 30 or 90')
+      const commits = of === 'commits' ? await commitsBy(db) : null
+      return cached(`days:${of}:${days}`, () => daysView(db, of, { days, commits }))
     },
   },
   {

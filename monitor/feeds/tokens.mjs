@@ -52,7 +52,7 @@ export function about(db) {
 }
 
 /** rows of values, one for each name a dimension has: add(info, i, v), then the largest first */
-function sums(n) {
+export function sums(n) {
   const all = Object.fromEntries(DIMS.map((d) => [d, new Map()]))
   return {
     add(who, i, v) {
@@ -74,7 +74,8 @@ function sums(n) {
       ),
   }
 }
-const place = (at, t) => {
+/** which of the buckets that begin at these moments one falls in; -1 before the first */
+export const place = (at, t) => {
   let lo = 0,
     hi = at.length
   while (lo < hi) {

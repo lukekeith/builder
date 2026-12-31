@@ -67,6 +67,21 @@ export const FEEDS = {
       f('runs{}[]', 'number', 'of a run, by its id: a bin, counted from 1970, and how much there was in it, in turn'),
     ],
   },
+  days: {
+    path: '/api/view/days',
+    code: "await panel.data.read('days', { of: 'commits', days: 30 })",
+    about:
+      'What each day of a period came to, and whose it was: one figure, by the name of its KPI. 24 hours are by the hour, 90 days by the week.',
+    fields: [
+      f('now', 'time', 'when it was worked out'),
+      f('measure', 'text', 'which figure it is'),
+      { ...f('by', 'one of', 'how long a bar is'), values: ['hour', 'day', 'week'] },
+      f('at[]', 'time', 'when each bar starts'),
+      f('reading', 'flag', 'it is still being counted for the first time'),
+      f('rows.project[].name', 'text', 'a project, the largest first; rows.work and rows.model are alike'),
+      f('rows.project[].v[]', 'number', 'how much there was in each bar'),
+    ],
+  },
   fleet: {
     path: '/api/view/fleet',
     code: "await panel.data.read('fleet')",

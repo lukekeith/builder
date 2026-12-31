@@ -24,6 +24,7 @@ const ICONS = {
   line: '<path d="m1.5 12 4-5 3 3 6-7"/>',
   timeline: '<path d="M1.5 4h7M5 8h9M3 12h6"/>',
   heatmap: '<path d="M2 2h5v5H2zM9 2h5v5H9zM2 9h5v5H2zM9 9h5v5H9z"/>',
+  bar: '<path d="M2 3h11M2 8h7M2 13h4"/>',
   treemap: '<path d="M2 2h12v12H2zM8.5 2v12M8.5 8H14"/>',
   density: '<path d="M8 1.5 13.6 4.8v6.4L8 14.5l-5.6-3.3V4.8z"/>',
   radial: '<circle cx="8" cy="8" r="6"/><circle cx="8" cy="8" r="2.5"/>',

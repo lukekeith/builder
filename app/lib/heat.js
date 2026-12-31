@@ -15,6 +15,7 @@
 //                             every day
 //                             with any; against the average, each to that of its own kind: those that are over and had
 //                             any
+//   busiest(xs, n)  → the n in a row with the most, round the clock: { from, sum }
 export const STEPS = [0.045, 0.2, 0.38, 0.56, 0.78, 1] // how strong each shade is drawn
 export const shade = (v, top) => (v > 0 && top > 0 ? Math.max(1, Math.min(5, Math.ceil(Math.sqrt(v / top) * 5))) : 0)
 
@@ -73,4 +74,13 @@ export function heldTo(L, base, target, until) {
     line: mean(over.length ? over : any),
     slot: mean(L.bySlot.filter(Boolean)),
   }
+}
+
+export function busiest(xs, n) {
+  let best = { from: 0, sum: 0 }
+  xs.forEach((_, from) => {
+    const sum = Array.from({ length: n }, (_, k) => xs[(from + k) % xs.length]).reduce((a, b) => a + b, 0)
+    if (sum > best.sum * (1 + 1e-9)) best = { from, sum }
+  })
+  return best
 }

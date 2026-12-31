@@ -1105,5 +1105,177 @@
     "title": "Color"
    }
   }
+ },
+ "bars": {
+  "title": "Bar",
+  "options": {
+   "measure": {
+    "title": "Shows",
+    "values": [
+     "tokens",
+     "active-time",
+     "spend",
+     "commits",
+     "tool-calls",
+     "agent-runs",
+     "sessions",
+     "fleet-runs",
+     "lines-added",
+     "files-changed",
+     "test-runs",
+     "failed-steps",
+     "tasks-done",
+     "features-landed"
+    ],
+    "names": [
+     "tokens",
+     "active time",
+     "spend",
+     "commits",
+     "tool calls",
+     "agent runs",
+     "sessions",
+     "fleet runs",
+     "lines added",
+     "files changed",
+     "test runs",
+     "failed steps",
+     "tasks completed",
+     "features landed"
+    ]
+   },
+   "drawn": {
+    "title": "Bars are",
+    "values": [
+     "ranked",
+     "days"
+    ],
+    "names": [
+     "ranked",
+     "by day"
+    ]
+   },
+   "by": {
+    "title": "Grouped by",
+    "values": [
+     "project",
+     "feature",
+     "work",
+     "model"
+    ],
+    "names": [
+     "project",
+     "feature",
+     "type of work",
+     "model"
+    ]
+   },
+   "period": {
+    "title": "Period",
+    "values": [
+     "1",
+     "7",
+     "30",
+     "90"
+    ],
+    "names": [
+     "24 hours",
+     "7 days",
+     "30 days",
+     "90 days"
+    ]
+   },
+   "mark": {
+    "title": "Mark",
+    "values": [
+     "on",
+     "off"
+    ],
+    "names": [
+     "shown",
+     "hidden"
+    ]
+   }
+  }
+ },
+ "day-clock": {
+  "title": "Clock",
+  "options": {
+   "measure": {
+    "title": "Shows",
+    "values": [
+     "tokens",
+     "active-time",
+     "spend",
+     "commits",
+     "tool-calls",
+     "agent-runs",
+     "sessions",
+     "lines-added",
+     "test-runs",
+     "failed-steps",
+     "tasks-done",
+     "features-landed"
+    ],
+    "names": [
+     "tokens",
+     "active time",
+     "spend",
+     "commits",
+     "tool calls",
+     "agent runs",
+     "sessions",
+     "lines added",
+     "test runs",
+     "failed steps",
+     "tasks completed",
+     "features landed"
+    ]
+   },
+   "drawn": {
+    "title": "Drawn as",
+    "values": [
+     "clock",
+     "rings"
+    ],
+    "names": [
+     "clock",
+     "rings"
+    ]
+   },
+   "period": {
+    "title": "Period",
+    "values": [
+     "7",
+     "30",
+     "90"
+    ],
+    "names": [
+     "7 days",
+     "30 days",
+     "90 days"
+    ]
+   },
+   "hours": {
+    "title": "Hours",
+    "values": [
+     "ampm",
+     "short",
+     "military",
+     "two",
+     "colon"
+    ],
+    "names": [
+     "1 PM",
+     "01p",
+     "1300",
+     "13",
+     "13:00"
+    ]
+   },
+   "color": {
+    "title": "Color"
+   }
+  }
  }
 }

@@ -1,71 +1,4 @@
 {
- "river": {},
- "ridges": {
-  "how much time to watch": [
-   "last 24 h",
-   "3 d",
-   "7 d",
-   "this fleet",
-   "all"
-  ],
-  "how far past now a period view shows": [
-   "+1 h",
-   "+6 h",
-   "+24 h"
-  ]
- },
- "radar": {
-  "#0": [
-   "● live"
-  ],
-  "keep": [
-   "1 d",
-   "7 d",
-   "1 mo",
-   "all"
-  ]
- },
- "equalizer": {},
- "fleet-run": {
-  "features on screen: how many share the chart's height — drag up or down in the chart to move between them": [
-   "auto",
-   "1",
-   "2",
-   "3"
-  ]
- },
- "tunnel": {
-  "line: every unit of work is an arc of its own · fill: the whole coil is filled with the colours of what was working, each by its share": [
-   "line",
-   "fill"
-  ],
-  "#1": [
-   "● live",
-   "replay ▸"
-  ],
-  "range: how far back the view looks, up to now — scroll on the chart to zoom it": [
-   "last 6 h",
-   "today",
-   "this week",
-   "this month",
-   "this fleet",
-   "all"
-  ],
-  "lap": [
-   "auto · 1 h",
-   "1 h",
-   "3 h",
-   "6 h",
-   "12 h",
-   "1 d",
-   "1 w"
-  ],
-  "what colour says": [
-   "by kind",
-   "by project"
-  ]
- },
- "timeline": {},
  "agent-timeline": {
   "how much time is on show": [
    "1 d",
@@ -79,48 +12,51 @@
    "agents"
   ]
  },
- "trends": {
-  "#0": [
-   "● live"
+ "bars": {
+  "bars are": [
+   "Ranked",
+   "By day"
   ],
-  "range: how much time is on show, which fixes what a circle is — scroll on the chart to fly through time at that scale": [
-   "last 24 h",
-   "today",
-   "this week",
-   "this month",
-   "all"
+  "grouped by": [
+   "By project",
+   "By feature",
+   "By type of work",
+   "By model"
   ],
-  "a line per": [
-   "kind of work",
-   "project"
-  ],
-  "labels": [
-   "on",
-   "off"
+  "the period": [
+   "24 hours",
+   "7 days",
+   "30 days",
+   "90 days"
   ]
  },
- "worklist": {},
- "session": {},
- "run": {
+ "chart": {
+  "the period the chart is of": [
+   "24 hours",
+   "7 days",
+   "30 days",
+   "90 days"
+  ]
+ },
+ "day-clock": {
+  "drawn as": [
+   "Clock",
+   "Rings"
+  ],
+  "the period": [
+   "7 days",
+   "30 days",
+   "90 days"
+  ]
+ },
+ "detail": {},
+ "equalizer": {},
+ "fleet-run": {
   "features on screen: how many share the chart's height — drag up or down in the chart to move between them": [
    "auto",
    "1",
    "2",
    "3"
-  ]
- },
- "detail": {},
- "kpis": {
-  "the period the figures are of": [
-   "24 hours",
-   "7 days",
-   "30 days",
-   "90 days"
-  ],
-  "how the tiles are laid out": [
-   "grid",
-   "row",
-   "stack"
   ]
  },
  "focus": {
@@ -155,8 +91,75 @@
    "90 days"
   ]
  },
- "chart": {
-  "the period the chart is of": [
+ "kpis": {
+  "the period the figures are of": [
+   "24 hours",
+   "7 days",
+   "30 days",
+   "90 days"
+  ],
+  "how the tiles are laid out": [
+   "grid",
+   "row",
+   "stack"
+  ]
+ },
+ "radar": {
+  "#0": [
+   "● live"
+  ],
+  "keep": [
+   "1 d",
+   "7 d",
+   "1 mo",
+   "all"
+  ]
+ },
+ "ridges": {
+  "how much time to watch": [
+   "last 24 h",
+   "3 d",
+   "7 d",
+   "this fleet",
+   "all"
+  ],
+  "how far past now a period view shows": [
+   "+1 h",
+   "+6 h",
+   "+24 h"
+  ]
+ },
+ "river": {},
+ "run": {
+  "features on screen: how many share the chart's height — drag up or down in the chart to move between them": [
+   "auto",
+   "1",
+   "2",
+   "3"
+  ]
+ },
+ "run-density": {
+  "drawn as": [
+   "Hexagons",
+   "Contours"
+  ],
+  "the kind of work": [
+   "All work",
+   "Building",
+   "Reviewing",
+   "Fixing",
+   "Auditing",
+   "Walking",
+   "Fleet runs",
+   "Headless runs",
+   "At the keyboard"
+  ]
+ },
+ "session": {},
+ "test-runs": {},
+ "timeline": {},
+ "token-heatmap": {
+  "the period": [
    "24 hours",
    "7 days",
    "30 days",
@@ -179,30 +182,56 @@
    "model"
   ]
  },
- "token-heatmap": {
-  "the period": [
-   "24 hours",
-   "7 days",
-   "30 days",
-   "90 days"
+ "trends": {
+  "#0": [
+   "● live"
+  ],
+  "range: how much time is on show, which fixes what a circle is — scroll on the chart to fly through time at that scale": [
+   "last 24 h",
+   "today",
+   "this week",
+   "this month",
+   "all"
+  ],
+  "a line per": [
+   "kind of work",
+   "project"
+  ],
+  "labels": [
+   "on",
+   "off"
   ]
  },
- "test-runs": {},
- "run-density": {
-  "drawn as": [
-   "Hexagons",
-   "Contours"
+ "tunnel": {
+  "line: every unit of work is an arc of its own · fill: the whole coil is filled with the colours of what was working, each by its share": [
+   "line",
+   "fill"
   ],
-  "the kind of work": [
-   "All work",
-   "Building",
-   "Reviewing",
-   "Fixing",
-   "Auditing",
-   "Walking",
-   "Fleet runs",
-   "Headless runs",
-   "At the keyboard"
+  "#1": [
+   "● live",
+   "replay ▸"
+  ],
+  "range: how far back the view looks, up to now — scroll on the chart to zoom it": [
+   "last 6 h",
+   "today",
+   "this week",
+   "this month",
+   "this fleet",
+   "all"
+  ],
+  "lap": [
+   "auto · 1 h",
+   "1 h",
+   "3 h",
+   "6 h",
+   "12 h",
+   "1 d",
+   "1 w"
+  ],
+  "what colour says": [
+   "by kind",
+   "by project"
   ]
- }
+ },
+ "worklist": {}
 }
