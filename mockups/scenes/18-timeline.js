@@ -61,6 +61,7 @@ if (!panel.clock.shared) panel.clock.setTime(Math.round(SES.a + (SES.b - SES.a) 
 // On a dashboard, a timeline with no title bar over it has its row of controls for one: the settings button of the
 // panel sits at the far right of that row.
 const BARRED = panel.bar.present, RESETS = 'reset this timeline: live, at the zoom it is set to' // under a title bar the reset button is up there, left of the settings button
+panel.el.style.setProperty('--right', BARRED ? '12px' : '0px')
 const CTL = 32 // px: the controls' row, as tall as a panel's title bar (ui/layout/titlebar); the strip takes the rest of the height
 const CONTROLS = set.controls
 const { head: HEAD, zoom: ZOOM, follow: FOLLOW, grab: GRAB, steps: STEPS, speeds: PACES, draw: DRAW, merges: TICKS, hide: HIDDEN } = set
@@ -88,7 +89,7 @@ panel.style(`
   .tl.above { flex-direction: column-reverse; } /* ?controls=above */
   &.widget .tl { flex: 1 1 0; min-height: 0; }
   /* the controls: a row of their own, as on a film player — transport, timecode, live */
-  .tl .ctl { flex: none; height: ${CTL}px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; padding: 0 ${BARRED ? 12 : 0}px 0 0; box-sizing: border-box; font-size: 12px; line-height: 16px; }
+  .tl .ctl { flex: none; height: ${CTL}px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; padding: 0 var(--right, 0) 0 0; box-sizing: border-box; font-size: 12px; line-height: 16px; }
   .tl button { all: unset; cursor: pointer; color: var(--dim); display: grid; place-content: center; white-space: nowrap; }
   .tl button:hover { color: var(--text); }
   .tl .mid { display: flex; align-items: center; gap: 6px; }
@@ -421,7 +422,7 @@ if (panel.form !== 'widget') { // and a long one that goes under it
   box.innerHTML = '<p class=tl-cap>a longer one · 40 px — the last 30 days, with the window of the timeline above: drag it, or its edge</p>'; el.style.height = '40px'
   box.append(el); pg.chart.append(box); draws.push(strip(el, LONG, { controls: 'none', head: 'show' }))
 }
-panel.on(window, 'keydown', (e) => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); e.stopImmediatePropagation(); (e.shiftKey ? toTask : skip)(e.key === 'ArrowLeft' ? -1 : 1) } else if (e.key === ' ' && e.target.tagName !== 'INPUT') { e.preventDefault(); e.stopImmediatePropagation(); panel.clock.playing ? panel.clock.pause() : panel.clock.play() } }, true)
+panel.keys((e) => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); e.stopImmediatePropagation(); (e.shiftKey ? toTask : skip)(e.key === 'ArrowLeft' ? -1 : 1) } else if (e.key === ' ' && e.target.tagName !== 'INPUT') { e.preventDefault(); e.stopImmediatePropagation(); panel.clock.playing ? panel.clock.pause() : panel.clock.play() } }, { first: true })
 pg.onFrame(() => {
   for (const d of draws) d()
   const now = panel.clock.now(), busy = busyAt(now)

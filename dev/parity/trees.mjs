@@ -7,7 +7,7 @@ import { join } from 'node:path'
 
 export const REPO = join(import.meta.dirname, '..', '..')
 // each tool has a room of its own, with its own copies in it: two can run at once
-const ROOM = { [join(import.meta.dirname, 'index.mjs')]: 'pictures', [join(import.meta.dirname, 'behavior', 'index.mjs')]: 'behavior', [join(import.meta.dirname, 'speed.mjs')]: 'speed', [join(import.meta.dirname, 'planted.mjs')]: 'planted' }[process.argv[1]] ?? 'tests'
+const ROOM = { [join(import.meta.dirname, 'index.mjs')]: 'pictures', [join(import.meta.dirname, 'behavior', 'index.mjs')]: 'behavior', [join(import.meta.dirname, 'together.mjs')]: 'together', [join(import.meta.dirname, 'speed.mjs')]: 'speed', [join(import.meta.dirname, 'planted.mjs')]: 'planted' }[process.argv[1]] ?? 'tests'
 export const WORK = join(REPO, '.builder', 'parity', ROOM)
 export const PIN = '185c05c'
 // views taken out on purpose (SPEC D12): the pin's copy is made not to list them, or every picture of the catalog would

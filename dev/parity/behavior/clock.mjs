@@ -10,6 +10,11 @@ export default [
     await w.pass(2000); w.say('two seconds on', await w.text(4)); await w.shot('in the past'); await w.a.bar(w.page, 9).getByText('Live', { exact: true }).click(); await w.pass(400); w.say('now', await w.read(v)); await w.shot('live again')
     for (const key of ['Space', 'ArrowLeft', 'ArrowRight', 'Shift+ArrowLeft']) { await w.page.keyboard.press(key); await w.pass(300); w.say(key, await w.read(v)) }
   } },
+  { name: 'keys go on reaching a timeline when what was in focus in it is not any more', covers: 'C18', async run(w) {
+    await w.go({ board: 1 }); const v = await timeline(w); await v.locator('.prev').click(); await v.locator('.prev').evaluate((b) => b.blur()); await w.pass(400); w.say('back', await w.read(v))
+    for (const key of ['ArrowLeft', 'ArrowRight', 'Space']) { await w.page.keyboard.press(key); await w.pass(300); w.say(key, await w.read(v)) }
+    await w.a.tabs(w.page).nth(1).click(); await w.pass(300); await w.page.keyboard.press('ArrowLeft'); await w.pass(300); w.say('not once the page itself was pressed', await w.read(v))
+  } },
   { name: 'the strip: a click, a drag, a pull past the end, the wheel, reset', covers: 'C18', async run(w) {
     await w.go({ board: 1 }); const v = await timeline(w), s = w.a.strip(v), look = async (n) => { await w.pass(500); w.say(n, await w.read(v)); await w.shot(n) }
     await w.page.mouse.move(...(await at(w, s, 0.4))); await w.pass(200); w.say('cursor on the strip', await cursor(s))

@@ -76,8 +76,8 @@ function one(view, host, values, { restart, choose }) {
     point: (e, of = el) => pointIn(of, e),
     focus: () => el.focus({ preventScroll: true }),
     on(target, type, fn, options) { if (gone) return () => {}; target.addEventListener(type, fn, options); return keep(() => target.removeEventListener(type, fn, options)) },
-    /** the keys pressed while the panel has the keyboard */
-    keys: (fn) => panel.on(host.keys ?? el, 'keydown', fn),
+    /** the keys pressed while the panel has the keyboard; first: ahead of whatever else in it listens for them */
+    keys: (fn, { first = false } = {}) => panel.on(host.keys ?? el, 'keydown', fn, first),
     /** react(fn): runs now, and again when what it read changes · react(get, fn, options): fn(value) when get() gives another */
     react: (get, fn, options) => (gone ? () => {} : keep(fn ? mobx.reaction(get, fn, options) : mobx.autorun(get))),
     /** fn(now) every frame, until the off() it returns. One that throws stops there, and is logged */
