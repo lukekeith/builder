@@ -4,6 +4,42 @@
 `claude plugin tag --push`, which refuses to tag unless `plugin.json` and the marketplace entry
 agree — see [RELEASING.md](RELEASING.md).
 
+## 6.6.2
+
+Nothing to change in an existing `.claude/builder.md`.
+
+**Added:**
+- A Bar view. Ranked: projects, features, types of work or models by tokens, spend, active time, commits, lines or any of
+  fourteen figures, with a line where each was in the period before. By day: a bar for each day, in parts.
+- A Clock view: at which hours of the day most of something happens, for twelve figures. As a clock, a wedge for each
+  hour; as rings, a ring for each day. Against the average or a target it has one
+  color above and another below.
+- Both are approved for dashboards. Choose a view has a card for each figure, under Bar and Radial.
+- The monitor has a Run density view: finished runs by how long they worked and what they came to, as
+  hexagons or contour lines, with the runs at work as dots moving over them. A dot turns amber when it is outside where
+  95% of the finished runs of its own kind lie. It is approved for dashboards.
+- Run density can show tool calls, tokens written, spend, lines added, files changed or test runs. Each has its
+  own card under Density in Choose a view.
+
+**Changed:**
+- A view for a panel is found by its metric or by its kind of chart: the metrics are down the side of Choose a view, the
+  kinds of chart are tags over the views, and the search looks in both. A panel's settings name the metric it shows, and
+  switch between the views that show it.
+- Choosing a view opens faster: the views in it are still pictures, no longer all drawn.
+- The KPI chart's Figure setting lists every figure, not nine of them.
+- The treemap can be sized by tool calls, agent runs, sessions, fleet runs, lines added, files changed, test runs, failed
+  steps, tasks completed or features landed, beside active time, spend, tokens and commits. Each has its own card under
+  Treemap in Choose a view, and so has what is at work now.
+- The treemap's first map is called Projects and features, not Where time goes, for it can be sized by anything.
+- The Token heatmap is now the Heatmap: it can show active time, spend, commits, tool calls, agent runs, sessions, lines
+  added, test runs, failed steps, tasks completed or features landed by the hour, beside tokens. Saved panels still show
+  tokens.
+- Under Number, Line and Heatmap in Choose a view there is a card for each metric, with its own picture.
+- Cards of the same kind of chart are not all alike: they show the different ways it can be drawn, and picking one sets
+  the panel up as its picture has it.
+- The monitor's + asks for a new dashboard's layout in a dialog over the dashboard that is open, and makes the dashboard
+  once one is chosen. Escape, Cancel or a press beside it puts it away. Custom goes straight to the drawing board.
+
 ## 6.6.1
 
 Nothing to change in an existing `.claude/builder.md`.
