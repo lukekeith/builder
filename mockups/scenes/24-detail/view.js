@@ -1,0 +1,16 @@
+import { defineView } from '../../schema/view.js'
+
+export default defineView({
+  n: '24', id: '24-detail', title: 'Run detail',
+  question: 'What did the run that is picked do, step by step — which files changed, what was run, which agents went out?',
+  scope: 'machine', latest: true, fit: [0.3, 1.6],
+  options: [
+    { key: 'order', title: 'Order', type: 'choice', values: ['', 'oldest'], names: ['newest first', 'oldest first'], default: '' },
+  ],
+  addressing: [
+    { key: 'ids', type: 'list', default: null }, // the runs to show; none: what is picked
+    { key: 'fleet', type: 'text', default: '' }, // or a fleet run
+    { key: 'kind', type: 'text', default: '' }, // or the newest of a kind
+    { key: 'repeat', type: 'number', default: 1 }, // the same steps so many times over, to try the view at size
+  ],
+})

@@ -17,5 +17,5 @@ for (const s of SCENES) test(`${s.id}: what its docs name is there`, async () =>
     if (o?.values && !(k === 'span' && s.id === '18-timeline')) assert.ok(o.values.includes(v), `${e.name}: ${k}=${v}`)
   }
   for (const need of d.data) { const has = FEEDS[need.feed]?.fields.map((f) => f.at); assert.ok(has, need.feed); for (const f of need.fields) assert.ok(has.includes(f), `${need.feed} has no ${f}`) }
-  if (s.options) assert.ok(d.data.length, 'a view a panel can have says what it needs'); else assert.match(d.notes[0], /sample data of its own/)
+  assert.ok(d.data.length, 'a view a panel can have says what it needs')
 })

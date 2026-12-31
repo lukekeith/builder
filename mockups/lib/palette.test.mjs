@@ -6,7 +6,7 @@ globalThis.location ??= { search: '', protocol: 'http:', host: 'x' }
 globalThis.window ??= globalThis
 globalThis.addEventListener ??= () => {}
 const { THEME, FAMILIES, STEPS, colorOf, palette } = await import('./palette.js')
-const { parseKpis, write, goodOf } = await import('./kpiedit.js')
+const { read: parseKpis, write, goodOf } = await import('../schema/tiles.js')
 
 test('every family has every step, and a colour is found by its name', () => {
   for (const l of Object.values(FAMILIES)) { assert.equal(l.length, STEPS.length); for (const c of l) assert.match(c, /^#[0-9a-f]{6}$/) }

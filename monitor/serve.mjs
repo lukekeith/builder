@@ -25,7 +25,7 @@ import { statesOf } from './states.mjs'
 import { sampleDb } from './sample.mjs'
 import { live } from './live.mjs'
 import { ensureFirst } from './dashboards.mjs'
-import { approve, using } from './approval.mjs'
+import { approve, listed, using } from './approval.mjs'
 import { ownPage } from './waits.mjs'
 
 const pages = join(import.meta.dirname, '..', 'mockups'), args = process.argv.slice(2), port = +args.find((a) => /^\d+$/.test(a)) || 4517, url = `http://localhost:${port}/`
@@ -44,13 +44,13 @@ if (holder().length) { console.log(`the builder dashboard is already running →
 let db
 try { db = open() } catch (e) { console.error(e.message); process.exit(1) }
 db.machine = machineId(db)
-const { SCENES } = await import('../mockups/lib/scenes.js'), { GRIDS } = await import('../mockups/lib/grids.js')
+const { GRIDS } = await import('../mockups/lib/grids.js')
 let kept = null
 try { kept = JSON.parse(readFileSync(join(pages, 'data', 'dashboard.json'), 'utf8')) } catch { /* this machine kept none */ }
 if (ensureFirst(db, { kept, start: GRIDS[0].layout })) console.log(kept ? 'the dashboard this machine had (mockups/data/dashboard.json) is now in the database' : 'made the first dashboard')
-const vizOf = (scenes) => scenes.filter((s) => s.options).map(({ id, title, scope, question, options, fit, bare, live, approved }) => ({ id, title, scope, question, options, fit, bare: !!bare, live: !!live, approved: !!approved }))
+const vizOf = (scenes) => scenes.map(({ id, title, scope, question, options, fit, bare, live, approved }) => ({ id, title, scope, question, options, fit, bare: !!bare, live: !!live, approved: !!approved }))
 const allowed = (viz) => viz === 'empty' || vizzes.some((v) => v.id === viz && v.approved) // what a panel can be given
-const vizzes = vizOf(SCENES), presets = [...GRIDS]
+const vizzes = vizOf(await listed()), presets = [...GRIDS]
 const states = statesOf(db), sockets = live(db, { states }), handle = api(db, { vizzes, presets, allowed, sessions: () => openSessions(configDir()), states, onState: sockets.push })
 
 // --dev: every page is told of each file saved under mockups/, over one long answer that stays open (/dev/changes)
@@ -64,7 +64,7 @@ if (DEV) {
   // the list of views and the ready-made dashboards are read again here, so the monitor need not start again for them
   const again = async (path) => {
     try {
-      if (path === 'lib/scenes.js') vizzes.splice(0, vizzes.length, ...vizOf((await import(`../mockups/lib/scenes.js?at=${Date.now()}`)).SCENES))
+      if (/^scenes\/(\w+|.+\/view)\.js$/.test(path)) vizzes.splice(0, vizzes.length, ...vizOf(await listed(Date.now())))
       if (path === 'lib/grids.js') presets.splice(0, presets.length, ...(await import(`../mockups/lib/grids.js?at=${Date.now()}`)).GRIDS)
     } catch (e) { console.error(`monitor: ${path} could not be read again —`, e.message) }
   }
@@ -84,10 +84,10 @@ const sampled = () => {
   return sample.handle
 }
 // Approving a view from the catalog (approval.mjs): asked for, how many panels have the view; sent by a page of this
-// monitor, the mark is written in lib/scenes.js — and the list read again at once, so a panel can be given the view.
+// monitor, the mark is written in scenes/approved.js — and the list read again at once, so a panel can be given the view.
 async function approval(req, res, at) {
   const say = (status, d) => res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify(d))
-  if (req.method === 'GET') { const id = at.searchParams.get('id') ?? '', v = (await scenes()).find((s) => s.id === id); return v ? say(200, { approved: !!v.approved, ...using(db, id) }) : say(404, { error: 'no such view' }) }
+  if (req.method === 'GET') { const id = at.searchParams.get('id') ?? '', v = (await listed(Date.now())).find((s) => s.id === id); return v ? say(200, { approved: !!v.approved, ...using(db, id) }) : say(404, { error: 'no such view' }) }
   if (req.method !== 'POST') return say(405, { error: 'GET or POST' })
   if (!ownPage(req)) return say(403, { error: 'only from the catalog' })
   let text = ''
@@ -95,11 +95,10 @@ async function approval(req, res, at) {
   let b
   try { b = JSON.parse(text) } catch { return say(400, { error: 'JSON' }) }
   if (typeof b?.id !== 'string' || typeof b.approved !== 'boolean') return say(400, { error: 'id and approved' })
-  const { status = 200, ...said } = await approve(join(pages, 'lib', 'scenes.js'), b.id, b.approved)
-  if (status === 200) vizzes.splice(0, vizzes.length, ...vizOf(await scenes()))
+  const { status = 200, ...said } = await approve(join(pages, 'scenes', 'approved.js'), b.id, b.approved, vizzes.map((v) => v.id))
+  if (status === 200) vizzes.splice(0, vizzes.length, ...vizOf(await listed(Date.now())))
   say(status, said)
 }
-const scenes = async () => (await import(`../mockups/lib/scenes.js?at=${Date.now()}`)).SCENES
 
 const serve = async (req, res) => {
   const at = new URL(req.url, 'http://x'), path = normalize(decodeURIComponent(at.pathname)).replace(/^(\.\.[/\\])+/, '')

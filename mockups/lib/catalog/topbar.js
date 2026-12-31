@@ -62,7 +62,7 @@ export function topBar({ meter, onSet, onApprove }) {
   const labelled = (text, control, title) => h('label', { title }, text, control)
   function control(scene, o) {
     const now = String(state.params[o.key] ?? o.default ?? ''), set = (v) => onSet({ params: withParam(scene, state.params, o.key, v) })
-    if (o.type === 'choice') return labelled(o.title, select({ mode: o.values.length > 3 ? 'dropdown' : 'buttons', title: o.title, options: o.values.map((id, i) => ({ id, name: o.names?.[i] ?? id })), value: now, onPick: set }).el, o.hint)
+    if (o.type === 'choice' || o.type === 'flag') return labelled(o.title, select({ mode: o.values.length > 3 ? 'dropdown' : 'buttons', title: o.title, options: o.values.map((id, i) => ({ id, name: o.names?.[i] ?? id })), value: now, onPick: set }).el, o.hint)
     if (o.type === 'side') {
       const box = side({ value: now, title: o.title, onPick: set }).el
       box.dataset.key = o.key

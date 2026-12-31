@@ -48,7 +48,7 @@ export async function start(side, o = {}) {
   for (let i = 0; ; i++) { try { return await begin(side, o) } catch (e) {
       if (e.code === 'TAKEN' && !o.port && i < 6) continue // somebody took the port between its being found and used
       if (o.port || i) throw e
-      console.error(`started again: ${e.message.split('\n').slice(0, 4).join(' ')}`) // a busy machine; what is really broken breaks again
+      console.error(`started again: ${e.message.split('\n').slice(0, 9).join(' ')}`) // a busy machine; what is really broken breaks again
     }
   }
 }

@@ -113,7 +113,7 @@ export function panelSection(v, draft, { change, redraw }, size = []) {
 }
 
 /** a choice of shown or hidden, on or off */
-const yesNo = (o) => o.type === 'choice' && o.values.length === 2 && ['shown/hidden', 'on/off'].includes((o.names ?? o.values).join('/'))
+const yesNo = (o) => o.type === 'flag'
 export function optionSections(v, draft, { change, redraw }) {
   const all = v.options ?? [], leads = new Set(all.flatMap((o) => [...Object.keys(o.when ?? {}), ...(o.of ? [o.of] : [])])), groups = new Map() // leads: options others depend on: the form is drawn again when one is set
   const set = (o, to, wait) => { draft.config[o.key] = to; if (leads.has(o.key) && !wait) redraw(); else change(wait) }

@@ -1,0 +1,14 @@
+import { defineView } from '../../schema/view.js'
+import { DAY } from '../../schema/units.js'
+
+export default defineView({
+  n: '19', id: '19-agent-timeline', title: 'Agent timeline',
+  question: 'When did fleets and agents run — over a day, a month, years?',
+  scope: 'machine', fit: [1.5, 8],
+  options: [
+    { key: 'p', title: 'Range', type: 'choice', values: ['1d', '7d', '1mo', '3mo', '1y', 'all'], default: 'all' },
+    { key: 'show', title: 'Shows', type: 'choice', values: ['both', 'fleets', 'agents'], default: 'both' },
+    { key: 'limit', title: 'No further back than', type: 'span', default: '', hint: 'such as 30d', pattern: /^(\d+)(d)$/, units: { d: DAY }, fallback: 0 },
+    { key: 'align', title: 'Rows sit at the', type: 'choice', values: ['bottom', 'top'], icons: ['bottom', 'top'], default: 'bottom' },
+  ],
+})

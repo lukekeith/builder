@@ -1,22 +1,14 @@
 // Editing the KPIs of a panel, on the panel itself (scenes/25-kpis.js, its edit mode): the card a tile opens — how
 // important it is, what it shows, its accent, swap it, take it off — and the catalog to add or swap from.
 //
-//   parseKpis(text) → [{ id, as, spark, change, sub, accent }]      write(list) → text      fromSet(name) → list
 //   card(anchor, k, { change(), swap(), remove(), cancel(), closed(cancelled) }) → close()      chooser(anchor, has, pick, closed, spot) → close()
 //   anchor: () → the element it is about, asked again whenever that may have moved
 //
-// The list is kept as one line of text, so it travels like any other setting: 'lasting-code:hero,spend:hero:ns,commits' —
-// an id, then optionally its importance (hero · compact; standard is not written) and how it is drawn: ns no line of
-// days (or c-line · c-dots · c-bars: how that chart is drawn; a solid wash is not written), nc no change, nb nothing
-// under the label, b-avg · b-prev a dotted line across the chart at the period's average or the period before's,
-// x-time · x-both marks of time under the chart (and its highest and lowest values beside it), det its details written in the tile (not in a tooltip), a-<name> an accent colour,
-// t-split · t-neutral · t-<name> its chart coloured by the side of its line it is on, grey, or in that colour (not by its
-// change). A colour's name is the palette's: blue-500, or the theme's: green (palette.js). g-up · g-down · g-none a polarity other than the KPI's own.
-//
 // Both open over the page the panel is on, not inside the panel: a panel one tile high still has room for them.
-import { CATALOG, byId, GROUPS, SETS, TOPICS, topicsOf } from './kpi-sample.js'
+import { CATALOG, byId, GROUPS, TOPICS, topicsOf } from './kpi-sample.js'
 import { fmt, entered, ENTRY } from './kpi.js'
-import { colorOf, palette, steer, FIRST } from './palette.js'
+import { blank as newKpi, goodOf } from '../schema/tiles.js'
+import { palette, steer, FIRST } from './palette.js'
 import { esc } from './text.js'
 
 // how a tile's chart is drawn: the line with a solid wash under it, the line alone, the line over a field of dots, bars — or no chart
@@ -25,25 +17,9 @@ const CHARTS = [['area', 'Solid'], ['line', 'Line'], ['dots', 'Dots'], ['bars', 
 const BASES = [['none', 'None', 'no line across the chart'], ['avg', 'Average', 'a dotted line at the average of the period shown'], ['prev', 'Previous', 'a dotted line at the average of the period before'], ['target', 'Target', 'a dotted line at a figure of your own: what the KPI is meant to reach']]
 const TINTS = [['change', 'By change', 'one colour: how the figure changed against the period before'], ['split', 'By baseline', 'two colours about its dotted line: green on the good side, amber or red on the other'], ['neutral', 'Neutral', 'grey, whatever the figure does'], ['custom', 'Custom', 'a colour of your own']]
 const POLES = [['none', 'None', 'more or less of it is neither good nor bad: never green or red'], ['up', 'Higher is better', 'up is green, down is amber or red'], ['down', 'Lower is better', 'down is green, up is amber or red']]
-/** the polarity of a tile: its own, or its KPI's */
-export const goodOf = (k) => k.good ?? byId[k.id].good
 const tintOf = (k) => (goodOf(k) === 'none' && (k.split || !k.tint) ? 'neutral' : k.split ? 'split' : k.tint === 'neutral' ? 'neutral' : k.tint ? 'custom' : 'change')
 const AXES = [['none', 'None', 'the chart alone'], ['time', 'Time', 'when the chart starts, its middle and its end'], ['both', 'Time + values', 'the same, with its highest and lowest values']]
-const blank = (id, as = 'standard') => ({ id, as, spark: true, chart: 'area', change: true, sub: true, accent: null, tint: null, good: null, details: false, base: 'none', axis: 'none' })
 
-export function parseKpis(text) {
-  return String(text ?? '').split(',').map((s) => s.trim()).filter(Boolean).map((s) => {
-    const [id, ...rest] = s.split(':'), k = blank(id)
-    for (const r of rest) { if (r === 'hero' || r === 'compact' || r === 'standard' || r === 'full') k.as = r; else if (r === 'ns') k.spark = false; else if (r === 'c-line' || r === 'c-dots' || r === 'c-bars') k.chart = r.slice(2); else if (r === 'nc') k.change = false; else if (r === 'det') k.details = true; else if (r === 'b-avg' || r === 'b-prev') k.base = r.slice(2); else if (/^b-t\d*\.?\d+$/.test(r)) { k.base = 'target'; k.target = +r.slice(3) } else if (r === 'x-time' || r === 'x-both') k.axis = r.slice(2); else if (r === 'nb') k.sub = false; else if (r === 't-split') k.split = true; else if (r === 't-neutral' || (r.startsWith('t-') && colorOf(r.slice(2)))) k.tint = r.slice(2); else if (r === 'g-up' || r === 'g-down' || r === 'g-none') k.good = r.slice(2); else if (r.startsWith('a-') && colorOf(r.slice(2))) k.accent = r.slice(2) }
-    if (k.good === byId[k.id]?.good) k.good = null
-    if (k.base === 'none' || (byId[k.id] && goodOf(k) === 'none')) k.split = false // no line to be either side of, or no good side
-    if (k.details && k.as === 'compact') k.as = 'standard' // details in the tile need a tile with room for them
-    return k
-  }).filter((k) => byId[k.id])
-}
-export const write = (list) => list.map((k) => [k.id, k.as !== 'standard' ? k.as : '', k.spark === false ? 'ns' : k.chart && k.chart !== 'area' ? `c-${k.chart}` : '', k.change === false ? 'nc' : '', k.details ? 'det' : '', k.base === 'target' ? (k.target != null ? `b-t${k.target}` : '') : k.base && k.base !== 'none' ? `b-${k.base}` : '', k.axis && k.axis !== 'none' ? `x-${k.axis}` : '', k.sub === false ? 'nb' : '', k.split ? 't-split' : k.tint ? `t-${k.tint}` : '', k.accent ? `a-${k.accent}` : '', k.good ? `g-${k.good}` : ''].filter(Boolean).join(':')).join(',')
-export const fromSet = (name) => (SETS[name] ?? SETS.overview).map((x) => blank(x.id ?? x, x.as))
-export const newKpi = blank
 
 const CSS = `
 .ke { position: fixed; z-index: 9000; box-sizing: border-box; width: 268px; padding: 10px 12px 12px; border: 1px solid #454d5c; border-radius: 8px; background: #11151c; color: #e8ecf2; font: 12px/1.4 system-ui, sans-serif; display: flex; flex-direction: column; gap: 9px; }
