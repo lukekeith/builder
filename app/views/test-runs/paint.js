@@ -44,6 +44,7 @@ export function painter({ set, color }) {
         if (!gone && !me.unsaid(run)) count.set(to.col, (count.get(to.col) ?? 0) + 1)
       me.columns(g, { w, h, count })
       me.today(g, { w, h, state })
+      if (set.legend) me.legend(g, { w, h, globs })
       if (!globs.size) return me.nothing(g, { w, h, now, state })
       const all = [...globs.entries()].map(([id, x]) => ({ id, ...x })),
         picked = all.find((x) => x.id === over && !x.gone)
@@ -90,6 +91,35 @@ export function painter({ set, color }) {
       g.fillStyle = INK.dim
       const { cw } = me.fit
       g.fillText(cut(g, `${text} today`, cw - 10), w - cw / 2, h - 10)
+    },
+
+    /** the projects of the runs that are not over: a result has a color of its own */
+    legend(g, { w, h, globs }) {
+      const names = new Map()
+      for (const { run, gone } of globs.values()) if (!run.result && !gone) names.set(run.project, color(run))
+      const all = [...names].sort(([a], [b]) => a.localeCompare(b)),
+        end = w - me.fit.cw - 12
+      let x = 14
+      type(g, 11)
+      g.textAlign = 'left'
+      for (const [i, [name, paint]] of all.entries()) {
+        const wide = 14 + g.measureText(name).width,
+          rest = `+${all.length - i}`,
+          more = i < all.length - 1 ? 16 + g.measureText(rest).width : 0 // what does not fit is said to be there
+        if (x + wide + more > end) {
+          g.fillStyle = INK.dim
+          if (x + more <= end + 12) g.fillText(rest, x, h - 10)
+          return
+        }
+        if (set.columns === 'lines') {
+          g.fillStyle = INK.bg // the lines of the columns do not run through the words
+          g.fillRect(x - 4, h - 22, wide + 8, 16)
+        }
+        line(g, x + 4, x + 4, h - 14, 8, paint)
+        g.fillStyle = INK.dim
+        g.fillText(name, x + 14, h - 10)
+        x += wide + 16
+      }
     },
 
     nothing(g, { w, h, now, state }) {

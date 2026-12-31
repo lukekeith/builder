@@ -51,6 +51,14 @@ function unlisted(at) {
   writeFileSync(list, left)
 }
 
+/** what the owner has approved since the pin: the two sides are compared with the same views approved */
+const SINCE = ['focus', 'test-runs']
+function unapproved(at) {
+  const list = join(at, 'app', 'views', 'approved.js'),
+    lines = readFileSync(list, 'utf8').split('\n')
+  writeFileSync(list, lines.filter((l) => !SINCE.some((name) => l.trim() === `'${name}',`)).join('\n'))
+}
+
 function pinned() {
   const at = tree('pin'),
     mark = join(folder('pin'), 'commit')
@@ -94,6 +102,7 @@ export function make(side, { change = null } = {}) {
     .filter(Boolean)
   for (const f of new Set(files)) if (existsSync(join(REPO, f))) cpSync(join(REPO, f), join(at, f))
   unlisted(at)
+  unapproved(at)
   change?.(at)
   return at
 }

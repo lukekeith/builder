@@ -98,6 +98,8 @@ input always gives the same picture, which is what lets it be tested.
 **Arrangement.** *In a grid* (the default) packs the dots as big as they fit; *stacked* is one on top of another. Either is
 at the left of its column or centred in it, and at the top, in the middle or at the bottom.
 
+**Legend.** At the foot, which color is which project, of the runs that are not over. On unless turned off.
+
 **Trying it.** The catalog has a slider, 0 to 120 runs, that stands in for the sample records.
 
 **Options:** arrangement, as above,

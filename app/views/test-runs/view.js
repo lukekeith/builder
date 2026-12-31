@@ -47,6 +47,15 @@ export default defineView({
       hint: 'The name and the time beside each run. Without them they are told under the pointer.',
     },
     {
+      key: 'legend',
+      title: 'Legend',
+      type: 'flag',
+      values: ['on', 'off'],
+      names: ['shown', 'hidden'],
+      default: 'on',
+      hint: 'Which color is which project, of those with a run waiting or being tested.',
+    },
+    {
       key: 'stay',
       title: 'Green runs stay',
       type: 'choice',

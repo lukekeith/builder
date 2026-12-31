@@ -855,6 +855,17 @@
      "hidden"
     ]
    },
+   "legend": {
+    "title": "Legend",
+    "values": [
+     "on",
+     "off"
+    ],
+    "names": [
+     "shown",
+     "hidden"
+    ]
+   },
    "stay": {
     "title": "Green runs stay",
     "values": [
