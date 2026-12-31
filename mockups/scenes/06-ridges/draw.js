@@ -30,12 +30,14 @@
 import { page } from '../../lib/flat.js'
 import { Nothing } from '../../lib/panel.js'
 import { scrollBar } from '../../ui/layout/scrollview/scrollview.js'
-import { KIND, LANE, card } from '../../lib/fleet.js'
+import { KIND, LANE } from '../../lib/fleet.js'
 import { label, estimates, place, predict, walk1 } from '../../lib/forecast.js'
 import { esc, clock as hhmm, monthDay } from '../../lib/text.js'
 import { HOUR } from '../../schema/units.js'
+import { picture } from './picture.js'
 
 export async function mount(panel) {
+  const S = {} // what changes while it is on show, and more than one of its files reads
   const U = panel.uid(''),
     set = panel.options
   const [SPEND_IN, FLEET_IN] = await Promise.all([panel.data.spend(), panel.data.fleet()])
@@ -90,7 +92,10 @@ export async function mount(panel) {
     return c
   }
   const ROLES = DATA.roles.map((name, ri) => ({ name, ri, c: COLOR[name] ?? GREY }))
-  let ROWS, CUM, NIGHT, GUESS // GUESS: how much of it is estimated
+  S.ROWS = undefined
+  S.CUM = undefined
+  let NIGHT
+  let GUESS // GUESS: how much of it is estimated
   /** add up what is on record; again each time there is more of it (below) */
   function tally() {
     const step = (k, l) => Math.floor((l[k] * DATA.step - A) / DATA.step)
@@ -106,14 +111,14 @@ export async function mount(panel) {
     }
     const guess = DATA.guess ?? []
     for (let k = 0; k < guess.length; k += 4) ROLES[guess[k + 1]].g[step(k, guess)] += guess[k + 3]
-    ROWS = ROLES.filter((r) => r.total > 0)
-    for (const r of ROWS) {
+    S.ROWS = ROLES.filter((r) => r.total > 0)
+    for (const r of S.ROWS) {
       r.cum = running(r.v)
       r.gcum = running(r.g)
     }
-    const all = (of) => Float64Array.from({ length: NC }, (_, i) => ROWS.reduce((n, r) => n + r[of][i], 0)),
+    const all = (of) => Float64Array.from({ length: NC }, (_, i) => S.ROWS.reduce((n, r) => n + r[of][i], 0)),
       tot = all('v')
-    CUM = running(tot)
+    S.CUM = running(tot)
     GUESS = running(all('g'))
     NIGHT = running(tot.map((v, i) => (at(i / PER).getHours() < 6 ? v : 0)))
   }
@@ -135,7 +140,7 @@ export async function mount(panel) {
     if (!scales.has(bin)) {
       const m = Math.round(bin * PER),
         peak = { v: 0, h: 0, ri: 0 }
-      ROWS.forEach((r, ri) => {
+      S.ROWS.forEach((r, ri) => {
         for (let b = 0; (b + 1) * m <= NC; b++) {
           const v = (r.cum[(b + 1) * m] - r.cum[b * m]) / bin
           if (v > peak.v) Object.assign(peak, { v, h: b * bin, ri })
@@ -235,7 +240,7 @@ export async function mount(panel) {
         }
       }
     }
-    const by = ROWS.map((r) => parts.reduce((n, g) => n + g.rate[r.ri] * (g.b - g.a), 0)),
+    const by = S.ROWS.map((r) => parts.reduce((n, g) => n + g.rate[r.ri] * (g.b - g.a), 0)),
       left = new Map()
     for (const g of parts) left.set(g.f.name, [...(left.get(g.f.name) ?? []), g.label])
     return { by, total: by.reduce((n, v) => n + v, 0), end, sd, left }
@@ -279,7 +284,7 @@ export async function mount(panel) {
       label: (h) => `${date(Math.min(h, N - 1e-6))} · ${clock(h)}`,
     },
     legend: [
-      ...ROWS.map((r) => ({ c: r.c, label: r.name, shape: 'sq' })),
+      ...S.ROWS.map((r) => ({ c: r.c, label: r.name, shape: 'sq' })),
       ...(DATA.guessed
         ? [{ c: GREY, label: '≈ estimated: still running, no cost recorded yet', shape: 'sq soft' }]
         : []),
@@ -314,7 +319,7 @@ export async function mount(panel) {
   const mark = () => {
     views.set({ value: follow ? VIEW.id : '' })
     aheads.set({ value: AHEAD, off: !follow || !VIEW.h })
-    shown = -1
+    S.shown = -1
   }
   pg.put(views, aheads)
 
@@ -324,21 +329,35 @@ export async function mount(panel) {
     PADR = 50,
     OVER = 1.8,
     MINSPAN = 2 // OVER: how many rows tall the highest step stands
-  let W,
-    H,
-    PX,
-    ROW,
-    BIN,
-    SC,
-    x,
-    base,
-    y,
-    V0 = 0,
-    SPAN = END,
-    dirty = true,
-    held = false,
-    snap = true,
-    els = {}
+  S.W = undefined
+
+  S.H = undefined
+
+  S.PX = undefined
+
+  S.ROW = undefined
+
+  S.BIN = undefined
+
+  S.SC = undefined
+
+  S.x = undefined
+
+  S.base = undefined
+
+  S.y = undefined
+
+  S.V0 = 0
+
+  S.SPAN = END
+
+  S.dirty = true
+
+  let held = false
+
+  let snap = true
+
+  S.els = {}
   const rub = (d, dim) => Math.sign(d) * (1 - 1 / ((Math.abs(d) * 0.55) / dim + 1)) * dim
   const stretch = (v, lo, hi, dim, k = 1) =>
     v < lo ? lo + rub((v - lo) * k, dim) / k : v > hi ? hi + rub((v - hi) * k, dim) / k : v
@@ -355,159 +374,58 @@ export async function mount(panel) {
   scroller.append(spacer)
   pg.chart.after(scroller)
   const rail = scrollBar(scroller)
-  let MAXS = 0,
-    S = 0,
-    RIX = 0,
-    settle = null // MAXS: how far it can scroll (px) · S: where it is · RIX: the row at the top
+  S.MAXS = 0
+
+  S.scrolled = 0
+
+  S.RIX = 0
+
+  let settle = null // MAXS: how far it can scroll (px) · scrolled: where it is · RIX: the row at the top
   const shift = () => {
-    for (const g of [els.rows, els.labs]) g?.setAttribute('transform', `translate(0 ${-S.toFixed(1)})`)
+    for (const g of [S.els.rows, S.els.labs]) g?.setAttribute('transform', `translate(0 ${-S.scrolled.toFixed(1)})`)
   }
   scroller.addEventListener('scroll', () => {
-    S = scroller.scrollTop
+    S.scrolled = scroller.scrollTop
     shift()
     settle?.()
     settle = panel.after(140, () => {
-      RIX = Math.round(S / ROW)
-      const to = Math.min(MAXS, RIX * ROW)
+      S.RIX = Math.round(S.scrolled / S.ROW)
+      const to = Math.min(S.MAXS, S.RIX * S.ROW)
       if (Math.abs(to - scroller.scrollTop) > 0.5) scroller.scrollTo({ top: to, behavior: 'smooth' })
     }) // it comes to rest on a row
   })
-
-  function layout() {
-    dirty = false
-    W = pg.chart.clientWidth
-    H = pg.chart.clientHeight
-    const bottom = H - AXIS - 12,
-      n = ROWS.length
-    const fits = (bottom - 10) / (n - 1 + OVER) >= MINROW,
-      top = 10,
-      room = bottom - top
-    const over = fits ? OVER : 1,
-      shownRows = fits ? n : Math.max(1, Math.min(n, Math.floor(room / MINROW))),
-      row = Math.max(12, room / (shownRows - 1 + over))
-    ROW = row
-    MAXS = (n - shownRows) * row
-    RIX = Math.min(RIX, n - shownRows)
-    S = RIX * row
-    scroller.style.top = pg.chart.offsetTop + 'px'
-    scroller.style.left = pg.chart.offsetLeft + 'px'
-    scroller.style.width = pg.chart.offsetWidth + 'px'
-    scroller.style.height = pg.chart.offsetHeight + 'px'
-    spacer.style.height = scroller.clientHeight + MAXS + 'px'
-    if (Math.abs(scroller.scrollTop - S) > 0.5) scroller.scrollTop = S
-    rail.refresh()
-    PX = (W - PADL - PADR) / SPAN
-    BIN = BINS.find((b) => b * PX >= 5) ?? BINS.at(-1)
-    SC = scale(BIN)
-    // a round rate that fits inside one row
-    const TICK = [0.5, 1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500].findLast((v) => v <= SC.max / over) ?? SC.max / over
-    x = (h) => PADL + (h - V0) * PX
-    base = (i) => top + (over + i) * row // where it stands before any scrolling
-    y = (i, v) => base(i) - (v / SC.max) * over * row
-    const b0 = Math.max(0, Math.floor(V0 / BIN)),
-      b1 = Math.min(Math.round(N / BIN), Math.ceil((V0 + SPAN) / BIN)),
-      X = (h) => x(h).toFixed(1)
-    let s = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><defs><clipPath id="${U}past"><rect id="${U}pastRect" x="${PADL}" y=0 width=0 height="${H}"/></clipPath><clipPath id="${U}plot"><rect x="${PADL}" y=0 width="${W - PADL - PADR}" height="${H}"/></clipPath><clipPath id="${U}rowsClip"><rect x=0 y="${fits ? 0 : top + 1}" width="${W}" height="${fits ? H : bottom - top}"/></clipPath></defs><g clip-path="url(#${U}plot)">`
-    // nights, once a day is wide enough to tell one from the next
-    if (PX * 24 >= 36)
-      for (let d = Math.floor(V0 / 24) * 24; d < V0 + SPAN; d += 24)
-        s += `<rect x="${X(d)}" y="6" width="${(6 * PX).toFixed(1)}" height="${H - AXIS - 6}" fill="#fff" fill-opacity=".03"/>`
-    const step = [1 / 6, 0.25, 0.5, 1, 2, 3, 6, 12, 24, 48, 96, 168, 336].find((h) => h * PX >= 64) ?? 336
-    let axis = ''
-    for (let k = Math.ceil(V0 / step); k * step <= V0 + SPAN; k++) {
-      const h = k * step,
-        midnight = Math.abs(h / 24 - Math.round(h / 24)) < 1e-6
-      s += `<path d="M${X(h)} 6V${H - AXIS}" stroke="#3a4760" stroke-opacity="${midnight ? 0.4 : 0.2}"/>`
-      if (x(h) < W - PADR - 14)
-        axis += `<text x="${X(h)}" y="${H - 8}" text-anchor="middle">${step >= 24 || midnight ? date(h) : clock(h)}</text>`
-    }
-    // when the fleet was running: a bar along the foot of the chart
-    s += `<g clip-path="url(#${U}past)">`
-    LIVE.forEach((f, k) => {
-      if (f.b < V0 || f.a > V0 + SPAN) return
-      const w = Math.max((f.b - f.a) * PX, 2).toFixed(1)
-      pg.tips.set(`s${k}`, () =>
-        card(f.feats.map((t) => t.name).join(', '), 'fleet session', [
-          ['Began', `${date(f.a)} · ${clock(f.a)}`],
-          [f.b > NOW ? 'Running for' : 'Ran', dur(Math.min(f.b, NOW) - f.a)],
-          ['Features', f.feats.length],
-          ['Fleet’s own total', usd(f.feats.reduce((n, t) => n + t.cost, 0))],
-        ]),
-      )
-      s += `<rect x="${X(f.a)}" y="${H - AXIS - 5}" width="${w}" height="3" rx="1.5" fill="${GREY}" fill-opacity=".55"/><rect data-tip="s${k}" x="${X(f.a)}" y="${H - AXIS - 11}" width="${w}" height="12" fill="transparent"/>`
-    })
-    s += `</g><g id="${U}foot"></g><g clip-path="url(#${U}rowsClip)"><g id="${U}rows" transform="translate(0 ${-S.toFixed(1)})">`
-    let labels = ''
-    ROWS.forEach((r, i) => {
-      const yb = base(i).toFixed(1),
-        val = (b) => (r.cum[(b + 1) * SC.m] - r.cum[b * SC.m]) / BIN,
-        est = (b) => (r.gcum[(b + 1) * SC.m] - r.gcum[b * SC.m]) / BIN
-      // each stretch of steps with spend is one closed shape; a step with none stays on the floor
-      const steps = (v) => {
-        let d = ''
-        for (let b = b0; b < b1;) {
-          if (!(v(b) > 1e-6)) {
-            b++
-            continue
-          }
-          d += `M${X(b * BIN)} ${yb}`
-          for (; b < b1 && v(b) > 1e-6; b++) d += `V${y(i, v(b)).toFixed(1)}H${X((b + 1) * BIN)}`
-          d += `V${yb}Z`
-        }
-        return d
-      }
-      // what is recorded, solid; what is estimated on top of it, lighter
-      const d = steps(val),
-        rec = steps((b) => val(b) - est(b))
-      let g = ''
-      for (let b = b0; b < b1; b++)
-        if (est(b) > 1e-6) {
-          const lo = y(i, val(b) - est(b)).toFixed(1)
-          g += `M${X(b * BIN)} ${lo}V${y(i, val(b)).toFixed(1)}H${X((b + 1) * BIN)}V${lo}Z`
-        }
-      pg.tips.set(`r${i}`, () =>
-        card(r.name, MEANS[r.name] ?? 'kind of agent', [
-          ['Spend, all on record', near(r.gcum, 0, N) + usd(r.total)],
-          ['Share', Math.round((r.total / CUM[NC]) * 100) + '%'],
-          ['Agents', DATA.agents[r.name]],
-          ...Object.entries(r.models)
-            .sort((p, q) => q[1] - p[1])
-            .map(([m, v]) => [m, usd(v)]),
-        ]),
-      )
-      s += `<path d="M${PADL} ${yb}H${W - PADR}" stroke="${r.c}" stroke-opacity=".22"/><path d="M${PADL} ${y(i, TICK).toFixed(1)}H${W - PADR}" stroke="#fff" stroke-opacity=".07" stroke-dasharray="2 5"/>`
-      s += `<g id="${U}fc${i}"></g>` // what is expected, redrawn as now moves
-      // a lower ridge stands in front of the one above it: a dark backing, then the colour
-      s += `<g clip-path="url(#${U}past)"><path d="${d}" fill="#06080c" fill-opacity=".85"/>${g ? `<path class=ridge data-tip="r${i}" d="${g}" fill="${r.c}" fill-opacity=".2" stroke="${r.c}" stroke-opacity=".6" stroke-width="1" stroke-dasharray="3 2"/>` : ''}<path class=ridge data-tip="r${i}" d="${rec}" fill="${r.c}" fill-opacity=".42" stroke="${r.c}" stroke-width="1.25" stroke-linejoin="round"/></g>`
-      labels +=
-        `<rect x="10" y="${base(i) - 25}" width="8" height="8" rx="2" fill="${r.c}"/><text class=b x="24" y="${base(i) - 17}">${esc(r.name)}</text><text id="${U}tot${i}" x="24" y="${base(i) - 3}"></text>` +
-        `<text x="${W - PADR + 6}" y="${y(i, TICK) + 4}" fill-opacity="${i ? 0.45 : 1}">$${TICK}/h</text>`
-    })
-    const pk = SC.peak
-    s += `</g></g></g>${axis}<g clip-path="url(#${U}rowsClip)"><g id="${U}labs" transform="translate(0 ${-S.toFixed(1)})">${labels}<text id="${U}peak" class="b" text-anchor="middle" x="${Math.max(PADL + 60, Math.min(W - PADR - 60, x(pk.h + BIN / 2)))}" y="${Math.max(14, y(pk.ri, pk.v) - 7)}">${usd(pk.v)} an hour · ${ROWS[pk.ri].name}</text></g></g>`
-    s += `<path id="${U}hover" d="M0 6V${H - AXIS}" stroke="#e8ecf2" stroke-opacity=".4" style="display:none;pointer-events:none"/><path id="${U}playhead" d="M0 0V${H - AXIS + 4}" stroke="#e8ecf2" stroke-opacity=".9"/></svg>`
-    pg.chart.innerHTML = s
-    const $ = (id) => pg.chart.querySelector('#' + U + id)
-    els = {
-      rows: $('rows'),
-      labs: $('labs'),
-      past: $('pastRect'),
-      foot: $('foot'),
-      fc: ROWS.map((_, i) => $('fc' + i)),
-      head: $('playhead'),
-      hover: $('hover'),
-      peak: $('peak'),
-      tot: ROWS.map((_, i) => $('tot' + i)),
-    }
-    drawn = shown = -1
-  }
+  const { layout } = picture(S, {
+    U,
+    DATA,
+    GREY,
+    MEANS,
+    N,
+    NC,
+    clock,
+    date,
+    usd,
+    dur,
+    near,
+    BINS,
+    scale,
+    LIVE,
+    pg,
+    AXIS,
+    PADL,
+    PADR,
+    OVER,
+    MINROW,
+    scroller,
+    spacer,
+    rail,
+  })
 
   // By hand: scroll zooms the window around the pointer, a sideways swipe or a drag moves it. Any of these lets go of
   // the view.
-  const look = (v0, span = SPAN, free = false) => {
-    SPAN = Math.max(Math.min(span, END), MINSPAN)
-    V0 = free ? v0 : Math.max(0, Math.min(END - SPAN, v0))
-    dirty = true
+  const look = (v0, span = S.SPAN, free = false) => {
+    S.SPAN = Math.max(Math.min(span, END), MINSPAN)
+    S.V0 = free ? v0 : Math.max(0, Math.min(END - S.SPAN, v0))
+    S.dirty = true
     if (follow) {
       follow = false
       mark()
@@ -517,14 +435,15 @@ export async function mount(panel) {
     'wheel',
     (e) => {
       e.preventDefault()
-      if (MAXS > 0 && !e.ctrlKey && Math.abs(e.deltaY) >= Math.abs(e.deltaX)) {
+      if (S.MAXS > 0 && !e.ctrlKey && Math.abs(e.deltaY) >= Math.abs(e.deltaX)) {
         scroller.scrollTop += e.deltaY
         return
       } // more rows than fit: up and down goes through them (pinch still zooms)
-      if (!e.ctrlKey && Math.abs(e.deltaX) > Math.abs(e.deltaY)) return look(V0 + (e.deltaX / (W - PADL - PADR)) * SPAN)
-      const f = (panel.point(e, pg.chart).x - PADL) / (W - PADL - PADR),
-        h = V0 + f * SPAN,
-        span = Math.max(Math.min(SPAN * Math.exp(e.deltaY * (e.ctrlKey ? 0.01 : 0.0018)), END), MINSPAN)
+      if (!e.ctrlKey && Math.abs(e.deltaX) > Math.abs(e.deltaY))
+        return look(S.V0 + (e.deltaX / (S.W - PADL - PADR)) * S.SPAN)
+      const f = (panel.point(e, pg.chart).x - PADL) / (S.W - PADL - PADR),
+        h = S.V0 + f * S.SPAN,
+        span = Math.max(Math.min(S.SPAN * Math.exp(e.deltaY * (e.ctrlKey ? 0.01 : 0.0018)), END), MINSPAN)
       look(h - f * span, span) // the moment under the pointer stays under it
     },
     { passive: false },
@@ -532,7 +451,7 @@ export async function mount(panel) {
   let held0 = 0,
     moved = false
   pg.grab = () => {
-    held0 = V0
+    held0 = S.V0
     held = true
     moved = false
   }
@@ -540,7 +459,7 @@ export async function mount(panel) {
   pg.drag = (dx) => {
     if (!moved && Math.abs(dx) < 4) return
     moved = true
-    look(stretch(held0 - dx / PX, 0, END - SPAN, W - PADL, PX), SPAN, true)
+    look(stretch(held0 - dx / S.PX, 0, END - S.SPAN, S.W - PADL, S.PX), S.SPAN, true)
   } // a click is not a pan
   const win = pg.span.querySelector('.win'),
     nowTick = pg.span.querySelector('.now')
@@ -548,15 +467,15 @@ export async function mount(panel) {
   pg.span.addEventListener('pointerdown', (e) => {
     const r = pg.span.getBoundingClientRect(),
       h = ((e.clientX - r.left) / r.width) * END
-    if (e.target !== win) look(h - SPAN / 2) // a click on the bar centres the window there
-    bar0 = { x: e.clientX, v0: V0, w: r.width }
+    if (e.target !== win) look(h - S.SPAN / 2) // a click on the bar centres the window there
+    bar0 = { x: e.clientX, v0: S.V0, w: r.width }
     pg.span.setPointerCapture(e.pointerId)
   })
   pg.span.addEventListener('pointermove', (e) => {
     if (bar0) look(bar0.v0 + ((e.clientX - bar0.x) / bar0.w) * END)
   })
   pg.span.addEventListener('pointerup', () => (bar0 = null))
-  panel.observe(pg.chart, () => (dirty = true))
+  panel.observe(pg.chart, () => (S.dirty = true))
 
   /** the fleet session a moment belongs to: the one running, else the last one to have started */
   const fleetAt = (T) => LIVE.findLast((s) => s.a <= T) ?? LIVE[0]
@@ -579,24 +498,24 @@ export async function mount(panel) {
   // The hover line: what every kind of agent cost in the step under the pointer.
   let hoverX = null
   const placeHover = () => {
-    if (els.hover) {
-      els.hover.style.display = hoverX == null ? 'none' : ''
-      els.hover.setAttribute('transform', `translate(${hoverX ?? 0} 0)`)
+    if (S.els.hover) {
+      S.els.hover.style.display = hoverX == null ? 'none' : ''
+      S.els.hover.setAttribute('transform', `translate(${hoverX ?? 0} 0)`)
     }
   }
   pg.tip = (e, own) => {
     const px = e ? panel.point(e, pg.chart).x : -1
-    hoverX = px >= PADL && px <= W - PADR ? px : null
+    hoverX = px >= PADL && px <= S.W - PADR ? px : null
     placeHover()
     if (hoverX == null) return own
-    const m = V0 + (px - PADL) / PX
-    if (m > NOW) {
+    const m = S.V0 + (px - PADL) / S.PX
+    if (m > S.NOW) {
       // right of now: only what was expected then, never what later turned out to happen
       if (!FC.total)
-        return `<div class=tt>After ${clock(NOW)} <em>${date(NOW)}</em></div><div class=ts>no fleet is running, so nothing is expected</div>`
+        return `<div class=tt>After ${clock(S.NOW)} <em>${date(S.NOW)}</em></div><div class=ts>no fleet is running, so nothing is expected</div>`
       return (
-        `<div class=tt>Still to come <em>as of ${clock(NOW)}</em></div><div class=ts>expected ${about(FC.total)} · done about ${clock(FC.end)}${date(FC.end) === date(NOW) ? '' : ', ' + date(FC.end)}, give or take ${dur(FC.sd)}</div><div class=feats>` +
-        ROWS.map((r, i) =>
+        `<div class=tt>Still to come <em>as of ${clock(S.NOW)}</em></div><div class=ts>expected ${about(FC.total)} · done about ${clock(FC.end)}${date(FC.end) === date(S.NOW) ? '' : ', ' + date(FC.end)}, give or take ${dur(FC.sd)}</div><div class=feats>` +
+        S.ROWS.map((r, i) =>
           FC.by[i] >= 0.05
             ? `<i style="background:${r.c};opacity:.6"></i><div class=fn>${esc(r.name)}</div><div class=fs>${Math.round((FC.by[i] / FC.total) * 100)}%</div><div class=fv>${about(FC.by[i])}</div>`
             : '',
@@ -605,16 +524,16 @@ export async function mount(panel) {
       )
     }
     if (m < 0) return own
-    const a = Math.floor(m / BIN) * BIN,
-      b = Math.min(a + BIN, NOW),
+    const a = Math.floor(m / S.BIN) * S.BIN,
+      b = Math.min(a + S.BIN, S.NOW),
       day = Math.floor(a / 24) * 24,
-      tot = spent(CUM, a, b),
+      tot = spent(S.CUM, a, b),
       on = LIVE.filter((f) => f.a < b && f.b > a) // a step still under way is told only as far as now
-    let h = `<div class=tt>${BIN >= 24 ? date(a) : `${clock(a)}–${clock(a + BIN)}`} <em>${BIN >= 24 ? '' : date(a)}</em></div><div class=ts>${tot ? `${near(GUESS, a, b)}${usd(tot)} in ${BIN_NAME[BINS.indexOf(BIN)]}${b < a + BIN ? ' so far' : ''}` : 'nothing spent here'} · ${usd(spent(CUM, day, Math.min(day + 24, NOW)))} that day</div>`
+    let h = `<div class=tt>${S.BIN >= 24 ? date(a) : `${clock(a)}–${clock(a + S.BIN)}`} <em>${S.BIN >= 24 ? '' : date(a)}</em></div><div class=ts>${tot ? `${near(GUESS, a, b)}${usd(tot)} in ${BIN_NAME[BINS.indexOf(S.BIN)]}${b < a + S.BIN ? ' so far' : ''}` : 'nothing spent here'} · ${usd(spent(S.CUM, day, Math.min(day + 24, S.NOW)))} that day</div>`
     if (tot)
       h +=
         '<div class=feats>' +
-        ROWS.map((r) => [r, spent(r.cum, a, b)])
+        S.ROWS.map((r) => [r, spent(r.cum, a, b)])
           .filter(([, v]) => v > 0)
           .map(
             ([r, v]) =>
@@ -627,11 +546,15 @@ export async function mount(panel) {
     return h + (own ? `<div class=own>${own}</div>` : '')
   }
 
-  let drawn = -1,
-    drawnH = -1,
-    shown = -1,
-    NOW = -1,
-    FC = NONE
+  S.drawn = -1
+
+  let drawnH = -1
+
+  S.shown = -1
+
+  S.NOW = -1
+
+  let FC = NONE
   pg.onFrame((T, moving) => {
     const now = performance.now(),
       dt = Math.min(now - (pg.lastMs ?? now), 100)
@@ -640,20 +563,20 @@ export async function mount(panel) {
     // back in time takes nothing off the chart. Only what lies past the record — past the present — is an estimate, and
     // it starts where the record ends (E), not at the playhead. On its own the page replays, and the record ends at T.
     const E = panel.clock.shared ? Math.max(T, Math.min(N, (panel.clock.live() - A) / HOUR)) : T
-    if (E !== NOW) {
-      NOW = E
+    if (E !== S.NOW) {
+      S.NOW = E
       FC = ahead(E)
-      drawn = -1
+      S.drawn = -1
       if (hoverX != null) pg.retip()
     }
     if (follow) {
       // the window keeps to its view: a period slides with now, the fleet view stretches to the estimated end
       const f = frame(T),
         k = snap || VIEW.h ? 1 : 1 - Math.exp(-dt / 220) // estimates jump; the window glides after them
-      if (W && (Math.abs(f.v0 - V0) * PX >= 0.5 || Math.abs(f.span - SPAN) * PX >= 0.5)) {
-        V0 += (f.v0 - V0) * k
-        SPAN += (f.span - SPAN) * k
-        dirty = true
+      if (S.W && (Math.abs(f.v0 - S.V0) * S.PX >= 0.5 || Math.abs(f.span - S.SPAN) * S.PX >= 0.5)) {
+        S.V0 += (f.v0 - S.V0) * k
+        S.SPAN += (f.span - S.SPAN) * k
+        S.dirty = true
       }
       snap = false
     } else {
@@ -662,42 +585,42 @@ export async function mount(panel) {
       // clock — there now never stops, so a window moved by hand would be pulled straight back; it stays where it was
       // put
       // until a range is chosen again
-      if (moving && !held && !panel.clock.shared && (T < V0 || T > V0 + SPAN * 0.92) && SPAN < END) {
-        V0 = Math.max(0, Math.min(END - SPAN, T - SPAN * 0.3))
-        dirty = true
+      if (moving && !held && !panel.clock.shared && (T < S.V0 || T > S.V0 + S.SPAN * 0.92) && S.SPAN < END) {
+        S.V0 = Math.max(0, Math.min(END - S.SPAN, T - S.SPAN * 0.3))
+        S.dirty = true
       }
-      if (!held && (V0 < 0 || V0 > END - SPAN)) {
-        const to = V0 < 0 ? 0 : END - SPAN
-        V0 = Math.abs(to - V0) * PX < 0.5 ? to : V0 + (to - V0) * (1 - Math.exp(-dt / 110))
-        dirty = true
+      if (!held && (S.V0 < 0 || S.V0 > END - S.SPAN)) {
+        const to = S.V0 < 0 ? 0 : END - S.SPAN
+        S.V0 = Math.abs(to - S.V0) * S.PX < 0.5 ? to : S.V0 + (to - S.V0) * (1 - Math.exp(-dt / 110))
+        S.dirty = true
       }
     }
-    if (dirty) {
+    if (S.dirty) {
       layout()
       placeHover()
       if (hoverX != null) pg.retip()
     }
-    const w0 = Math.max(0, V0),
-      w1 = Math.min(END, V0 + SPAN)
+    const w0 = Math.max(0, S.V0),
+      w1 = Math.min(END, S.V0 + S.SPAN)
     win.style.left = (w0 / END) * 100 + '%'
     win.style.width = (Math.max(w1 - w0, 0) / END) * 100 + '%'
     nowTick.style.left = (T / END) * 100 + '%'
-    const px = x(NOW),
-      ph = x(T) // px: where the record ends · ph: the playhead
-    if (Math.abs(px - drawn) >= 0.4 || Math.abs(ph - drawnH) >= 0.4) {
-      drawn = px
+    const px = S.x(S.NOW),
+      ph = S.x(T) // px: where the record ends · ph: the playhead
+    if (Math.abs(px - S.drawn) >= 0.4 || Math.abs(ph - drawnH) >= 0.4) {
+      S.drawn = px
       drawnH = ph
-      els.past.setAttribute('width', Math.max(0, px - PADL))
+      S.els.past.setAttribute('width', Math.max(0, px - PADL))
       // The rest, as simply as it can be said: one wedge per kind of agent, from now to the right edge. Its height at
       // now is the dollars that kind is still expected to cost — one scale for all of them — so the wedges can be
       // compared at a glance, and each one sinks as its money is spent. When that happens is not drawn.
-      const xr = W - PADR
-      ROWS.forEach((r, i) => {
+      const xr = S.W - PADR
+      S.ROWS.forEach((r, i) => {
         const v = FC.by[i] ?? 0,
-          yb = base(i),
-          h = Math.max(Math.min(v / AMAX, 1) * ROW * 0.92, 2),
+          yb = S.base(i),
+          h = Math.max(Math.min(v / AMAX, 1) * S.ROW * 0.92, 2),
           d = `M${px.toFixed(1)} ${yb}V${(yb - h).toFixed(1)}L${xr} ${yb}Z`
-        els.fc[i].innerHTML =
+        S.els.fc[i].innerHTML =
           v < 0.05 || px > xr - 2
             ? ''
             : `<path d="${d}" fill="#06080c" fill-opacity=".6"/><path d="${d}" fill="${r.c}" fill-opacity=".2" stroke="${r.c}" stroke-opacity=".6" stroke-linejoin="round"/>` +
@@ -705,35 +628,35 @@ export async function mount(panel) {
       })
       // when the running session should be over: its bar carries on, faint, with a whisker for how far off that could
       // be
-      const xe = x(FC.end),
-        yf = H - AXIS - 3.5
-      els.foot.innerHTML =
-        FC.end > NOW
-          ? `<rect x="${px}" y="${yf - 1.5}" width="${Math.max(xe - px, 0)}" height="3" fill="${GREY}" fill-opacity=".22"/><path d="M${Math.max(xe - FC.sd * PX, px)} ${yf - 6}H${xe + FC.sd * PX}M${xe} ${yf - 10}V${yf + 2}" stroke="${GREY}" stroke-opacity=".6" stroke-width="1.5"/><text x="${xe + 6}" y="${yf - 9}" fill-opacity=".8">est. done ${clock(FC.end)}</text>`
+      const xe = S.x(FC.end),
+        yf = S.H - AXIS - 3.5
+      S.els.foot.innerHTML =
+        FC.end > S.NOW
+          ? `<rect x="${px}" y="${yf - 1.5}" width="${Math.max(xe - px, 0)}" height="3" fill="${GREY}" fill-opacity=".22"/><path d="M${Math.max(xe - FC.sd * S.PX, px)} ${yf - 6}H${xe + FC.sd * S.PX}M${xe} ${yf - 10}V${yf + 2}" stroke="${GREY}" stroke-opacity=".6" stroke-width="1.5"/><text x="${xe + 6}" y="${yf - 9}" fill-opacity=".8">est. done ${clock(FC.end)}</text>`
           : ''
-      els.head.setAttribute('transform', `translate(${ph} 0)`)
-      els.head.style.display = ph < PADL - 1 || ph > W - PADR + 1 ? 'none' : ''
-      const xp = x(SC.peak.h + BIN / 2)
-      els.peak.style.display = NOW >= SC.peak.h + BIN && xp > PADL && xp < W - PADR ? '' : 'none'
+      S.els.head.setAttribute('transform', `translate(${ph} 0)`)
+      S.els.head.style.display = ph < PADL - 1 || ph > S.W - PADR + 1 ? 'none' : ''
+      const xp = S.x(S.SC.peak.h + S.BIN / 2)
+      S.els.peak.style.display = S.NOW >= S.SC.peak.h + S.BIN && xp > PADL && xp < S.W - PADR ? '' : 'none'
     }
     const key = T >= N ? Infinity : Math.floor(T * 12) // figures move every five minutes
-    if (key === shown) return
-    shown = key
+    if (key === S.shown) return
+    S.shown = key
     // the figures cover what the view covers: the last 24 hours, this fleet, or everything so far
-    const f = follow ? frame(T) : { from: Math.max(0, V0), name: null },
+    const f = follow ? frame(T) : { from: Math.max(0, S.V0), name: null },
       from = Math.min(f.from, T),
       of = f.name ? `, ${f.name}` : follow ? ' so far' : ', on screen'
-    const all = spent(CUM, from, T),
-      by = ROWS.map((r) => spent(r.cum, from, T)),
+    const all = spent(S.CUM, from, T),
+      by = S.ROWS.map((r) => spent(r.cum, from, T)),
       top = by.indexOf(Math.max(...by))
-    ROWS.forEach((r, i) => {
-      els.tot[i].textContent = all
+    S.ROWS.forEach((r, i) => {
+      S.els.tot[i].textContent = all
         ? `${near(r.gcum, from, T)}${usd(by[i])} · ${Math.round((by[i] / all) * 100)}%`
         : usd(0)
     })
     let peak = null
     for (let h = Math.floor(from); h < T; h++)
-      for (const r of ROWS) {
+      for (const r of S.ROWS) {
         const v = spent(r.cum, Math.max(h, from), Math.min(h + 1, T))
         if (v > (peak?.v ?? 0)) peak = { v, r, h }
       }
@@ -744,17 +667,17 @@ export async function mount(panel) {
       [`spent${of}`, near(GUESS, from, T) + usd(all), , , ['spent', near(GUESS, from, T) + $(all)]],
       [
         'costliest kind',
-        all ? `${ROWS[top].name} · ${usd(by[top])}` : '—',
-        all ? ROWS[top].c : undefined,
+        all ? `${S.ROWS[top].name} · ${usd(by[top])}` : '—',
+        all ? S.ROWS[top].c : undefined,
         ,
-        ['most', all ? `${ROWS[top].name} ${$(by[top])}` : '—'],
+        ['most', all ? `${S.ROWS[top].name} ${$(by[top])}` : '—'],
       ],
       [
         'in the last hour',
-        near(GUESS, T - 1, T) + usd(spent(CUM, T - 1, T)),
+        near(GUESS, T - 1, T) + usd(spent(S.CUM, T - 1, T)),
         ,
         ,
-        ['last hour', near(GUESS, T - 1, T) + $(spent(CUM, T - 1, T))],
+        ['last hour', near(GUESS, T - 1, T) + $(spent(S.CUM, T - 1, T))],
       ],
       [
         'costliest hour',
@@ -801,7 +724,7 @@ export async function mount(panel) {
     Object.assign(DATA, d)
     tally()
     scales.clear()
-    dirty = true
-    shown = -1
+    S.dirty = true
+    S.shown = -1
   })
 }

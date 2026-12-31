@@ -28,19 +28,19 @@
 // ?period=live|hour|1|7|30|90 ; ?by=none|project|work|model ; ?side=bottom|top|left|right ; ?kpis=on|off ;
 // ?heatmap=on|off ;
 // ?chart=dots|line|bars ; ?base=average|target|none ; ?target=3M ; ?above=<colour> ; ?below=<colour>
-import { upTo } from '../../ui/chart/axis.js'
 import { canvas, ratio } from '../../ui/chart/canvas/canvas.js'
-import { tag } from '../../ui/chart/tag.js'
 import { fmt } from '../../lib/kpi.js'
 import { colorOf as named } from '../../lib/palette.js'
-import { nameOf, rangeOf } from '../../lib/buckets.js'
+import { rangeOf } from '../../lib/buckets.js'
 import { colorOf } from '../../lib/work.js'
-import { shade, STEPS } from '../../lib/heat.js'
 import { arrange, held } from '../../lib/tiles.js'
 import { esc } from '../../lib/text.js'
 import { PERIODS as DAYS } from '../../schema/units.js'
+import { charted } from './chart.js'
+import { heated } from './heat.js'
 
 export async function mount(panel) {
+  const S = {} // what changes while it is on show, and more than one of its files reads
   const set = panel.options,
     app = panel.el
   const PERIODS = [
@@ -80,8 +80,9 @@ export async function mount(panel) {
   const onChart = canvas(null, { el: chart.querySelector('canvas'), look: 'over' }),
     onHeat = canvas(null, { el: heat.querySelector('canvas'), look: 'over' })
 
-  let past = null,
-    now = null
+  S.past = null
+
+  S.now = null
   const n = (v) => fmt('count', v),
     rate = (v) => `${v > 0 && v < 10 ? v.toFixed(1) : n(Math.round(v))}/s`,
     clock = (t, s = false) =>
@@ -101,7 +102,7 @@ export async function mount(panel) {
     }
   /** what is drawn: each thing with its colour, the largest first, those past the sixth as one */
   function series() {
-    const from = live() ? now?.rows : past?.periods[state.period]?.rows
+    const from = live() ? S.now?.rows : S.past?.periods[state.period]?.rows
     if (!from) return null
     const len = live()
       ? Math.max(
@@ -110,7 +111,7 @@ export async function mount(panel) {
             .flat()
             .map((r) => r.v.length),
         )
-      : past.periods[state.period].at.length
+      : S.past.periods[state.period].at.length
     if (state.by === 'none') return [{ name: 'all', c: ONE, v: added(from.project, len) }]
     const all = from[state.by],
       out = all.slice(0, TOP).map((r, i) => ({ ...r, c: colorOf(state.by, r.name, i) }))
@@ -124,16 +125,16 @@ export async function mount(panel) {
       .map((v, i) => [v, p.at[i]])
       .filter(([v]) => v > 0)
   const recent = () => {
-    const xs = added(now.rows.project, 184).slice(-SPAN / now.step)
-    return xs.map((v, i) => [v, now.end - (xs.length - 1 - i) * now.step]).filter(([v]) => v > 0)
+    const xs = added(S.now.rows.project, 184).slice(-SPAN / S.now.step)
+    return xs.map((v, i) => [v, S.now.end - (xs.length - 1 - i) * S.now.step]).filter(([v]) => v > 0)
   }
   const mean = (some) => (some.length ? some.reduce((a, [v]) => a + v, 0) / some.length : null)
   /** what the chart is held against: { v, name } — or null. A target not set yet is the average */
   function against() {
-    if (state.base === 'none' || (live() ? !now : !past)) return null
+    if (state.base === 'none' || (live() ? !S.now : !S.past)) return null
     if (state.base === 'target' && state.target)
-      return { v: state.target * SHARE[live() ? 'live' : past.periods[state.period].by], name: 'target' }
-    const v = mean(live() ? recent() : whole(past.periods[state.period]))
+      return { v: state.target * SHARE[live() ? 'live' : S.past.periods[state.period].by], name: 'target' }
+    const v = mean(live() ? recent() : whole(S.past.periods[state.period]))
     return v ? { v, name: 'average' } : null
   }
   /** the colour of a value: by the side it is on of what it is held against */
@@ -175,8 +176,8 @@ export async function mount(panel) {
     hi > lo ? { at: Math.max(0, Math.min(1, (v - lo) / (hi - lo))), lo: say(lo), hi: say(hi), v: say(v), c } : null
   /** the figures: [name, value, what is said under it, where it is in its range — if it has one] */
   function figures() {
-    const cur = now ? added(now.rows.project, 184).at(-1) : null,
-      lately = now ? recent().map(([v]) => v) : [],
+    const cur = S.now ? added(S.now.rows.project, 184).at(-1) : null,
+      lately = S.now ? recent().map(([v]) => v) : [],
       out = [
         [
           'Now',
@@ -201,7 +202,7 @@ export async function mount(panel) {
         ],
       ]
     if (live()) {
-      if (!now) return out
+      if (!S.now) return out
       const some = recent(),
         hi = some.reduce((a, b) => (b[0] > a[0] ? b : a), [0]),
         lo = some.reduce((a, b) => (b[0] < a[0] ? b : a), [Infinity])
@@ -214,10 +215,10 @@ export async function mount(panel) {
           some.length ? within(mean(some), lo[0], hi[0], rate, sideOf(mean(some), against()?.v)) : null,
         ],
         ...above(some),
-        ['In all', n(now.landed), 'in five minutes'],
+        ['In all', n(S.now.landed), 'in five minutes'],
       ]
     }
-    const p = past?.periods[state.period]
+    const p = S.past?.periods[state.period]
     if (!p) return out
     const xs = added(p.rows.project, p.at.length),
       over = whole(p),
@@ -273,370 +274,30 @@ export async function mount(panel) {
     strips.set(k, el)
     return el
   }
-  let pointer = null
-  let S = null,
-    C = null,
-    high = 0 // what is divided how · the chart as drawn · the top of the live scale, which eases to where it should be
-  function drawChart() {
-    const { g, w, h } = cleared(onChart)
-    if (!S?.length || w < 40 || h < 30) {
-      C = null
-      return
-    }
-    const len = S[0].v.length,
-      sums = added(S, len),
-      box = { x: 10, y: state.by === 'none' ? 14 : 28, r: 10, b: h > 90 ? 22 : 6 },
-      L = live(),
-      p = L ? null : past.periods[state.period]
-    box.w = w - box.x - box.r
-    box.h = h - box.y - box.b
-    const B = against(),
-      most = Math.max(...sums, L ? 5 : 1, B?.v ?? 0) * 1.08,
-      whole = state.by === 'none',
-      bars = state.chart === 'bars'
-    high = L && high ? high + (most - high) * 0.08 : most
-    const Y = (v) => box.y + box.h - (v / high) * box.h,
-      foot = box.y + box.h,
-      right = box.x + box.w,
-      hue = (v) => (!B ? ONE : v >= B.v ? state.above : state.below)
-    g.textBaseline = 'middle'
-    g.textAlign = 'left'
-    const scale = upTo(high)
-    for (const v of scale) {
-      const y = Math.round(Y(v)) + 0.5
-      g.strokeStyle = 'rgba(255,255,255,.07)'
-      g.beginPath()
-      g.moveTo(box.x, y)
-      g.lineTo(right, y)
-      g.stroke()
-    }
-    g.strokeStyle = '#333945'
-    g.beginPath()
-    g.moveTo(box.x, foot + 0.5)
-    g.lineTo(right, foot + 0.5)
-    g.stroke()
-    const mark = (text, x) => {
-      const t = g.measureText(text).width / 2
-      g.fillStyle = '#8d97a8'
-      g.textAlign = 'center'
-      g.fillText(text, Math.max(box.x + t, Math.min(right - t, x)), h - 9)
-    }
-    // where a point is, and which point is where: live, by its moment, sliding; else side by side
-    const end = Date.now() - BEHIND,
-      at = (i) => now.end - (len - 1 - i) * now.step,
-      each = box.w / len,
-      slide = L ? box.w * (now.step / SPAN) : 0
-    const X = L
-      ? (i) => right - ((end - at(i)) / SPAN) * box.w
-      : bars
-        ? (i) => box.x + (i + 0.5) * each
-        : (i) => box.x + (len > 1 ? i / (len - 1) : 1) * box.w
-    const index = L
-      ? (x) => len - 1 - (now.end - (end - ((right - x) / box.w) * SPAN)) / now.step
-      : bars
-        ? (x) => (x - box.x) / each - 0.5
-        : (x) => ((x - box.x) / box.w) * (len - 1)
-    const between = (xs, x) => {
-      const t = Math.max(0, Math.min(len - 1, index(x))),
-        i = Math.min(len - 2, Math.floor(t))
-      return len < 2 ? xs[0] : xs[i] + (xs[i + 1] - xs[i]) * (t - i)
-    }
-    let base = new Array(len).fill(0)
-    const bands = S.map((s) => {
-      const from = base,
-        to = base.map((v, i) => v + s.v[i])
-      base = to
-      return { c: s.c, from, to }
-    })
-    g.save()
-    g.beginPath()
-    g.rect(box.x, 0, box.w + (L ? 0 : 4), h)
-    g.clip()
-    if (bars) {
-      const wide = L ? slide : each,
-        gap = wide > 12 ? 3 : wide > 5 ? 1 : 0.5
-      for (const b of bands)
-        b.to.forEach((v, i) => {
-          if (v === b.from[i]) return
-          const bar = (c, lo, hi) => {
-            g.fillStyle = c
-            g.fillRect(X(i) - wide / 2 + gap / 2, Y(hi), wide - gap, Y(lo) - Y(hi))
-          }
-          g.globalAlpha = !L && i === len - 1 ? 0.55 : 1
-          if (!whole || !B) return bar(whole ? ONE : b.c, b.from[i], v)
-          bar(state.below, 0, Math.min(v, B.v))
-          if (v > B.v) bar(state.above, B.v, v)
-        }) // the last is not over: paler
-      g.globalAlpha = 1
-    } else {
-      const line = (xs, from = 0, to = len - 1) => {
-        for (let i = from; i <= to; i++) i === from ? g.moveTo(X(i), Y(xs[i])) : g.lineTo(X(i), Y(xs[i]))
-      }
-      if (state.chart === 'dots') {
-        // a grid of dots under the line, full size against it and thinner the further below
-        const GAP = w * h > 5e5 ? 6 : w > 500 ? 5 : 4
-        const row = (y) => Math.floor((foot - (GAP >> 1) - y) / GAP),
-          rows = row(box.y) + 1 // the rows of the grid, from the foot up
-        // rows first down to last, in a colour: the strip's own dots from its skip-th on
-        const put = (x, c, first, last, far, skip = 0) => {
-          const many = first - last + 1
-          if (many <= 0) return
-          const el = strip(c, GAP, rows, far),
-            k = el.width / GAP,
-            tall = Math.min(rows - skip, many) * GAP
-          if (tall > 0)
-            g.drawImage(
-              el,
-              0,
-              skip * GAP * k,
-              el.width,
-              tall * k,
-              x - GAP / 2,
-              foot - (GAP >> 1) - first * GAP - GAP / 2,
-              GAP,
-              tall,
-            )
-        }
-        const cut = B ? row(Y(B.v)) : null // the first row under the line it is held against
-        for (let x = box.x + (GAP >> 1); x <= right; x += GAP)
-          for (const b of bands) {
-            const first = row(Y(between(b.to, x)) + 1),
-              last = Math.max(0, row(Y(between(b.from, x))))
-            if (!whole) put(x, b.c, first, last, box.h * 0.4)
-            else if (!B) put(x, ONE, first, 0, box.h * 0.9)
-            else {
-              put(x, state.above, first, cut + 1, box.h * 1.1)
-              const from = Math.min(first, cut)
-              put(x, state.below, from, 0, Math.max(40, (foot - Y(B.v)) * 1.5), cut - from)
-            } // under the line every column thins out alike, by how far under it is
-          }
-      } else
-        for (const b of bands) {
-          const fill = (c) => {
-            g.fillStyle = c
-            g.globalAlpha = whole ? 0.2 : 0.5
-            g.beginPath()
-            line(b.to)
-            for (let i = len - 1; i >= 0; i--) g.lineTo(X(i), Y(b.from[i]))
-            g.fill()
-          }
-          if (whole) sided(fill)
-          else fill(b.c)
-        }
-      g.globalAlpha = 1
-      g.lineJoin = 'round'
-      for (const b of bands) {
-        const draw = (c) => {
-          g.strokeStyle = c
-          g.lineWidth = 1.75
-          g.beginPath()
-          line(b.to, 0, L ? len - 1 : Math.max(0, len - 2))
-          g.stroke()
-          if (!L && len > 1) {
-            g.setLineDash([3, 4])
-            g.beginPath()
-            line(b.to, len - 2)
-            g.stroke()
-            g.setLineDash([])
-          }
-        } // to the last point in dashes: it is not over
-        if (whole) sided(draw)
-        else draw(b.c)
-      }
-      g.lineWidth = 1
-    }
-    g.restore()
-    /** the same thing drawn twice, each time only on its side of the line it is held against */
-    function sided(draw) {
-      if (!B) return draw(ONE)
-      const y = Y(B.v)
-      for (const [c, a, z] of [
-        [state.above, 0, y],
-        [state.below, y, h],
-      ]) {
-        if (z <= a) continue
-        g.save()
-        g.beginPath()
-        g.rect(box.x - 2, a, box.w + 8, z - a)
-        g.clip()
-        draw(c)
-        g.restore()
-      }
-    }
-    // what the lines across are: over the chart, each on a dark ground of its own, so the chart has the whole width
-    let said = null // where the name of the line it is held against is, at the left
-    if (B) {
-      const y = Math.round(Y(B.v)) + 0.5,
-        text = `${B.name} ${L ? rate(B.v) : n(Math.round(B.v))}`,
-        ty = y - 11 < box.y ? y + 11 : y - 11
-      g.setLineDash([2, 4])
-      g.strokeStyle = 'rgba(255,255,255,.45)'
-      g.beginPath()
-      g.moveTo(box.x, y)
-      g.lineTo(right, y)
-      g.stroke()
-      g.setLineDash([])
-      tag(g, text, box.x, ty, { color: '#c3cad6' })
-      said = { y: ty, to: box.x + g.measureText(text).width + 8 }
-    }
-    for (const v of scale) {
-      // the scale, at the right: clear of the point at the live end
-      const text = L ? rate(v) : n(v),
-        x = right - 10 - g.measureText(text).width - 8,
-        y = Math.max(8, Math.round(Y(v)))
-      if (said && x < said.to + 4 && Math.abs(y - said.y) < 16) continue // no room for both
-      tag(g, text, x, y, { color: '#a9b2c1' })
-    }
-    const spot = (x, v, ring) => {
-      if (ring) {
-        g.fillStyle = '#06080c'
-        g.beginPath()
-        g.arc(x, Y(v), 5.5, 0, 6.2832)
-        g.fill()
-      }
-      g.fillStyle = whole ? hue(v) : '#e8ecf2'
-      g.beginPath()
-      g.arc(x, Y(v), 3.5, 0, 6.2832)
-      g.fill()
-    }
-    if (!bars) spot(L ? right : X(len - 1), L ? between(sums, right) : sums[len - 1])
-    if (box.b > 10) {
-      if (L)
-        for (let k = 0; k <= 5; k += box.w < 170 ? 5 : box.w < 380 ? 2.5 : 1)
-          mark(k ? `${k % 1 ? '2½' : k} min ago` : 'now', right - (k / 5) * box.w)
-      else {
-        const every = Math.max(1, Math.ceil(len / Math.max(2, Math.floor(box.w / 72))))
-        for (let i = len - 1; i >= 0; i -= every) mark(p.by === 'minute' ? clock(p.at[i]) : nameOf(p.by, p.at[i]), X(i))
-      }
-    }
-    const i = (x) => Math.max(0, Math.min(len - 1, Math.round(index(x))))
-    C = { box, at, i, sums, B }
-    if (pointer?.on === 'chart' && pointer.x >= box.x && pointer.x <= right) {
-      const k = i(pointer.x),
-        x = Math.max(box.x, Math.min(right, X(k)))
-      g.setLineDash([1, 3])
-      g.strokeStyle = 'rgba(255,255,255,.5)'
-      g.beginPath()
-      g.moveTo(Math.round(x) + 0.5, box.y)
-      g.lineTo(Math.round(x) + 0.5, foot)
-      g.stroke()
-      g.setLineDash([])
-      if (!bars) spot(x, sums[k], true)
-    }
-  }
+  S.pointer = null
+  S.plot = null
 
-  let H = null // the heatmap as drawn: a cell → its moment and its tokens
-  function drawHeat() {
-    const { g, w, h } = cleared(onHeat)
-    H = null
-    if (!past || w < 60 || h < 30) return
-    const short = ['live', 'hour', '1'].includes(state.period),
-      days = short ? 0 : +state.period,
-      cells = [],
-      end = past.now
-    const down = h > w * 0.9 // taller than it is wide: time goes down it, not across
-    let cols,
-      rows,
-      left,
-      foot = h >= 74 ? 16 : 0
-    const names = [],
-      under = []
-    if (down && short) {
-      cols = 6
-      rows = 24
-      left = 36
-      foot = 0
-      past.tens.v.forEach((v, i) => {
-        const t = past.tens.at + i * 6e5
-        if (t <= end) cells.push({ c: i % 6, r: Math.floor(i / 6), v, t, len: 6e5 })
-      })
-      for (let r = 0; r < 24; r += h < 200 ? 6 : 3) names.push([r, nameOf('hour', past.tens.at + r * 36e5)])
-    } else if (short) {
-      cols = 24
-      rows = 6
-      left = 0
-      past.tens.v.forEach((v, i) => {
-        const t = past.tens.at + i * 6e5
-        if (t <= end) cells.push({ c: Math.floor(i / 6), r: i % 6, v, t, len: 6e5 })
-      })
-      for (let c = 0; c < 24; c += w < 380 ? 6 : 3) under.push([c, nameOf('hour', past.tens.at + c * 36e5)])
-    } else {
-      const at = past.hours.at.slice(-days),
-        v = past.hours.v.slice(-days),
-        wide = days > 7 && !down,
-        each = !wide ? 1 : h - foot >= 96 ? 1 : h - foot >= 48 ? 2 : 4 // hours a cell
-      cols = wide ? days : 24
-      rows = wide ? 24 / each : days
-      left = wide ? 0 : days > 7 ? 40 : 34
-      at.forEach((d, i) => {
-        for (let k = 0; k < 24; k += each) {
-          const t = new Date(d).setHours(k)
-          if (t <= end)
-            cells.push({
-              c: wide ? i : k,
-              r: wide ? k / each : i,
-              v: v[i].slice(k, k + each).reduce((a, b) => a + b, 0),
-              t,
-              len: each * 36e5,
-            })
-        }
-      })
-      if (wide)
-        for (let c = days - 1; c >= 0; c -= Math.ceil(days / Math.max(2, Math.floor(w / 80))))
-          under.unshift([c, nameOf('day', at[c])])
-      else {
-        const every = days > 7 ? Math.ceil((days * 16) / (h - foot)) : 1
-        at.forEach((d, i) => {
-          if ((days - 1 - i) % every === 0)
-            names.push([
-              i,
-              days > 7 ? nameOf('day', d) : new Date(d).toLocaleDateString(undefined, { weekday: 'short' }),
-            ])
-        })
-        for (let k = 0; k < 24; k += w < 200 ? 12 : w < 380 ? 6 : 3)
-          under.push([k, nameOf('hour', new Date(at[0]).setHours(k))])
-      }
-    }
-    const x0 = 10 + left,
-      y0 = 9,
-      cw = (w - x0 - 10) / cols,
-      ch = Math.min((h - y0 - 7 - foot) / rows, down ? Math.max(14, cw * 1.6) : Infinity),
-      gap = Math.min(cw, ch) > 6 ? 2 : Math.min(cw, ch) > 3 ? 1 : 0.4,
-      top = Math.max(1, ...cells.map((c) => c.v))
-    for (const c of cells) {
-      const s = shade(c.v, top)
-      g.fillStyle = s ? ONE : '#fff'
-      g.globalAlpha = STEPS[s]
-      g.fillRect(x0 + c.c * cw, y0 + c.r * ch, cw - gap, ch - gap)
-    }
-    g.globalAlpha = 1
-    g.fillStyle = '#8d97a8'
-    g.textBaseline = 'middle'
-    g.font = '10px system-ui, sans-serif'
-    if (ch >= 8 || days > 7 || (down && short))
-      for (const [r, t] of names) {
-        g.textAlign = 'left'
-        g.fillText(t, 10, y0 + (r + 0.5) * ch - gap / 2)
-      }
-    if (foot) {
-      let to = 0
-      for (const [c, t] of under) {
-        const half = g.measureText(t).width / 2,
-          x = Math.max(x0 + half, Math.min(w - 8 - half, x0 + (c + 0.5) * cw))
-        if (x - half < to) continue
-        to = x + half + 8
-        g.textAlign = 'center'
-        g.fillText(t, x, down ? y0 + rows * ch + 8 : h - 11)
-      }
-    }
-    H = {
-      at: (x, y) => {
-        const c = Math.floor((x - x0) / cw),
-          r = Math.floor((y - y0) / ch)
-        return cells.find((k) => k.c === c && k.r === r)
-      },
-    }
-  }
+  S.C = null
+
+  S.high = 0 // what is divided how · the chart as drawn · the top of the live scale, which eases to where it should be
+  const { drawChart } = charted(S, {
+    state,
+    ONE,
+    SPAN,
+    BEHIND,
+    onChart,
+    n,
+    rate,
+    clock,
+    live,
+    added,
+    against,
+    cleared,
+    strip,
+  })
+
+  S.H = null // the heatmap as drawn: a cell → its moment and its tokens
+  const { drawHeat } = heated(S, { state, ONE, onHeat, cleared })
 
   // how big the bar has been dragged to be, as a share of the panel: under or over the chart (high), and beside it
   // (wide). A
@@ -715,7 +376,7 @@ export async function mount(panel) {
     e.preventDefault()
     grip.setPointerCapture(e.pointerId)
     grip.classList.add('on')
-    pointer = null
+    S.pointer = null
     tip.hidden = true
     const off = B0.size - sizeAt(e)
     let moved = false
@@ -791,7 +452,7 @@ export async function mount(panel) {
           on: PERIODS.findIndex(([k]) => k === state.period),
           pick: (i) => {
             state.period = PERIODS[i][0]
-            high = 0
+            S.high = 0
             draw()
           },
         },
@@ -810,55 +471,56 @@ export async function mount(panel) {
     })
   }
   function draw() {
-    S = series()
+    S.plot = series()
     const many = layout(),
       list =
         state.by === 'none'
           ? ''
-          : (S ?? []).map((s) => `<span style="--c:${s.c}"><i></i>${esc(s.name)}</span>`).join('')
+          : (S.plot ?? []).map((s) => `<span style="--c:${s.c}"><i></i>${esc(s.name)}</span>`).join('')
     if (names.said !== list) names.innerHTML = names.said = list
-    const empty = S && !S.some((s) => s.v.some(Boolean)),
+    const empty = S.plot && !S.plot.some((s) => s.v.some(Boolean)),
       why =
-        failed && !S
+        failed && !S.plot
           ? 'The tokens could not be read.'
-          : !S
+          : !S.plot
             ? 'Reading the records…'
             : !empty
               ? ''
               : live()
                 ? 'No tokens in the last five minutes.'
-                : past.todo
-                  ? `Reading ${past.todo.toLocaleString()} transcripts for their tokens…`
+                : S.past.todo
+                  ? `Reading ${S.past.todo.toLocaleString()} transcripts for their tokens…`
                   : 'No tokens on record in this period.'
     none.hidden = !why
     none.textContent = why
     drawFigures(many)
     drawChart()
     if (!row.hidden && !heat.hidden) drawHeat()
-    if (pointer) point()
+    if (S.pointer) point()
   }
 
   function point() {
-    const { on, x, y, X, Y } = pointer
+    const { on, x, y, X, Y } = S.pointer
     let html = ''
-    if (on === 'chart' && C) {
-      const i = C.i(x),
-        len = S[0].v.length
-      if (i >= 0 && i < len && x >= C.box.x && x <= C.box.x + C.box.w) {
-        const p = past?.periods[state.period],
+    if (on === 'chart' && S.C) {
+      const i = S.C.i(x),
+        len = S.plot[0].v.length
+      if (i >= 0 && i < len && x >= S.C.box.x && x <= S.C.box.x + S.C.box.w) {
+        const p = S.past?.periods[state.period],
           said = live() ? rate : n,
-          when = live() ? clock(C.at(i), true) : p.by === 'minute' ? clock(p.at[i]) : rangeOf(p, i),
-          sum = S.reduce((a, s) => a + s.v[i], 0)
-        html = `${esc(when)} · <b>${said(sum)}</b>${live() ? '' : ' tokens'}${C.B && sum ? ` · ${Math.abs(Math.round((sum / C.B.v - 1) * 100))}% ${sum >= C.B.v ? 'above' : 'below'} ${C.B.name}` : ''}${
+          when = live() ? clock(S.C.at(i), true) : p.by === 'minute' ? clock(p.at[i]) : rangeOf(p, i),
+          sum = S.plot.reduce((a, s) => a + s.v[i], 0)
+        html = `${esc(when)} · <b>${said(sum)}</b>${live() ? '' : ' tokens'}${S.C.B && sum ? ` · ${Math.abs(Math.round((sum / S.C.B.v - 1) * 100))}% ${sum >= S.C.B.v ? 'above' : 'below'} ${S.C.B.name}` : ''}${
           state.by === 'none'
             ? ''
-            : S.filter((s) => s.v[i] > 0)
+            : S.plot
+                .filter((s) => s.v[i] > 0)
                 .map((s) => `<p style="--c:${s.c}"><i></i>${esc(s.name)}<b>${said(s.v[i])}</b></p>`)
                 .join('')
         }`
       }
-    } else if (on === 'heat' && H) {
-      const c = H.at(x, y)
+    } else if (on === 'heat' && S.H) {
+      const c = S.H.at(x, y)
       if (c)
         html = `${esc(new Date(c.t).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }))}, ${esc(clock(c.t))} – ${esc(clock(c.t + c.len))} · <b>${n(c.v)}</b> tokens`
     }
@@ -875,14 +537,14 @@ export async function mount(panel) {
     el.addEventListener('pointermove', (e) => {
       const { x, y } = panel.point(e, el),
         p = panel.point(e)
-      pointer = { on, x, y, X: p.x, Y: p.y }
+      S.pointer = { on, x, y, X: p.x, Y: p.y }
       if (on === 'chart' && !live()) drawChart()
       point()
     })
     el.addEventListener('pointerleave', () => {
-      pointer = null
+      S.pointer = null
       tip.hidden = true
-      if (on === 'chart' && S) drawChart()
+      if (on === 'chart' && S.plot) drawChart()
     })
   }
 
@@ -890,11 +552,11 @@ export async function mount(panel) {
     failed = false
   const offs = [
     panel.data.watch('tokens', '/api/tokens', (d) => {
-      past = d
+      S.past = d
       if (ready) draw()
     }),
     panel.data.watch('tokens:now', '/api/tokens/now', (d) => {
-      now = d
+      S.now = d
       if (!ready) return
       if (live()) draw()
       else drawFigures(layout())
@@ -902,13 +564,13 @@ export async function mount(panel) {
   ]
   await Promise.all(offs.map((o) => o.first))
   ready = true
-  failed = !past && !now
+  failed = !S.past && !S.now
   draw()
   panel.observe(body, () => draw())
   panel.frame(() => {
-    if (live() && now && !document.hidden) {
+    if (live() && S.now && !document.hidden) {
       drawChart()
-      if (pointer?.on === 'chart') point()
+      if (S.pointer?.on === 'chart') point()
     }
   })
 }
