@@ -17,6 +17,7 @@
 //      A click on a panel sets its width and height: a share of the board, or a fixed number of pixels.
 
 import { esc } from './text.js'
+import { fixedOf, lay, readSize } from './layout.js'
 import { clamp, sum } from './num.js'
 const PITCH = 28 // px between the matrix's points, near enough: the page is divided into whole cells
 const MINC = 2 // cells: the least a panel can be, across or down
@@ -33,21 +34,6 @@ export const LAYOUTS = [
   { id: 'strip', name: 'Sidebar, main and strip', note: 'a timeline under the view', tree: () => row([1, 4], P(), col([4, 1], P(), P())) },
 ]
 
-const fixedOf = (p) => (p.fixed > 0 ? p.fixed : 0)
-/** Every node of a layout laid out in the rectangle r (px), as lib/gridview.js will: in a split, a part with a fixed
- *  size takes that many pixels and the rest share what is left by their sizes. visit(node, rect, parent, index). */
-export function lay(n, r, visit, parent = null, i = 0) {
-  visit(n, r, parent, i)
-  if (!n.split) return
-  const hz = n.split === 'row', len = hz ? r.x1 - r.x0 : r.y1 - r.y0
-  const fx = n.parts.map(fixedOf), fsum = sum(fx), wsum = sum(n.sizes.filter((_, k) => !fx[k])) || 1
-  const flex = Math.max(0, len - fsum), squeeze = fsum > len ? len / fsum : 1
-  let t = hz ? r.x0 : r.y0
-  n.parts.forEach((p, k) => {
-    const a = t; t += fx[k] ? fx[k] * squeeze : (flex * n.sizes[k]) / wsum
-    lay(p, hz ? { x0: a, x1: t, y0: r.y0, y1: r.y1 } : { x0: r.x0, x1: r.x1, y0: a, y1: t }, visit, n, k)
-  })
-}
 /** every leaf of a layout as a rectangle, in a board w by h */
 export function rects(tree, w = 1, h = 1) { const out = []; lay(tree, { x0: 0, y0: 0, x1: w, y1: h }, (n, r) => { if (!n.split) out.push({ ...r, leaf: n }) }); return out }
 /** the least a part can be along a split of this kind, when every panel in it must keep m px */
@@ -197,8 +183,6 @@ export function leave(host, go) {
   const out = still ? [] : [...(bar?.parentNode === host ? host.children : bar ? bar.parentNode.children : host.children)].filter((k) => k !== bar && !k.classList.contains('off')).map((k) => k.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 170, easing: 'ease-in', fill: 'forwards' }).finished)
   Promise.all(out).catch(() => {}).then(go)
 }
-/** a size as typed: 500 or 500px is pixels; 50% or 0.5 is a share */
-export const readSize = (t) => { const m = /^\s*(\d*\.?\d+)\s*(px|%)?\s*$/i.exec(String(t)); if (!m) return null; const v = +m[1], u = m[2]?.toLowerCase(); if (!(v > 0)) return null; return u === '%' ? { unit: 'pct', value: v } : u === 'px' || v > 1 ? { unit: 'px', value: v } : { unit: 'pct', value: v * 100 } }
 
 // presets: ready-made dashboards to offer above the bare layouts — [{ id, name, note, tree }], tree only for the
 // picture; preset(id) is told which was picked (the dashboard takes its panels and their views whole).

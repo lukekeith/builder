@@ -42,7 +42,7 @@ test('only the domain stores speak to the monitor', () => {
 })
 test('a page asks at once for all it is made of: a file found inside another waits for it, and no panel is drawn until the last', () => {
   const walk = (f, seen) => { if (seen.has(f)) return seen; seen.add(f); for (const m of readFileSync(f, 'utf8').matchAll(/^\s*(?:import|export)\b[^'"\n]*?['"](\.[^'"]+)['"]/gm)) walk(resolve(dirname(f), m[1]), seen); return seen }
-  for (const [page, roots] of [['index.html', ['lib/dashboard.js']], ['view.html', ['lib/frame.js', 'lib/panel.js']]]) {
+  for (const [page, roots] of [['index.html', ['pages/dashboard/index.js']], ['view.html', ['lib/frame.js', 'lib/panel.js']]]) {
     const seen = new Set(); for (const r of roots) walk(join(HERE, r), seen)
     const said = [...readFileSync(join(HERE, page), 'utf8').matchAll(/modulepreload" href="\/([^"]+)"/g)].map((m) => m[1])
     assert.deepEqual(said.sort(), [...seen].map((f) => relative(HERE, f)).sort(), page)

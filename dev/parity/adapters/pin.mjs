@@ -27,5 +27,6 @@ export const adapter = {
   files: { view: (id) => `mockups/scenes/${id}.js`, shared: 'mockups/lib/flat.js' },
   dialog: (page) => page.getByRole('dialog', { name: 'panel settings' }),
   menu: (page) => page.locator('.dmenu'),
+  choice: (page, name) => adapter.menu(page).getByRole('button', { name }), // one of the menu's
   tabs: (page) => page.getByRole('tab'),
 }

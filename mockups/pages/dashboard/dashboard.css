@@ -1,4 +1,4 @@
-/* The dashboard page: its bar, a tab's menu, arranging the panels, and the panel settings. The bar is 36px tall (TOP, lib/dashboard.js). */
+/* The dashboard page: its bar, arranging the panels, and the panel settings. The bar is 36px tall. */
 #top { position: fixed; inset: 0 0 auto 0; height: 36px; z-index: 5; display: flex; align-items: center; gap: 8px; padding: 0 12px 0 0; border-bottom: 1px solid var(--rule); background: #080b11; user-select: none; -webkit-user-select: none; }
 #top button { all: unset; cursor: pointer; box-sizing: border-box; }
 #top .logo { flex: none; display: grid; place-items: center; width: 36px; height: 100%; margin-right: -8px; border-right: 1px solid var(--rule); color: var(--text); }
@@ -25,27 +25,13 @@
 #top .trouble { flex: none; display: flex; align-items: center; gap: 6px; height: 24px; padding: 0 8px; border-radius: 5px; color: #f0b63e; font-weight: 600; }
 #top .trouble[hidden] { display: none; } #top .trouble i { width: 6px; height: 6px; border-radius: 2px; background: #d28e05; }
 #top .trouble:hover, #top .trouble.open { background: rgba(255, 255, 255, .08); } #top .trouble:focus-visible { outline: 1px solid #338ced; }
-.dmenu.troubles { left: auto; right: 12px; width: 420px; max-width: calc(100vw - 24px); max-height: calc(100vh - 48px); overflow-y: auto; }
+.troubles { position: fixed; z-index: 60; top: 36px; right: 12px; box-sizing: border-box; display: flex; flex-direction: column; border: 1px solid var(--edge); background: var(--bg); font-size: 12px; width: 420px; max-width: calc(100vw - 24px); max-height: calc(100vh - 48px); overflow-y: auto; }
 .troubles p { margin: 0; padding: 12px; color: #e8ecf2; line-height: 18px; } .troubles p + p { border-top: 1px solid #333945; }
 .troubles small { display: block; margin-top: 4px; color: #8d97a8; font-size: 11.5px; line-height: 16px; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
 #top .link { display: flex; align-items: center; gap: 6px; color: var(--dim); }
 #top .link i { width: 6px; height: 6px; border-radius: 50%; background: #5a6475; }
 #top .link.live i { background: #00a888; }
 #top .link.polling i { background: #d28e05; }
-/* a tab's menu, drawn as a title bar's dropdown is (ui/primitive/select, .select-menu.select-bar): square, one line round it, each
-   choice a 32px row 8px in, white at 70% and full white under the pointer. Delete stands apart: a line above it, in red. */
-.dmenu { position: fixed; z-index: 60; top: 36px; left: 12px; box-sizing: border-box; min-width: 160px; max-width: 360px; padding: 0; border: 1px solid #333945; border-radius: 0; background: #06080c; display: flex; flex-direction: column; gap: 0; font-size: 12px; line-height: 16px; }
-.dmenu button { all: unset; cursor: pointer; box-sizing: border-box; display: flex; align-items: center; gap: 8px; padding: 8px; color: rgba(255, 255, 255, .7); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.dmenu button:hover { color: #fff; background: rgba(255, 255, 255, .1); }
-.dmenu button.on { color: #06080c; background: #fff; }
-.dmenu button[disabled] { opacity: .4; pointer-events: none; }
-.dmenu hr { border: 0; border-top: 1px solid #333945; margin: 0; width: 100%; }
-.dmenu button.del, .dmenu button[data-do=ask] { color: #e5484d; }
-.dmenu button.del:hover, .dmenu button[data-do=ask]:hover { color: #ff6b70; background: rgba(229, 72, 77, .14); }
-.dmenu .ask { padding: 8px; color: #e8ecf2; line-height: 16px; white-space: normal; }
-.dmenu .row { display: flex; gap: 0; padding: 0; border-top: 1px solid #333945; }
-.dmenu .row button { flex: 1; justify-content: center; font-weight: 600; }
-.dmenu .row button + button { border-left: 1px solid #333945; }
 /* configure mode: every panel under a dark cover, with its name and a row of tools — cells as a title bar's are */
 .cfgo { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 4px 12px; box-sizing: border-box; overflow: hidden; background: rgba(6, 8, 12, .8); color: #e8ecf2; font-size: 12px; line-height: 16px; user-select: none; -webkit-user-select: none; }
 .cfgo b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
@@ -60,7 +46,6 @@
 .cfgo .cfgt.cfgt button.del:hover { color: #ff6b70; background: rgba(229, 72, 77, .14); }
 .cfgo .cfgt.cfgt button[disabled] { opacity: .35; pointer-events: none; }
 .cfgt svg { width: 16px; height: 16px; display: block; }
-.dmenu .row button.del:hover { background: #e24d5b; color: #fff; }
 .pm button { all: unset; cursor: pointer; box-sizing: border-box; }
 .pm .bar { display: flex; align-items: center; gap: 8px; padding: 14px; border-bottom: 1px solid rgba(255, 255, 255, .1); }
 .pm.big .bar { cursor: grab; touch-action: none; user-select: none; } .pm.dialog-held .bar { cursor: grabbing; } .pm.big .grip { display: flex; color: #6d778a; } .pm.big .bar:hover .grip { color: #e8ecf2; }

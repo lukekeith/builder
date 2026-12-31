@@ -18,12 +18,12 @@ export default [
   } },
   { name: 'the menu: duplicate, ask, keep, delete, down to the last', covers: 'C3', async run(w) {
     await w.go({ board: 2 })
-    const open = async () => { await w.a.tabs(w.page).locator('.more').click(); await w.pass(200) }, pick = (name) => w.a.menu(w.page).getByRole('button', { name }).click()
+    const open = async () => { await w.a.tabs(w.page).locator('.more').click(); await w.pass(200) }, pick = (name) => w.a.choice(w.page, name).click()
     await open(); await w.shot('menu'); await w.page.keyboard.press('Escape'); w.say('closed by Escape', await w.a.menu(w.page).count())
     await open(); await pick('Duplicate'); await w.settle(); await w.look('a copy is open')
     for (let i = 0; i < 4; i++) {
       await open()
-      const del = w.a.menu(w.page).getByRole('button', { name: /^Delete/ })
+      const del = w.a.choice(w.page, /^Delete/)
       if (await del.isDisabled()) { w.say(`delete, with ${i} gone`, 'not offered'); break }
       await del.click(); if (!i) { await w.shot('asked'); await pick('Keep'); await pick(/^Delete/) }
       await pick('Delete'); await w.settle(); await w.look(`${i + 1} deleted`)
@@ -36,7 +36,7 @@ export default [
   } },
   { name: 'configure mode: covers, a panel deleted, left by Escape and by a press', covers: 'C6', async run(w) {
     await w.go({ board: 1 })
-    const enter = async () => { await w.a.tabs(w.page).locator('.more').click(); await w.a.menu(w.page).getByRole('button', { name: 'Configure' }).click(); await w.pass(400) }
+    const enter = async () => { await w.a.tabs(w.page).locator('.more').click(); await w.a.choice(w.page, 'Configure').click(); await w.pass(400) }
     await enter(); await w.shot('covered')
     await w.page.reload(); await w.settle(); w.say('still on after a reload', await w.page.getByRole('button', { name: /^delete / }).count())
     await w.page.getByRole('button', { name: /^delete / }).nth(1).click(); await w.shot('asked')

@@ -5,6 +5,8 @@ export const adapter = {
   ...pin,
   panels: (page) => page.locator('.panelframe'),
   lines: (page) => page.locator('.split-line'),
+  menu: (page) => page.locator('.menu'),
+  choice: (page, name) => adapter.menu(page).getByRole('menuitem', { name }),
   view: (page, n) => adapter.panels(page).nth(n).frameLocator('iframe').locator('body'),
   bar: (page, n) => adapter.panels(page).nth(n).locator('.titlebar'),
   gear: (page, n) => adapter.panels(page).nth(n).getByRole('button', { name: /^settings for/ }),

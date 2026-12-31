@@ -22,7 +22,7 @@ export default [[0, 1, 2, 3], [4, 5, 6]].map((some) => ({ name: `the ready layou
     await board(w).getByRole('button', { name: /^Custom/ }).click(); await w.pass(600); await look('drawn again'); await w.page.locator('.dz .fbar [data-do=done]').first().click(); await w.until(w.panels()); await w.look('made')
   } },
   { name: 'a size typed, on a dashboard that is there; Cancel; Hide', covers: 'C15', async run(w) {
-    await w.go({ board: 2 }); const edit = async () => { await w.a.tabs(w.page).locator('.more').click(); await w.a.menu(w.page).getByRole('button', { name: 'Edit layout' }).click(); await w.until(w.page.locator('.dz .fbar')) }
+    await w.go({ board: 2 }); const edit = async () => { await w.a.tabs(w.page).locator('.more').click(); await w.a.choice(w.page, 'Edit layout').click(); await w.until(w.page.locator('.dz .fbar')) }
     await edit(); await w.look('the editor'); await w.shot('the editor'); await w.page.mouse.click(...(await at(w, 0.25, 0.5))); await w.pass(400); await w.shot('a panel chosen')
     await board(w).locator('button.dv:not(.off)').first().click(); await w.pass(200); await board(w).getByRole('textbox', { name: /width|height/ }).fill('500px'); await w.page.keyboard.press('Enter'); await w.pass(500); w.say('500 px', await drawn(w))
     await w.page.locator('.dz .fbar [data-do=cancel]').click(); await w.until(w.panels()); await w.look('left as it was')
