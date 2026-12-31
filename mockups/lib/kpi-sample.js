@@ -1,6 +1,6 @@
 // Made-up KPIs for the mockups (scenes/25-kpis.js, scenes/27-chart.js): the catalog as the design has it
 // (docs/specs/2026-12-29-kpi-panels-design.md) and a figure for every day of the last half year, the same each time.
-// Nothing here is read from this machine: a KPI's real figure, where the monitor has one, takes its place (REAL, lib/kpi-real.js).
+// Nothing here is read from this machine: a KPI's real figure, where the monitor has one, takes its place (stores/domain/kpis.js).
 //
 //   CATALOG            every KPI: { id, group, title, about, unit, good, how, comparable?, alert?, sub?, none? } — none: said in place of sub when there is no figure
 //   SETS               ready-made lists for a panel: { overview, usage, quality, focus, compare, states }
@@ -123,10 +123,7 @@ function moving(k, now = Date.now()) {
   const series = line(end + MOTION.step, MOTION.n + 1), span = MOTION.n * MOTION.step
   return { days: 1, motion: true, end, cur: at(k, now), prev: at(k, now - span), series, detail: series, step: MOTION.step, before: line(end - span) }
 }
-// the KPIs whose figures are real: id → (days) => figure, set by the view once it has the records (lib/waits.js)
-export const REAL = new Map()
 export function figure(id, days) {
-  if (REAL.has(id)) return REAL.get(id)(days)
   if (byId[id].motion) return moving(byId[id])
   const k = byId[id], all = SERIES[id], n = days === 90 ? 91 : days, cur = all.slice(-n), prev = all.slice(-2 * n, -n)
   const series = cur.map((v) => (k.unit === 'percent' ? v * 100 : v))

@@ -21,134 +21,17 @@
 import { store } from './store.js'
 import { ALL } from './context.js'
 
-const EVERY = { work: 5000, project: 2000 } // how often a listener is told, at most: a fleet at work changes all the time
-
-class Records {
-  #asked = new Map() // path → when fresh() last asked for it
-  #kept = new Map() // path → the JSON, being fetched or fetched
-  #subs = new Map() // topic → Set of listeners
-  #due = new Map() // topic → the timer that will tell its listeners
-  #told = new Map() // topic → when its listeners were last told
-  #states = new Map() // topic → { path, value, fns, first }
-  #ws = null; #seq = null; #tries = 0; #poll = 0; #wait = 0
-  base = new URLSearchParams(location.search).has('sample') ? '/sample' : '' // ?sample: the catalog's made-up records (monitor/sample.mjs) in place of this machine's
-  state = 'idle' // idle · live (the socket is open) · polling (no socket: the change log is asked for instead)
-
-  /** what a path of the API returns; one request however many views ask, until what it shows has changed */
-  async json(path) {
-    if (!this.#kept.has(path)) this.#kept.set(path, fetch(this.base + path, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((d) => { if (!d) this.#kept.delete(path); return d }))
-    const d = await this.#kept.get(path)
-    return d && structuredClone(d)
-  }
-  /** the same, for what no change of the records tells of: asked for again once it is a second old */
-  fresh(path) {
-    if (!(Date.now() - (this.#asked.get(path) ?? 0) < 1000)) { this.#asked.set(path, Date.now()); this.#kept.delete(path) }
-    return this.json(path)
-  }
-  /** this page has just changed what a path shows: the next to ask gets it anew */
-  stale(path) { this.#asked.delete(path); this.#kept.delete(path) }
-  /** hear a topic ('work', 'project:<id>', 'dashboard:<id>'); returns the way to stop hearing it */
-  on(topic, fn) {
-    if (this.base) return () => {} // sample records do not change: nothing to hear
-    const set = this.#subs.get(topic) ?? this.#subs.set(topic, new Set()).get(topic), fresh = !set.size
-    set.add(fn)
-    if (fresh) this.#say({ sub: [topic], ...(this.#seq == null ? null : { since: this.#seq }) })
-    this.#open()
-    return () => { set.delete(fn); if (!set.size) { this.#subs.delete(topic); this.#say({ unsub: [topic] }) } }
-  }
-  watch(topic, path, fn) {
-    let s = this.#states.get(topic)
-    if (!s) {
-      let there
-      this.#states.set(topic, s = { path, value: null, fns: new Set(), first: new Promise((done) => { there = done }), there: () => there() })
-      if (this.base) { // sample records: no socket tells of them, so what is happening now is asked for again and again
-        this.#ask(topic)
-        if (topic.endsWith(':now') || topic.endsWith(':agents')) s.timer = setInterval(() => this.#ask(topic), topic.endsWith(':now') ? 2000 : 5000)
-      } else {
-        this.#say({ sub: [topic] })
-        this.#open()
-        setTimeout(() => { if (s.value == null) this.#ask(topic) }, this.state === 'polling' ? 0 : 1500) // no socket yet: asked for once meanwhile
-      }
-    }
-    s.fns.add(fn)
-    if (s.value != null) fn(s.value)
-    return Object.assign(() => { if (s.fns.delete(fn) && !s.fns.size && this.#states.get(topic) === s) { this.#states.delete(topic); clearInterval(s.timer); if (!this.base) this.#say({ unsub: [topic] }) } }, { first: s.first })
-  }
-  async #ask(topic) {
-    const s = this.#states.get(topic)
-    try { const r = await fetch(this.base + s.path, { cache: 'no-store' }); if (r.ok) this.#put(topic, await r.json()) } catch { /* no monitor to ask */ }
-    s.there() // nothing to be had: whoever waits goes on without
-  }
-  #put(topic, state, part) {
-    const s = this.#states.get(topic)
-    if (!s) return
-    if (part && s.value == null) return // only some of it, and the rest never came: the whole is on its way
-    s.value = part ? { ...state, [part]: { ...s.value[part], ...state[part] } } : state
-    s.there()
-    for (const fn of [...s.fns]) { try { fn(s.value) } catch { /* a view that has gone */ } }
-  }
-  #say(msg) { if (this.#ws?.readyState === 1) this.#ws.send(JSON.stringify(msg)) }
-  #open() {
-    if (this.#ws || this.#poll) return
-    let ws
-    try { ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/live`) } catch { return this.#fallback() }
-    this.#ws = ws
-    ws.onopen = () => { this.#tries = 0; this.state = 'live'; if (this.#subs.size) this.#say({ sub: [...this.#subs.keys()], ...(this.#seq == null ? null : { since: this.#seq }) }); if (this.#states.size) this.#say({ sub: [...this.#states.keys()] }) }
-    ws.onmessage = (e) => { let m; try { m = JSON.parse(e.data) } catch { return } this.#heard(m) }
-    ws.onclose = () => {
-      this.#ws = null; this.state = 'idle'
-      if (!this.#subs.size && !this.#states.size) return
-      if (++this.#tries >= 3 && this.#seq == null) return this.#fallback() // it has never opened: this server has no socket
-      clearTimeout(this.#wait); this.#wait = setTimeout(() => this.#open(), Math.min(10000, 500 * 2 ** this.#tries))
-    }
-    ws.onerror = () => {}
-  }
-  /** no socket to be had: the change log is asked for every five seconds instead */
-  #fallback() {
-    this.state = 'polling'
-    this.#poll = setInterval(async () => {
-      try {
-        const r = await fetch(`/api/changes?since=${this.#seq ?? 0}`, { cache: 'no-store' }); if (!r.ok) return
-        const { seq, changes, reset } = await r.json(), first = this.#seq == null
-        this.#seq = seq
-        if (reset && !first) this.#heard({ reset: true, seq })
-        else if (!first) for (const c of changes) this.#heard(c)
-        for (const t of this.#states.keys()) this.#ask(t)
-      } catch { /* next time */ }
-    }, 5000)
-  }
-  #heard(m) {
-    if (m.state !== undefined) return this.#put(m.topic, m.state, m.part)
-    if (m.hello) { if (this.#seq == null) this.#seq = m.seq; return }
-    if (m.reset) { this.#seq = m.seq; this.#kept.clear(); for (const t of this.#subs.keys()) this.#tell(t, null); return } // too far behind: everything is read again
-    if (m.seq == null) return
-    this.#seq = Math.max(this.#seq ?? 0, m.seq)
-    if (m.topic.startsWith('project:')) { const id = m.topic.slice(8); for (const k of [...this.#kept.keys()]) if (k.startsWith('/api/view/work') || k.startsWith('/api/view/detail') || k.startsWith('/api/view/session') || k.startsWith('/api/view/selection') || k === '/api/projects' || k.includes(`project=${id}`) || k.includes(`project=${ALL}`) || k.endsWith('project=')) this.#kept.delete(k) }
-    this.#tell(m.topic, m)
-    if (m.topic.startsWith('project:')) this.#tell('work', m)
-  }
-  /** tell a topic's listeners, soon and not too often; a dashboard's are told at once, change by change */
-  #tell(topic, m) {
-    const set = this.#subs.get(topic)
-    if (!set?.size) return
-    if (topic.startsWith('dashboard:')) { for (const fn of [...set]) { try { fn(m) } catch { /* a view that has gone */ } } return }
-    if (this.#due.has(topic)) return
-    const every = EVERY[topic === 'work' ? 'work' : 'project'], wait = Math.max(300, every - (Date.now() - (this.#told.get(topic) ?? 0)))
-    this.#due.set(topic, setTimeout(() => { this.#due.delete(topic); this.#told.set(topic, Date.now()); for (const fn of [...(this.#subs.get(topic) ?? [])]) { try { fn() } catch { /* a view that has gone */ } } }, wait))
-  }
-}
-
-/** the page's records: those of the grid this view sits in, if it sits in one, else its own */
-export const records = (() => {
-  try { if (window.parent !== window && window.parent.BUILDER_RECORDS) return window.parent.BUILDER_RECORDS } catch {} // a frame from elsewhere: no reaching in
-  return (window.BUILDER_RECORDS = new Records())
-})()
+/** what the page has of the monitor's: that of the grid this view sits in, if it sits in one, else its own — which only then is loaded */
+const around = (() => { try { return (window.parent !== window && window.parent.BUILDER_DOMAIN) || null } catch { return null } })() // a frame from elsewhere: no reaching in
+export const domain = around ?? (window.BUILDER_DOMAIN = (await import('../stores/domain/page.js')).domainOf(new URLSearchParams(location.search).has('sample'))) // ?sample: the catalog's made-up records (monitor/sample.mjs)
+export const records = domain.feeds
 
 /**
  * The records as one panel sees them: of what the page is looking at, its own copies, and nothing heard once it has gone.
  * panel: { pin, session, loading, bar.scope, restart, cleanup, react, still }
  */
-export function dataFor(panel, { from = records, session = store, pin = null } = {}) {
+export function dataFor(panel, { of = domain, session = store, pin = null } = {}) {
+  const from = of.feeds
   const project = () => pin ?? session.context?.project ?? '', { still } = panel
   let following = false
   /** a view that draws one project is drawn anew when the dashboard's context moves to another */
@@ -176,7 +59,18 @@ export function dataFor(panel, { from = records, session = store, pin = null } =
     },
     pinned: pin != null, // held to a project: what is picked elsewhere is not for it
     project,
-    sample: !!from.base, // made-up records
+    sample: of.sample, // made-up records
+    kpis: of.kpis, waits: of.waits,
+    /**
+     * one of the monitor's feeds (stores/domain/feeds.js): { value, loading, error, first }, observed, and this panel's own copy.
+     * while: is it wanted now? Asked again every second, and it is never followed out of sight
+     */
+    open(feed, params = {}, { while: wanted = null } = {}) {
+      const o = from.open(feed, { project: project(), ...params }, wanted ? { while: () => !document.hidden && wanted() } : {}), look = () => o.look()
+      if (wanted) { panel.every(1000, look); panel.on(document, 'visibilitychange', look) }
+      panel.cleanup(() => o.dispose())
+      return Object.create(o, { first: { value: still(o.first) } })
+    },
     projects: () => still(from.json('/api/projects')),
     sessions: () => still(from.fresh('/api/sessions')), // the Claude sessions open now, and which are at work
     json: (path) => still(from.json(path)),

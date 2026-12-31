@@ -35,3 +35,12 @@ test('a view loads its own definition, not everybody’s: ten panels would load 
   const at = join(import.meta.dirname, 'scenes')
   for (const f of readdirSync(at).filter((n) => /^\d.*\.js$/.test(n))) { const all = [...walk(join(at, f))]; assert.ok(all.length > 3, f); assert.ok(!all.some((x) => x.endsWith('scenes/index.js')), f) }
 })
+test('only the domain stores speak to the monitor', () => {
+  const pages = readdirSync(HERE).filter((f) => f.endsWith('.html')).map((f) => join(HERE, f)), speaks = /(?<![.\w])(?:fetch\(|new (?:WebSocket|EventSource)\b)|sendBeacon/
+  const found = [...files, ...pages].filter((f) => !f.endsWith('.test.mjs') && speaks.test(readFileSync(f, 'utf8'))).map((f) => relative(HERE, f))
+  assert.deepEqual(found.sort(), ['lib/hot.js', 'stores/domain/server.js']) // hot.js: for development, told of saved files
+})
+test('the dashboard asks for every domain store at once', () => {
+  const said = [...readFileSync(join(HERE, 'index.html'), 'utf8').matchAll(/modulepreload" href="\/(stores\/domain\/[^"]+)"/g)].map((m) => m[1])
+  assert.deepEqual(said.sort(), files.map((f) => relative(HERE, f)).filter((f) => f.startsWith('stores/domain/') && !f.endsWith('.test.mjs')).sort())
+})

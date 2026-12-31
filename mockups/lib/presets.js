@@ -14,6 +14,7 @@
 //   presetsOf(viz, fresh) → { builtin, mine } · known(viz, id) → one of the person's own, once they are read
 import { scrollView } from './scrollview.js'
 import { match, same } from './setup.js'
+import { domainOf } from '../stores/domain/page.js'
 
 const icon = (d) => `<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`
 const DOTS = '<svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="3" cy="8" r="1.4"/><circle cx="8" cy="8" r="1.4"/><circle cx="13" cy="8" r="1.4"/></svg>', PLUS = icon('M8 3.5v9M3.5 8h9')
@@ -43,16 +44,15 @@ const CSS = `
 const el = (tag, cls = '', ...inside) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...inside.filter((x) => x != null)); return e }
 const button = (cls, says, run, title = '') => { const b = el('button', cls); b.type = 'button'; if (says.startsWith('<')) b.innerHTML = says; else b.textContent = says; if (title) { b.title = title; b.setAttribute('aria-label', title) } b.addEventListener('click', (e) => { e.stopPropagation(); run() }); return b }
 
-const asked = new Map(), came = new Map() // by view: what was asked for, and what came
+const store = domainOf().presets, asked = new Map() // by view: what was asked for
 export function presetsOf(viz, fresh = false) {
   if (fresh || !asked.has(viz)) {
-    const docs = import(`../docs/${viz}.js`).then((m) => m.default.examples, () => []), own = fetch(`/api/presets?viz=${encodeURIComponent(viz)}`, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : []), () => [])
-    asked.set(viz, Promise.all([docs, own]).then(([examples, mine]) => { const all = { builtin: (examples.length ? examples : [{ name: 'As it comes', params: {} }]).map((e) => ({ name: e.name, about: e.about, config: e.params })), mine }; came.set(viz, all); return all }))
+    const docs = import(`../docs/${viz}.js`).then((m) => m.default.examples, () => []), own = store.mine(viz, fresh)
+    asked.set(viz, Promise.all([docs, own]).then(([examples, mine]) => ({ builtin: (examples.length ? examples : [{ name: 'As it comes', params: {} }]).map((e) => ({ name: e.name, about: e.about, config: e.params })), mine })))
   }
   return asked.get(viz)
 }
-export const known = (viz, id) => (id ? came.get(viz)?.mine.find((p) => p.id === id) ?? null : null)
-const send = async (method, path, body) => { const r = await fetch(path, { method, headers: { 'content-type': 'application/json' }, body: body && JSON.stringify(body) }).catch(() => null), said = await r?.json().catch(() => null); return r?.ok ? { got: said } : { why: said?.error ?? 'Not saved: the monitor did not answer.' } }
+export const known = (viz, id) => store.known(viz, id)
 
 /** the menu under the three dots: [name, run] each; shut by a press elsewhere, Escape, or one being chosen */
 function menu(dots, items) {
@@ -104,23 +104,23 @@ export function presets({ read, use, shot, onPick = () => {}, split = false }) {
   function ask() {
     naming = true; tab('configure')
     const done = () => { naming = false; mark() }, go = async () => {
-      const mine = view, r = await send('POST', '/api/presets', { viz: view.id, name: i.value, ...read() })
+      const mine = view, r = await store.create({ viz: view.id, name: i.value, ...read() })
       if (mine !== view) return
       if (r.why) { complain(foot, r.why); return i.focus() }
-      all.mine.push(r.got); stale = true; naming = false; pick(r.got.id); if (split) draw(); else mark()
+      stale = true; naming = false; pick(r.got.id); if (split) draw(); else mark()
     }, i = named('', go, done)
     foot.replaceChildren(i, button('prs-btn', 'Cancel', done), button('prs-btn go', 'Save', go)); i.focus()
   }
-  async function save() { const mine = view, r = await send('PATCH', `/api/presets/${on}`, read()); if (mine !== view) return; if (r.why) return complain(foot, r.why); put(r.got) }
-  const put = (p) => { all.mine.splice(all.mine.findIndex((x) => x.id === p.id), 1, p); stale = true; if (split || at === 'presets') draw(); else mark() }
+  async function save() { const mine = view, r = await store.change(on, read()); if (mine !== view) return; if (r.why) return complain(foot, r.why); put() }
+  const put = () => { stale = true; if (split || at === 'presets') draw(); else mark() }
   /** one more of the person's own, set up as `of` is: it is the one being worked on, and its name is ready to be typed over */
   async function add(name, of, box) {
     const mine = view, has = new Set(all.mine.map((p) => p.name.toLowerCase())); let n = 1, says = name.slice(0, 54)
     while (has.has(says.toLowerCase())) says = `${name.slice(0, 54)} ${++n}`
-    const { config, look = read().look, memory = null } = of, r = await send('POST', '/api/presets', { viz: view.id, name: says, config, look, memory })
+    const { config, look = read().look, memory = null } = of, r = await store.create({ viz: view.id, name: says, config, look, memory })
     if (mine !== view) return
     if (r.why) return complain(box, r.why)
-    all.mine.push(r.got); naming = false; renaming = r.got.id; pick(r.got.id); use(r.got); draw()
+    naming = false; renaming = r.got.id; pick(r.got.id); use(r.got); draw()
   }
 
   function cardOf(p, own) {
@@ -133,12 +133,12 @@ export function presets({ read, use, shot, onPick = () => {}, split = false }) {
         const back = () => { if (over) return; over = true; i.remove(); name.hidden = false; card.querySelector(':scope > .prs-why')?.remove() }
         const take = async (to) => {
           if (over) return; if (!to.trim() || to.trim() === p.name) return back()
-          over = true; const r = await send('PATCH', `/api/presets/${p.id}`, { name: to }); if (r.why) { over = false; complain(card, r.why) } else put(r.got)
+          over = true; const r = await store.change(p.id, { name: to }); if (r.why) { over = false; complain(card, r.why) } else put()
         }
         const i = named(p.name, take, back)
         name.hidden = true; card.append(i); i.focus(); i.select(); i.addEventListener('blur', () => { if (document.hasFocus()) take(i.value) })
       }
-      const drop = () => { const over = el('div', 'prs-ask', el('p', '', `Delete “${p.name}”?`), el('div', '', button('prs-btn', 'Keep', () => over.remove()), button('prs-btn del', 'Delete', async () => { const r = await send('DELETE', `/api/presets/${p.id}`); if (r.why) return complain(card, r.why); all.mine = all.mine.filter((x) => x !== p); came.set(view.id, all); if (on === p.id) pick(null); draw() }))); card.append(over); over.querySelector('button').focus() }
+      const drop = () => { const over = el('div', 'prs-ask', el('p', '', `Delete “${p.name}”?`), el('div', '', button('prs-btn', 'Keep', () => over.remove()), button('prs-btn del', 'Delete', async () => { const r = await store.remove(p.id); if (r.why) return complain(card, r.why); if (on === p.id) pick(null); draw() }))); card.append(over); over.querySelector('button').focus() }
       if (!split) acts.push(['Edit', () => { go.click(); tab('configure') }])
       acts.push(['Rename', rename], ['Duplicate', () => add(`${p.name} copy`, p, card)], ['Delete', drop])
       if (renaming === p.id) { renaming = null; queueMicrotask(rename) }

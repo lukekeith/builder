@@ -13,7 +13,7 @@
 //
 // The figures are the monitor's own where there are any (lib/kpi-real.js), else made up (lib/kpi-sample.js) and marked so. ?kpi=<id> ; ?vs=<id> ; ?axes=simple|full ;
 // ?sections=none|usual|spans ; ?trends=none|average|fit|before|all ; ?as=level|total ; ?period=1|7|30|90
-import { byId, figure } from '../lib/kpi-sample.js'
+import { byId } from '../lib/kpi-sample.js'
 import { fmt, change, status } from '../lib/kpi.js'
 import { realOf } from '../lib/kpi-real.js'
 import { THEME } from '../lib/palette.js'
@@ -22,7 +22,7 @@ import { esc } from '../lib/text.js'
 import { PERIODS as DAYS } from '../schema/units.js'
 
 export async function mount(panel) {
-  const set = panel.options, app = panel.el, real = realOf(panel), { made } = real
+  const set = panel.options, app = panel.el, real = realOf(panel), { made, figure } = real
 const SHORT = { 1: '1D', 7: '1W', 30: '1M', 90: '3M' }, PERIODS = DAYS.map(([days, name]) => [days, name, SHORT[days]])
 const COLOR = { good: THEME.green[0], warn: THEME.amber[0], bad: THEME.red[0], neutral: THEME.silver[0] }, SECOND = THEME.blue[0], SPANS = ['blue', 'teal', 'purple', 'amber', 'pink', 'sky'].map((n) => THEME[n][0])
 const state = { kpi: set.kpi, vs: set.vs, axes: set.axes, sections: set.sections, trends: set.trends, as: set.as, days: +set.period }

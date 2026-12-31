@@ -4,6 +4,7 @@
 import { scrollView } from '../scrollview.js'
 import { SCENES } from '../scenes.js'
 import { FEEDS, check } from '../feeds.js'
+import { domainOf } from '../../stores/domain/page.js'
 import { codeFor } from './code.js'
 import { exampleOf } from './state.js'
 import { h } from './ui.js'
@@ -11,7 +12,7 @@ import { h } from './ui.js'
 const SAYS = { met: 'met', missing: 'missing', wrong: 'wrong type', none: 'nothing to check' }
 /** a feed's records, as the view gets them: { data } or { why } they are not to be had */
 async function records(id, sample) {
-  const feed = FEEDS[id], base = sample ? '/sample' : '', ask = async (path) => { const r = await fetch(base + path, { cache: 'no-store' }); if (!r.ok) throw new Error(`the monitor answered ${r.status}`); return r.json() }
+  const feed = FEEDS[id], ask = async (path) => { const r = await domainOf(sample).server.read(path); if (!r.ok) throw new Error(r.error); return r.body }
   if (sample && feed.live) return { why: 'The sample figures are made up on the page. Choose This machine to check the monitor\'s.' }
   try {
     if (!feed.of) return { data: await ask(feed.path) }

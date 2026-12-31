@@ -1,56 +1,35 @@
-// The KPIs' real figures: the monitor's (monitor/kpis.mjs; Open waits: lib/waits.js) and put in
-// place of the sample ones (kpi-sample.js REAL). One that has no real figure keeps its sample one and says so.
+// The KPIs' figures, for a panel that shows them: heard from the monitor for as long as it is there (stores/domain/kpis.js has them).
 //
 //   const real = realOf(panel)
 //   await real.on(fn)    hear the figures: the monitor sends them over its socket when they change (monitor/states.mjs), and
 //                   fn() is called each time. Wait for it before the first drawing, so a sample figure is never shown for a real one
 //   real.follow(on)  the real-time KPIs (monitor/pace.mjs): sent every two seconds for as long as on() says one is shown and
 //                   the page is in view
-//   real.made(id)        is this KPI's figure made up? (false in the catalog's sample records, where everything is)
-import { REAL, MOTION } from './kpi-sample.js'
-import { waits } from './waits.js'
-
-const NONE = { cur: null, prev: null, detail: [], before: [] }
-let kpis = null, now = null
-// What is read is up to a few seconds old, so a moving chart is drawn that far behind: its next point is always known
-// by the time it slides in. The figure itself is the latest there is.
-const BEHIND = 3 * MOTION.step
-function moving(id) {
-  const { step, n } = MOTION, xs = now.values[id], end = Math.floor(Date.now() / step) * step
-  const v = (t) => xs[Math.max(0, Math.min(xs.length - 1, xs.length - 1 - Math.round((now.end - t) / step)))]
-  const line = (to, m) => Array.from({ length: m }, (_, i) => v(to - BEHIND - (m - 1 - i) * step)), series = line(end + step, n + 1)
-  return { days: 1, motion: true, end, cur: xs.at(-1), prev: v(now.end - n * step), series, detail: series, step, before: line(end - n * step, n) }
-}
-const take = {
-  now(d) { now = d; for (const id of Object.keys(d.values)) REAL.set(id, () => moving(id)) },
-  kpis(d) {
-    kpis = d.kpis
-    for (const id of Object.keys(kpis)) REAL.set(id, (days) => { const f = kpis[id]?.[days] ?? NONE, from = kpis[id]?.since; return { days, ...f, ...d.buckets[days], series: f.detail, since: from > d.now - days * 864e5 ? from : null } })
-  },
-}
+//   real.figure(id, days) · real.has(id) · real.made(id)   a KPI's figure · is there a real one · is what is shown made up?
 export function realOf(panel) {
-  const { data } = panel
+  const { data } = panel, { kpis, waits } = data
   /** hear a state for as long as the panel is there; resolves once it has been heard */
   async function hear(topic, path, fn) { const off = data.watch(topic, path, fn); await off.first; return off }
+  const pace = (d) => kpis.pace(d)
   return {
     async on(fn) {
-      if (data.sample) { await waits.load(data); if (waits.data) REAL.set('open-waits', waits.figure); return }
+      if (data.sample) { await waits.load(); return }
       let ready = false
       const then = () => { if (ready) fn() }
       await Promise.all([
-        hear('kpis', '/api/kpis', (d) => { take.kpis(d); then() }),
-        hear('waits', '/api/waits', (d) => { waits.data = d; REAL.set('open-waits', waits.figure); then() }),
-        now ? null : hear('kpis:now', '/api/kpis/now', take.now).then((off) => off()), // once: followed only while one is shown
+        hear('kpis', '/api/kpis', (d) => { kpis.take(d); then() }),
+        hear('waits', '/api/waits', (d) => { waits.take(d); then() }),
+        kpis.now ? null : hear('kpis:now', '/api/kpis/now', pace).then((off) => off()), // once: followed only while one is shown
       ])
       ready = true
     },
     follow(on) {
       if (data.sample) return
       let off = null
-      const look = () => { const want = !document.hidden && on(); if (want && !off) off = data.watch('kpis:now', '/api/kpis/now', take.now); else if (!want && off) { off(); off = null } }
+      const look = () => { const want = !document.hidden && on(); if (want && !off) off = data.watch('kpis:now', '/api/kpis/now', pace); else if (!want && off) { off(); off = null } }
       panel.every(1000, look); look()
       panel.on(document, 'visibilitychange', look)
     },
-    made: (id) => !data.sample && !REAL.has(id),
+    figure: (id, days) => kpis.figure(id, days), has: (id) => kpis.real(id), made: (id) => kpis.made(id),
   }
 }

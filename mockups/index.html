@@ -37,6 +37,18 @@
     }
   } catch { /* nothing to carry over */ }
 </script>
+<!-- found one inside another they would be asked for one after another -->
+<link rel="modulepreload" href="/lib/api.js">
+<link rel="modulepreload" href="/stores/domain/page.js">
+<link rel="modulepreload" href="/stores/domain/index.js">
+<link rel="modulepreload" href="/stores/domain/feeds.js">
+<link rel="modulepreload" href="/stores/domain/server.js">
+<link rel="modulepreload" href="/stores/domain/resource.js">
+<link rel="modulepreload" href="/stores/domain/dashboards.js">
+<link rel="modulepreload" href="/stores/domain/presets.js">
+<link rel="modulepreload" href="/stores/domain/waits.js">
+<link rel="modulepreload" href="/stores/domain/kpis.js">
+<link rel="modulepreload" href="/stores/domain/approvals.js">
 <script type="module">
   import { dashboard } from './lib/dashboard.js'
   dashboard(document.getElementById('grid'), document.getElementById('top'))

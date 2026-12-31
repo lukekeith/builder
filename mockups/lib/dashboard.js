@@ -9,7 +9,7 @@
 //   · sizes dragged to, choices made in a title bar, what a view asked to have kept: saved a moment after they change
 // Another page showing the same dashboard is told of each change over the monitor's socket and takes it.
 import { store } from './store.js'
-import { records } from './api.js'
+import { domain, records } from './api.js'
 import { gridView } from './gridview.js'
 import { FORM_CSS, boxed, choose, field, input, optionSections, panelSection, section } from './panelform.js'
 import { ownConfig, usualBar } from './setup.js'
@@ -27,7 +27,7 @@ import { esc } from './text.js'
 const LOGO = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M12 12V3M12 12l-7.8 4.5M12 12l7.8 4.5" opacity=".35"/><path d="M12 3l7.8 4.5v9L12 21l-7.8-4.5v-9z"/><path d="M12 21v-9M12 12L4.2 7.5M12 12l7.8-4.5"/></svg>'
 
 const ME = Math.random().toString(36).slice(2, 10) // this page, so it can tell its own changes from another's
-const call = async (method, path, body) => { try { const r = await fetch(path, { method, cache: 'no-store', headers: { 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }); return { ok: r.ok, status: r.status, body: await r.json().catch(() => null) } } catch { return { ok: false, status: 0, body: null } } }
+const { dashboards } = domain
 const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
 const parse = (t) => { try { return typeof t === 'string' ? JSON.parse(t) : t } catch { return null } }
 
@@ -143,12 +143,12 @@ const DRAFT = 'new', CAME = 'builder.draft.from' // the address of a dashboard n
 
 export async function dashboard(root, top) {
   document.head.insertAdjacentHTML('beforeend', `<style>${CSS}${FORM_CSS}</style>`)
-  const list = (await call('GET', '/api/dashboards')).body
+  const list = (await dashboards.list()).body
   if (!list?.length) { root.innerHTML = '<p style="padding:24px;line-height:1.6;color:#8d97a8">The monitor is not answering. Start it with <b style="color:#e8ecf2">npm run dev:all</b>, then load this page again.</p>'; return }
   const want = /^\/d\/([\w-]+)/.exec(location.pathname)?.[1], draft = want === DRAFT, id = draft ? DRAFT : list.some((d) => d.id === want) ? want : list[0].id
   if (want && want !== id) history.replaceState(null, '', '/')
-  const d = draft ? { id, title: 'New dashboard', rev: null, layout: {}, panels: {}, focus: null } : (await call('GET', `/api/dashboards/${id}`)).body
-  let rev = d.rev, title = d.title
+  const d = draft ? { id, title: 'New dashboard', rev: null, layout: {}, panels: {}, focus: null } : (await dashboards.get(id)).body
+  let title = d.title
   document.title = `${title} · Builder`
 
   // the layout as the grid draws it: each leaf carries its panel
@@ -168,9 +168,9 @@ export async function dashboard(root, top) {
   const provide = () => store.setProvided(providedBy(leaves(tree).map((c) => c.m), SCENES))
   provide()
   store.setTime(Date.now(), 1)
-  const projects = (await call('GET', '/api/projects')).body ?? []
+  const projects = (await dashboards.projects()).body ?? []
   let focus = d.focus?.project && projects.some((p) => p.id === d.focus.project) ? d.focus : null
-  const at = (await call('GET', '/api/focus')).body ?? {}
+  const at = (await dashboards.focus()).body ?? {}
   focus ??= { project: at.project ?? null, fleetRun: null }
   store.setFocus({ project: focus.project, fleetRun: focus.fleetRun ?? null, run: d.focus?.run ?? null, more: d.focus?.more ?? [], seen: d.focus?.seen ?? null })
   // A fleet run that starts is looked at, at once and with no reload of the page: the dashboard moves to it the first
@@ -186,29 +186,21 @@ export async function dashboard(root, top) {
   if (!linked || !store.provided.length) address(store.context.runs)
   store.mobx.reaction(() => store.context.runs.map(linkOf).join(), () => address(store.context.runs))
   records.on('work', async () => {
-    const r = await call('GET', '/api/focus')
-    if (r.ok && r.body?.running && !projects.some((p) => p.id === r.body.running.project)) projects.push(...((await call('GET', '/api/projects')).body ?? []).filter((p) => !projects.some((x) => x.id === p.id))) // a project first heard of with this run
+    const r = await dashboards.focus()
+    if (r.ok && r.body?.running && !projects.some((p) => p.id === r.body.running.project)) projects.push(...((await dashboards.projects()).body ?? []).filter((p) => !projects.some((x) => x.id === p.id))) // a project first heard of with this run
     if (r.ok) follow(r.body?.running)
   })
 
   // ── saving: a moment after the last change, so a drag or a run of choices is one write ──
-  const waits = new Map()
-  const later = (key, make) => { if (draft) return // there is nothing to keep it with
-    clearTimeout(waits.get(key)?.timer); waits.set(key, { make, timer: setTimeout(() => { waits.delete(key); const w = make(); send(w.path, w.body) }, 400) }) }
-  let chain = Promise.resolve()
-  const send = (path, body) => (chain = chain.then(async () => {
-    const mine = path.includes('/dashboards/'), r = await call('PATCH', path, mine ? { ...body, rev } : body)
-    if (mine && r.ok) rev = r.body.rev
-    else if (mine && r.status === 409) location.reload() // changed elsewhere since this page read it: take that
-  }))
-  const dash = (body) => ({ path: `/api/dashboards/${id}`, body: { ...body, by: ME } })
+  const edited = dashboards.edit(id, { by: ME, rev: d.rev, moved: () => location.reload() }) // changed elsewhere since this page read it: take that
+  const later = (key, make) => { if (!draft) edited.later(key, make) } // a draft has nothing to be kept with
   const changed = (what, node) => {
-    if (what === 'sizes') later('layout', () => { const layout = shrink(tree); known = JSON.stringify(layout); return dash({ layout }) })
-    else if (node.id) later(`${what}:${node.id}`, () => ({ path: `/api/panels/${node.id}`, body: { [what]: node[what] ?? null, by: ME } }))
+    if (what === 'sizes') later('layout', () => { const layout = shrink(tree); known = JSON.stringify(layout); return edited.whole({ layout }) })
+    else if (node.id) later(`${what}:${node.id}`, () => edited.panel(node.id, { [what]: node[what] ?? null }))
   }
-  store.mobx.reaction(() => store.focus, (f) => later('focus', () => dash({ focus: { project: f.project, fleetRun: f.fleetRun ?? null, run: f.run ?? null, more: f.more ?? [], seen: f.seen ?? null } })))
+  store.mobx.reaction(() => store.focus, (f) => later('focus', () => edited.whole({ focus: { project: f.project, fleetRun: f.fleetRun ?? null, run: f.run ?? null, more: f.more ?? [], seen: f.seen ?? null } })))
   // leaving with a change not yet written: it is sent on the way out
-  addEventListener('pagehide', () => { for (const [, w] of waits) { clearTimeout(w.timer); const x = w.make(); navigator.sendBeacon?.(x.path, new Blob([JSON.stringify(x.path.includes('/dashboards/') ? { ...x.body, rev } : x.body)], { type: 'application/json' })) } waits.clear() })
+  addEventListener('pagehide', () => edited.leave())
 
   const grid = blank || designing ? null : gridView(root, tree, { changed, settings: (c) => panelSettings(c) })
   // a dashboard with no layout opens on the designer (lib/designer.js): a layout is picked or drawn, and it becomes
@@ -231,7 +223,7 @@ export async function dashboard(root, top) {
     const name = (p) => (p?.viz && p.viz !== 'empty' ? p.title || SCENES.find((x) => x.id === p.viz)?.title || p.viz : null)
     const board = (n) => (n.split ? { split: n.split, sizes: [...n.sizes], parts: n.parts.map(board), ...(n.fixed ? { fixed: n.fixed } : null) } : { panel: n.panel, name: name(d.panels[n.panel]), ...(d.panels[n.panel]?.fixed ? { fixed: d.panels[n.panel].fixed } : null) })
     const back = () => leave(root, () => location.replace(`/d/${id}`))
-    designer(root, { start: board(d.layout), cancel: back, done: async (layout) => { const r = await call('PATCH', `/api/dashboards/${id}`, { layout, rev, by: ME }); if (r.ok || r.status === 409) back() } })
+    designer(root, { start: board(d.layout), cancel: back, done: async (layout) => { const r = await dashboards.change(id, { layout, rev: edited.rev, by: ME }); if (r.ok || r.status === 409) back() } })
   }
   // a new dashboard can also be one of the ready-made ones that ship with Builder (lib/grids.js): the monitor plants it,
   // panels, views and settings. For its picture, sizes held in pixels are brought down to the picture's scale.
@@ -239,11 +231,11 @@ export async function dashboard(root, top) {
   /** a draft becomes a dashboard: with a layout, a ready-made one ({ preset }), or a name. Its id, or null if it could not be made */
   let making = null
   const make = (body) => (making ??= (async () => {
-    const made = (await call('POST', '/api/dashboards', { title: body.title ?? title, blank: true, by: ME })).body
+    const made = (await dashboards.make({ title: body.title ?? title, blank: true, by: ME })).body
     if (!made?.id) return null
     if (!body.layout && !body.preset) return made.id
-    const r = await call('PATCH', `/api/dashboards/${made.id}`, { ...body, rev: made.rev, by: ME })
-    if (!r.ok) await call('DELETE', `/api/dashboards/${made.id}`)
+    const r = await dashboards.change(made.id, { ...body, rev: made.rev, by: ME })
+    if (!r.ok) await dashboards.remove(made.id)
     return r.ok ? made.id : null
   })().finally(() => { making = null }))
   const makeAndOpen = async (body) => { const made = await make(body); if (made) location.replace(`/d/${made}`) }
@@ -252,8 +244,8 @@ export async function dashboard(root, top) {
   const board = blank ? designer(root, {
     presets: GRIDS.map((g) => ({ id: g.id, name: g.title, note: g.about, tree: mini(g.layout) })),
     escape: draft ? () => { if (menu || told || editing) return; let from = null; try { from = sessionStorage.getItem(CAME) } catch { /* the first one, then */ } location.replace(all.some((x) => x.id === from && x.id !== DRAFT) ? `/d/${from}` : '/') } : null,
-    preset: draft ? (pid) => makeAndOpen({ preset: pid }) : async (pid) => { const r = await call('PATCH', `/api/dashboards/${id}`, { preset: pid, rev, by: ME }); if (r.ok || r.status === 409) location.reload() },
-    done: draft ? (layout) => makeAndOpen({ layout }) : async (layout) => { const r = await call('PATCH', `/api/dashboards/${id}`, { layout, rev, by: ME }); if (r.ok || r.status === 409) location.reload() },
+    preset: draft ? (pid) => makeAndOpen({ preset: pid }) : async (pid) => { const r = await dashboards.change(id, { preset: pid, rev: edited.rev, by: ME }); if (r.ok || r.status === 409) location.reload() },
+    done: draft ? (layout) => makeAndOpen({ layout }) : async (layout) => { const r = await dashboards.change(id, { layout, rev: edited.rev, by: ME }); if (r.ok || r.status === 409) location.reload() },
   }) : null
 
   // ── another page changed this dashboard: take it ──
@@ -261,7 +253,7 @@ export async function dashboard(root, top) {
     if (!m || m.data?.by === ME) return
     if (m.entity === 'dashboard') {
       if (m.op === 'del') return location.replace('/')
-      rev = m.data.rev
+      edited.rev = m.data.rev
       if (m.data.title !== title || JSON.stringify(parse(m.data.layout)) !== known) location.reload()
     } else if (m.entity === 'panel' && m.op === 'put') {
       const c = leaves(tree).find((x) => x.id === m.id)
@@ -277,7 +269,7 @@ export async function dashboard(root, top) {
   top.innerHTML = `<a class=logo href="/" title="Builder" aria-label="Builder">${LOGO}</a><nav class=tabs role=tablist></nav><i class=sp></i><button class=trouble aria-haspopup=dialog aria-expanded=false hidden><i></i><span></span></button><span class=link title="how this page hears of changes"><i></i><span></span></span>`
   const tabs = top.querySelector('.tabs'), link = top.querySelector('.link')
   const said = { live: 'live', polling: 'checking every 5 s', idle: 'connecting…' }
-  setInterval(() => { link.className = `link ${records.state}`; link.lastChild.textContent = said[records.state] ?? '' }, 1000)
+  setInterval(() => { link.className = `link ${domain.server.state}`; link.lastChild.textContent = said[domain.server.state] ?? '' }, 1000)
   // what the monitor could not read (monitor/problems.mjs): said here while there is any, and pressed, what each one is
   const trouble = top.querySelector('.trouble')
   let wrong = [], told = null
@@ -301,7 +293,7 @@ export async function dashboard(root, top) {
   }
   draw()
   // dashboards made, renamed or removed in another window show up when this one is looked at again
-  const fresh = async () => { const r = await call('GET', '/api/dashboards'); if (r.ok && r.body?.length && !editing && !menu && !pull) { all = tabbed(r.body); draw() } }
+  const fresh = async () => { const r = await dashboards.list(); if (r.ok && r.body?.length && !editing && !menu && !pull) { all = tabbed(r.body); draw() } }
   addEventListener('focus', fresh); document.addEventListener('visibilitychange', () => { if (!document.hidden) fresh() })
   const shut = () => { menu?.remove(); menu = null; tabs.querySelector('.more')?.classList.remove('open'); removeEventListener('pointerdown', away, true); removeEventListener('blur', shut); removeEventListener('keydown', key, true) }
   const away = (e) => { if (!menu?.contains(e.target) && !e.target.closest?.('.more')) shut() }
@@ -316,13 +308,13 @@ export async function dashboard(root, top) {
     menu.addEventListener('click', async (e) => {
       const what = e.target.closest('button')?.dataset.do; if (!what) return
       if (what === 'drop') location.replace('/')
-      else if (what === 'copy') { const r = await call('POST', '/api/dashboards', { from: id, by: ME }); if (r.ok) goTo(r.body.id) }
+      else if (what === 'copy') { const r = await dashboards.make({ from: id, by: ME }); if (r.ok) goTo(r.body.id) }
       else if (what === 'rename') { shut(); rename() }
       else if (what === 'config') { shut(); configure() }
       else if (what === 'design') { shut(); leave(root, () => { location.href = `/d/${id}?design` }) }
       else if (what === 'ask') menu.innerHTML = `<div class=ask>Delete “${esc(title)}”? Its panels and their settings go with it.</div><div class=row><button data-do=keep>Keep</button><button class=del data-do=del>Delete</button></div>`
       else if (what === 'keep') main()
-      else if (what === 'del') { const r = await call('DELETE', `/api/dashboards/${id}`); if (r.ok) location.replace('/'); else main() }
+      else if (what === 'del') { const r = await dashboards.remove(id); if (r.ok) location.replace('/'); else main() }
     })
     document.body.append(menu); tabs.querySelector('.more')?.classList.add('open')
     addEventListener('pointerdown', away, true); addEventListener('blur', shut); addEventListener('keydown', key, true) // a press in a panel takes the focus away: that closes it too
@@ -373,7 +365,7 @@ export async function dashboard(root, top) {
     const i = all.findIndex((d) => d.id === p.id)
     if (e.type === 'pointercancel' || p.to == null || p.to === i) return
     all.splice(p.to, 0, ...all.splice(i, 1)); draw()
-    const r = await call('PATCH', '/api/dashboards', { order: all.map((d) => d.id) })
+    const r = await dashboards.order(all.map((d) => d.id))
     if (r.ok && r.body?.length) { all = tabbed(r.body); draw() }
   }
   addEventListener('pointerup', letGo); addEventListener('pointercancel', letGo)
@@ -396,7 +388,7 @@ export async function dashboard(root, top) {
       if (keep && next && next !== title) {
         title = next; document.title = `${title} · Builder`
         all = all.map((x) => (x.id === id ? { ...x, title } : x))
-        if (draft) makeAndOpen({ title, ...(board.drawn() ? { layout: board.drawn() } : null) }); else send(`/api/dashboards/${id}`, { title, by: ME })
+        if (draft) makeAndOpen({ title, ...(board.drawn() ? { layout: board.drawn() } : null) }); else edited.write(edited.whole({ title }))
       }
       draw()
     }
@@ -450,13 +442,13 @@ export async function dashboard(root, top) {
     }
     const out = (n) => (n.split ? { split: n.split, sizes: n.sizes, parts: n.parts.map(out), ...(n.fixed ? { fixed: n.fixed } : null) } : { panel: n.id, ...('refix' in n ? { fixed: n.refix } : null) })
     const layout = out(top); known = JSON.stringify(layout)
-    await send(`/api/dashboards/${id}`, { layout, by: ME })
+    await edited.write(edited.whole({ layout }))
     location.reload()
   }
   try { if (grid && sessionStorage.getItem(CFG) === id) queueMicrotask(configure) } catch { /* no storage */ }
 
   async function panelSettings(c) {
-    vizzes ??= (await call('GET', '/api/vizzes')).body ?? []
+    vizzes ??= (await dashboards.views()).body ?? []
     closeModal(true)
     const draft = { viz: c.m, title: c.title ?? '', config: { ...(c.params ?? {}) }, pin: c.pin ?? null, bar: c.bar ?? 'top', live: c.live !== false, memory: c.memory ?? null, fresh: false, timelines: timelinesIn(leaves(tree).filter((x) => x !== c)) } // timelines: the others on this dashboard · bar: where the title bar is — 'top', 'bottom' or 'none' · fresh: set up from a preset or as another view, so what was picked on the panel goes
     const scrim = document.createElement('div'), el = document.createElement('div')
@@ -571,9 +563,9 @@ export async function dashboard(root, top) {
       const moved = todo.length > 0
       for (const [z, to] of todo) resize(z, to) // both read before either is applied: a bad one leaves the layout as it was
       if (moved) next.fixed = c.fixed > 0 ? c.fixed : null
-      const r = await call('PATCH', `/api/panels/${c.id}`, next)
+      const r = await dashboards.panel(c.id, next)
       if (!r.ok) { err.hidden = false; err.textContent = r.body?.error ?? 'Not saved: the monitor did not answer.'; return }
-      if (moved) { const layout = shrink(tree); known = JSON.stringify(layout); await send(`/api/dashboards/${id}`, { layout, by: ME }); return location.reload() }
+      if (moved) { const layout = shrink(tree); known = JSON.stringify(layout); await edited.write(edited.whole({ layout })); return location.reload() }
       Object.assign(c, { m: next.viz, params: config, title: next.title, pin: next.pin, bar: next.bar, live: !!next.live }, afresh)
       provide() // another view may pick what the last one did not, or the other way round
       closeModal(); grid.refresh(c)

@@ -1,43 +1,12 @@
-// What is waiting on a person, for the Open waits KPI: its figure, read from the monitor's records, and the panel it
-// opens — each thing that has stopped, why, and what can be done about it there and then.
+// What is waiting on a person: the panel the Open waits KPI opens beside its tile — each thing that has stopped, why, and
+// what can be done about it there and then.
 //
-//   waits.load()           read them (again) → the records, or null where there is no monitor to ask
-//   waits.figure(days)     the KPI's figure for a period, in the shape of kpi-sample.js's
-//   openWaits(anchor, { changed, closed })   the panel, beside the tile → its close()
+//   openWaits(panel, anchor, { changed, closed })   → its close()
 //
-// The records are GET /api/waits (monitor/waits.mjs). A choice is run by the monitor, in a terminal window: the page
-// sends which wait and which choice, never a command.
+// The records are GET /api/waits (monitor/waits.mjs), kept in stores/domain/waits.js. A choice is run by the monitor, in a
+// terminal window: the page sends which wait and which choice, never a command.
 import { open } from './kpiedit.js'
-import { bucketsOf } from './buckets.js'
 import { esc } from './text.js'
-import { DAY } from '../schema/units.js'
-
-
-/** how many waited at once, at most, in each bucket: at, when each began; the last ends at `end` */
-export function line(past, at, end) {
-  return at.map((a, i) => {
-    const b = at[i + 1] ?? end, on = past.map(([x, y]) => [x, y ?? Infinity]).filter(([x, y]) => x <= b && y > a)
-    return Math.max(0, ...on.map(([x]) => { const t = Math.max(x, a); return on.filter(([p, q]) => p <= t && q > t).length }))
-  })
-}
-export function figureOf(d, days, now = Date.now()) {
-  const { by, at, before } = bucketsOf(days, now), cur = d.open.length, detail = line(d.past, at, now), then = now - days * DAY
-  detail[detail.length - 1] = cur
-  return { days, cur, prev: d.past.filter(([a, b]) => a <= then && (b ?? Infinity) > then).length, series: detail, detail, by, at, before: line(d.past, before, at[0]) }
-}
-
-let data = null
-export const waits = {
-  get data() { return data }, set data(d) { data = d }, // sent by the monitor as it changes (lib/kpi-real.js)
-  async load(from) { data = (await from.fresh('/api/waits')) ?? data; return data }, // from: a panel's data
-  figure: (days) => figureOf(data, days),
-}
-async function send(what) {
-  try {
-    const r = await fetch('/api/waits', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(what) }), said = await r.json().catch(() => null)
-    return r.ok ? null : said?.error ?? 'the monitor did not take it'
-  } catch { return 'the monitor is not answering' }
-}
 
 const CSS = `
 .ke.waits { width: min(520px, calc(100vw - 24px)); max-height: min(680px, calc(100vh - 24px)); padding: 0; gap: 0; overflow: hidden; }
@@ -60,7 +29,7 @@ const CSS = `
 const ago = (ms) => { const m = Math.max(0, Math.round(ms / 6e4)); return m < 60 ? `${m} min` : m < 1440 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${Math.floor(m / 1440)} d ${Math.round((m % 1440) / 60)} h` }
 
 export function openWaits(panel, anchor, { changed, closed } = {}) {
-  const { doc } = panel.page, { sample } = panel.data
+  const { doc } = panel.page, { sample, waits } = panel.data
   if (!doc.getElementById('waits-css')) doc.head.insertAdjacentHTML('beforeend', `<style id="waits-css">${CSS}</style>`)
   const el = Object.assign(doc.createElement('div'), { className: 'ke waits' }), said = new Map() // what became of a choice, by wait
   el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'What is waiting on you')
@@ -85,7 +54,7 @@ export function openWaits(panel, anchor, { changed, closed } = {}) {
     for (const x of el.querySelectorAll('article')) if (opened.has(x.dataset.id) && x.querySelector('details')) x.querySelector('details').open = true
     el.querySelector('[data-words]')?.focus()
   }
-  const again = async () => { await waits.load(panel.data); draw(); shown.place(); changed?.() }
+  const again = async () => { await waits.load(); draw(); shown.place(); changed?.() }
   const run = async (id, n) => {
     const w = waits.data.open.find((x) => x.id === id), c = w?.choices[n]
     if (!c) return
@@ -93,7 +62,7 @@ export function openWaits(panel, anchor, { changed, closed } = {}) {
     if (c.asks && asking !== `${id}:${n}`) { asking = `${id}:${n}`; return draw() }
     if (c.asks && !words) return el.querySelector('[data-words]').focus()
     asking = null
-    const bad = await send({ do: 'run', id, choice: n, message: words || undefined })
+    const bad = await waits.run(id, n, words || undefined)
     said.set(id, bad ? { bad: true, text: `Not started: ${bad}.` } : { text: 'Started in a terminal window. It leaves this list when the feature moves on.' })
     draw()
   }
@@ -106,9 +75,9 @@ export function openWaits(panel, anchor, { changed, closed } = {}) {
       try { await doc.defaultView.navigator.clipboard.writeText(c.command); b.textContent = 'Copied' } catch { b.textContent = 'Could not copy' }
       return
     }
-    const on = b.dataset.ignore != null, bad = await send({ do: on ? 'ignore' : 'count', id })
+    const on = b.dataset.ignore != null, bad = await (on ? waits.ignore(id) : waits.count(id))
     if (bad) { said.set(id, { bad: true, text: `Not done: ${bad}.` }); return draw() }
-    said.delete(id); panel.data.stale('/api/waits'); await again()
+    said.delete(id); await again()
   })
   el.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.dataset.words != null) { const [id, n] = [asking.slice(0, asking.lastIndexOf(':')), +asking.slice(asking.lastIndexOf(':') + 1)]; run(id, n) } })
   draw()

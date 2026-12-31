@@ -9,7 +9,7 @@
 // The figures are the monitor's own (lib/kpi-real.js). A KPI that has none yet is drawn with a made-up one
 // (lib/kpi-sample.js) and is marked as a sample. Open waits opens what is waiting (lib/waits.js). Which tiles: ?set=overview|usage|quality|
 // compare|compact, or ?kpis=<id>[:hero|compact],… ; ?layout=grid|row|stack ; ?period=1|7|30|90 (days).
-import { CATALOG, byId, SETS, GROUPS, REAL, figure } from '../lib/kpi-sample.js'
+import { CATALOG, byId, SETS, GROUPS } from '../lib/kpi-sample.js'
 import { fmt, change, status, alerted, fit } from '../lib/kpi.js'
 import { scrollView } from '../lib/scrollview.js'
 import { hoverTip } from '../lib/hovertip.js'
@@ -23,7 +23,7 @@ import { esc } from '../lib/text.js'
 import { PERIODS as DAYS } from '../schema/units.js'
 
 export async function mount(panel) {
-  const set = panel.options, app = panel.el, real = realOf(panel), { made } = real
+  const set = panel.options, app = panel.el, real = realOf(panel), { made, figure } = real
 const PERIODS = DAYS.map(([days, name]) => [days, name, `the ${name} before`])
 const LAYOUTS = ['grid', 'row', 'stack'], COLOR = { good: THEME.green[0], warn: THEME.amber[0], bad: THEME.red[0], neutral: THEME.grey[0] }
 const state = { set: set.set, layout: set.layout, days: +set.period }
@@ -232,7 +232,7 @@ function spark(xs, { as = 'area', base = null, axis = 'none', f, show, sides = n
 const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length
 /** is it a figure that adds up over time? then a target for it is so much a day, whatever the period: its line is drawn at what that comes to in a bucket */
 const daily = (k) => k.how === 'sum' && !k.motion
-const opens = (id) => id === 'open-waits' && REAL.has(id) // a tile that opens what its figure counts
+const opens = (id) => id === 'open-waits' && real.has(id) // a tile that opens what its figure counts
 function tile(t, i) {
   const k = t.k, f = { ...figure(k.id, state.days), ...t.force }
   const show = (v) => (k.plain ? (+v).toFixed(v < 10 ? 2 : 1) : fmt(k.unit, v))
