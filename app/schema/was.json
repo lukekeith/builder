@@ -122,6 +122,7 @@
   "color": [["blue",[null,"","0","1","2","2.6","4","7","07","30","90","-3","1e3"," 6 ","x","on","off","false","true","all","none","3h","25h","1.5d","2 days","1W","1w","1mo","12h","90m","0h","30d","0d","day","week","fleet","3M","800k","blue-555","constructor","a,b",",a,","lead-time","run","session","💥","undefined","null","blue"]],["blue-500",["blue-500"]],["green",["green"]],["done",["done"]],["amber",["amber"]],["waiting",["waiting"]],["red",["red"]],["failed",["failed"]],["orange",["orange"]],["parked",["parked"]],["grey",["grey"]],["silver",["silver"]],["queued",["queued"]],["white",["white"]],["sky",["sky"]],["running",["running"]],["teal",["teal"]],["purple",["purple"]],["pink",["pink"]]]
  },
  "test-runs": {
+  "labels": [[false,[null,"","off"]],[true,["on"]]],
   "stay": [["10",[null,"","0","x","10","off","-3","24h","constructor"]],["5",["5"]],["30",["30"]],["120",["120"]]],
   "kinds": [["all",[null,"","0","x","all","commit","constructor"]],["big",["big"]]],
   "columns": [["lines",[null,"","0","x","lines","on","constructor"]],["panels",["panels"]]]

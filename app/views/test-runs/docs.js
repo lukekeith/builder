@@ -13,6 +13,7 @@ export default {
   ],
   examples: [
     { name: 'Every run', about: 'commits, phases and merges, of every project', params: {} },
+    { name: 'With labels', about: 'the name and the time beside each run', params: { labels: 'on' } },
     { name: 'Phases and merges', about: 'without the runs of single commits', params: { kinds: 'big' } },
     { name: 'Panels', about: 'the columns apart, and green runs kept for half an hour', params: { columns: 'panels', stay: '30' } }, // prettier-ignore
   ],

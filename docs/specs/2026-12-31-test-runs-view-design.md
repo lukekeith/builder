@@ -94,7 +94,8 @@ input always gives the same picture, which is what lets it be tested.
 7. **Selection and the clock.** It follows the project that is picked, or shows all of them. It always shows the present.
    Replaying the past can follow once finished runs have their steps on record.
 
-**Options:** when green ones leave (5, 10, 30 min, 2 h), kinds shown (all, or without commit runs), columns (lines or
+**Options:** labels beside the dots (off unless turned on),
+when green ones leave (5, 10, 30 min, 2 h), kinds shown (all, or without commit runs), columns (lines or
 panels).
 
 **Not shown, because nothing records it:** progress inside a command, and which agent asked.

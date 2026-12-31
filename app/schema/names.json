@@ -814,6 +814,17 @@
  "test-runs": {
   "title": "Test runs",
   "options": {
+   "labels": {
+    "title": "Labels",
+    "values": [
+     "on",
+     "off"
+    ],
+    "names": [
+     "shown",
+     "hidden"
+    ]
+   },
    "stay": {
     "title": "Green runs stay",
     "values": [

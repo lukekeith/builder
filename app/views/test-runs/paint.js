@@ -55,11 +55,12 @@ export function painter({ set, color }) {
       // one that could be at any step lies across them all, if it has that much of its row to itself; else it is a ring
       const taken = (x) => all.some((o) => o !== x && !o.gone && o.to.y === x.to.y && o.to.col > 0 && o.to.col < 6)
       for (const x of all) x.ring = me.unsaid(x.run) && taken(x)
-      if (!picked) for (const x of all) if (!me.unsaid(x.run)) me.words(g, x, now)
+      const told = set.labels && !picked
+      if (told) for (const x of all) if (!me.unsaid(x.run)) me.words(g, x, now)
       for (const x of all) {
         const dim = picked && x.id !== over ? 0.25 : 1
         me.glob(g, x, { dim, over: x === picked })
-        if (!picked && me.unsaid(x.run) && !x.ring) me.words(g, x, now)
+        if (told && me.unsaid(x.run) && !x.ring) me.words(g, x, now)
       }
     },
 

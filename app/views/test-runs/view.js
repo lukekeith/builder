@@ -12,6 +12,15 @@ export default defineView({
   fit: [1.2, 5],
   options: [
     {
+      key: 'labels',
+      title: 'Labels',
+      type: 'flag',
+      values: ['on', 'off'],
+      names: ['shown', 'hidden'],
+      default: 'off',
+      hint: 'The name and the time beside each run. Without them they are told under the pointer.',
+    },
+    {
       key: 'stay',
       title: 'Green runs stay',
       type: 'choice',

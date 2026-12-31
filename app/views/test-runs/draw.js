@@ -3,8 +3,9 @@
 // it takes the first place on the left, and what stands there is pushed to the right (lib/testboard.js has the rules).
 //
 //   · a glob    in its project's color, with a ring of the same at half strength. In Result its color is how it ended
-//   · beside it its name, and the time it has been at this step; amber past two thirds of its command's time limit. A
-//               glob that shares its place says it under the pointer instead
+//   · beside it, where labels are on, its name and the time it has been at this step; amber past two thirds of its
+//               command's time limit. A glob that shares its place says it under the pointer alone, as all do with
+//               labels off
 //   · pointed at: it is white, and the way it came is drawn along its row, with the time it spent at each step
 //   · a run whose service does not say its step lies across all the steps it might be at, and is in no one of them
 //   · in a narrow panel the steps of testing are one column, and the step is a word beside the glob
