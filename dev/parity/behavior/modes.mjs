@@ -123,6 +123,61 @@ export default [
     },
   },
   {
+    name: 'KPIs: Cancel puts all of them back, whatever was done and kept since',
+    async run(w) {
+      await w.go({ board: 1 })
+      const n = (await w.saved()).dashboards[1].order.findIndex((p) => p.viz === '25-kpis'),
+        v = await w.a.view(w.page, n),
+        list = async () => (await w.saved()).dashboards[1].order[n].memory?.kpis ?? null,
+        // a figure still on its way after a reload is marked as a made-up one: its name is what counts
+        tiles = async () =>
+          (await w.a.panels(w.page).nth(n).locator('.kt .l').allInnerTexts()).map((t) => t.replace(/\s*sample$/, '')),
+        hung = w.page.locator('.outline-hung').getByRole('button')
+      const was = [await list(), await tiles()]
+      const edit = async () => {
+        await w.a
+          .bar(w.page, n)
+          .getByTitle(/^edit the KPIs/)
+          .click()
+        await w.pass(600)
+      }
+      const mid = async (i) => {
+        const b = await w.a.tile(v, i).boundingBox()
+        return [b.x + b.width / 2, b.y + b.height / 2]
+      }
+      await edit()
+      is(await hung.allInnerTexts(), ['Cancel', 'Add a KPI'], 'on the line')
+      await w.shot('editing the KPIs')
+      await w.a.tile(v, 2).click()
+      await w.pass(500)
+      await w.page.getByRole('button', { name: 'remove this KPI' }).click()
+      await w.pass(600)
+      await w.drag(await mid(0), await mid(3))
+      await w.pass(600)
+      if ((await tiles()).join() === was[1].join() || (await list()) === was[0]) throw new Error('nothing was changed')
+      await hung.first().click()
+      await w.pass(800)
+      is([await list(), await tiles(), await hung.count()], [...was, 0], 'cancelled')
+      await w.page.reload()
+      await w.settle()
+      is([await list(), await tiles()], was, 'after a reload')
+      await edit()
+      await w.drag(await mid(0), await mid(1))
+      await w.pass(600)
+      await w.page.keyboard.press('Escape')
+      await w.pass(600)
+      is(await hung.count(), 0, 'Escape leaves, a tile just moved or not')
+      const [a, b, ...rest] = was[1]
+      is(await tiles(), [b, a, ...rest], 'and keeps it')
+      await edit()
+      await w.a.tile(v, 2).click()
+      await w.pass(500)
+      await w.page.keyboard.press('Escape')
+      await w.pass(500)
+      is(await hung.count(), 2, 'Escape puts away only the card that is open')
+    },
+  },
+  {
     name: 'edit layout: a panel deleted from its corner, taken back, and saved',
     async run(w) {
       await w.go({ board: 2 })

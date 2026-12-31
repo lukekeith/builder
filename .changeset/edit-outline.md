@@ -8,3 +8,5 @@ kind: changed
   the changes; Cancel leaves the dashboard as it was. Configure writes nothing until then, a deleted panel included.
 - The floating Layout / Hide toolbar over a dashboard with an empty panel is gone too: Edit layout is in the dashboard's
   menu.
+- Editing KPIs has a Cancel too, beside Add a KPI: it puts all of the panel's KPIs back as they were. Escape leaves it
+  also after a KPI was dragged.

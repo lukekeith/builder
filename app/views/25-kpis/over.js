@@ -1,5 +1,6 @@
 // What opens over the page a panel is on, not inside the panel: a panel one tile high still has room for it.
-//   open(panel, anchor, el, closed, spot, floats, esc) → { close(), place() }      marked(panel, done, add) → off()
+//   open(panel, anchor, el, closed, spot, floats, esc) → { close(), place() }
+//   marked(panel, { done, cancel, add }) → off()
 //   anchor: () → the element it is about, asked again whenever that may have moved
 import { outline } from '../../ui/layout/outline/outline.js'
 
@@ -133,16 +134,17 @@ export function open(panel, anchor, el, closed, spot = false, floats = false, es
 }
 
 /**
- * The panel being edited, marked on the page it is on (ui/layout/outline). A press on the dark is done(). → off(). On a
- * page of its own (no panel round the view) there is nothing to mark.
+ * The panel being edited, marked on the page it is on (ui/layout/outline). A press on the dark, or Escape, is done().
+ * → off(). On a page of its own (no panel round the view) there is nothing to mark.
  */
-export function marked(panel, done, add) {
+export function marked(panel, { done, cancel, add }) {
   const { doc, cell } = panel.page
   if (!cell) return null
   const line = outline(doc.body, {
     around: cell,
     onLeave: done,
     actions: [
+      { text: 'Cancel', act: 'cancel', quiet: true, title: 'leave the KPIs as they were', onPress: cancel },
       {
         text: 'Add a KPI',
         icon: PLUS,
@@ -151,5 +153,13 @@ export function marked(panel, done, add) {
       },
     ],
   })
-  return panel.cleanup(() => line.dispose())
+  // the whole page is dark for it, so Escape is heard from the whole page: a tile moved leaves nothing in the panel
+  // that has the keys. A list or a card open over it hears it first, and keeps it.
+  const off = panel.on(doc, 'keydown', (e) => {
+    if (e.key === 'Escape' && !doc.querySelector('.dialog, .menu, .select-menu')) done()
+  })
+  return panel.cleanup(() => {
+    off()
+    line.dispose()
+  })
 }

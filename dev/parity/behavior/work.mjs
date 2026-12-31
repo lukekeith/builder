@@ -80,7 +80,7 @@ export default [
         return w.page.getByRole('dialog', { name: 'choose a KPI' })
       }
       let d = await add()
-      await w.shot('adding')
+      await w.shot('adding', d) // the list alone: the button it hangs from has another beside it now
       await w.page.keyboard.press('Escape')
       await w.pass(500)
       w.say('closed', await d.count())
@@ -97,32 +97,6 @@ export default [
       await w.page.reload()
       await w.settle()
       w.say('after a reload', await w.text(n))
-    },
-  },
-  {
-    name: 'KPIs: keys after a tile was moved, which draws them all anew',
-    covers: 'C20',
-    async run(w) {
-      await w.go({ board: 1 })
-      const n = (await w.saved()).dashboards[1].order.findIndex((p) => p.viz === '25-kpis'),
-        v = await w.a.view(w.page, n),
-        middle = async (i) => {
-          const b = await w.a.tile(v, i).boundingBox()
-          return [b.x + b.width / 2, b.y + b.height / 2]
-        }
-      await w.a
-        .bar(w.page, n)
-        .getByTitle(/^edit the KPIs/)
-        .click()
-      await w.pass(600)
-      await w.drag(await middle(0), await middle(1))
-      await w.pass(600)
-      w.say('moved', await w.text(n))
-      await w.page.keyboard.press('Escape')
-      await w.pass(600)
-      w.say('and Escape', await w.read(w.a.bar(w.page, n)))
-      await w.shot('done')
-      await w.look('kept')
     },
   },
   {

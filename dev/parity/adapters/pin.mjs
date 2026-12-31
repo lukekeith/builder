@@ -48,7 +48,7 @@ export const adapter = {
   undo: (page) => adapter.tool(page, 'undo').click(),
   editing: (page) => adapter.tool(page, 'done'),
   // what says a mode is on: not the same on the two sides, on purpose, and left out of the pictures of both
-  unlike: '.fbar, .dz .hint',
+  unlike: '.fbar, .dz .hint, .ke-add',
   another: (page) => page.locator('.tabs button[data-do=new]'), // the + after the last tab
   choice: (page, name) => adapter.menu(page).getByRole('button', { name }), // one of the menu's
   tabs: (page) => page.getByRole('tab'),

@@ -331,7 +331,10 @@ export const SHOWCASE = {
         const actions =
           look === 'page'
             ? [{ text: 'Cancel', quiet: true }, { text: 'Save' }]
-            : [{ text: 'Add a KPI', title: 'add a KPI from the catalog' }]
+            : [
+                { text: 'Cancel', quiet: true },
+                { text: 'Add a KPI', title: 'add a KPI from the catalog' },
+              ]
         return outline(into, { around, look, actions })
       },
     })),

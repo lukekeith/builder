@@ -279,7 +279,7 @@ export async function mount(panel) {
   // Edit mode: the tiles become things to arrange. Click one for its card, drag it to another's place, × takes it off,
   // and the last tile adds from the catalog. What is arranged is kept at once. In a tile's card each choice shows on
   // the tile as it is made, and is kept when the card is done with; Cancel puts the panel back as it was before the
-  // card — a KPI swapped comes back, and one just added goes.
+  // card — a KPI swapped comes back, and one just added goes. The one on the blue line does so for the whole of it.
   const TILES =
     '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1"/><rect x="13.5" y="3.5" width="7" height="7" rx="1"/><rect x="3.5" y="13.5" width="7" height="7" rx="1"/><rect x="13.5" y="13.5" width="7" height="7" rx="1"/></svg>'
   const PLUS =
@@ -291,10 +291,20 @@ export async function mount(panel) {
     if (on === editing) return
     editing = on
     unmark?.()
-    unmark = on ? marked(panel, () => edit(false), addFrom) : null
+    if (on) before = { own: own && copy(), set: state.set, kept: KEPT() }
+    unmark = on ? marked(panel, { done: () => edit(false), cancel, add: addFrom }) : null
     if (on) mine()
     tip.off()
     draw()
+  }
+  /** out of edit mode with the KPIs as they were when it was gone into: all that was kept since is put back */
+  let before = null
+  function cancel() {
+    closeOpen?.()
+    own = before.own
+    state.set = before.set
+    if (KEPT() !== before.kept) memory?.save({ ...memory.value, kpis: before.kept ?? undefined })
+    edit(false)
   }
   const changed = () => {
     keep()
