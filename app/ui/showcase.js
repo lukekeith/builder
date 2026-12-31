@@ -22,6 +22,7 @@ import { check, field, textBox } from './primitive/field/field.js'
 import { menu } from './primitive/menu/menu.js'
 import { select } from './primitive/select/select.js'
 import { side } from './primitive/side/side.js'
+import { slider } from './primitive/slider/slider.js'
 import { swatch } from './primitive/swatch/swatch.js'
 import { tabs } from './primitive/tabs/tabs.js'
 import { hoverTip, tipNote } from './primitive/tip/tip.js'
@@ -230,6 +231,17 @@ export const SHOWCASE = {
     states: ['page', 'form'].map((look) => ({
       name: look,
       draw: (into) => ['top', 'left'].map((value) => side(into, { value, look, title: 'side' })),
+    })),
+  },
+  slider: {
+    group: 'primitive',
+    about: 'A number between two ends, dragged to.',
+    states: ['page', 'form'].map((look) => ({
+      name: look,
+      draw: (into) =>
+        [2, 9].map((value) =>
+          slider(into, { value, min: 1, max: 10, look, title: 'Speed', said: (n) => `${n} of 10` }),
+        ),
     })),
   },
   swatch: {

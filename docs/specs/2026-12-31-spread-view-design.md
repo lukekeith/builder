@@ -20,7 +20,7 @@ is usual, how broad it is how much that varies (8 in 10 runs), and how high it i
 - **With no graphics card** it has fewer particles and stands still: the processor could not keep up with it.
 - **Live heights** (the owner): a peak can be as high as the tokens a second its runs wrote over the last minute, or as
   the number of them at work, and glides from one to the next. Where it stands is still what is usual. It is framed for
-  any of them at its tallest, so nothing moves but the peaks. The heights are worked out on the graphics card. A kind
+  any of them at its tallest, and what there is of them, summits to surface, is kept in the middle as they rise and sink. The heights are worked out on the graphics card. A kind
   something goes on in takes the place of one where nothing has for ten minutes.
 - **The flow can follow the tokens being written** (the owner), all of it at one speed. It is steady until set so.
 - **Values** (the owner): KPIs on one of the four sides, as the Token monitor has them; or a name and a figure over each
@@ -36,6 +36,8 @@ is usual, how broad it is how much that varies (8 in 10 runs), and how high it i
   size of the panel and the peaks, and nothing of it changes while it turns. What is centered is the whole shape, summits to feet. It turns slowly by itself, once in 90
   seconds, until its button in the title bar, left of settings, is pressed. It stands still while something is pointed
   at, and where the system asks for less motion. The panel remembers the button; changing the setting overrides it.
+- **Its settings begin with KPIs and labels, then Rotation** (the owner): on or off, and a slider for how fast, from 270 to
+  27 seconds a turn. The button in the title bar holds until either is changed.
 - **The scale is on the side facing us,** and fades out as it is turned edge on. Names glide, so none jumps.
 - **Tallest at the back,** as it is first seen, so it hides nothing.
 - **The scale is by powers of ten,** as Run density's is.

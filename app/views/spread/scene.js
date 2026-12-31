@@ -15,7 +15,8 @@
 //   s.heights([{ tall, warm }])    the same peaks, on their way to other heights
 //   s.move(ms)                     so much further on that way → are they still on it? Infinity: they are there
 //   s.fit({ w, h, head, foot })    the size, and what is left for words over and under it. It is framed so that every
-//                                  peak is in view from any side, and turning it changes nothing of that
+//                                  peak is in view from any side, at its tallest, and turning it changes nothing
+//                                  of that. As they rise and sink they are kept in the middle, summits to surface
 //   s.start()                      the side it is first seen from, in front: left or right, as spreads them more
 //   s.turn(yaw)                    the side it is seen from, in radians. It turns on the spot, and is never tilted
 //   s.slow                         there is no graphics card: it has fewer particles, and is best left still
@@ -35,6 +36,7 @@ const TILT = 0.64, // how far down it is looked at: nearly as an isometric drawi
   SIDE = 0.72, // and from how far to a side, at first
   W = 1000, // how wide the scale is, in the land's own units
   GAP = 165, // from one peak to the next, front to back
+  SIDES = 24, // it is looked at from, to see how much room it takes in a turn
   STEP = 7, // from one place on the surface that is worked out to the next
   APART = [18, 12.5, 8.5, 6.8, 5.6], // and from one particle to the next, fewest first
   GRAIN = [1.5, 2, 2.7, 3.7, 5], // how large a particle is, in the land's units, smallest first
@@ -137,7 +139,7 @@ export function scene(el) {
     size = { w: 1, h: 1, head: 0, foot: 0 },
     yaw = SIDE,
     mid = 0, // the middle of the peaks, along the scale: what it turns on
-    framed = null // how it is framed: { far, off }
+    framed = null // how it is framed: { far }
 
   const heightAt = (x, z) => peaks.reduce((n, p) => n + part(p, x, z) * p.up, 0) * high
 
@@ -227,53 +229,63 @@ export function scene(el) {
     camera.lookAt(mid, high * 0.35, 0)
     camera.updateMatrixWorld()
   }
+  /** what the peaks take up on the screen: their summits, `high` of each up, and where their sides run out */
+  const outline = (up) =>
+    peaks.flatMap((p) => [
+      [p.at, p[up] * high, p.z],
+      ...Array.from({ length: 8 }, (_, i) => {
+        const c = Math.cos((i * Math.PI) / 4),
+          s = Math.sin((i * Math.PI) / 4)
+        return [p.at + c * (c < 0 ? p.l : p.r) * 0.6, 0, p.z + s * p.deep * 0.6]
+      }),
+    ])
+  /** how much an outline takes up in a whole turn, seen from so far, and where the middle of it is on the whole */
+  function taken(shape, far) {
+    let out = 0,
+      up = Infinity,
+      down = -Infinity,
+      middle = 0
+    for (let i = 0; i < SIDES; i++) {
+      stand((i * 2 * Math.PI) / SIDES, far)
+      const at = shape.map((c) => seen(c[0], c[1], c[2])),
+        ys = at.map((p) => p.y),
+        top = Math.min(...ys),
+        low = Math.max(...ys)
+      out = Math.max(out, ...at.map((p) => Math.abs(p.x - size.w / 2)))
+      up = Math.min(up, top)
+      down = Math.max(down, low)
+      middle += (top + low) / 2 / SIDES
+    }
+    return { wide: out * 2, tall: 2 * Math.max(middle - up, down - middle), middle }
+  }
+  /** the peaks as high as they are now, in the middle of the panel */
+  function center() {
+    if (!framed || !peaks.length) return
+    camera.clearViewOffset()
+    const { middle } = taken(outline('tall'), framed.far)
+    camera.setViewOffset(size.w, size.h, 0, middle - size.h / 2, size.w, size.h)
+    look()
+  }
   /**
    * as near as it can be with every peak in view all the way round, and all that is seen of them, from the summits to
    * where their sides run out, in the middle of the room there is
    */
   function frame() {
     const { w, h, head, foot } = size,
-      shape = peaks.flatMap((p) => [
-        [p.at, p.most * high, p.z],
-        ...Array.from({ length: 8 }, (_, i) => {
-          const c = Math.cos((i * Math.PI) / 4),
-            s = Math.sin((i * Math.PI) / 4)
-          return [p.at + c * (c < 0 ? p.l : p.r) * 0.6, 0, p.z + s * p.deep * 0.6]
-        }),
-      ]),
-      room = { w: Math.max(20, w - 40), h: Math.max(20, h - head - foot) },
-      SIDES = 24
+      shape = outline('most'),
+      room = { w: Math.max(20, w - 40), h: Math.max(20, h - head - foot) }
     camera.aspect = w / h
     camera.clearViewOffset()
     camera.updateProjectionMatrix()
-    /** what they take up in a whole turn, and where the middle of them is, on the whole */
-    const taken = (far) => {
-      let out = 0,
-        up = Infinity,
-        down = -Infinity,
-        middle = 0
-      for (let i = 0; i < SIDES; i++) {
-        stand((i * 2 * Math.PI) / SIDES, far)
-        const at = shape.map((c) => seen(c[0], c[1], c[2])),
-          ys = at.map((p) => p.y),
-          top = Math.min(...ys),
-          low = Math.max(...ys)
-        out = Math.max(out, ...at.map((p) => Math.abs(p.x - w / 2)))
-        up = Math.min(up, top)
-        down = Math.max(down, low)
-        middle += (top + low) / 2 / SIDES
-      }
-      return { wide: out * 2, tall: 2 * Math.max(middle - up, down - middle), middle }
-    }
     let near = 1200,
       far = 16000
     for (let i = 0; i < 14; i++) {
       const at = (near + far) / 2,
-        { wide, tall } = taken(at)
+        { wide, tall } = taken(shape, at)
       if (wide > room.w || tall > room.h) near = at
       else far = at
     }
-    return { far, off: taken(far).middle - (head + room.h / 2) }
+    return { far }
   }
   function look() {
     stand(yaw, framed.far)
@@ -282,7 +294,7 @@ export function scene(el) {
   function reframe(anew) {
     const next = frame()
     if (anew || !framed || next.far > framed.far * 1.02 || next.far < framed.far * 0.85) framed = next
-    camera.setViewOffset(size.w, size.h, 0, framed.off, size.w, size.h)
+    center()
     // as large as they are far apart, in the screen's own pixels
     uniforms.px.value = (grain * size.h * ratio()) / (2 * Math.tan((camera.fov * Math.PI) / 360))
     look()
@@ -297,6 +309,7 @@ export function scene(el) {
   function raise() {
     settle(peaks)
     tell(uniforms, peaks)
+    center()
     stale = 3
   }
 

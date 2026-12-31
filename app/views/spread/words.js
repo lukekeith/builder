@@ -1,8 +1,9 @@
 // What Spread draws over its land: the scale along the side facing us, the runs at work as dots, and a name and a
 // figure over each summit.
 //
-//   words(g, { w, h, three, m, names, kept, dots, late }) → is something still on its way to its place?
-//     names: [{ name, value, hue }] in the order of the peaks, or none · kept: a Map of its own, for where they are
+//   words(g, { w, h, three, m, scaled, names, kept, dots, late }) → is something still on its way to its place?
+//     scaled: with the scale · names: [{ name, value, hue }] in the order of the peaks, or none
+//     kept: a Map of its own, for where they are
 //     dots: [{ x, y, slow, near, gone }], on the screen
 //   roomOf(w, h, labels)      { head, foot }: how much is left for words over and under the land
 import { INK, fade } from '../../lib/palette.js'
@@ -123,7 +124,7 @@ function runs(g, dots, late) {
 export function words(g, at) {
   g.textBaseline = 'middle'
   g.lineJoin = 'round'
-  scale(g, at)
+  if (at.scaled) scale(g, at)
   runs(g, at.dots, at.late)
   return at.names.length > 0 && fits(at.w, at.h) && summits(g, at)
 }

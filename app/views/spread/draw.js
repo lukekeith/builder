@@ -28,10 +28,10 @@ import { heightOf, pulse, speedOf, topOf } from './pulse.js'
 import { scene } from './scene.js'
 import { roomOf, words } from './words.js'
 import { tiles } from './tiles.js'
+import { turnOf } from './view.js'
 
 const RISE = 700, // ms the peaks take to stand up, the first time
   OFF = 900, // ms a dot whose run is over takes to go
-  ROUND = 90000, // ms once round takes
   PACE = [0.05, 0.1, 0.2] // how far a stream runs in a ms: the scale is 1000 long
 const mix = (a, b, k) =>
   `#${[1, 3, 5]
@@ -89,6 +89,7 @@ export async function mount(panel) {
     },
   })
 
+  const asked = `${set.turning} ${set.speed}`
   let work = null,
     reading = false,
     runs = [],
@@ -112,7 +113,7 @@ export async function mount(panel) {
     angle = null, // the side it is seen from
     pace = 0, // how fast it turns, 0 to 1: it starts and stops gently
     // what its button was last left at, until the setting is changed
-    turning = panel.memory.value?.was === set.turning ? panel.memory.value.turning : set.turning && !still()
+    turning = panel.memory.value?.was === asked ? panel.memory.value.turning : set.turning && !still()
   const beat = pulse(panel, { heard: () => lift() }),
     seen = new Map(), // key → when something last went on there
     globs = new Map(), // id → a dot
@@ -311,7 +312,7 @@ export async function mount(panel) {
   const total = () => [...busy.values()].reduce((n, x) => n + x.now, 0)
   function turn() {
     turning = !turning
-    panel.memory.save({ ...panel.memory.value, turning, was: set.turning })
+    panel.memory.save({ ...panel.memory.value, turning, was: asked })
     head()
   }
   function head() {
@@ -410,6 +411,7 @@ export async function mount(panel) {
         h,
         three,
         m,
+        scaled: set.scale,
         names: labels ? drawn.list.map((g, i) => ({ name: g.name, value: toldBy(g), hue: hues[i] })) : [],
         kept,
         dots: [...globs.values()]
@@ -522,7 +524,7 @@ export async function mount(panel) {
     }
     pace += ((turning && !held && !pointed ? 1 : 0) - pace) * (1 - Math.exp(-dt * 0.004))
     if (pace > 0.01 && angle != null) {
-      three.turn((angle = (angle + (dt / ROUND) * 2 * Math.PI * pace) % (2 * Math.PI)))
+      three.turn((angle = (angle + (dt / (turnOf(set.speed) * 1000)) * 2 * Math.PI * pace) % (2 * Math.PI)))
       gliding = true
     }
     if (set.drawn === 'flow' && !still()) {

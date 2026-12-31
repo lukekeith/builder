@@ -17,8 +17,10 @@
 import { check, field as fieldOf, textBox } from '../../ui/primitive/field/field.js'
 import { select } from '../../ui/primitive/select/select.js'
 import { side } from '../../ui/primitive/side/side.js'
+import { slider } from '../../ui/primitive/slider/slider.js'
 import { swatch } from '../../ui/primitive/swatch/swatch.js'
 import { amount, offered } from '../../lib/kpi.js'
+import { valueOf } from '../../schema/options.js'
 import { timelineOf, spanName } from '../../lib/timelines.js'
 
 const draw = (d, more = '') =>
@@ -199,6 +201,20 @@ export function optionSections(v, draft, { change, redraw }) {
         f = fieldOf(null, { label: o.title, control: box.el, hint, full: true })
       return f.el
     }
+    if (o.slider)
+      return field(
+        o.title,
+        slider(null, {
+          look: 'form',
+          value: valueOf(o, now),
+          min: o.min,
+          max: o.max,
+          title: o.title,
+          said: (n) => o.said?.[n - o.min] ?? String(n),
+          onInput: (n) => set(o, String(n), 300),
+        }).el,
+        { hint, full: true },
+      )
     const number = o.type === 'number'
     return field(
       o.title,

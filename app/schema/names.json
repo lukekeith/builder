@@ -1303,6 +1303,55 @@
  "spread": {
   "title": "Spread",
   "options": {
+   "legend": {
+    "title": "Show",
+    "values": [
+     "kpis",
+     "peaks",
+     "both",
+     "none"
+    ],
+    "names": [
+     "KPIs",
+     "labels on the peaks",
+     "KPIs and labels",
+     "neither"
+    ]
+   },
+   "side": {
+    "title": "KPIs on",
+    "values": [
+     "top",
+     "right",
+     "bottom",
+     "left"
+    ]
+   },
+   "scale": {
+    "title": "Scale",
+    "values": [
+     "on",
+     "off"
+    ],
+    "names": [
+     "shown",
+     "hidden"
+    ]
+   },
+   "turning": {
+    "title": "Rotates",
+    "values": [
+     "on",
+     "off"
+    ],
+    "names": [
+     "on",
+     "off"
+    ]
+   },
+   "speed": {
+    "title": "Speed"
+   },
    "measure": {
     "title": "Along the bottom",
     "values": [
@@ -1455,30 +1504,6 @@
      "off"
     ]
    },
-   "legend": {
-    "title": "Values",
-    "values": [
-     "kpis",
-     "peaks",
-     "both",
-     "none"
-    ],
-    "names": [
-     "KPIs on a side",
-     "on the peaks",
-     "both",
-     "hidden"
-    ]
-   },
-   "side": {
-    "title": "KPIs on",
-    "values": [
-     "top",
-     "right",
-     "bottom",
-     "left"
-    ]
-   },
    "running": {
     "title": "Runs at work",
     "values": [
@@ -1488,17 +1513,6 @@
     "names": [
      "shown",
      "hidden"
-    ]
-   },
-   "turning": {
-    "title": "Turns slowly",
-    "values": [
-     "on",
-     "off"
-    ],
-    "names": [
-     "on",
-     "off"
     ]
    },
    "colors": {

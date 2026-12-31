@@ -1,0 +1,61 @@
+/* A number between two ends. Looks: page (none), form (as wide as its field). */
+.slider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 30px;
+}
+.slider input[type='range'] {
+  flex: 1;
+  width: 120px;
+  min-width: 0;
+  height: 16px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  outline: 0;
+  cursor: pointer;
+  appearance: none;
+}
+.slider input::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--blue) var(--at), var(--bright-a20) var(--at));
+}
+.slider input::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--blue) var(--at), var(--bright-a20) var(--at));
+}
+.slider input::-webkit-slider-thumb {
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  border-radius: 50%;
+  background: var(--text);
+  appearance: none;
+}
+.slider input::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--text);
+}
+.slider input:focus-visible {
+  border-radius: 4px;
+  outline: 2px solid var(--blue);
+  outline-offset: 1px;
+}
+.slider output {
+  flex: none;
+  min-width: 10ch;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+.slider.slider-form {
+  width: 100%;
+}

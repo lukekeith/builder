@@ -39,6 +39,7 @@ const styles = [
   'primitive/menu',
   'primitive/select',
   'primitive/side',
+  'primitive/slider',
   'primitive/swatch',
   'primitive/tabs',
   'primitive/tip',

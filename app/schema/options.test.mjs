@@ -78,3 +78,8 @@ test('KPI tiles read and write their text', () => {
   assert.equal(text(o, read(v, { kpis: t }).kpis), t)
   assert.equal(read(v, {}).kpis, null)
 })
+test('a number with two ends is held between them', () => {
+  const o = [{ key: 'n', title: 'N', type: 'number', slider: true, min: 1, max: 10, default: 3 }]
+  const at = (n) => read(o, n == null ? {} : { n }).n
+  assert.deepEqual([at(null), at('7'), at('99'), at('-2'), at('x')], [3, 7, 10, 1, 3])
+})

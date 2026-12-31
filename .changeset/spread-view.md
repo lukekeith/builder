@@ -7,7 +7,8 @@ kind: added
   project or model. Where a peak stands says how long its runs usually take or what they come to (tool calls, tokens,
   spend, lines, files, test runs), how broad it is how much that varies, how high it is how many there were. A run at
   work is a dot climbing its peak, and changes color past where 19 in 20 end. It turns slowly, framed so that all
-  of it stays in view: a button in its title bar stops it, and dragging turns it by hand.
+  of it stays in view: a button in its title bar stops it, its speed is a slider
+  in its settings, and dragging turns it by hand.
 - Its peaks can be live: as high as the tokens a second being written, or the runs at work, for each. They rise and sink
   as it happens, and what flows over them can go faster the more is written.
 - It is drawn in particles, in streams or an even sheet of them that run across it and over the peaks (with their number, size and pace

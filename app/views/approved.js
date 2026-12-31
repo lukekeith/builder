@@ -16,6 +16,7 @@ export const approved = [
   'run',
   'run-density',
   'session',
+  'spread',
   'test-runs',
   'timeline',
   'token-heatmap',

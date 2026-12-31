@@ -201,7 +201,7 @@ export function presets({ read, use, shot, onPick = nothing, split = false }) {
         ? [small('Save as new', ask), small('Save', save, 'primary')]
         : it
           ? [small('Save as new', ask)]
-          : [small('Save as preset', ask, 'primary')]),
+          : [small('Save as preset', ask)]),
     )
   }
   /** a field to type a name in: Enter or the button takes it, Escape or leaving it empty does not */

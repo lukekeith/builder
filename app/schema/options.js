@@ -14,7 +14,8 @@
 //   choice values: the texts offered, and names for them · also(text): the text meant by one that is not offered but
 //              is read all the same, or undefined
 //   flag true or false; kept as values[0] and values[1], 'on' and 'off' unless it says · also: other texts for false
-//   number     min: held to at least this · zero: true where 0 is a number like any other, and not none
+//   number     min, max: held between these · zero: true where 0 is a number like any other, and not none
+//              slider: it is dragged to, in whole numbers · said: each of them in words, from min on
 //   amount     a large count typed as 3M (lib/kpi.js) → a number, or null for none
 //   span a length: { words, units, pattern, only, fallback } → one of words, or a number (pattern's first group times
 //              units[its second]), one of `only` where there is that; else fallback. Views count lengths each in a unit
@@ -40,7 +41,9 @@ const FROM = {
   },
   number: (o, t) => {
     const n = t.trim() === '' ? NaN : +t
-    return Number.isNaN(n) || (n === 0 && !o.zero) ? undefined : Math.max(o.min ?? -Infinity, n)
+    return Number.isNaN(n) || (n === 0 && !o.zero)
+      ? undefined
+      : Math.min(o.max ?? Infinity, Math.max(o.min ?? -Infinity, n))
   },
   amount: (o, t) => {
     const got = amount(t)

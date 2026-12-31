@@ -8,11 +8,13 @@ import { h } from '../../ui/el.js'
 import { button } from '../../ui/primitive/button/button.js'
 import { select } from '../../ui/primitive/select/select.js'
 import { side } from '../../ui/primitive/side/side.js'
+import { slider } from '../../ui/primitive/slider/slider.js'
 import { swatch } from '../../ui/primitive/swatch/swatch.js'
 import { tabs } from '../../ui/primitive/tabs/tabs.js'
 import { amount, offered } from '../../lib/kpi.js'
 import { LISTED } from '../../lib/views.js'
 import { GRIDS } from '../../lib/grids.js'
+import { valueOf } from '../../schema/options.js'
 import { exampleOf, panelOf, withParam } from './state.js'
 import { approval } from './approval.js'
 import { shutOutside } from './outside.js'
@@ -103,6 +105,18 @@ export function topBar({ meter, amount: many, approvals, onSet, onApprove }) {
     }
     if (o.type === 'color')
       return labelled(o.title, swatch(null, { value: now, title: o.title, onPick: set }).el, o.hint)
+    if (o.slider) {
+      const { el: box } = slider(null, {
+        value: valueOf(o, now),
+        min: o.min,
+        max: o.max,
+        title: o.title,
+        said: (n) => o.said?.[n - o.min] ?? String(n),
+        onPick: (n) => set(String(n)),
+      })
+      box.firstChild.dataset.key = o.key
+      return labelled(o.title, box, o.hint)
+    }
     const i = h('input', { type: o.type === 'number' ? 'number' : 'text', value: now, placeholder: 'default' })
     const wrong = () => (o.type === 'amount' ? (amount(i.value).why ?? '') : '')
     i.addEventListener('input', () => {
