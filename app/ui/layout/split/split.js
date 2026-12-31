@@ -9,7 +9,10 @@
 import { LEAST } from '../../../lib/layout.js'
 import { bind, tieSizes, tiedPart } from '../../../lib/ties.js'
 
-export function split(into, { layout, part, changed = /** @type {(what: string, node: any) => void} */ (() => {}) }) {
+export function split(
+  into,
+  { layout, part, changed = /** @type {(what: string, node: any) => void} */ (() => {}), moving = () => {} },
+) {
   const holder = document.createElement('div')
   holder.className = 'split-all'
   // Every line, by where it is in the layout: '<the path of its split>:<the part it is before>' — '1.0:2'. A line that
@@ -190,6 +193,7 @@ export function split(into, { layout, part, changed = /** @type {(what: string, 
       const rest = [...new Set(on.flatMap(oneWith))].filter((r) => !moved.includes(r))
       light([])
       if (!went) return style()
+      moving()
       // every size as it is on the page, before any of the ties is another
       const nodes = new Set([...moved, ...stay, ...rest].map((r) => r.node)),
         drawn = new Map([...nodes].map((n) => [n, read(n)]))
@@ -202,13 +206,17 @@ export function split(into, { layout, part, changed = /** @type {(what: string, 
       for (const [n, { sizes }] of drawn) n.sizes = sizes
       bind(stay.filter((r) => !rest.includes(r)).map(asLine))
       bind([...moved, ...rest].map(asLine))
-      style() // every size from the layout again
-      for (const r of LINES.values()) r.line.classList.toggle('still', !sides(r))
+      set()
       changed('sizes', rec.node)
     }
     line.addEventListener('pointermove', move)
     line.addEventListener('pointerup', up, { once: true })
     line.addEventListener('pointercancel', up, { once: true })
+  }
+  /** every size from the layout again, as it stands now */
+  function set() {
+    style()
+    for (const r of LINES.values()) r.line.classList.toggle('still', !sides(r))
   }
   /** what would move is lit: the line under the pointer, and those that are one with it */
   function hover(rec, over, alone) {
@@ -219,5 +227,5 @@ export function split(into, { layout, part, changed = /** @type {(what: string, 
   holder.append(build(TREE))
   style()
   into?.append(holder)
-  return { el: holder, set: style, dispose: () => holder.remove() }
+  return { el: holder, set, dispose: () => holder.remove() }
 }

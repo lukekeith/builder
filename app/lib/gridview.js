@@ -5,6 +5,7 @@
 //   grid.pause(on) every view's frames stop, and go on where they were · grid.dispose() it goes, and all its views with
 //   it
 //   grid.refresh(cell)   draw one cell again, after its view or its options were changed
+//   grid.set()           the sizes in the layout were put back: every cell takes its own
 //   grid.box(cell)       how big the cell is drawn: { width, height }
 //
 // layout is the tree lib/grids.js describes — and it is also where everything the viewer sets is kept, so saving the
@@ -16,6 +17,7 @@
 // or the cell it was written on. What else a cell gives its view: the project it is pinned to, if it is (`pin`:
 // lib/api.js), and its id, by which a timeline finds itself among the page's (session.timelines, told from the layout
 // here).
+// moving(): a line was let go somewhere else, and the layout is about to say so.
 // session · domain: the clock, timelines and what is picked that its views share, and whose records they draw (stores/)
 // linked: the runs the page was opened on.
 // settings(cell): what a cell's settings button does; without it the title bars have none.
@@ -35,6 +37,7 @@ export function gridView(
     linked = [],
     changed = /** @type {(what: string, node: any) => void} */ (() => {}),
     settings = null,
+    moving = () => {},
   },
 ) {
   const frames = new Map(),
@@ -149,8 +152,9 @@ export function gridView(
     for (const v of views.values()) v.place?.()
   })
   root.replaceChildren()
-  split(root, {
+  const cells = split(root, {
     layout,
+    moving,
     part(c) {
       const made = cell(c)
       frames.set(c, made.el)
@@ -180,6 +184,7 @@ export function gridView(
   return {
     refresh,
     box,
+    set: cells.set,
     pause(on) {
       for (const v of views.values()) v.pause?.(on)
     },

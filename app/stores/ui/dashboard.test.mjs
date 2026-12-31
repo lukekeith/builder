@@ -88,3 +88,26 @@ test('a draft writes nothing until it is made', async () => {
     ['POST /api/dashboards', 'PATCH /api/dashboards/made'],
   )
 })
+test('lines moved are taken back one by one, and what they were is written', () => {
+  const { board, sent } = open()
+  assert.equal(board.undo(), false)
+  const [a] = board.cells,
+    was = structuredClone(board.tree)
+  board.moving()
+  a.fixed = 300
+  board.changed('fixed', a)
+  board.tree.sizes = [0, 100]
+  board.tree.ties = ['1:1']
+  board.changed('sizes', board.tree)
+  board.moving()
+  board.tree.sizes = [0, 50]
+  assert.equal(board.undo(), true)
+  assert.deepEqual([board.tree.sizes, board.tree.ties, a.fixed], [[0, 100], ['1:1'], 300])
+  assert.equal(board.undo(), true)
+  assert.deepEqual([board.tree.sizes, board.tree.ties, a.fixed], [was.sizes, undefined, undefined])
+  assert.equal(board.undo(), false)
+  board.leave()
+  const layout = sent.find((s) => s[1] === '/api/dashboards/one')[2].layout
+  assert.deepEqual(layout, SAVED.layout)
+  assert.deepEqual(sent.find((s) => s[1] === '/api/panels/a')[2], { fixed: null, by: 'me' })
+})

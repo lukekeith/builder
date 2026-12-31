@@ -9,6 +9,7 @@
 //   · a panel's settings button (settings.js): which view it shows, that view's options, its title, and whether it
 //     follows the
 //     dashboard's focus or is pinned to one project
+//   · ⌘Z takes back the last line dragged, and the ones before it
 //   · sizes dragged to, choices made in a title bar, what a view asked to have kept: saved a moment after they change
 // Another page showing the same dashboard is told of each change over the monitor's socket and takes it.
 import { INK } from '../../lib/palette.js'
@@ -117,6 +118,7 @@ export async function dashboard(root, top) {
           domain,
           linked: address.all('run'),
           changed: (what, node) => board.changed(what, node),
+          moving: () => board.moving(),
           settings,
         })
   const remove = async (c) => {
@@ -141,6 +143,16 @@ export async function dashboard(root, top) {
     })
   }
   if (grid && wasOn(id)) queueMicrotask(cover)
+  if (grid)
+    addEventListener('keydown', (e) => {
+      if (e.key.toLowerCase() !== 'z' || !(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey) return
+      // a field has an undo of its own; what is open over the panels has the keys; a line in hand is let go of first
+      if (configuring || e.defaultPrevented || e.target.closest?.('input, textarea, select, [contenteditable]')) return
+      if (document.querySelector('.dialog, .menu, .troubles, .select-menu, .outline, .split-dragging')) return
+      if (!board.undo()) return
+      e.preventDefault()
+      grid.set()
+    })
 
   // ── its layout ──
   const edit = () =>

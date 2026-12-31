@@ -35,6 +35,22 @@ export const drawnOf = (layout, panels) => each(layout, (n) => cellOf(panels[n.p
 export const savedOf = (tree) => each(tree, (n) => ({ panel: n.id }))
 export const leaves = (n) => (n.split ? n.parts.flatMap(leaves) : [n])
 
+/** all that a line moved can change, to be put back: a layout's sizes, ties, and what its parts are held to */
+export const heldSizes = (n) => ({
+  fixed: n.fixed,
+  ...(n.split ? { sizes: [...n.sizes], ties: n.ties && [...n.ties], parts: n.parts.map(heldSizes) } : null),
+})
+/** those put back in the tree they are of; the leaves that are held to something else than they were */
+export function putSizes(n, was) {
+  const other = !n.split && (n.fixed ?? null) !== (was.fixed ?? null)
+  for (const k of ['fixed', 'ties'])
+    if (was[k] != null) n[k] = was[k]
+    else delete n[k]
+  if (!n.split) return other ? [n] : []
+  n.sizes = was.sizes
+  return n.parts.flatMap((p, i) => putSizes(p, was.parts[i]))
+}
+
 /** how many pixels a part is held to, or 0 */
 export const fixedOf = (p) => (p.fixed > 0 ? p.fixed : 0)
 /** px: the least a tie leaves the parts beside it (ui/layout/split has the same) */

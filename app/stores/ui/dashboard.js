@@ -16,10 +16,12 @@
 //   is saved now
 //   board.hold(told)             from now on what is changed is held, not written: told(held) of each change
 //   board.unsaved is any held · board.save() it is written, and no more is held: { ok, status } · board.drop() let go
+//   board.moving() a line is about to have moved · board.undo()   the last move is taken back, and that written: true,
+//   or false where there is none
 //   board.take(message)          another page changed it: what can be taken as it stands is; otherwise again()
 //   board.refresh() · board.order(ids)   the others · board.leave()   the page is going
 import * as mobx from '../../vendor/mobx.esm.js'
-import { drawnOf, leaves, savedOf } from '../../lib/layout.js'
+import { drawnOf, leaves, putSizes, savedOf, heldSizes } from '../../lib/layout.js'
 import { Held } from './held.js'
 
 export const DRAFT = 'new' // the address of a dashboard not made yet
@@ -41,6 +43,7 @@ export class Dashboard {
   #by
   #held = null
   #told = null
+  #past = [] // the sizes there were before each line moved
   constructor(dashboards, { by, id, saved = null, list, again, held = null }) {
     this.#store = dashboards
     this.#again = again
@@ -114,6 +117,16 @@ export class Dashboard {
     change(this.#held)
     this.#told?.(this.#held)
     return { ok: true, status: 200 }
+  }
+  moving() {
+    this.#past.push(heldSizes(this.tree))
+  }
+  undo() {
+    const was = this.#past.pop()
+    if (!was) return false
+    for (const c of putSizes(this.tree, was)) this.changed('fixed', c)
+    this.changed('sizes', this.tree)
+    return true
   }
   changed(what, node) {
     // what a view keeps for itself is not a change made here, unless it goes with one that is
