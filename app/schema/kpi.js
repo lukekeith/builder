@@ -23,9 +23,9 @@ export const GROUPS = {
   usage: 'Usage',
   output: 'Output',
   quality: 'Quality',
-  flow: 'Flow',
+  flow: 'Speed and waiting',
   focus: 'Focus',
-  compare: 'Comparable',
+  compare: 'Efficiency',
 }
 export const TOPICS = ['Agents', 'Sessions', 'Spend', 'Output', 'Quality', 'Flow', 'Focus']
 export const UNITS = ['count', 'money', 'hours', 'duration', 'percent', 'ratio']

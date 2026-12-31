@@ -199,6 +199,7 @@ const TYPES = {
   '.css': 'text/css',
   '.json': 'application/json',
   '.png': 'image/png',
+  '.jpg': 'image/jpeg',
   '.svg': 'image/svg+xml',
 }
 // The sample records are made when first asked for and again every few minutes, so what is "running now" in them stays

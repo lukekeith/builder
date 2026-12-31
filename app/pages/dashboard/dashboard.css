@@ -383,8 +383,95 @@
 .pm .vl .find small {
   color: var(--faint);
 }
+/* what one wants to know, and beside it the views that say it */
+.pm .vl .two {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 236px minmax(0, 1fr);
+  min-height: 0;
+  border-top: 1px solid var(--grey-20);
+}
+.pm .vl .two > * {
+  min-width: 0;
+  min-height: 0;
+}
+.pm .vl .two > :first-child {
+  border-right: 1px solid var(--grey-20);
+}
+.pm .rail {
+  padding: 8px;
+}
+.pm .rail button {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 28px;
+  padding: 0 8px;
+  border-radius: 6px;
+  color: var(--dim);
+  cursor: pointer;
+}
+.pm .rail button:hover {
+  background: var(--bright-a05);
+  color: var(--text);
+}
+.pm :is(.rail button, .vc, .about button):focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: -1px;
+}
+.pm .rail .g {
+  color: var(--text);
+  font-weight: 600;
+}
+.pm .rail .s {
+  padding-left: 20px;
+}
+.pm .rail em {
+  margin-left: auto;
+  color: var(--faint);
+  font-style: normal;
+  font-weight: 400;
+}
+.pm .rail .on {
+  background: var(--bright-a10);
+  color: var(--text);
+}
+.pm .vl .list header {
+  grid-column: 1 / -1;
+}
+.pm .vl .list h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.pm .vl .list header p {
+  max-width: 70ch;
+  margin: 4px 0 0;
+  color: var(--dim);
+  line-height: 1.4;
+}
+.pm .vc .shot img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.pm .vc .by {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: auto;
+  color: var(--faint);
+  font-size: 11px;
+}
+@media (max-width: 800px) {
+  .pm .vl .two {
+    grid-template-columns: 168px minmax(0, 1fr);
+  }
+}
 .pm .vl .list {
-  padding: 4px 16px 16px;
+  padding: 16px;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
   gap: 12px;
@@ -420,6 +507,7 @@
 }
 .pm .vc b:where(:not(.panel *)) {
   font-size: 13px;
+  line-height: 1.3;
 }
 .pm .vc p:where(:not(.panel *)) {
   margin: 0;
@@ -486,6 +574,55 @@
   min-height: 0;
   border-left: 1px solid var(--grey-20);
   background: var(--grey-09);
+}
+/* over the presets and the form: what the panel is about, and the ways that can be shown */
+.pm .pv .set {
+  flex-direction: column;
+}
+.pm .about {
+  flex: none;
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--grey-20);
+}
+.pm .about[hidden] {
+  display: none;
+}
+.pm .about button {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+}
+.pm .about .what {
+  display: flex;
+  justify-content: space-between;
+}
+.pm .about .what button {
+  color: var(--sky-strong);
+}
+.pm .about .ways {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.pm .about .ways button {
+  height: 44px;
+  border: 1px solid var(--bright-a10);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.pm .about .ways button:hover {
+  border-color: var(--bright-a30);
+}
+.pm .about .ways [aria-pressed='true'] {
+  border-color: var(--text);
+}
+.pm .about .ways img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 .pm .err:where(:not(.panel *)) {
   color: var(--red-rose);

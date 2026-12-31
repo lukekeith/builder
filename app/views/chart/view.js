@@ -1,7 +1,21 @@
 import { defineView, asNumber } from '../../schema/view.js'
-import { byId } from '../../schema/kpi.js'
+import { byId, KPIS } from '../../schema/kpi.js'
 
 const DAYS = ['1', '7', '30', '90']
+const FIRST = {
+  spend: 'spend',
+  'active-time': 'active time',
+  commits: 'commits',
+  'tasks-done': 'tasks completed',
+  'features-landed': 'features landed',
+  'first-pass': 'first-pass rate',
+  'lead-time': 'lead time',
+  leverage: 'leverage',
+  'lasting-code': 'lasting code',
+}
+// the ones asked for most, then every other figure there is
+const FIGURES = { ...FIRST }
+for (const k of KPIS) FIGURES[k.id] ??= k.title[0].toLowerCase() + k.title.slice(1)
 const anyKpi = (t) => (Object.hasOwn(byId, t) ? t : undefined)
 
 export default defineView({
@@ -18,28 +32,8 @@ export default defineView({
       section: 'Data',
       title: 'Figure',
       type: 'choice',
-      values: [
-        'spend',
-        'active-time',
-        'commits',
-        'tasks-done',
-        'features-landed',
-        'first-pass',
-        'lead-time',
-        'leverage',
-        'lasting-code',
-      ],
-      names: [
-        'spend',
-        'active time',
-        'commits',
-        'tasks completed',
-        'features landed',
-        'first-pass rate',
-        'lead time',
-        'leverage',
-        'lasting code',
-      ],
+      values: Object.keys(FIGURES),
+      names: Object.values(FIGURES),
       default: 'spend',
       also: anyKpi,
     },

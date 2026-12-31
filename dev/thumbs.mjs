@@ -1,0 +1,63 @@
+#!/usr/bin/env node
+// The picture each view has of itself, for choosing one: views/<name>/thumb.jpg, drawn from the invented records.
+//   node dev/thumbs.mjs [<name>…]     all of them, or those named: again after a view's looks have changed
+import { spawn } from 'node:child_process'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { chromium } from 'playwright'
+import { VIEWS } from '../app/views/index.js'
+import { freePort } from './parity/serve.mjs'
+
+const root = join(import.meta.dirname, '..'),
+  names = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(VIEWS),
+  config = mkdtempSync(join(tmpdir(), 'thumbs-')),
+  port = await freePort(),
+  at = `http://localhost:${port}`,
+  // a monitor of its own: no records and no dashboards but its own empty ones
+  side = spawn(process.execPath, [join(root, 'monitor/serve.mjs'), String(port)], {
+    env: { ...process.env, CLAUDE_CONFIG_DIR: config },
+    stdio: 'ignore',
+  })
+const up = async () => {
+  for (let i = 0; i < 100; i++) {
+    if (
+      await fetch(`${at}/catalog`).then(
+        (r) => r.ok,
+        () => false,
+      )
+    )
+      return
+    await new Promise((r) => setTimeout(r, 100))
+  }
+  throw new Error('the monitor did not start')
+}
+let failed = 0
+try {
+  await up()
+  const b = await chromium.launch(),
+    todo = [...names]
+  await Promise.all(
+    Array.from({ length: 4 }, async () => {
+      const page = await b.newPage({ viewport: { width: 1060, height: 450 } })
+      for (let name = todo.shift(); name; name = todo.shift())
+        try {
+          await page.goto('about:blank')
+          await page.goto(`${at}/catalog#${name}`)
+          const el = page.locator(`.v-${name}`).last()
+          await el.waitFor({ timeout: 10000 })
+          await page.waitForTimeout(2500)
+          await el.screenshot({ path: join(root, 'app/views', name, 'thumb.jpg'), type: 'jpeg', quality: 80 })
+        } catch (e) {
+          failed++
+          console.error(`${name}: ${e.message.split('\n')[0]}`)
+        }
+    }),
+  )
+  await b.close()
+} finally {
+  side.kill()
+  rmSync(config, { recursive: true, force: true })
+}
+console.log(`${names.length - failed} pictures${failed ? `, ${failed} failed` : ''}`)
+process.exit(failed ? 1 : 0)

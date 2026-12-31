@@ -1,22 +1,23 @@
-// A panel's settings: which view it shows — searched, the ones that suit the panel's shape first — and then how that is
-// set up: its presets and its form beside a picture of it, its size, its title and what it looks at. Only one is open
-// at a time.
+// A panel's settings: what it is to show — chosen by what one wants to know (choosing.js) — and then how that is set
+// up: its presets and its form beside a picture of it, its size, its title and what it looks at. Only one is open at a
+// time.
 //
 //   panelSettings(c, { session, domain, linked, root, board, grid, vizzes, projects, refreshed, again })
 //     session · domain · linked   what the page's panels share, and so a picture of one (lib/gridview.js)
 //     c the panel, a cell of board.tree · vizzes: every view there is · projects: what a panel can be pinned to
 //     refreshed() the panel shows something else now, and was drawn again · again() the whole page is to be: a size was
 //     changed
+import { chooser, thumb } from './choosing.js'
 import { choose, optionSections, panelSection, section } from '../settings/form.js'
 import { ALL } from '../../lib/context.js'
 import { readSize, resize, savedOf, sizesOf } from '../../lib/layout.js'
 import { presets } from '../settings/presets.js'
 import { preview as drawView } from '../settings/preview.js'
+import { asked, subjectOf } from '../../schema/subjects.js'
 import { ownConfig, usualBar } from '../../lib/setup.js'
 import { esc } from '../../lib/text.js'
 import { timelinesIn } from '../../lib/timelines.js'
 import { dialog, FADE } from '../../ui/layout/dialog/dialog.js'
-import { scrollView } from '../../ui/layout/scrollview/scrollview.js'
 import { button } from '../../ui/primitive/button/button.js'
 import { field, textBox } from '../../ui/primitive/field/field.js'
 
@@ -58,34 +59,27 @@ export function panelSettings(
     .sort((p, n) => Math.abs(p.off) - Math.abs(n.off) || p.i - n.i)
   const SZ = sizesOf(board.tree, c, root.clientWidth || 1, root.clientHeight || 1)
   draft.size = { row: SZ.row?.text ?? '', col: SZ.col?.text ?? '' }
-  const fitSays = (o) =>
-    o === 0
-      ? 'Fits this panel'
-      : Math.abs(o) < 0.5
-        ? 'Close fit'
-        : o < 0
-          ? 'Better in a wider panel'
-          : 'Better in a taller panel'
   const ratio = shape >= 1 ? `${+shape.toFixed(1)} : 1` : `1 : ${+(1 / shape).toFixed(1)}`
   const BACK =
     '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.5L5.5 8l4.5 4.5"/></svg>'
   el.innerHTML = `<div class=bar title="drag to move · double-click to put it back in the middle"><span class=grip><svg viewBox="0 0 10 16" width="8" height="13" fill="currentColor" aria-hidden="true"><circle cx="2.5" cy="3" r="1.3"/><circle cx="7.5" cy="3" r="1.3"/><circle cx="2.5" cy="8" r="1.3"/><circle cx="7.5" cy="8" r="1.3"/><circle cx="2.5" cy="13" r="1.3"/><circle cx="7.5" cy="13" r="1.3"/></svg></span><b></b></div>
-    <div class=vl><div class=find><input type=text placeholder="Search views" aria-label="search views" spellcheck=false><small>This panel is ${Math.round(PW)} × ${Math.round(PH)} (${ratio}) · the views that suit that shape come first</small></div></div>
-    <div class=pv><div class=see><div class=shot></div><div class=cap></div></div><div class=set></div></div><div class=err hidden></div>`
+    <div class=pv><div class=see><div class=shot></div><div class=cap></div></div><div class=set><div class=about></div></div></div><div class=err hidden></div>`
   const press = (act, text, more) => button(null, { act, text, look: 'dialog', ...more }).el
   el.querySelector('.bar b').before(press('back', 'All views', { icon: BACK }))
   el.querySelector('.bar').append(press('cancel', 'Cancel'), press('apply', 'Apply', { tone: 'go' }))
-  const lsv = scrollView(),
-    list = lsv.content,
-    one = (q) => el.querySelector(q)
-  list.classList.add('list')
-  one('.vl').append(lsv.el)
-  const find = one('.find input'),
-    shot = one('.pv .shot'),
+  const one = (q) => el.querySelector(q),
+    choosing = chooser({
+      views: ranked,
+      note: `This panel is ${Math.round(PW)} × ${Math.round(PH)} (${ratio}) · the views that suit that shape come first`,
+      pick: (v, ask, about) => choice(v.id, ask, about),
+    })
+  one('.pv').before(choosing.el)
+  const shot = one('.pv .shot'),
     cap = one('.pv .cap'),
     err = one('.err'),
     go = one('[data-do=apply]')
   const view = () => vizzes.find((x) => x.id === draft.viz)
+  let subject = view() ? subjectOf(view().name, draft.config) : null // what the panel is about
   const show = (box, viz, config, most, lazy, as = null) =>
     drawView(box, {
       viz,
@@ -154,20 +148,30 @@ export function panelSettings(
         })
     }, wait)
   }
-  // the views: searched by name, by what they answer, by id; in the order of how well they suit the panel
-  function cards() {
-    const want = find.value.trim().toLowerCase(),
-      hits = ranked.filter(({ v }) => !want || `${v.title} ${v.question} ${v.id}`.toLowerCase().includes(want))
-    list.replaceChildren()
-    if (!hits.length) list.innerHTML = '<p class=none>No view matches that.</p>'
-    for (const { v, off: o } of hits) {
-      const b = document.createElement('button')
-      b.className = `vc${v.id === draft.viz ? ' on' : ''}`
-      b.dataset.viz = v.id
-      b.innerHTML = `<span class=shot></span><b>${esc(v.title)}</b><p>${esc(v.question ?? '')}</p><span class="fit${o === 0 ? ' ok' : ''}">${fitSays(o)}</span>`
-      list.append(b)
-      show(b.firstChild, v, {}, 900, true)
-    }
+  /** what the panel is about, and the other ways to show that: over the presets and the form */
+  function about() {
+    const box = one('.set .about'),
+      v = view(),
+      now = asked(subject, v.name, draft.config),
+      others = subject?.asks.filter((a) => ranked.some((x) => x.v.name === a.view)) ?? []
+    box.hidden = !subject
+    if (!subject) return
+    box.innerHTML = `<div class=what><b>${esc(subject.title)}</b><button type=button data-do=back>Change</button></div>${
+      others.length > 1
+        ? `<div class=ways role=group aria-label="shown as">${others
+            .map(
+              (a, i) =>
+                `<button type=button data-way=${i} aria-pressed=${a === now} title="${esc(a.ask)}" aria-label="${esc(a.ask)}">${thumb(a.view)}</button>`,
+            )
+            .join('')}</div>`
+        : ''
+    }`
+    for (const b of box.querySelectorAll('[data-way]'))
+      b.onclick = () => {
+        const a = others[+b.dataset.way]
+        if (a !== now) choice(vizzes.find((x) => x.name === a.view).id, a, subject)
+        box.querySelector(`[data-way="${b.dataset.way}"]`)?.focus()
+      }
   }
   /** which of the two screens is on: the views to choose from, or the chosen one */
   function screen(which) {
@@ -179,15 +183,14 @@ export function panelSettings(
     err.hidden = true
     one('.bar b').textContent = views ? 'Choose a view' : view().title
     if (!views) return draw()
-    if (!list.children.length) cards()
-    for (const b of list.querySelectorAll('.vc')) b.classList.toggle('on', b.dataset.viz === draft.viz)
-    find.focus()
+    choosing.show(subject, draft.viz)
   }
   const opened = (tab) => {
     pre.tab(tab)
     pre.open(view(), { fresh: true, was: draft.viz === c.m ? setUp() : null })
   }
-  function choice(to) {
+  /** a view was chosen; ask: to answer that about a subject, which says how it is set up */
+  function choice(to, ask, about) {
     const other = to !== draft.viz,
       back = to === c.m // the view the panel has already is shown as the panel has it
     if (other)
@@ -204,14 +207,19 @@ export function panelSettings(
               ? 'top'
               : draft.bar,
       }) // a strip comes without a title bar
+    subject = about ?? subjectOf(view().name, draft.config)
+    const sets = Object.keys(ask?.config ?? {}).length > 0
+    if (sets) draft.config = { ...draft.config, ...ask.config }
     screen('one')
-    if (other) opened(back ? 'configure' : 'presets')
+    // told what to show, there is nothing to pick a preset for: one could say something else
+    if (other || sets) opened(back || sets ? 'configure' : 'presets')
   }
   function draw() {
     const v = view(),
       body = pre.form
     body.replaceChildren()
-    cap.innerHTML = `<p>${esc(v.question ?? '')}</p><span>Preview · not interactive</span>`
+    about()
+    cap.innerHTML = `<p>${esc(asked(subject, v.name, draft.config)?.ask ?? v.question ?? '')}</p><span>Preview · not interactive</span>`
     preview()
     const on = { change: preview, redraw: draw }
     const size = [
@@ -261,11 +269,6 @@ export function panelSettings(
       ]),
     )
   }
-  list.addEventListener('click', (e) => {
-    const to = e.target.closest('.vc')?.dataset.viz
-    if (to) choice(to)
-  })
-  find.addEventListener('input', cards)
   const apply = async () => {
     const v = vizzes.find((x) => x.id === draft.viz),
       config = ownConfig(v, draft.config) // only what differs from the view's own defaults is kept

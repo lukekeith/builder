@@ -43,6 +43,7 @@ export default [
   {
     name: 'a view chosen: searched for, picked, named, sized, pinned, saved',
     covers: 'C9 C10',
+    now: true,
     async run(w) {
       await w.go({ board: 2 })
       await w.a.gear(w.page, 1).click()
@@ -57,7 +58,7 @@ export default [
       await d.getByRole('textbox', { name: 'search views' }).fill('token')
       await w.pass(400)
       w.say('searched', await w.read(d))
-      await d.getByRole('button', { name: /^Token monitor/ }).click()
+      await d.getByRole('button', { name: /Token monitor/ }).click()
       await w.pass(1200)
       w.say('presets of the view', await w.read(d))
       await w.shot('presets')
@@ -73,6 +74,35 @@ export default [
       await w.page.keyboard.press('Enter')
       await w.pass(2500)
       await w.look('saved')
+    },
+  },
+  {
+    name: 'what one wants to know, picked: the views that say it, set up to, and another way to show it',
+    covers: 'C9 C10',
+    now: true,
+    async run(w) {
+      const id = await w.board(2),
+        panel = Object.keys((await w.get(`/api/dashboards/${id}`)).panels)[1],
+        must = (ok, what) => {
+          if (!ok) throw new Error(what)
+        }
+      await w.go({ board: 2 })
+      await w.a.gear(w.page, 1).click()
+      await w.pass(800)
+      const d = w.a.dialog(w.page)
+      await d.locator('[data-do=back]').first().click()
+      await d.getByRole('textbox', { name: 'search views' }).fill('lines')
+      await d.getByRole('heading', { name: 'Lines added' }).waitFor()
+      must((await d.locator('.vl .panel').count()) === 0, 'a view was drawn, where a picture does')
+      await d.getByRole('button', { name: /^How much/ }).click()
+      await w.pass(800)
+      await d.getByRole('button', { name: /^How has it moved/ }).click()
+      await w.pass(800)
+      await d.getByRole('button', { name: 'Apply' }).click()
+      await w.pass(2500)
+      const now = (await w.get(`/api/dashboards/${id}`)).panels[panel]
+      must(now.config?.kpi === 'lines-added', `kept: ${JSON.stringify(now)}`)
+      must(!('kpis' in now.config), 'the view left behind left its setting')
     },
   },
   {

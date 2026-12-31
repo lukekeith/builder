@@ -27,7 +27,8 @@ given a `panel` (`lib/panel.js`) and reaches for nothing else.
    - `view.css`: one rule, `:where(.v-<name>) { … }`, holding all the others.
    - `docs.js`: what the catalog says about it: when to use it, its data, a few examples, and
      `amount`, where any number of what it shows can be made up: the catalog has a slider for it.
-2. Add it to `views/index.js`.
+   - `thumb.jpg`: its picture, for choosing a view: `node dev/thumbs.mjs <name>` makes it from the sample records.
+2. Add it to `views/index.js`, and to `schema/subjects.js` under what it tells: that is how a person finds it.
 3. Look at it in the catalog, at every size. It can be put on a dashboard once the owner approves it there.
 
 An option's title and the words for its choices are saved with a panel. `schema/names.json` and `dev/parity/bars.json`
