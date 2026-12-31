@@ -3,9 +3,9 @@
 // it (stores/ui/dashboard.js):
 //   · the bar: a tab for each dashboard and a "+" after the last that makes a new one; the open tab's mark renames,
 //     duplicates or deletes it
-//     A new one is only a draft (/d/new) until a layout is chosen or drawn, or it is named: nothing is kept of it
-//     before, so
-//     going to another tab, or Escape, leaves no trace of it
+//     The + asks for its layout over the dashboard that is open (designer/newdash.js), and makes it once one is
+//     chosen. One drawn by hand is only a draft (/d/new?draw) until it is drawn or named: nothing is kept of it
+//     before, so going to another tab, or Escape, leaves no trace of it
 //   · a panel's settings button (settings.js): which view it shows, that view's options, its title, and whether it
 //     follows the
 //     dashboard's focus or is pinned to one project
@@ -24,6 +24,7 @@ import { Dashboard, DRAFT } from '../../stores/ui/dashboard.js'
 import { bar } from './bar.js'
 import { configure, keptOf, wasOn } from './configure.js'
 import { designer } from './designer/designer.js'
+import { newDashboard } from './designer/newdash.js'
 import { looking } from './looking.js'
 import { matrix } from './matrix.js'
 import { arrive, leave } from './passage.js'
@@ -171,6 +172,8 @@ export async function dashboard(root, top) {
     const made = await board.make(body)
     if (made) location.replace(to(made))
   }
+  // the ready-made ones that ship with Builder (lib/grids.js): the monitor plants one, panels, views and settings
+  const ready = GRIDS.map((g) => ({ id: g.id, name: g.title, note: g.about, tree: pictured(g.layout) }))
   let drawing = null,
     strip = null
   if (designing) {
@@ -189,9 +192,8 @@ export async function dashboard(root, top) {
       location.replace(board.others.some((x) => x.id === from) ? to(from) : '/')
     }
     drawing = designer(root, {
-      // or one of the ready-made ones that ship with Builder (lib/grids.js): the monitor plants it, panels, views and
-      // settings
-      presets: GRIDS.map((g) => ({ id: g.id, name: g.title, note: g.about, tree: pictured(g.layout) })),
+      presets: ready,
+      draw: draft && new URLSearchParams(location.search).has('draw'),
       escape: draft ? escape : null,
       preset: (preset) => (draft ? makeAndOpen({ preset }) : write({ preset })),
       done: (layout) => (draft ? makeAndOpen({ layout }) : write({ layout })),
@@ -221,10 +223,19 @@ export async function dashboard(root, top) {
     board,
     can: { design: !blank && !designing, configure: !!grid },
     go: (other) => (draft ? abandon(to(other)) : (location.href = to(other))),
-    add: () => {
-      say(tab, CAME, id)
-      location.href = to(DRAFT)
-    }, // it opens on the designer
+    add: () =>
+      newDashboard({
+        presets: ready,
+        async make(body) {
+          const made = await board.make({ title: 'New dashboard', ...body })
+          if (made) location.href = to(made)
+          return !!made
+        },
+        custom() {
+          say(tab, CAME, id)
+          location.href = `${to(DRAFT)}?draw`
+        },
+      }),
     named: () => {
       const layout = drawing.drawn()
       makeAndOpen({ title: board.title, ...(layout ? { layout } : null) })

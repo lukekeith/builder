@@ -328,24 +328,36 @@ export default [
     },
   },
   {
-    name: 'a new dashboard: no line round the choices; drawn, the dark makes it, and with nothing drawn goes back',
+    name: 'a new dashboard: asked for over the one that is open, made once chosen; drawn, the dark makes it',
     async run(w) {
       await w.go({ board: 0 })
-      const had = (await w.get('/api/dashboards')).length
-      await w.a.another(w.page).click()
-      await w.settle()
-      is(await line(w).count(), 0, 'round the choices')
-      const custom = () =>
-        w.page
-          .locator('.dz')
-          .getByRole('button', { name: /^Custom/ })
-          .click()
+      const had = (await w.get('/api/dashboards')).length,
+        before = await w.panels().count()
+      const asked = w.page.getByRole('dialog', { name: 'new dashboard' }),
+        here = w.page.url()
+      for (const away of [() => w.page.keyboard.press('Escape'), () => w.page.mouse.click(8, 400)]) {
+        await w.a.another(w.page).click()
+        await w.pass(300)
+        is([await asked.count(), await line(w).count()], [1, 0], 'asked over the dashboard')
+        await away()
+        await w.pass(300)
+        is([await asked.count(), w.page.url(), await w.panels().count()], [0, here, before], 'put away')
+      }
+      is((await w.get('/api/dashboards')).length, had, 'nothing was made')
+      const custom = async () => {
+        await w.a.another(w.page).click()
+        await w.pass(300)
+        await asked.getByRole('button', { name: /^Custom/ }).click()
+        await w.page.waitForURL(/\?draw$/)
+        await w.settle()
+      }
       await custom()
       await w.pass(500)
       is(await line(w).count(), 1, 'while drawing')
       await w.page.mouse.click(...(await tab(w, 0)))
       await w.pass(500)
-      is([await line(w).count(), await w.page.locator('.dz .pick:not(.off)').count()], [0, 1], 'nothing drawn')
+      await w.until(w.panels())
+      is([await line(w).count(), w.page.url()], [0, here], 'nothing drawn: back where it was asked for')
       await custom()
       await w.pass(500)
       await w.drag(await at(w, 0.4, 0.02), await at(w, 0.4, 0.98))
@@ -355,6 +367,13 @@ export default [
       is([(await w.get('/api/dashboards')).length, await w.panels().count()], [had + 1, 2], 'made')
       const bars = await w.page.getByRole('button', { name: /^(Layout|Hide)$/ }).count()
       is(bars, 0, 'nothing floats over it, though its panels are empty')
+      await w.a.another(w.page).click()
+      await w.pass(300)
+      await asked.getByRole('button', { name: /^Three columns/ }).click()
+      await w.page.waitForURL((u) => /\/d\/\w+$/.test(u.pathname) && u.href !== here)
+      await w.until(w.panels())
+      const all = await w.get('/api/dashboards')
+      is([all.length, all.at(-1).title], [had + 2, 'New dashboard'], 'made from a layout')
     },
   },
 ].map((s) => ({ ...s, covers: 'C6 C15 C16', now: true }))

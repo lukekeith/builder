@@ -5,6 +5,7 @@
 //                      leaf is {} for a new, empty panel, or { panel } for one that was already there.
 //       start          a layout to go on from (its leaves { panel, name }): the board opens on it, for editing
 //       cancel()       with start: left with nothing changed
+//       draw           a new one, drawn by hand: straight to the empty board. Left with nothing kept, it is escape()
 //
 // It is a drawing board: a matrix of points fills the page, and they are what a line snaps to.
 //   1. Pick a layout — seven common ones, or Custom.
@@ -20,7 +21,8 @@
 //
 // While a layout is on the board a blue line is round it (ui/layout/outline) and the page's bar is dark. A press on the
 // dark leaves, the changes kept; so does Escape on a layout that was there before, once nothing is picked out. ⌘Z takes
-// back the last change. On the line are Cancel, which leaves with nothing changed (a new one: back to the layouts), and
+// back the last change. On the line are Cancel, which leaves with nothing changed (a new one: back to
+// the layouts), and
 // Done, which is Save once there is something to keep.
 //
 // presets: ready-made dashboards to offer above the bare layouts — [{ id, name, note, tree }], tree only for the
@@ -35,13 +37,16 @@ import { TRASH } from '../../../ui/icons.js'
 import { outline } from '../../../ui/layout/outline/outline.js'
 import { arrive } from '../passage.js'
 import { drawingBoard, E, endsOf, selOf } from './board.js'
-import { CUSTOM, LAYOUTS, thumb } from './layouts.js'
+import { choices, chosenIn } from './layouts.js'
 
-export function designer(root, { done, start = null, cancel = null, presets = [], preset = null, escape = null }) {
+export function designer(
+  root,
+  { done, start = null, draw: straight = false, cancel = null, presets = [], preset = null, escape = null },
+) {
   const el = document.createElement('div')
   el.className = 'dz'
   el.innerHTML = `<svg></svg>
-    <div class="pick${start ? ' off' : ''}"><h2>New dashboard</h2><p>${presets.length ? 'Take a ready-made dashboard, start from a layout, or draw your own.' : 'Start from a layout, or draw your own.'}</p>${presets.length ? `<h3>Ready-made</h3><div class=cards>${presets.map((g) => `<button class="card ready" data-p="${esc(g.id)}">${thumb(g.tree)}<div><b>${esc(g.name)}</b><span>${esc(g.note)}</span></div></button>`).join('')}</div><h3>Layouts</h3>` : ''}<div class=cards>${LAYOUTS.map((l) => `<button class=card data-l="${l.id}">${thumb(l.tree())}<div><b>${l.name}</b><span>${l.note}</span></div></button>`).join('')}<button class=card data-l=custom>${CUSTOM}<div><b>Custom</b><span>draw the panels yourself</span></div></button></div></div>
+    <div class="pick${start || straight ? ' off' : ''}">${choices(presets)}</div>
     <div class="hint off"></div>`
   root.replaceChildren(el)
   const svg = el.querySelector('svg'),
@@ -81,7 +86,7 @@ export function designer(root, { done, start = null, cancel = null, presets = []
   /** away from it with nothing kept */
   const drop = () => {
     if (sent) return
-    if (!start) return stage(false)
+    if (!start) return straight ? escape?.() : stage(false)
     sent = true
     cancel?.()
   }
@@ -90,7 +95,7 @@ export function designer(root, { done, start = null, cancel = null, presets = []
       text: 'Cancel',
       act: 'cancel',
       quiet: true,
-      title: start ? 'leave the layout as it was' : 'back to the layouts',
+      title: start ? 'leave the layout as it was' : straight ? 'make no dashboard' : 'back to the layouts',
       onPress: drop,
     },
     unsaved()
@@ -316,7 +321,7 @@ export function designer(root, { done, start = null, cancel = null, presets = []
   }
 
   pick.addEventListener('click', (e) => {
-    const ready = e.target.closest('.card')?.dataset.p
+    const { ready, custom, layout } = chosenIn(e)
     if (ready) {
       if (!sent) {
         sent = true
@@ -328,12 +333,10 @@ export function designer(root, { done, start = null, cancel = null, presets = []
       }
       return
     }
-    const id = e.target.closest('.card')?.dataset.l
-    if (!id) return
-    if (id === 'custom') {
+    if (custom) {
       board.start({})
       stage(true)
-    } else finish(LAYOUTS.find((l) => l.id === id).tree())
+    } else if (layout) finish(layout)
   })
   const undo = () => {
     if (board.undo()) {
@@ -473,7 +476,7 @@ export function designer(root, { done, start = null, cancel = null, presets = []
     if (e.target.tagName === 'INPUT') return
     if (e.key === 'Escape' && !(drawing && (down || mv || ed || sl || sel))) {
       if (start) return away()
-      return drawing && (board.tree.split || !escape) ? stage(false) : escape?.()
+      return drawing && !straight && (board.tree.split || !escape) ? stage(false) : escape?.()
     }
     if (!drawing) return
     if (e.key === 'Escape' && (down || mv || ed || sl)) {
@@ -504,6 +507,9 @@ export function designer(root, { done, start = null, cancel = null, presets = []
   new ResizeObserver(draw).observe(el)
   if (start) {
     board.start(structuredClone(start))
+    stage(true)
+  } else if (straight) {
+    board.start({})
     stage(true)
   } else draw() // a layout that is already there: straight to the board, its panels on it
   return {

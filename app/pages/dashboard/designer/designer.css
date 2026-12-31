@@ -42,18 +42,18 @@
   opacity: 0;
   pointer-events: none;
 }
-.dz .pick h2 {
+:is(.dz, .nd) .pick h2 {
   margin: 0;
   font-size: 17px;
   font-weight: 600;
   color: var(--text);
 }
-.dz .pick p {
+:is(.dz, .nd) .pick p {
   margin: -14px 0 0;
   color: var(--dim);
   font-size: 13px;
 }
-.dz .pick h3 {
+:is(.dz, .nd) .pick h3 {
   margin: 4px 0 -10px;
   font-size: 11px;
   font-weight: 600;
@@ -61,15 +61,15 @@
   text-transform: uppercase;
   color: var(--dim);
 }
-.dz .card.ready span {
+:is(.dz, .nd) .card.ready span {
   white-space: normal;
 }
-.dz .cards {
+:is(.dz, .nd) .cards {
   display: grid;
   grid-template-columns: repeat(4, 168px);
   gap: 12px;
 }
-.dz .card {
+:is(.dz, .nd) .card {
   all: unset;
   cursor: pointer;
   box-sizing: border-box;
@@ -80,45 +80,78 @@
   border-radius: 10px;
   background: var(--grey-07);
 }
-.dz .card:hover,
-.dz .card:focus-visible {
+:is(.dz, .nd) .card:hover,
+:is(.dz, .nd) .card:focus-visible {
   border-color: var(--bright-a60);
   background: var(--grey-08b);
 }
-.dz .card svg {
+:is(.dz, .nd) .card svg {
   width: 100%;
   height: auto;
   display: block;
 }
-.dz .card svg rect {
+:is(.dz, .nd) .card svg rect {
   fill: var(--bright-a05);
   stroke: var(--bright-a34);
 }
-.dz .card:hover svg rect {
+:is(.dz, .nd) .card:hover svg rect {
   stroke: var(--bright-a70);
 }
-.dz .card svg .m {
+:is(.dz, .nd) .card svg .m {
   stroke: var(--bright-a25);
   fill: none;
 }
-.dz .card svg .w {
+:is(.dz, .nd) .card svg .w {
   stroke: var(--bright);
   stroke-width: 1.5;
   fill: none;
 }
-.dz .card svg rect.n {
+:is(.dz, .nd) .card svg rect.n {
   fill: var(--bright);
   stroke: none;
 }
-.dz .card b {
+:is(.dz, .nd) .card b {
   font-weight: 600;
   color: var(--text);
 }
-.dz .card span {
+:is(.dz, .nd) .card span {
   display: block;
   margin-top: 3px;
   color: var(--dim);
   font-size: 11px;
+}
+/* the same choices over the dashboard that is open, asked for with the + (newdash.js) */
+.nd {
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  max-height: calc(100vh - 32px);
+  line-height: 1.4;
+  outline: none;
+}
+.nd .pick {
+  display: grid;
+  justify-items: center;
+  gap: 22px;
+  padding: 32px;
+  overflow: auto;
+}
+.nd .shut {
+  position: absolute;
+  z-index: 1;
+  top: 12px;
+  right: 12px;
+}
+.nd .err {
+  margin: 0;
+  color: var(--red-rose);
+}
+@media (max-width: 800px) {
+  .nd .cards {
+    grid-template-columns: repeat(2, minmax(0, 168px));
+  }
 }
 /* 2 · drawing */
 .dz .hint {
