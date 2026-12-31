@@ -34,7 +34,7 @@ import { esc } from '../../../lib/text.js'
 import { TRASH } from '../../../ui/icons.js'
 import { outline } from '../../../ui/layout/outline/outline.js'
 import { arrive } from '../passage.js'
-import { drawingBoard, E, endsOf, selOf, tidy } from './board.js'
+import { drawingBoard, E, endsOf, selOf } from './board.js'
 import { CUSTOM, LAYOUTS, thumb } from './layouts.js'
 
 export function designer(root, { done, start = null, cancel = null, presets = [], preset = null, escape = null }) {
@@ -99,8 +99,7 @@ export function designer(root, { done, start = null, cancel = null, presets = []
   ]
   const save = () => {
     closeDim()
-    board.relay()
-    finish(tidy(board.tree))
+    finish(board.handed())
   }
   const pct = (v, of) => `${Math.round((v / of) * 100)}%`
 
@@ -509,8 +508,7 @@ export function designer(root, { done, start = null, cancel = null, presets = []
     drawn: () => {
       if (!drawing || !board.tree.split) return null
       closeDim()
-      board.relay()
-      return tidy(board.tree)
+      return board.handed()
     },
   }
 }

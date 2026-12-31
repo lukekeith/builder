@@ -13,7 +13,8 @@
 // line before its part 2); a split keeps the names its lines are tied to in `ties`, one per line. A tie that cannot be
 // kept is left out: to a line that is not there or runs the other way, one that depends on itself, or one in a split
 // with nothing after it that can give or take the room.
-const LINE = 1 // px: how thick a line is drawn (ui/layout/split)
+//   tieLengths(layout, W, H) → Map(split node → [px or null, …]), the same as numbers, for a page of that size whose
+//     lines take no room
 const add = (p, q) => [p[0] + q[0], p[1] + q[1]],
   sub = (p, q) => [p[0] - q[0], p[1] - q[1]],
   mul = (p, k) => [p[0] * k, p[1] * k]
@@ -21,7 +22,12 @@ const add = (p, q) => [p[0] + q[0], p[1] + q[1]],
 /** is part k of this split the one a tie sizes — the part before a tied line */
 export const tiedPart = (node, k) => !!node.ties?.[k]
 
-export function tieSizes(layout) {
+export const tieSizes = (layout) => worked(layout, 1, (t) => t.css) // 1px: how thick a line is drawn (ui/layout/split)
+export const tieLengths = (layout, W, H) =>
+  worked(layout, 0, (t, node) => Math.max(0, t[0] * (node.split === 'row' ? W : H) + t[1]))
+
+/** say(size, split) of every tied part; LINE: how thick the lines are */
+function worked(layout, LINE, say) {
   const byPath = new Map(),
     up = new Map()
   const walk = (n, path) => {
@@ -49,7 +55,8 @@ export function tieSizes(layout) {
   }
   /** where a named line sits along an axis, or null if there is no such line that way */
   function lineAt(key, ax) {
-    const cut = String(key).lastIndexOf(':'),
+    if (typeof key !== 'string') return null
+    const cut = key.lastIndexOf(':'),
       node = byPath.get(key.slice(0, cut)),
       i = +key.slice(cut + 1)
     if (!node?.split || axis(node) !== ax || !(i >= 1) || i >= node.parts.length) return null
@@ -129,7 +136,7 @@ export function tieSizes(layout) {
       const sz = sizes(node)
       css.set(
         node,
-        node.parts.map((_, k) => sz?.[k]?.css ?? null),
+        node.parts.map((_, k) => (sz?.[k]?.css ? say(sz[k], node) : null)),
       )
     }
   return css

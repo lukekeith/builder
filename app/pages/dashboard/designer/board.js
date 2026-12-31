@@ -10,10 +10,11 @@
 //     its ends    stopsFor(sel, end) → where an end can rest, and the panels there would be · reshape(panels)
 //     taken off   remove(leaf): those beside it take its room
 //     a size      sizeOf(leaf, kind) · resize(leaf, kind, value, unit) · measures(rect)
-//     keep() before a change · undo()
+//     keep() before a change · undo() · handed(), the layout to save, the lines that make one straight line tied
 import { fixedOf, lay } from '../../../lib/layout.js'
 import { clamp, sum } from '../../../lib/num.js'
 import { cells } from '../matrix.js'
+import { seam, settled } from './seams.js'
 
 const MINC = 2 // cells: the least a panel can be, across or down
 export const E = 0.5 // px: nearer than this is the same place
@@ -58,6 +59,7 @@ export const tidy = (n) => {
     sizes: n.sizes.map((v, k) => (fx[k] ? 0 : +((v / wsum) * 100).toFixed(3))),
     parts: n.parts.map(tidy),
     ...(n.fixed > 0 ? { fixed: Math.round(n.fixed) } : null),
+    ...(n.ties?.some(Boolean) ? { ties: n.ties } : null),
   }
 }
 export const selOf = (group) => ({
@@ -74,10 +76,13 @@ export function drawingBoard() {
     cw = 1,
     ch = 1,
     tree = {},
+    sized = false,
     past = [],
     L = null
   const keep = () => past.push(structuredClone(tree))
+  const tied = (n) => !!n.split && (!!n.ties || n.parts.some(tied))
   function relay() {
+    settled(tree, W, H) // while it is being changed its sizes say it all
     const rect = new Map(),
       parent = new Map(),
       leaves = [],
@@ -477,6 +482,10 @@ export function drawingBoard() {
   }
   return {
     size(w, h) {
+      if (w === W && h === H) return
+      // the page is another size: what was one line stays one, in what can be undone to as well
+      if (sized) for (const t of [tree, ...past]) if (!tied(t)) seam(t, W, H)
+      sized = true
       W = w
       H = h
       ;({ cw, ch } = cells(W, H))
@@ -515,6 +524,10 @@ export function drawingBoard() {
       return true
     },
     keep,
+    handed() {
+      relay()
+      return tidy(seam(structuredClone(tree), W, H))
+    },
     relay,
     lineAt,
     run,

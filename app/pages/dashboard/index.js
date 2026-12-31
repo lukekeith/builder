@@ -226,7 +226,13 @@ function onBoard(layout, panels) {
     p?.viz && p.viz !== 'empty' ? p.title || LISTED.find((x) => x.id === p.viz)?.title || p.viz : null
   const of = (n) =>
     n.split
-      ? { split: n.split, sizes: [...n.sizes], parts: n.parts.map(of), ...(n.fixed ? { fixed: n.fixed } : null) }
+      ? {
+          split: n.split,
+          sizes: [...n.sizes],
+          parts: n.parts.map(of),
+          ...(n.fixed ? { fixed: n.fixed } : null),
+          ...(n.ties ? { ties: [...n.ties] } : null),
+        }
       : {
           panel: n.panel,
           name: name(panels[n.panel]),
