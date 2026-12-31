@@ -1025,8 +1025,7 @@
      "spend",
      "lines-added",
      "files-changed",
-     "test-runs",
-     "failed-steps"
+     "test-runs"
     ],
     "names": [
      "tool calls",
@@ -1034,8 +1033,7 @@
      "spend",
      "lines added",
      "files changed",
-     "test runs",
-     "failed steps"
+     "test runs"
     ]
    },
    "drawn": {

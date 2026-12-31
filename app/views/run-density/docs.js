@@ -1,7 +1,7 @@
 // run-density: its docs, as the catalog shows them. A field of data is named as lib/feeds.js names it.
 export default {
   answers:
-    'How long runs usually work and what they come to (tool calls, tokens, spend, lines, files, test runs or failed steps), for all work or one kind of it, and whether one at work now is unlike the rest.',
+    'How long runs usually work and what they come to (tool calls, tokens, spend, lines, files or test runs), for all work or one kind of it, and whether one at work now is unlike the rest.',
   use: [
     'Noticing a run that goes on much longer than its kind does',
     'Seeing what is usual before deciding a run is stuck',

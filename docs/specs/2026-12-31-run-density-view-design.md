@@ -27,17 +27,18 @@ moving over them. It answers: what is usual, and is one at work now unlike the r
 
 ## What it can show
 
-Seven metrics, each a setting ("Up the side"): tool calls, tokens written, spend, lines added, files changed, test runs
-and failed steps. In Choose a view each is a card of its own under Density, with its own picture.
+Six metrics, each a setting ("Up the side"): tool calls, tokens written, spend, lines added, files changed and
+test runs. In Choose a view each is a card of its own under Density, with its own picture.
 
-- The six beside tool calls come from a feed of their own, one at a time and by ten minutes
+- The five beside tool calls come from a feed of their own, one at a time and by ten minutes
   (`monitor/feeds/measures.mjs`), so the work feed every other view reads does not grow.
 - A run with none of it is left out, and counted at the top: it has no place on a scale of powers of ten.
 - **Spend is a share.** A session records its cost together with the agents it sent out. Each kind of agent's cost is
   shared out by the tokens each one used. A session at the keyboard records its cost when it ends, so while it is at
   work it is not shown for spend.
 - On a month of real records tokens and spend spread out as well as tool calls do. Lines, files and test runs each have
-  about four runs in ten. Failed steps is the thinnest: under three in ten, and mostly one.
+  about four runs in ten. Failed steps was tried and dropped: under
+  three runs in ten have any, and mostly one. The treemap and the heatmap show those.
 
 ## Live, and looking back
 

@@ -58,8 +58,7 @@ export const FEEDS = {
   measure: {
     path: '/api/view/measure',
     code: "await panel.data.read('measure', { of: 'lines-added' })",
-    about:
-      'What each run came to, ten minutes at a time: tokens, spend, lines-added, files-changed, test-runs or failed-steps.',
+    about: 'What each run came to, ten minutes at a time: tokens, spend, lines-added, files-changed or test-runs.',
     fields: [
       MADE,
       f('measure', 'text', 'which of them it is'),

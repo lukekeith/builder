@@ -61,7 +61,6 @@ export const MEASURES = {
   'lines-added': counted(6000, [1, 3, 10, 30, 100, 300, 1000, 3000], 'line'),
   'files-changed': counted(150, [1, 3, 10, 30, 100], 'file'),
   'test-runs': counted(60, [1, 3, 10, 30], 'test run'),
-  'failed-steps': counted(20, [1, 2, 5, 10], 'failed step'),
 }
 const CALLS = MEASURES['tool-calls']
 /** the middle one, of any numbers */

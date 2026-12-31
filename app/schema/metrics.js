@@ -74,7 +74,7 @@ const SPLIT = {
 /** a treemap of a period, or of now */
 const map = (by) => as('focus', { map: 'time', by })
 /** what Run density can hold a run to, beside its working time */
-const RUNS = ['tool-calls', 'tokens', 'spend', 'lines-added', 'files-changed', 'test-runs', 'failed-steps']
+const RUNS = ['tool-calls', 'tokens', 'spend', 'lines-added', 'files-changed', 'test-runs']
 /** what adds up over the hours, so the heatmap can show when it happens */
 const HOURS = [
   'tokens',

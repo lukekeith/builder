@@ -101,7 +101,7 @@ export default [
       must((await cards.count()) === 1, 'the metric and the kind together')
       await d.getByRole('textbox', { name: 'search views' }).fill('')
       await tag('Density').click()
-      must((await cards.count()) === 7, 'Run density, once for each metric it shows')
+      must((await cards.count()) === 6, 'Run density, once for each metric it shows')
       await w.shot('density')
       await tag('Heatmap').click()
       must((await cards.filter({ hasText: 'Commits' }).count()) === 1, 'the heatmap, for each metric it shows')

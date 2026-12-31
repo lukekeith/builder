@@ -10,13 +10,13 @@
 //   spend          dollars. A session records its cost for itself and the agents it sent out, by kind of agent and
 //                  model (collect/spend.mjs); each kind's is shared out among its agents by the tokens each
 //                  used. One at the keyboard records it only when it ends
-//   lines-added · test-runs · failed-steps   from the steps of its transcript (collect/tally.mjs)
+//   lines-added · test-runs   from the steps of its transcript (collect/tally.mjs)
 //   files-changed  different files. A session is a run for each spell of work: a file counts once in each
 import { ROLES } from '../collect/spend.mjs'
 
 export const STEP = 600000
 const DAY = 86400000,
-  COLS = { 'lines-added': 'added', 'test-runs': 'tests', 'failed-steps': 'failed' }
+  COLS = { 'lines-added': 'added', 'test-runs': 'tests' }
 
 const tokens = (db, from) =>
   db.all('select agent_id id, minute / 10 step, sum(out) v from tokens where minute >= ? group by 1, 2', from * 10)
