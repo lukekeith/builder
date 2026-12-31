@@ -1,4 +1,5 @@
-// Every view there is, in the order the catalog lists them. Only what says what a view is (view.js) is loaded with this: the
+// Every view there is, in the order the catalog lists them. Only what says what a view is (view.js) is loaded with
+// this: the
 // monitor reads it too, and has no page to draw on.
 import v02 from './02-river/view.js'
 import v06 from './06-ridges/view.js'
@@ -19,4 +20,6 @@ import v27 from './27-chart/view.js'
 import v28 from './28-tokens/view.js'
 import v29 from './29-token-heatmap/view.js'
 
-export const VIEWS = Object.fromEntries([v02, v06, v10, v11, v16, v17, v18, v19, v20, v21, v22, v23, v24, v25, v26, v27, v28, v29].map((v) => [v.id, v]))
+export const VIEWS = Object.fromEntries(
+  [v02, v06, v10, v11, v16, v17, v18, v19, v20, v21, v22, v23, v24, v25, v26, v27, v28, v29].map((v) => [v.id, v]),
+)

@@ -131,7 +131,7 @@
     position: relative;
   }
   .dt-it > i::before {
-    content: "";
+    content: '';
     position: absolute;
     left: 6px;
     top: -3px;
@@ -140,7 +140,7 @@
     background: #333945;
   }
   .dt-it > i::after {
-    content: "";
+    content: '';
     position: absolute;
     left: 3px;
     top: 6px;
@@ -218,13 +218,13 @@
     cursor: pointer;
   }
   .dt-it .ag::before {
-    content: "▸";
+    content: '▸';
     display: inline-block;
     width: 12px;
     color: var(--dim);
   }
   .dt-it.open .ag::before {
-    content: "▾";
+    content: '▾';
   }
   .dt-it.sub {
     margin-left: 56px;

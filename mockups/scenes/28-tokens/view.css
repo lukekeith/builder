@@ -93,14 +93,14 @@
     outline: none;
   }
   .tk-grip::before {
-    content: "";
+    content: '';
     position: absolute;
     inset: -5px 0;
     cursor: row-resize;
     touch-action: none;
   }
   .tk-grip::after {
-    content: "";
+    content: '';
     position: absolute;
     inset: -1px 0;
     background: #338ced;

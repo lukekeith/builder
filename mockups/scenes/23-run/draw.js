@@ -14,7 +14,18 @@ export async function mount(panel) {
     return r && r.kind !== 'fleet' && r.ids?.length ? 'session' : 'fleet'
   }
   const was = kind()
-  if (panel.clock.shared) panel.react(kind, (now) => { if (now !== was) { panel.loading.start(); panel.restart('another kind of run is picked') } })
+  if (panel.clock.shared)
+    panel.react(kind, (now) => {
+      if (now !== was) {
+        panel.loading.start()
+        panel.restart('another kind of run is picked')
+      }
+    })
   if (was === 'session') return panel.draw(SESSION)
-  try { await panel.draw(FLEET) } catch (e) { if (!(e instanceof Nothing)) throw e; await panel.draw(SESSION) }
+  try {
+    await panel.draw(FLEET)
+  } catch (e) {
+    if (!(e instanceof Nothing)) throw e
+    await panel.draw(SESSION)
+  }
 }

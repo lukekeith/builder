@@ -4,16 +4,41 @@ import { SETS } from '../../lib/kpi-sample.js'
 const DAYS = ['1', '7', '30', '90']
 
 export default defineView({
-  n: '25', id: '25-kpis', title: 'KPIs',
+  n: '25',
+  id: '25-kpis',
+  title: 'KPIs',
   question: 'How did the period go, in figures — how much was done, what it cost, how well — and how did each change?',
-  scope: 'machine', latest: true, fit: [0.5, 4],
+  scope: 'machine',
+  latest: true,
+  fit: [0.5, 4],
   options: [
-    { key: 'kpis', title: 'KPIs', type: 'note', says: 'Chosen on the panel itself: the grid button left of settings in its title bar — click a KPI to change or remove it, drag to reorder, add from the catalog.' },
-    { key: 'layout', title: 'Laid out as', type: 'choice', values: ['grid', 'row', 'stack'], icons: ['grid', 'row', 'stack'], default: 'grid' },
-    { key: 'period', title: 'Period', type: 'choice', values: DAYS, names: ['today', '7 days', '30 days', '90 days'], default: '7', also: asNumber(DAYS) },
+    {
+      key: 'kpis',
+      title: 'KPIs',
+      type: 'note',
+      says: 'Chosen on the panel itself: the grid button left of settings in its title bar — click a KPI to change or remove it, drag to reorder, add from the catalog.',
+    },
+    {
+      key: 'layout',
+      title: 'Laid out as',
+      type: 'choice',
+      values: ['grid', 'row', 'stack'],
+      icons: ['grid', 'row', 'stack'],
+      default: 'grid',
+    },
+    {
+      key: 'period',
+      title: 'Period',
+      type: 'choice',
+      values: DAYS,
+      names: ['today', '7 days', '30 days', '90 days'],
+      default: '7',
+      also: asNumber(DAYS),
+    },
   ],
   addressing: [
-    { key: 'set', type: 'choice', values: [...Object.keys(SETS), 'states'], default: 'overview' }, // a ready-made list of tiles
+    // a ready-made list of tiles
+    { key: 'set', type: 'choice', values: [...Object.keys(SETS), 'states'], default: 'overview' },
     { key: 'kpis', type: 'tiles', default: null }, // the tiles, where the panel's memory has none
   ],
   load: () => import('./draw.js'),

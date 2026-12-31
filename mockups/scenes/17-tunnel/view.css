@@ -5,7 +5,7 @@
   .flat .span {
     display: none;
   }
-  .views button[data-v="live"].on {
+  .views button[data-v='live'].on {
     color: #5cc8ff;
   }
 }
