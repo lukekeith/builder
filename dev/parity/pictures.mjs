@@ -6,24 +6,42 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { make } from './trees.mjs'
 
-export const SIZES = [[1200, 700], [480, 320], [1600, 120]]
+export const SIZES = [
+  [1200, 700],
+  [480, 320],
+  [1600, 120],
+]
 
 /** the size, narrowed to a shape the view reads well in where it is wider than that */
 const fitted = ([w, h], fit) => (fit && w / h > fit[1] ? [Math.max(240, Math.round(h * fit[1])), h] : [w, h])
 
 export async function shots() {
   const from = (p) => import(pathToFileURL(join(make('pin'), 'mockups', p)).href)
-  const { SCENES } = await from('lib/scenes.js'), out = [], docs = new Set(readdirSync(join(make('pin'), 'mockups', 'docs')))
+  const { SCENES } = await from('lib/scenes.js'),
+    out = [],
+    docs = new Set(readdirSync(join(make('pin'), 'mockups', 'docs')))
   for (const v of SCENES) {
-    const examples = docs.has(`${v.id}.js`) ? ((await from(`docs/${v.id}.js`)).default.examples ?? []) : [], seen = new Set()
+    const examples = docs.has(`${v.id}.js`) ? ((await from(`docs/${v.id}.js`)).default.examples ?? []) : [],
+      seen = new Set()
     for (const [name, params] of [['as it comes', {}], ...examples.map((e) => [e.name, e.params])]) {
       const q = String(new URLSearchParams({ m: v.id, ...params }))
       if (seen.has(q)) continue
       seen.add(q)
-      for (const s of SIZES) out.push({ name: `${v.id} · ${name} · ${s.join('×')}`, view: v.id, path: `/view.html?${q}&embed&widget&sample`, size: fitted(s, v.fit) })
+      for (const s of SIZES)
+        out.push({
+          name: `${v.id} · ${name} · ${s.join('×')}`,
+          view: v.id,
+          path: `/view.html?${q}&embed&widget&sample`,
+          size: fitted(s, v.fit),
+        })
     }
     out.push({ name: `${v.id} · a page of its own`, view: v.id, path: `/view.html?m=${v.id}&sample`, size: SIZES[0] })
-    out.push({ name: `${v.id} · embedded, this machine's records`, view: v.id, path: `/view.html?m=${v.id}&embed`, size: SIZES[0] })
+    out.push({
+      name: `${v.id} · embedded, this machine's records`,
+      view: v.id,
+      path: `/view.html?m=${v.id}&embed`,
+      size: SIZES[0],
+    })
   }
   const page = (name, path, size = [1600, 1000]) => out.push({ name, view: null, path, size })
   for (const i of [0, 1, 2]) page(`dashboard ${i + 1}`, { dashboard: i })
@@ -31,6 +49,8 @@ export async function shots() {
   page('a draft dashboard', '/d/new')
   page('grid page', '/grid.html?g=fleet-watch&sample')
   page('catalog · dashboard', '/catalog#grid:fleet-watch')
-  for (const id of ['02-river', '18-timeline', '25-kpis']) for (const how of ['', '?docs', '?mode=grid', '?mode=configure']) page(`catalog · ${id}${how}`, `/catalog#${id}${how}`)
+  for (const id of ['02-river', '18-timeline', '25-kpis'])
+    for (const how of ['', '?docs', '?mode=grid', '?mode=configure'])
+      page(`catalog · ${id}${how}`, `/catalog#${id}${how}`)
   return out
 }

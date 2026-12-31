@@ -41,7 +41,8 @@
     opacity: 0.9;
     fill: #e8ecf2;
   } /* the title sits on the cell's colour */
-  /* where an agent stands, as a dot before its name: muted = not started, white and breathing = working, green = done */
+  /* where an agent stands, as a dot before its name: muted = not started, white and breathing = working, green =
+     done */
   .chart .dot {
     fill: #2c3340;
   }

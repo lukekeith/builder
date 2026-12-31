@@ -5,94 +5,376 @@ import * as mobx from '../vendor/mobx.esm.js'
 // a page as far as a panel needs one: what is listening, timed, drawn each frame and measured is counted
 const live = { listeners: 0, timers: new Set(), frames: new Map(), observers: 0, els: 0 }
 class El extends EventTarget {
-  children = []; names = new Set(); classList = { add: (n) => this.names.add(n), remove: (n) => this.names.delete(n) }; clientWidth = 300; clientHeight = 200; offsetWidth = 300; textContent = ''
-  addEventListener(...a) { live.listeners++; super.addEventListener(...a) }
-  removeEventListener(...a) { live.listeners--; super.removeEventListener(...a) }
-  append(...x) { this.children.push(...x); for (const c of x) if (c instanceof El) c.parent = this }
-  remove() { live.els-- }
+  children = []
+  names = new Set()
+  classList = { add: (n) => this.names.add(n), remove: (n) => this.names.delete(n) }
+  clientWidth = 300
+  clientHeight = 200
+  offsetWidth = 300
+  textContent = ''
+  addEventListener(...a) {
+    live.listeners++
+    super.addEventListener(...a)
+  }
+  removeEventListener(...a) {
+    live.listeners--
+    super.removeEventListener(...a)
+  }
+  append(...x) {
+    this.children.push(...x)
+    for (const c of x) if (c instanceof El) c.parent = this
+  }
+  remove() {
+    live.els--
+  }
 }
 const real = { setTimeout, clearTimeout, setInterval, clearInterval }
 let ids = 0
 Object.assign(globalThis, {
   document: { createElement: () => new El() },
-  requestAnimationFrame: (f) => { live.frames.set(++ids, f); return ids }, cancelAnimationFrame: (id) => live.frames.delete(id),
-  ResizeObserver: class { observe() { live.observers++ } disconnect() { live.observers-- } },
-  setTimeout: (f, ms, ...a) => { const t = real.setTimeout(() => { live.timers.delete(t); f(...a) }, ms); live.timers.add(t); return t }, clearTimeout: (t) => { live.timers.delete(t); real.clearTimeout(t) },
-  setInterval: (f, ms) => { const t = real.setInterval(f, ms); live.timers.add(t); return t }, clearInterval: (t) => { live.timers.delete(t); real.clearInterval(t) },
+  requestAnimationFrame: (f) => {
+    live.frames.set(++ids, f)
+    return ids
+  },
+  cancelAnimationFrame: (id) => live.frames.delete(id),
+  ResizeObserver: class {
+    observe() {
+      live.observers++
+    }
+    disconnect() {
+      live.observers--
+    }
+  },
+  setTimeout: (f, ms, ...a) => {
+    const t = real.setTimeout(() => {
+      live.timers.delete(t)
+      f(...a)
+    }, ms)
+    live.timers.add(t)
+    return t
+  },
+  clearTimeout: (t) => {
+    live.timers.delete(t)
+    real.clearTimeout(t)
+  },
+  setInterval: (f, ms) => {
+    const t = real.setInterval(f, ms)
+    live.timers.add(t)
+    return t
+  },
+  clearInterval: (t) => {
+    live.timers.delete(t)
+    real.clearInterval(t)
+  },
 })
-const drawn = () => { const f = [...live.frames.values()]; live.frames.clear(); for (const x of f) x(0) }
+const drawn = () => {
+  const f = [...live.frames.values()]
+  live.frames.clear()
+  for (const x of f) x(0)
+}
 const { makePanel, Nothing, pointIn } = await import('./panel.js')
-const counts = () => ({ listeners: live.listeners, timers: live.timers.size, frames: live.frames.size, observers: live.observers, reactions: mobx.getObserverTree(seen).observers?.length ?? 0 })
+const counts = () => ({
+  listeners: live.listeners,
+  timers: live.timers.size,
+  frames: live.frames.size,
+  observers: live.observers,
+  reactions: mobx.getObserverTree(seen).observers?.length ?? 0,
+})
 const seen = mobx.observable.box(0)
-const session = { selection: { context: { scope: 'all' }, pick() {} } }, target = new El()
-const host = (more) => ({ form: 'widget', session, element: () => { live.els++; return new El() }, waiting: { on: false, start() { this.on = true }, done() { this.on = false } }, ...more })
+const session = { selection: { context: { scope: 'all' }, pick() {} } },
+  target = new El()
+const host = (more) => ({
+  form: 'widget',
+  session,
+  element: () => {
+    live.els++
+    return new El()
+  },
+  waiting: {
+    on: false,
+    start() {
+      this.on = true
+    },
+    done() {
+      this.on = false
+    },
+  },
+  ...more,
+})
 const OPT = [{ key: 'rows', type: 'number', default: 4, title: 'Rows' }]
-const settle = async (p) => { for (let i = 0; i < 4; i++) { await new Promise((r) => setImmediate(r)); drawn() } return p }
-const quiet = async (fn) => { const was = console.error, said = []; console.error = (e) => said.push(e); try { await fn() } finally { console.error = was } return said }
+const settle = async (p) => {
+  for (let i = 0; i < 4; i++) {
+    await new Promise((r) => setImmediate(r))
+    drawn()
+  }
+  return p
+}
+const quiet = async (fn) => {
+  const was = console.error,
+    said = []
+  console.error = (e) => said.push(e)
+  try {
+    await fn()
+  } finally {
+    console.error = was
+  }
+  return said
+}
 
 const all = (panel) => {
-  panel.on(target, 'x', () => {}); panel.keys(() => {}); panel.after(1e6, () => {}); panel.every(1e6, () => {}); panel.frame(() => {}); panel.next(() => {})
-  panel.react(() => seen.get()); panel.react(() => seen.get(), () => {}); panel.observe(panel.el, () => {}); void panel.size
+  panel.on(target, 'x', () => {})
+  panel.keys(() => {})
+  panel.after(1e6, () => {})
+  panel.every(1e6, () => {})
+  panel.frame(() => {})
+  panel.next(() => {})
+  panel.react(() => seen.get())
+  panel.react(
+    () => seen.get(),
+    () => {},
+  )
+  panel.observe(panel.el, () => {})
+  void panel.size
 }
 test('dispose leaves nothing behind', async () => {
-  const before = counts(), p = makePanel({ id: 'x', options: OPT, addressing: [], mount: all }, host())
+  const before = counts(),
+    p = makePanel({ id: 'x', options: OPT, addressing: [], mount: all }, host())
   await settle(p.mount())
-  const during = counts(); assert.ok(during.listeners > before.listeners && during.timers >= before.timers + 2 && during.frames && during.observers && during.reactions === 2)
-  const { panel } = p; p.dispose(); assert.deepEqual(counts(), before)
-  all(panel); assert.deepEqual(counts(), before, 'nor does anything asked for later') // what a view does after an await that outlived it
+  const during = counts()
+  assert.ok(
+    during.listeners > before.listeners &&
+      during.timers >= before.timers + 2 &&
+      during.frames &&
+      during.observers &&
+      during.reactions === 2,
+  )
+  const { panel } = p
+  p.dispose()
+  assert.deepEqual(counts(), before)
+  all(panel)
+  // what a view does after an await that outlived it
+  assert.deepEqual(counts(), before, 'nor does anything asked for later')
 })
 test('one view failing leaves the others, says why, and is done loading', async () => {
-  const wait = host(), bad = makePanel({ id: 'x', options: [], addressing: [], mount(panel) { panel.loading.start(); all(panel); throw new Nothing('nothing on record') } }, wait), good = makePanel({ id: 'y', options: [], addressing: [], mount: (panel) => panel.el.append('chart') }, host())
-  const before = counts(), said = await quiet(() => settle(Promise.all([bad.mount(), good.mount()])))
-  assert.equal(said.length, 1); assert.ok(said[0] instanceof Nothing); assert.match(bad.panel.el.children.at(-1).textContent, /^Error: nothing on record/)
-  assert.deepEqual(good.panel.el.children, ['chart']); assert.equal(wait.waiting.on, false); assert.deepEqual(counts(), before)
+  const wait = host(),
+    bad = makePanel(
+      {
+        id: 'x',
+        options: [],
+        addressing: [],
+        mount(panel) {
+          panel.loading.start()
+          all(panel)
+          throw new Nothing('nothing on record')
+        },
+      },
+      wait,
+    ),
+    good = makePanel({ id: 'y', options: [], addressing: [], mount: (panel) => panel.el.append('chart') }, host())
+  const before = counts(),
+    said = await quiet(() => settle(Promise.all([bad.mount(), good.mount()])))
+  assert.equal(said.length, 1)
+  assert.ok(said[0] instanceof Nothing)
+  assert.match(bad.panel.el.children.at(-1).textContent, /^Error: nothing on record/)
+  assert.deepEqual(good.panel.el.children, ['chart'])
+  assert.equal(wait.waiting.on, false)
+  assert.deepEqual(counts(), before)
 })
 test('restart: undone and drawn again on a fresh element, once, and the first is never heard again', async () => {
-  let n = 0, late
-  const said = [], bar = { set: (v) => said.push(v), scope() {}, fresh: () => said.push('fresh') }, wait = new Promise((r) => { late = r }), before = counts()
-  const p = makePanel({ id: 'x', options: OPT, addressing: [], async mount(panel) { const mine = ++n; all(panel); panel.bar.set(mine); if (mine === 1) { panel.still(wait).then(() => said.push('heard')) } } }, host({ bar }), { rows: '7' })
-  await settle(p.mount()); const first = p.panel
+  let n = 0,
+    late
+  const said = [],
+    bar = { set: (v) => said.push(v), scope() {}, fresh: () => said.push('fresh') },
+    wait = new Promise((r) => {
+      late = r
+    }),
+    before = counts()
+  const p = makePanel(
+    {
+      id: 'x',
+      options: OPT,
+      addressing: [],
+      async mount(panel) {
+        const mine = ++n
+        all(panel)
+        panel.bar.set(mine)
+        if (mine === 1) {
+          panel.still(wait).then(() => said.push('heard'))
+        }
+      },
+    },
+    host({ bar }),
+    { rows: '7' },
+  )
+  await settle(p.mount())
+  const first = p.panel
   assert.equal(first.options.rows, 7)
-  first.restart('other data'); first.restart('again'); await settle()
-  assert.equal(n, 2); assert.notEqual(p.panel, first); assert.notEqual(p.panel.el, first.el)
-  late(); first.bar.set('late'); await settle(); assert.deepEqual(said, [1, 'fresh', 2])
-  p.dispose(); assert.deepEqual(counts(), before)
+  first.restart('other data')
+  first.restart('again')
+  await settle()
+  assert.equal(n, 2)
+  assert.notEqual(p.panel, first)
+  assert.notEqual(p.panel.el, first.el)
+  late()
+  first.bar.set('late')
+  await settle()
+  assert.deepEqual(said, [1, 'fresh', 2])
+  p.dispose()
+  assert.deepEqual(counts(), before)
 })
 test('its frames can be held still, and one that throws stops alone', async () => {
-  let a = 0, b = 0
-  const p = makePanel({ id: 'x', options: [], addressing: [], mount(panel) { panel.frame(() => { a++ }); panel.frame(() => { b++; throw new Error('off') }) } }, host())
-  p.mount(); const step = () => { for (const [id, f] of [...live.frames]) { live.frames.delete(id); try { f(0) } catch { /* the page logs it */ } } }
-  step(); step(); step(); assert.deepEqual([a, b], [3, 1])
-  p.pause(true); step(); step(); const was = a; step(); assert.equal(a, was); p.pause(false); step(); assert.equal(a, was + 1); p.dispose()
+  let a = 0,
+    b = 0
+  const p = makePanel(
+    {
+      id: 'x',
+      options: [],
+      addressing: [],
+      mount(panel) {
+        panel.frame(() => {
+          a++
+        })
+        panel.frame(() => {
+          b++
+          throw new Error('off')
+        })
+      },
+    },
+    host(),
+  )
+  p.mount()
+  const step = () => {
+    for (const [id, f] of [...live.frames]) {
+      live.frames.delete(id)
+      try {
+        f(0)
+      } catch {
+        /* the page logs it */
+      }
+    }
+  }
+  step()
+  step()
+  step()
+  assert.deepEqual([a, b], [3, 1])
+  p.pause(true)
+  step()
+  step()
+  const was = a
+  step()
+  assert.equal(a, was)
+  p.pause(false)
+  step()
+  assert.equal(a, was + 1)
+  p.dispose()
 })
 test('the pointer is in the element’s own pixels, however big it is drawn', () => {
   const el = (k) => ({ offsetWidth: 200, getBoundingClientRect: () => ({ left: 10, top: 20, width: 200 * k }) })
-  assert.deepEqual(pointIn(el(1), { clientX: 60, clientY: 40 }), { x: 50, y: 20 }); assert.deepEqual(pointIn(el(0.5), { clientX: 60, clientY: 40 }), { x: 100, y: 40 })
-  assert.deepEqual(pointIn(el(1.002), { clientX: 60, clientY: 40 }), { x: 50, y: 20 }, 'a width that is not a whole number is not a scale')
+  assert.deepEqual(pointIn(el(1), { clientX: 60, clientY: 40 }), { x: 50, y: 20 })
+  assert.deepEqual(pointIn(el(0.5), { clientX: 60, clientY: 40 }), { x: 100, y: 40 })
+  assert.deepEqual(
+    pointIn(el(1.002), { clientX: 60, clientY: 40 }),
+    { x: 50, y: 20 },
+    'a width that is not a whole number is not a scale',
+  )
 })
 test('a view drawn in another’s place has its own settings and name, and that one’s panel', async () => {
-  const names = [], base = host({ named: (v) => names.push(v.id) }), got = []
-  const other = (id, mount) => ({ id, options: [{ key: 'ids', type: 'number', default: 7, title: 'Ids' }], addressing: [], mount })
-  const none = other('none', () => { throw new Nothing('nothing here') }), two = other('two', (panel) => { got.push(panel); panel.on(target, 'x', () => {}) })
-  const before = counts(), p = makePanel({ id: 'one', options: OPT, addressing: [], async mount(panel) { try { await panel.draw(none) } catch (e) { assert.ok(e instanceof Nothing); await panel.draw(two) } } }, base, { ids: '3' })
+  const names = [],
+    base = host({ named: (v) => names.push(v.id) }),
+    got = []
+  const other = (id, mount) => ({
+    id,
+    options: [{ key: 'ids', type: 'number', default: 7, title: 'Ids' }],
+    addressing: [],
+    mount,
+  })
+  const none = other('none', () => {
+      throw new Nothing('nothing here')
+    }),
+    two = other('two', (panel) => {
+      got.push(panel)
+      panel.on(target, 'x', () => {})
+    })
+  const before = counts(),
+    p = makePanel(
+      {
+        id: 'one',
+        options: OPT,
+        addressing: [],
+        async mount(panel) {
+          try {
+            await panel.draw(none)
+          } catch (e) {
+            assert.ok(e instanceof Nothing)
+            await panel.draw(two)
+          }
+        },
+      },
+      base,
+      { ids: '3' },
+    )
   await settle(p.mount())
-  assert.deepEqual([got[0].options.ids, got[0].view.id, got[0].el === p.panel.el, p.panel.options.rows], [3, 'two', true, 4])
-  assert.deepEqual(names, ['one', 'none', 'one', 'two']); assert.deepEqual([...p.panel.el.names], ['v-two'])
-  p.dispose(); assert.deepEqual(counts(), before)
+  assert.deepEqual(
+    [got[0].options.ids, got[0].view.id, got[0].el === p.panel.el, p.panel.options.rows],
+    [3, 'two', true, 4],
+  )
+  assert.deepEqual(names, ['one', 'none', 'one', 'two'])
+  assert.deepEqual([...p.panel.el.names], ['v-two'])
+  p.dispose()
+  assert.deepEqual(counts(), before)
 })
 // ── in the page itself (lib/cell.js) ──
 const { cellHost, inTurn } = await import('./cell.js')
-const press = (el, key) => { let on = true; for (let at = el; at && on; at = at.parent) { const e = Object.assign(new Event('keydown'), { key }); e.stopPropagation = () => { on = false }; at.dispatchEvent(e) } }
+const press = (el, key) => {
+  let on = true
+  for (let at = el; at && on; at = at.parent) {
+    const e = Object.assign(new Event('keydown'), { key })
+    e.stopPropagation = () => {
+      on = false
+    }
+    at.dispatchEvent(e)
+  }
+}
 test('a key in a panel stays there: arrows do not also change the page', async () => {
-  const page = new El(), seat = new El(), heardByPage = [], heard = []
-  page.addEventListener('keydown', (e) => heardByPage.push(e.key)); page.append(seat)
-  const p = makePanel({ id: 'x', options: [], addressing: [], mount(panel) { panel.keys((e) => heard.push(e.key)) } }, cellHost(seat, { session, domain: { feeds: {} } }))
-  await settle(p.mount()); const { el } = p.panel
-  press(el, 'ArrowDown'); assert.deepEqual([heard, heardByPage], [['ArrowDown'], []])
-  press(seat, 'ArrowDown'); assert.equal(heardByPage.length, 1)
-  assert.equal(el.tabIndex, -1); assert.match(el.className, /^panel v-x widget$/); p.dispose()
+  const page = new El(),
+    seat = new El(),
+    heardByPage = [],
+    heard = []
+  page.addEventListener('keydown', (e) => heardByPage.push(e.key))
+  page.append(seat)
+  const p = makePanel(
+    {
+      id: 'x',
+      options: [],
+      addressing: [],
+      mount(panel) {
+        panel.keys((e) => heard.push(e.key))
+      },
+    },
+    cellHost(seat, { session, domain: { feeds: {} } }),
+  )
+  await settle(p.mount())
+  const { el } = p.panel
+  press(el, 'ArrowDown')
+  assert.deepEqual([heard, heardByPage], [['ArrowDown'], []])
+  press(seat, 'ArrowDown')
+  assert.equal(heardByPage.length, 1)
+  assert.equal(el.tabIndex, -1)
+  assert.match(el.className, /^panel v-x widget$/)
+  p.dispose()
 })
 test('panels are begun one at a time, each in a turn of its own, and one that fails holds up none after it', async () => {
-  const order = [], said = await quiet(async () => { const all = [1, 2, 3].map((n) => inTurn(() => { order.push(n); if (n === 2) throw new Error('no') })); order.push('asked'); await Promise.all(all) })
-  assert.deepEqual(order, ['asked', 1, 2, 3]); assert.equal(said.length, 1)
+  const order = [],
+    said = await quiet(async () => {
+      const all = [1, 2, 3].map((n) =>
+        inTurn(() => {
+          order.push(n)
+          if (n === 2) throw new Error('no')
+        }),
+      )
+      order.push('asked')
+      await Promise.all(all)
+    })
+  assert.deepEqual(order, ['asked', 1, 2, 3])
+  assert.equal(said.length, 1)
 })

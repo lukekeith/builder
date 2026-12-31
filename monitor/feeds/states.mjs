@@ -1,11 +1,14 @@
 // What the pages are told of as it changes, in place of asking for it: a state is a view of the database with a name. A
-// page hears one over the socket (live.mjs) — the whole of it on subscribing, then again when it has moved — and each is
+// page hears one over the socket (live.mjs) — the whole of it on subscribing, then again when it has moved — and each
+// is
 // also there to be read once, at its path of the API (api.mjs).
 //
-//   STATES         { topic: { path, about, make(db): what it is, clock?: ms, parts?: the key whose entries are sent one by one } }
+//   STATES { topic: { path, about, make(db): what it is, clock?: ms, parts?: the key whose entries are sent one by one
+//   } }
 //   statesOf(db)   the same of one database, each with make() and stale()
 //       keep: ms it stands once worked out, whatever changes meanwhile: for one that takes a while
-//       clock: it moves with time alone, so it is worked out this often while anyone hears it; the rest when the records
+//       clock: it moves with time alone, so it is worked out this often while anyone hears it; the rest when the
+//       records
 //       change (at most every five seconds) and once a minute, for a period ends now, and now moves
 import { kpisView, commitsBy, focusOf } from './kpis.mjs'
 import { lastingNow } from './lasting.mjs'
@@ -15,14 +18,53 @@ import { waitsView } from './waits.mjs'
 import { problemsView } from './problems.mjs'
 
 export const STATES = {
-  kpis: { path: '/api/kpis', about: "the KPIs' figures, for each period", parts: 'kpis', async make(db) { const c = await commitsBy(db); return kpisView(db, { commits: c?.map(([t]) => t) ?? null, lasting: lastingNow(db) }) } },
-  'kpis:focus': { path: '/api/kpis/focus', about: 'where the time, spend and commits went, for each period', keep: 20000, async make(db) { return focusOf(db, { commits: await commitsBy(db) }) } },
-  'kpis:now': { path: '/api/kpis/now', about: 'the real-time KPIs: the last six minutes, every two seconds', clock: STEP, make: (db) => paceView(db) },
-  'kpis:agents': { path: '/api/kpis/agents', about: 'the agents at work now, and what they wrote in the last ten minutes', clock: 5000, make: (db) => agentsNow(db) },
-  tokens: { path: '/api/tokens', about: 'tokens written, for each period, by project, kind of work and model', make: (db) => tokensView(db) },
-  'tokens:now': { path: '/api/tokens/now', about: 'tokens a second, over the last six minutes', clock: STEP, make: (db) => tokensNow(db) },
+  kpis: {
+    path: '/api/kpis',
+    about: "the KPIs' figures, for each period",
+    parts: 'kpis',
+    async make(db) {
+      const c = await commitsBy(db)
+      return kpisView(db, { commits: c?.map(([t]) => t) ?? null, lasting: lastingNow(db) })
+    },
+  },
+  'kpis:focus': {
+    path: '/api/kpis/focus',
+    about: 'where the time, spend and commits went, for each period',
+    keep: 20000,
+    async make(db) {
+      return focusOf(db, { commits: await commitsBy(db) })
+    },
+  },
+  'kpis:now': {
+    path: '/api/kpis/now',
+    about: 'the real-time KPIs: the last six minutes, every two seconds',
+    clock: STEP,
+    make: (db) => paceView(db),
+  },
+  'kpis:agents': {
+    path: '/api/kpis/agents',
+    about: 'the agents at work now, and what they wrote in the last ten minutes',
+    clock: 5000,
+    make: (db) => agentsNow(db),
+  },
+  tokens: {
+    path: '/api/tokens',
+    about: 'tokens written, for each period, by project, kind of work and model',
+    make: (db) => tokensView(db),
+  },
+  'tokens:now': {
+    path: '/api/tokens/now',
+    about: 'tokens a second, over the last six minutes',
+    clock: STEP,
+    make: (db) => tokensNow(db),
+  },
   waits: { path: '/api/waits', about: 'what is waiting on a person, and its choices', make: (db) => waitsView(db) },
-  problems: { path: '/api/problems', about: 'what the monitor could not read, and fleets whose records it cannot find', clock: 5000, make: (db) => problemsView(db) },
+  problems: {
+    path: '/api/problems',
+    about: 'what the monitor could not read, and fleets whose records it cannot find',
+    clock: 5000,
+    make: (db) => problemsView(db),
+  },
 }
 
 export function statesOf(db) {
@@ -31,8 +73,25 @@ export function statesOf(db) {
   for (const s of Object.values(states)) {
     let had = null
     const make = s.make
-    s.make = () => { const seq = db.lastSeq(), now = Date.now(); if (!had || now - had.at > (s.clock ? s.clock / 2 : s.keep ?? 5000) || (!s.clock && !s.keep && had.seq !== seq)) { const made = (async () => make(db))(); had = { seq, at: now, made }; made.catch(() => { had = null }) } return had.made }
-    s.stale = () => { had = null }
+    s.make = () => {
+      const seq = db.lastSeq(),
+        now = Date.now()
+      if (
+        !had ||
+        now - had.at > (s.clock ? s.clock / 2 : (s.keep ?? 5000)) ||
+        (!s.clock && !s.keep && had.seq !== seq)
+      ) {
+        const made = (async () => make(db))()
+        had = { seq, at: now, made }
+        made.catch(() => {
+          had = null
+        })
+      }
+      return had.made
+    }
+    s.stale = () => {
+      had = null
+    }
   }
   return states
 }

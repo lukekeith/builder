@@ -1,27 +1,107 @@
 /* Which side of a box: a small drawing of it, a quarter of it each. Looks: page (none), form (as wide as its field). */
-.side { position: relative; flex: none; box-sizing: border-box; width: 44px; height: 30px; border: 1px solid var(--rule, rgba(255, 255, 255, .1)); border-radius: 6px; background: var(--panel, rgba(10, 14, 22, .72)); outline: 0; }
-.side:focus-visible { outline: 2px solid #338ced; outline-offset: 1px; }
-.side i { position: absolute; inset: 0; cursor: pointer; } /* a quarter of the box each: its own side, and in to the middle */
-.side i::after { content: ''; position: absolute; border-radius: 2px; background: rgba(255, 255, 255, .2); }
-.side i:hover::after { background: rgba(255, 255, 255, .55); }
-.side i[aria-checked=true]::after { background: #338ced; }
-.side [data-side=top] { clip-path: polygon(0 0, 100% 0, 50% 50%); }
-.side [data-side=bottom] { clip-path: polygon(0 100%, 100% 100%, 50% 50%); }
-.side [data-side=left] { clip-path: polygon(0 0, 50% 50%, 0 100%); }
-.side [data-side=right] { clip-path: polygon(100% 0, 50% 50%, 100% 100%); }
-.side [data-side=top]::after, .side [data-side=bottom]::after { left: 10px; right: 10px; height: 3px; }
-.side [data-side=left]::after, .side [data-side=right]::after { top: 8px; bottom: 8px; width: 3px; }
-.side [data-side=top]::after { top: 3px; }
-.side [data-side=bottom]::after { bottom: 3px; }
-.side [data-side=left]::after { left: 3px; }
-.side [data-side=right]::after { right: 3px; }
+.side {
+  position: relative;
+  flex: none;
+  box-sizing: border-box;
+  width: 44px;
+  height: 30px;
+  border: 1px solid var(--rule, rgba(255, 255, 255, 0.1));
+  border-radius: 6px;
+  background: var(--panel, rgba(10, 14, 22, 0.72));
+  outline: 0;
+}
+.side:focus-visible {
+  outline: 2px solid #338ced;
+  outline-offset: 1px;
+}
+.side i {
+  position: absolute;
+  inset: 0;
+  cursor: pointer;
+} /* a quarter of the box each: its own side, and in to the middle */
+.side i::after {
+  content: '';
+  position: absolute;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.2);
+}
+.side i:hover::after {
+  background: rgba(255, 255, 255, 0.55);
+}
+.side i[aria-checked='true']::after {
+  background: #338ced;
+}
+.side [data-side='top'] {
+  clip-path: polygon(0 0, 100% 0, 50% 50%);
+}
+.side [data-side='bottom'] {
+  clip-path: polygon(0 100%, 100% 100%, 50% 50%);
+}
+.side [data-side='left'] {
+  clip-path: polygon(0 0, 50% 50%, 0 100%);
+}
+.side [data-side='right'] {
+  clip-path: polygon(100% 0, 50% 50%, 100% 100%);
+}
+.side [data-side='top']::after,
+.side [data-side='bottom']::after {
+  left: 10px;
+  right: 10px;
+  height: 3px;
+}
+.side [data-side='left']::after,
+.side [data-side='right']::after {
+  top: 8px;
+  bottom: 8px;
+  width: 3px;
+}
+.side [data-side='top']::after {
+  top: 3px;
+}
+.side [data-side='bottom']::after {
+  bottom: 3px;
+}
+.side [data-side='left']::after {
+  left: 3px;
+}
+.side [data-side='right']::after {
+  right: 3px;
+}
 
 /* in a form: the box, the thing in its middle, and the side it is on lit */
-.side.side-form { width: 100%; height: 60px; border: 0; background: #1d222b; }
-.side.side-form::before { content: ''; position: absolute; inset: 14px 18px; border: 1px solid #3a4250; border-radius: 5px; }
-.side.side-form [data-side=top]::after, .side.side-form [data-side=bottom]::after { left: calc(50% - 14px); right: auto; width: 28px; }
-.side.side-form [data-side=left]::after, .side.side-form [data-side=right]::after { top: 20px; bottom: 20px; }
-.side.side-form [data-side=top]::after { top: 6px; }
-.side.side-form [data-side=bottom]::after { bottom: 6px; }
-.side.side-form [data-side=left]::after { left: 7px; }
-.side.side-form [data-side=right]::after { right: 7px; }
+.side.side-form {
+  width: 100%;
+  height: 60px;
+  border: 0;
+  background: #1d222b;
+}
+.side.side-form::before {
+  content: '';
+  position: absolute;
+  inset: 14px 18px;
+  border: 1px solid #3a4250;
+  border-radius: 5px;
+}
+.side.side-form [data-side='top']::after,
+.side.side-form [data-side='bottom']::after {
+  left: calc(50% - 14px);
+  right: auto;
+  width: 28px;
+}
+.side.side-form [data-side='left']::after,
+.side.side-form [data-side='right']::after {
+  top: 20px;
+  bottom: 20px;
+}
+.side.side-form [data-side='top']::after {
+  top: 6px;
+}
+.side.side-form [data-side='bottom']::after {
+  bottom: 6px;
+}
+.side.side-form [data-side='left']::after {
+  left: 7px;
+}
+.side.side-form [data-side='right']::after {
+  right: 7px;
+}

@@ -1,4 +1,5 @@
-/* The colors and type everything on the pages is drawn in, by what each is for. What is drawn on a canvas reads the same
+/* The colors and type everything on the pages is drawn in, by what each is for. What is drawn on a canvas reads the
+   same
    colors from lib/colors.js; tokens.test.mjs holds the two to one another. */
 :root {
   color-scheme: dark;
@@ -12,8 +13,8 @@
   --dim: #8d97a8;
   --faint: #6d778a;
 
-  --rule: rgba(255, 255, 255, .1);
-  --rule-strong: rgba(255, 255, 255, .16);
+  --rule: rgba(255, 255, 255, 0.1);
+  --rule-strong: rgba(255, 255, 255, 0.16);
   --edge: #333945; /* a line around a panel */
   --edge-strong: #454d5c;
 
@@ -22,6 +23,6 @@
   --warn: #fbb315;
   --parked: #f18a59;
 
-  --sans: ui-sans-serif, -apple-system, "SF Pro Text", "Inter", system-ui, sans-serif;
-  --mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --sans: ui-sans-serif, -apple-system, 'SF Pro Text', 'Inter', system-ui, sans-serif;
+  --mono: ui-monospace, 'SF Mono', Menlo, monospace;
 }

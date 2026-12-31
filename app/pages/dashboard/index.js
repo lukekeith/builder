@@ -1,11 +1,14 @@
 // A dashboard, as the monitor keeps it (monitor/repo/dashboards.mjs): a layout of panels, each a view with its options.
-// This draws one — the grid (lib/gridview.js) under a thin bar (bar.js, tabs.js) — and writes back whatever is set on it
+// This draws one — the grid (lib/gridview.js) under a thin bar (bar.js, tabs.js) — and writes back whatever is set on
+// it
 // (stores/ui/dashboard.js):
 //   · the bar: a tab for each dashboard and a "+" after the last that makes a new one; the open tab's mark renames,
 //     duplicates or deletes it
-//     A new one is only a draft (/d/new) until a layout is chosen or drawn, or it is named: nothing is kept of it before, so
+//     A new one is only a draft (/d/new) until a layout is chosen or drawn, or it is named: nothing is kept of it
+//     before, so
 //     going to another tab, or Escape, leaves no trace of it
-//   · a panel's settings button (settings.js): which view it shows, that view's options, its title, and whether it follows the
+//   · a panel's settings button (settings.js): which view it shows, that view's options, its title, and whether it
+//     follows the
 //     dashboard's focus or is pinned to one project
 //   · sizes dragged to, choices made in a title bar, what a view asked to have kept: saved a moment after they change
 // Another page showing the same dashboard is told of each change over the monitor's socket and takes it.
@@ -30,53 +33,158 @@ import { tabStrip } from './tabs.js'
 const ME = Math.random().toString(36).slice(2, 10) // this page, so it can tell its own changes from another's
 const CAME = 'builder.draft.from' // the dashboard a draft was asked for from
 const { dashboards } = domain
-const again = () => location.reload(), to = (id) => `/d/${id}`
+const again = () => location.reload(),
+  to = (id) => `/d/${id}`
 /** something said in this tab, or in this browser: gone where there is no storage */
-const say = (store, key, value) => { try { value == null ? store().removeItem(key) : store().setItem(key, value) } catch { /* not kept */ } }
-const said = (store, key) => { try { return store().getItem(key) } catch { return null } }
-const tab = () => sessionStorage, browser = () => localStorage
+const say = (store, key, value) => {
+  try {
+    value == null ? store().removeItem(key) : store().setItem(key, value)
+  } catch {
+    /* not kept */
+  }
+}
+const said = (store, key) => {
+  try {
+    return store().getItem(key)
+  } catch {
+    return null
+  }
+}
+const tab = () => sessionStorage,
+  browser = () => localStorage
 
 export async function dashboard(root, top) {
   const list = (await dashboards.list()).body
-  if (!list?.length) { root.innerHTML = '<p style="padding:24px;line-height:1.6;color:#8d97a8">The monitor is not answering. Start it with <b style="color:#e8ecf2">npm run dev:all</b>, then load this page again.</p>'; return }
-  const want = /^\/d\/([\w-]+)/.exec(location.pathname)?.[1], id = want === DRAFT || list.some((d) => d.id === want) ? want : list[0].id
+  if (!list?.length) {
+    root.innerHTML =
+      '<p style="padding:24px;line-height:1.6;color:#8d97a8">The monitor is not answering. Start it with <b style="color:#e8ecf2">npm run dev:all</b>, then load this page again.</p>'
+    return
+  }
+  const want = /^\/d\/([\w-]+)/.exec(location.pathname)?.[1],
+    id = want === DRAFT || list.some((d) => d.id === want) ? want : list[0].id
   if (want && want !== id) history.replaceState(null, '', '/')
-  const board = new Dashboard(dashboards, { by: ME, id, saved: id === DRAFT ? null : (await dashboards.get(id)).body, list, again }), { draft, blank } = board
-  mobx.autorun(() => { document.title = `${board.title} · Builder` })
+  const board = new Dashboard(dashboards, {
+      by: ME,
+      id,
+      saved: id === DRAFT ? null : (await dashboards.get(id)).body,
+      list,
+      again,
+    }),
+    { draft, blank } = board
+  mobx.autorun(() => {
+    document.title = `${board.title} · Builder`
+  })
   matrix(root) // the points behind everything: seen through empty panels, and the drawing board's own
-  const designing = !blank && new URLSearchParams(location.search).has('design') // ?design: this dashboard's layout back on the drawing board
+  // ?design: this dashboard's layout back on the drawing board
+  const designing = !blank && new URLSearchParams(location.search).has('design')
 
-  const provide = () => session.selection.provide(providedBy(board.cells.map((c) => c.m), LISTED))
+  const provide = () =>
+    session.selection.provide(
+      providedBy(
+        board.cells.map((c) => c.m),
+        LISTED,
+      ),
+    )
   provide()
   const { projects } = await looking({ domain, session, focus: board.focus })
-  mobx.reaction(() => session.selection.now, (f) => board.keepFocus(f))
+  mobx.reaction(
+    () => session.selection.now,
+    (f) => board.keepFocus(f),
+  )
   addEventListener('pagehide', () => board.leave()) // leaving with a change not yet written: it is sent on the way out
 
   // ── the panels ──
-  let vizzes = null, configuring = false
-  const settings = async (c) => { vizzes ??= (await dashboards.views()).body ?? []; panelSettings(c, { session, domain, linked: address.all('run'), root, board, grid, vizzes, projects, refreshed: provide, again }) }
-  const grid = blank || designing ? null : gridView(root, board.tree, { session, domain, linked: address.all('run'), changed: (what, node) => board.changed(what, node), settings })
-  const remove = async (c) => { const layout = without(board.tree, c); if (layout) { await board.relayout(layout); again() } }
-  const cover = () => { if (!grid || configuring) return; configuring = true; configure(root, { board, grid, settings, remove, gone: () => { configuring = false } }) }
+  let vizzes = null,
+    configuring = false
+  const settings = async (c) => {
+    vizzes ??= (await dashboards.views()).body ?? []
+    panelSettings(c, {
+      session,
+      domain,
+      linked: address.all('run'),
+      root,
+      board,
+      grid,
+      vizzes,
+      projects,
+      refreshed: provide,
+      again,
+    })
+  }
+  const grid =
+    blank || designing
+      ? null
+      : gridView(root, board.tree, {
+          session,
+          domain,
+          linked: address.all('run'),
+          changed: (what, node) => board.changed(what, node),
+          settings,
+        })
+  const remove = async (c) => {
+    const layout = without(board.tree, c)
+    if (layout) {
+      await board.relayout(layout)
+      again()
+    }
+  }
+  const cover = () => {
+    if (!grid || configuring) return
+    configuring = true
+    configure(root, {
+      board,
+      grid,
+      settings,
+      remove,
+      gone: () => {
+        configuring = false
+      },
+    })
+  }
   if (grid && wasOn(id)) queueMicrotask(cover)
 
   // ── its layout ──
-  const edit = () => leave(root, () => { location.href = `${to(id)}?design` })
+  const edit = () =>
+    leave(root, () => {
+      location.href = `${to(id)}?design`
+    })
   const DONE = `builder.designer.done:${id}`
   if (designing) say(browser, DONE, null)
-  if (grid && !said(browser, DONE) && board.cells.some((c) => c.m === 'empty')) toolbar(root, { edit, away: () => say(browser, DONE, '1') })
+  if (grid && !said(browser, DONE) && board.cells.some((c) => c.m === 'empty'))
+    toolbar(root, { edit, away: () => say(browser, DONE, '1') })
   else if (grid) arrive(root) // out of the layout editor with every panel filled: no bar, the views still come in
-  /** the layout editor's answer is written, and the page drawn from it; one changed elsewhere meanwhile is taken instead */
-  const write = async (body, then = again) => { const r = await board.change(body); if (r.ok || r.status === 409) then() }
-  const makeAndOpen = async (body) => { const made = await board.make(body); if (made) location.replace(to(made)) }
-  let drawing = null, strip = null
+  /**
+   * the layout editor's answer is written, and the page drawn from it; one changed elsewhere meanwhile is taken instead
+   */
+  const write = async (body, then = again) => {
+    const r = await board.change(body)
+    if (r.ok || r.status === 409) then()
+  }
+  const makeAndOpen = async (body) => {
+    const made = await board.make(body)
+    if (made) location.replace(to(made))
+  }
+  let drawing = null,
+    strip = null
   if (designing) {
     const back = () => leave(root, () => location.replace(to(id)))
-    designer(root, { start: onBoard(board.layout, board.panels), cancel: back, done: (layout) => write({ layout }, back) })
-  } else if (blank) { // a dashboard with no layout opens on the designer: a layout is picked or drawn, and it becomes the dashboard's — every panel empty until a view is chosen for it
-    const escape = () => { if (strip.busy || document.querySelector('.troubles')) return; const from = said(tab, CAME); location.replace(board.others.some((x) => x.id === from) ? to(from) : '/') }
+    designer(root, {
+      start: onBoard(board.layout, board.panels),
+      cancel: back,
+      done: (layout) => write({ layout }, back),
+    })
+  } else if (blank) {
+    // a dashboard with no layout opens on the designer: a layout is picked or drawn, and it becomes the dashboard's —
+    // every panel empty until a view is chosen for it
+    const escape = () => {
+      if (strip.busy || document.querySelector('.troubles')) return
+      const from = said(tab, CAME)
+      location.replace(board.others.some((x) => x.id === from) ? to(from) : '/')
+    }
     drawing = designer(root, {
-      presets: GRIDS.map((g) => ({ id: g.id, name: g.title, note: g.about, tree: pictured(g.layout) })), // or one of the ready-made ones that ship with Builder (lib/grids.js): the monitor plants it, panels, views and settings
+      // or one of the ready-made ones that ship with Builder (lib/grids.js): the monitor plants it, panels, views and
+      // settings
+      presets: GRIDS.map((g) => ({ id: g.id, name: g.title, note: g.about, tree: pictured(g.layout) })),
       escape: draft ? escape : null,
       preset: (preset) => (draft ? makeAndOpen({ preset }) : write({ preset })),
       done: (layout) => (draft ? makeAndOpen({ layout }) : write({ layout })),
@@ -84,39 +192,90 @@ export async function dashboard(root, top) {
   }
 
   // ── another page changed this dashboard: take it ──
-  domain.feeds.on(`dashboard:${id}`, (m) => { if (m && board.take(m) === 'gone') location.replace('/') })
+  domain.feeds.on(`dashboard:${id}`, (m) => {
+    if (m && board.take(m) === 'gone') location.replace('/')
+  })
 
   // ── the bar ──
   /** away from a draft: what has been drawn is kept */
-  const abandon = async (href) => { await board.settle(drawing?.drawn()); location.replace(href) }
+  const abandon = async (href) => {
+    await board.settle(drawing?.drawn())
+    location.replace(href)
+  }
   const over = bar(top, { domain })
-  if (draft) over.logo.addEventListener('click', (e) => { if (!e.metaKey && !e.ctrlKey && !e.shiftKey) { e.preventDefault(); abandon('/') } })
+  if (draft)
+    over.logo.addEventListener('click', (e) => {
+      if (!e.metaKey && !e.ctrlKey && !e.shiftKey) {
+        e.preventDefault()
+        abandon('/')
+      }
+    })
   strip = tabStrip(over.tabs, {
-    board, can: { design: !blank && !designing, configure: !!grid },
+    board,
+    can: { design: !blank && !designing, configure: !!grid },
     go: (other) => (draft ? abandon(to(other)) : (location.href = to(other))),
-    add: () => { say(tab, CAME, id); location.href = to(DRAFT) }, // it opens on the designer
-    named: () => { const layout = drawing.drawn(); makeAndOpen({ title: board.title, ...(layout ? { layout } : null) }) },
+    add: () => {
+      say(tab, CAME, id)
+      location.href = to(DRAFT)
+    }, // it opens on the designer
+    named: () => {
+      const layout = drawing.drawn()
+      makeAndOpen({ title: board.title, ...(layout ? { layout } : null) })
+    },
     on: (what) => (what === 'design' ? edit() : what === 'configure' ? cover() : location.replace('/')),
   })
 }
 /**
- * A dashboard still being put together — a panel of it has no view yet — keeps the tools at hand: the same floating bar the designer
- * has, its layout editor off; pressing it goes back to the drawing board. Hide puts the bar away for this dashboard — a panel may be
- * left empty on purpose — until its layout is edited again; the way back to the editor is then the dashboard's own menu (Edit layout).
+ * A dashboard still being put together — a panel of it has no view yet — keeps the tools at hand: the same floating bar
+ * the designer
+ * has, its layout editor off; pressing it goes back to the drawing board. Hide puts the bar away for this dashboard — a
+ * panel may be
+ * left empty on purpose — until its layout is edited again; the way back to the editor is then the dashboard's own menu
+ * (Edit layout).
  */
 function toolbar(root, { edit, away }) {
-  const fb = floatbar(root, { key: KEY, items: [{ act: 'design', icon: LAYOUT_ICON, text: 'Layout', title: 'the layout editor: move, add or join panels', onPress: edit }, 'line',
-    { act: 'away', text: 'Hide', title: "put this bar away — Edit layout in the dashboard's menu brings the editor back", onPress() { away(); fb.dispose() } }] })
+  const fb = floatbar(root, {
+    key: KEY,
+    items: [
+      {
+        act: 'design',
+        icon: LAYOUT_ICON,
+        text: 'Layout',
+        title: 'the layout editor: move, add or join panels',
+        onPress: edit,
+      },
+      'line',
+      {
+        act: 'away',
+        text: 'Hide',
+        title: "put this bar away — Edit layout in the dashboard's menu brings the editor back",
+        onPress() {
+          away()
+          fb.dispose()
+        },
+      },
+    ],
+  })
   arrive(root, fb.el)
 }
 /** a saved layout as the layout editor starts from it: each panel by its name */
 function onBoard(layout, panels) {
-  const name = (p) => (p?.viz && p.viz !== 'empty' ? p.title || LISTED.find((x) => x.id === p.viz)?.title || p.viz : null)
-  const of = (n) => (n.split ? { split: n.split, sizes: [...n.sizes], parts: n.parts.map(of), ...(n.fixed ? { fixed: n.fixed } : null) } : { panel: n.panel, name: name(panels[n.panel]), ...(panels[n.panel]?.fixed ? { fixed: panels[n.panel].fixed } : null) })
+  const name = (p) =>
+    p?.viz && p.viz !== 'empty' ? p.title || LISTED.find((x) => x.id === p.viz)?.title || p.viz : null
+  const of = (n) =>
+    n.split
+      ? { split: n.split, sizes: [...n.sizes], parts: n.parts.map(of), ...(n.fixed ? { fixed: n.fixed } : null) }
+      : {
+          panel: n.panel,
+          name: name(panels[n.panel]),
+          ...(panels[n.panel]?.fixed ? { fixed: panels[n.panel].fixed } : null),
+        }
   return of(layout)
 }
 /** a layout for its picture, 132 by 82: sizes held in pixels are brought down to the picture's scale */
 function pictured(n, kind = 'row') {
   const fixed = n.fixed ? { fixed: n.fixed * (kind === 'row' ? 132 / 1600 : 82 / 960) } : null
-  return n.split ? { split: n.split, sizes: n.sizes, parts: n.parts.map((p) => pictured(p, n.split)), ...fixed } : { ...fixed }
+  return n.split
+    ? { split: n.split, sizes: n.sizes, parts: n.parts.map((p) => pictured(p, n.split)), ...fixed }
+    : { ...fixed }
 }

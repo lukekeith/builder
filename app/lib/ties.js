@@ -14,20 +14,32 @@
 // kept is left out: to a line that is not there or runs the other way, one that depends on itself, or one in a split
 // with nothing after it that can give or take the room.
 const LINE = 1 // px: how thick a line is drawn (ui/layout/split)
-const add = (p, q) => [p[0] + q[0], p[1] + q[1]], sub = (p, q) => [p[0] - q[0], p[1] - q[1]], mul = (p, k) => [p[0] * k, p[1] * k]
+const add = (p, q) => [p[0] + q[0], p[1] + q[1]],
+  sub = (p, q) => [p[0] - q[0], p[1] - q[1]],
+  mul = (p, k) => [p[0] * k, p[1] * k]
 
 /** is part k of this split the one a tie sizes — the part before a tied line */
 export const tiedPart = (node, k) => !!node.ties?.[k]
 
 export function tieSizes(layout) {
-  const byPath = new Map(), up = new Map()
-  const walk = (n, path) => { byPath.set(path, n); (n.parts ?? []).forEach((p, i) => { if (n.split) up.set(p, [n, i]); if (p.split) walk(p, path ? `${path}.${i}` : `${i}`) }) }
+  const byPath = new Map(),
+    up = new Map()
+  const walk = (n, path) => {
+    byPath.set(path, n)
+    ;(n.parts ?? []).forEach((p, i) => {
+      if (n.split) up.set(p, [n, i])
+      if (p.split) walk(p, path ? `${path}.${i}` : `${i}`)
+    })
+  }
   walk(layout, '')
-  const axis = (n) => (n.split === 'row' ? 'x' : 'y'), memo = new Map(), busy = new Set()
+  const axis = (n) => (n.split === 'row' ? 'x' : 'y'),
+    memo = new Map(),
+    busy = new Set()
   /** where a split starts and how big it is along an axis: each `[a, b]`, for a × page + b pixels */
   function extent(node, ax) {
     if (!up.has(node)) return { o: [0, 0], s: [1, 0] }
-    const [parent, at] = up.get(node), e = extent(parent, ax)
+    const [parent, at] = up.get(node),
+      e = extent(parent, ax)
     if (!e || axis(parent) !== ax) return e // a split the other way gives each part all of itself along this axis
     const sz = sizes(parent)
     if (!sz) return null
@@ -37,9 +49,12 @@ export function tieSizes(layout) {
   }
   /** where a named line sits along an axis, or null if there is no such line that way */
   function lineAt(key, ax) {
-    const cut = String(key).lastIndexOf(':'), node = byPath.get(key.slice(0, cut)), i = +key.slice(cut + 1)
+    const cut = String(key).lastIndexOf(':'),
+      node = byPath.get(key.slice(0, cut)),
+      i = +key.slice(cut + 1)
     if (!node?.split || axis(node) !== ax || !(i >= 1) || i >= node.parts.length) return null
-    const e = extent(node, ax), sz = e && sizes(node)
+    const e = extent(node, ax),
+      sz = e && sizes(node)
     if (!sz) return null
     let o = e.o
     for (let k = 0; k < i; k++) o = add(o, sz[k])
@@ -56,33 +71,66 @@ export function tieSizes(layout) {
     return out
   }
   function work(node) {
-    const ax = axis(node), e = extent(node, ax), n = node.parts.length
+    const ax = axis(node),
+      e = extent(node, ax),
+      n = node.parts.length
     if (!e) return null
-    const fixed = (k) => (node.parts[k].fixed > 0 ? node.parts[k].fixed : 0), grow = (k) => Math.max(0, +(node.sizes?.[k] ?? 1) || 0)
+    const fixed = (k) => (node.parts[k].fixed > 0 ? node.parts[k].fixed : 0),
+      grow = (k) => Math.max(0, +(node.sizes?.[k] ?? 1) || 0)
     let ties = []
-    for (let k = 0; k < n - 1; k++) { const to = node.ties?.[k] && lineAt(node.ties[k], ax); if (to) ties.push({ k, T: sub(to, e.o) }) }
+    for (let k = 0; k < n - 1; k++) {
+      const to = node.ties?.[k] && lineAt(node.ties[k], ax)
+      if (to) ties.push({ k, T: sub(to, e.o) })
+    }
     for (;;) {
-      const tied = new Set(ties.map((t) => t.k)), shares = (k) => !tied.has(k) && !fixed(k)
-      const idx = [...Array(n).keys()], G = idx.filter(shares).reduce((s, k) => s + grow(k), 0)
+      const tied = new Set(ties.map((t) => t.k)),
+        shares = (k) => !tied.has(k) && !fixed(k)
+      const idx = [...Array(n).keys()],
+        G = idx.filter(shares).reduce((s, k) => s + grow(k), 0)
       // before the line after part k: the fixed pixels (lines too), and the share of what is left that is handed out
-      const before = (k) => ({ px: idx.filter((j) => j <= k && !tied.has(j)).reduce((s, j) => s + fixed(j), 0) + k * LINE, share: G ? idx.filter((j) => j < k && shares(j)).reduce((s, j) => s + grow(j), 0) / G : 0 })
+      const before = (k) => ({
+        px: idx.filter((j) => j <= k && !tied.has(j)).reduce((s, j) => s + fixed(j), 0) + k * LINE,
+        share: G ? idx.filter((j) => j < k && shares(j)).reduce((s, j) => s + grow(j), 0) / G : 0,
+      })
       const c = [0, (n - 1) * LINE + idx.filter((j) => !tied.has(j)).reduce((s, j) => s + fixed(j), 0)]
       let left = sub(e.s, c) // what the sharing parts have between them
       if (ties.length) {
-        const last = ties.at(-1), b = before(last.k)
-        if (!G || 1 - b.share < 1e-9) { ties = ties.slice(0, -1); continue } // nothing after it gives or takes the room: that tie cannot be kept
+        const last = ties.at(-1),
+          b = before(last.k)
+        if (!G || 1 - b.share < 1e-9) {
+          ties = ties.slice(0, -1)
+          continue
+        } // nothing after it gives or takes the room: that tie cannot be kept
         left = mul(sub(sub(e.s, c), sub(last.T, [0, b.px])), 1 / (1 - b.share))
       }
-      const upTo = (t) => { const b = before(t.k); return sub(sub(t.T, [0, b.px]), mul(left, b.share)) } // all the tied parts as far as this one, together
-      const out = idx.map((k) => (fixed(k) && !tied.has(k) ? [0, fixed(k)] : shares(k) ? mul(left, G ? grow(k) / G : 0) : null))
+      const upTo = (t) => {
+        const b = before(t.k)
+        return sub(sub(t.T, [0, b.px]), mul(left, b.share))
+      } // all the tied parts as far as this one, together
+      const out = idx.map((k) =>
+        fixed(k) && !tied.has(k) ? [0, fixed(k)] : shares(k) ? mul(left, G ? grow(k) / G : 0) : null,
+      )
       ties.forEach((t, j) => {
-        const x = sub(upTo(t), j ? upTo(ties[j - 1]) : [0, 0]), p = Math.abs(e.s[0]) > 1e-9 ? x[0] / e.s[0] : 0, px = x[1] - p * e.s[1]
-        out[t.k] = Object.assign(x, { css: p ? `calc(${+(p * 100).toFixed(4)}% ${px < 0 ? '-' : '+'} ${+Math.abs(px).toFixed(2)}px)` : `${+x[1].toFixed(2)}px` })
+        const x = sub(upTo(t), j ? upTo(ties[j - 1]) : [0, 0]),
+          p = Math.abs(e.s[0]) > 1e-9 ? x[0] / e.s[0] : 0,
+          px = x[1] - p * e.s[1]
+        out[t.k] = Object.assign(x, {
+          css: p
+            ? `calc(${+(p * 100).toFixed(4)}% ${px < 0 ? '-' : '+'} ${+Math.abs(px).toFixed(2)}px)`
+            : `${+x[1].toFixed(2)}px`,
+        })
       })
       return out
     }
   }
   const css = new Map()
-  for (const node of byPath.values()) if (node.split) { const sz = sizes(node); css.set(node, node.parts.map((_, k) => sz?.[k]?.css ?? null)) }
+  for (const node of byPath.values())
+    if (node.split) {
+      const sz = sizes(node)
+      css.set(
+        node,
+        node.parts.map((_, k) => sz?.[k]?.css ?? null),
+      )
+    }
   return css
 }

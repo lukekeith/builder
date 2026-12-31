@@ -17,8 +17,25 @@ const rules = {
 }
 export default [
   { ignores: ['**/vendor/**', '**/node_modules/**', '.builder/**'] },
-  { files: ['monitor/**/*.mjs', 'dev/**/*.mjs', 'app/**/*.test.mjs'], languageOptions: { ecmaVersion: 2025, sourceType: 'module', globals: { ...globals.node, ...globals.browser } }, rules },
-  { files: ['app/**/*.js'], languageOptions: { ecmaVersion: 2025, sourceType: 'module', globals: globals.browser }, rules },
+  {
+    files: ['monitor/**/*.mjs', 'dev/**/*.mjs', 'app/**/*.test.mjs'],
+    languageOptions: { ecmaVersion: 2025, sourceType: 'module', globals: { ...globals.node, ...globals.browser } },
+    rules,
+  },
+  {
+    files: ['app/**/*.js'],
+    languageOptions: { ecmaVersion: 2025, sourceType: 'module', globals: globals.browser },
+    rules,
+  },
   // what is formatted so far: markup and paths in a string are one line, however long — a break in them would be drawn
-  { files: ['app/views/**/*.{js,mjs}'], rules: { 'max-len': ['error', { code: 120, ignoreStrings: true, ignoreTemplateLiterals: true, ignoreRegExpLiterals: true }], 'max-lines': ['error', 800] } },
+  {
+    files: ['app/**/*.{js,mjs}', 'monitor/**/*.mjs', 'dev/**/*.mjs'],
+    rules: {
+      'max-len': [
+        'error',
+        { code: 120, ignoreStrings: true, ignoreTemplateLiterals: true, ignoreRegExpLiterals: true },
+      ],
+      'max-lines': ['error', 800],
+    },
+  },
 ]

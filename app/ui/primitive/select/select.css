@@ -1,39 +1,224 @@
-/* One choice out of a few: a row of buttons, or a dropdown and its menu. Looks: page (none), bar (a title bar's), form (a settings form's). */
-.select { display: inline-flex; flex: none; border: 1px solid var(--rule, rgba(255, 255, 255, .1)); border-radius: 8px; background: var(--panel, rgba(10, 14, 22, .72)); overflow: hidden; font-size: 12px; line-height: 1.2; }
-.select button { all: unset; cursor: pointer; user-select: none; -webkit-user-select: none; padding: 5px 12px; color: var(--dim, #8d97a8); white-space: nowrap; }
-.select button + button { border-left: 1px solid var(--rule, rgba(255, 255, 255, .1)); }
-.select button.on { color: var(--text, #e8ecf2); background: rgba(255, 255, 255, .09); }
-.select button:hover { color: var(--text, #e8ecf2); }
-.select.select-bar { font-size: 11px; border-radius: 6px; }
-.select.select-bar button { padding: 3px 8px; }
-.select.select-drop button { display: flex; align-items: center; gap: 6px; }
-.select.select-drop button::after { content: ''; width: 5px; height: 5px; margin-top: -3px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); opacity: .7; }
-.select.select-drop.select-open button { color: var(--text, #e8ecf2); background: rgba(255, 255, 255, .14); }
-.select-menu { position: fixed; z-index: 1000; display: flex; flex-direction: column; gap: 1px; min-width: 72px; max-height: 70vh; padding: 4px; border: 1px solid rgba(255, 255, 255, .14); border-radius: 8px; background: #0b0f17; font: 12px/1.2 ui-sans-serif, -apple-system, "SF Pro Text", "Inter", system-ui, sans-serif; }
-.select-menu .scrollview-content { display: flex; flex-direction: column; gap: 1px; }
-/* flat: the menu of a title bar's cell, drawn as the cell is (Figma · Builder · "Options") — square, one line round it, each choice a 32px row 8px in */
-.select-menu.select-bar { box-sizing: border-box; gap: 0; padding: 0; border: 1px solid #333945; border-radius: 0; background: #06080c; font-size: 12px; line-height: 16px; }
-.select-menu.select-bar .scrollview-content { gap: 0; }
-.select-menu.select-bar button, .select-menu.select-bar button.on { padding: 8px; border-radius: 0; color: rgba(255, 255, 255, .7); }
-.select-menu.select-bar button:hover { color: #fff; background: rgba(255, 255, 255, .1); }
-.select-menu.select-bar button.on, .select-menu.select-bar button.on:hover { color: #06080c; background: #fff; } /* the one chosen: white, dark type — hovered or not */
-.select-menu button { all: unset; cursor: pointer; user-select: none; -webkit-user-select: none; padding: 5px 10px; border-radius: 5px; color: #8d97a8; white-space: nowrap; }
-.select-menu button:hover { color: #e8ecf2; background: rgba(255, 255, 255, .06); }
-.select-menu button.on { color: #e8ecf2; background: rgba(255, 255, 255, .09); }
+/* One choice out of a few: a row of buttons, or a dropdown and its menu. Looks: page (none), bar (a title bar's),
+   form (a settings form's). */
+.select {
+  display: inline-flex;
+  flex: none;
+  border: 1px solid var(--rule, rgba(255, 255, 255, 0.1));
+  border-radius: 8px;
+  background: var(--panel, rgba(10, 14, 22, 0.72));
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 1.2;
+}
+.select button {
+  all: unset;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  padding: 5px 12px;
+  color: var(--dim, #8d97a8);
+  white-space: nowrap;
+}
+.select button + button {
+  border-left: 1px solid var(--rule, rgba(255, 255, 255, 0.1));
+}
+.select button.on {
+  color: var(--text, #e8ecf2);
+  background: rgba(255, 255, 255, 0.09);
+}
+.select button:hover {
+  color: var(--text, #e8ecf2);
+}
+.select.select-bar {
+  font-size: 11px;
+  border-radius: 6px;
+}
+.select.select-bar button {
+  padding: 3px 8px;
+}
+.select.select-drop button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.select.select-drop button::after {
+  content: '';
+  width: 5px;
+  height: 5px;
+  margin-top: -3px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+  opacity: 0.7;
+}
+.select.select-drop.select-open button {
+  color: var(--text, #e8ecf2);
+  background: rgba(255, 255, 255, 0.14);
+}
+.select-menu {
+  position: fixed;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 72px;
+  max-height: 70vh;
+  padding: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 8px;
+  background: #0b0f17;
+  font:
+    12px/1.2 ui-sans-serif,
+    -apple-system,
+    'SF Pro Text',
+    'Inter',
+    system-ui,
+    sans-serif;
+}
+.select-menu .scrollview-content {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+/* flat: the menu of a title bar's cell, drawn as the cell is (Figma · Builder · "Options") — square, one line round
+   it, each choice a 32px row 8px in */
+.select-menu.select-bar {
+  box-sizing: border-box;
+  gap: 0;
+  padding: 0;
+  border: 1px solid #333945;
+  border-radius: 0;
+  background: #06080c;
+  font-size: 12px;
+  line-height: 16px;
+}
+.select-menu.select-bar .scrollview-content {
+  gap: 0;
+}
+.select-menu.select-bar button,
+.select-menu.select-bar button.on {
+  padding: 8px;
+  border-radius: 0;
+  color: rgba(255, 255, 255, 0.7);
+}
+.select-menu.select-bar button:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.1);
+}
+.select-menu.select-bar button.on,
+.select-menu.select-bar button.on:hover {
+  color: #06080c;
+  background: #fff;
+} /* the one chosen: white, dark type — hovered or not */
+.select-menu button {
+  all: unset;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  padding: 5px 10px;
+  border-radius: 5px;
+  color: #8d97a8;
+  white-space: nowrap;
+}
+.select-menu button:hover {
+  color: #e8ecf2;
+  background: rgba(255, 255, 255, 0.06);
+}
+.select-menu button.on {
+  color: #e8ecf2;
+  background: rgba(255, 255, 255, 0.09);
+}
 
 /* in a form: a track the chosen one is set into, or a box with an arrow */
-.select.select-form { display: flex; box-sizing: border-box; width: 100%; height: 26px; border: 0; border-radius: 6px; background: #1d222b; font-size: 12px; line-height: 16px; }
-.select.select-form button { flex: 1 1 auto; min-width: 0; box-sizing: border-box; display: grid; place-content: center; padding: 0 7px; border: 1px solid transparent; border-radius: 6px; color: #8d97a8; text-align: center; }
-.select.select-form button:hover { color: #e8ecf2; }
-.select.select-form:not(.select-drop) button.on { border-color: #3f4857; background: #0b0f17; color: #fff; }
-.select.select-form svg { display: block; }
-.select.select-form.select-drop { border: 1px solid #333a47; background: none; }
-.select.select-form.select-drop:hover { border-color: #4a5364; }
-.select.select-form.select-drop.select-open { border-color: #338ced; }
-.select.select-form.select-drop button { display: flex; flex: 1; justify-content: space-between; border: 0; color: #e8ecf2; background: none; }
-.select.select-form.select-drop.select-open button { background: none; }
-.select.select-form.select-drop button span { overflow: hidden; text-overflow: ellipsis; }
-.select-menu.select-form { box-sizing: border-box; padding: 7px; border: 1px solid #2f3642; border-radius: 12px; background: #161a21; box-shadow: 0 10px 28px rgba(0, 0, 0, .55); font-size: 12px; line-height: 16px; }
-.select-menu.select-form button, .select-menu.select-form button.on { position: relative; padding: 4px 14px 4px 26px; border-radius: 6px; color: #e8ecf2; background: none; }
-.select-menu.select-form button:hover { background: #338ced; color: #fff; }
-.select-menu.select-form button.on::before { content: ''; position: absolute; left: 10px; top: 6px; width: 4px; height: 8px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+.select.select-form {
+  display: flex;
+  box-sizing: border-box;
+  width: 100%;
+  height: 26px;
+  border: 0;
+  border-radius: 6px;
+  background: #1d222b;
+  font-size: 12px;
+  line-height: 16px;
+}
+.select.select-form button {
+  flex: 1 1 auto;
+  min-width: 0;
+  box-sizing: border-box;
+  display: grid;
+  place-content: center;
+  padding: 0 7px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: #8d97a8;
+  text-align: center;
+}
+.select.select-form button:hover {
+  color: #e8ecf2;
+}
+.select.select-form:not(.select-drop) button.on {
+  border-color: #3f4857;
+  background: #0b0f17;
+  color: #fff;
+}
+.select.select-form svg {
+  display: block;
+}
+.select.select-form.select-drop {
+  border: 1px solid #333a47;
+  background: none;
+}
+.select.select-form.select-drop:hover {
+  border-color: #4a5364;
+}
+.select.select-form.select-drop.select-open {
+  border-color: #338ced;
+}
+.select.select-form.select-drop button {
+  display: flex;
+  flex: 1;
+  justify-content: space-between;
+  border: 0;
+  color: #e8ecf2;
+  background: none;
+}
+.select.select-form.select-drop.select-open button {
+  background: none;
+}
+.select.select-form.select-drop button span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.select-menu.select-form {
+  box-sizing: border-box;
+  padding: 7px;
+  border: 1px solid #2f3642;
+  border-radius: 12px;
+  background: #161a21;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+  font-size: 12px;
+  line-height: 16px;
+}
+.select-menu.select-form button,
+.select-menu.select-form button.on {
+  position: relative;
+  padding: 4px 14px 4px 26px;
+  border-radius: 6px;
+  color: #e8ecf2;
+  background: none;
+}
+.select-menu.select-form button:hover {
+  background: #338ced;
+  color: #fff;
+}
+.select-menu.select-form button.on::before {
+  content: '';
+  position: absolute;
+  left: 10px;
+  top: 6px;
+  width: 4px;
+  height: 8px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}

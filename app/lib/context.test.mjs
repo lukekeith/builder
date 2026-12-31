@@ -6,22 +6,39 @@ import { LISTED } from './views.js'
 const picked = { project: 'p1', fleetRun: 'r1', run: { kind: 'fleet', id: 'r1' }, seen: 'r1' }
 test('a dashboard with nothing to pick in looks at everything, whatever was picked before', () => {
   assert.deepEqual(contextOf(picked, false), { scope: 'all', project: ALL, fleetRun: null, run: null, runs: [] })
-  assert.deepEqual(contextOf({ project: null }, true), { scope: 'all', project: ALL, fleetRun: null, run: null, runs: [] }) // it can pick, and nothing has been
+  assert.deepEqual(contextOf({ project: null }, true), {
+    scope: 'all',
+    project: ALL,
+    fleetRun: null,
+    run: null,
+    runs: [],
+  }) // it can pick, and nothing has been
 })
 test('with something to pick in, it looks at what was picked', () => {
-  assert.deepEqual(contextOf(picked, true), { scope: 'project', project: 'p1', fleetRun: 'r1', run: picked.run, runs: [picked.run] })
+  assert.deepEqual(contextOf(picked, true), {
+    scope: 'project',
+    project: 'p1',
+    fleetRun: 'r1',
+    run: picked.run,
+    runs: [picked.run],
+  })
 })
 test('a view on a page of its own has no context but one it is given', () => {
   assert.deepEqual(contextOf(null, null), { scope: null, project: null, fleetRun: null, run: null, runs: [] })
   assert.equal(contextOf(picked, null).project, 'p1')
 })
 test('what a dashboard can select is what its views declare', () => {
-  const listed = [{ id: 'list', provides: ['project', 'run'] }, { id: 'chart' }, { id: 'picker', provides: ['project'] }]
+  const listed = [
+    { id: 'list', provides: ['project', 'run'] },
+    { id: 'chart' },
+    { id: 'picker', provides: ['project'] },
+  ]
   assert.deepEqual(providedBy(['chart', 'gone'], listed), [])
   assert.deepEqual(providedBy(['picker', 'chart', 'list'], listed), ['project', 'run'])
   assert.ok(providedBy(['21-worklist'], LISTED).includes('project'))
 })
 test('several can be picked: the last is the one a panel of one run shows, and a pick alone lets the others go', async () => {
   const more = [{ kind: 'session', ids: ['s1'], at: 5 }]
-  assert.deepEqual(contextOf({ ...picked, more }, true).runs, [picked.run, more[0]]); assert.deepEqual(contextOf({ ...picked, more }, false).runs, [])
+  assert.deepEqual(contextOf({ ...picked, more }, true).runs, [picked.run, more[0]])
+  assert.deepEqual(contextOf({ ...picked, more }, false).runs, [])
 })

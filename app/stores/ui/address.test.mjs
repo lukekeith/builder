@@ -10,7 +10,12 @@ test('a view loaded again stays the page it is, whoever sets it off', () => {
   assert.equal(new URL(to, 'http://x/d/1').pathname, '/view.html')
 })
 test('no page is sent to a relative address', () => {
-  const at = join(import.meta.dirname, '../..'), bad = []
-  for (const f of readdirSync(at, { recursive: true }).filter((x) => /\.(js|html)$/.test(x) && !x.startsWith('vendor'))) if (/location\.(replace|assign)\(\s*['"`]\?|location(\.href)?\s*=\s*['"`]\?/.test(readFileSync(join(at, f), 'utf8'))) bad.push(f)
+  const at = join(import.meta.dirname, '../..'),
+    bad = []
+  for (const f of readdirSync(at, { recursive: true }).filter((x) => /\.(js|html)$/.test(x) && !x.startsWith('vendor')))
+    if (
+      /location\.(replace|assign)\(\s*['"`]\?|location(\.href)?\s*=\s*['"`]\?/.test(readFileSync(join(at, f), 'utf8'))
+    )
+      bad.push(f)
   assert.deepEqual(bad, [])
 })

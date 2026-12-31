@@ -10,7 +10,11 @@ test('the open sessions are told with whether they are at work, and nothing else
   t.after(() => rmSync(dir, { recursive: true }))
   assert.equal(openSessions(dir), null)
   mkdirSync(join(dir, 'sessions'))
-  const put = (pid, s) => writeFileSync(join(dir, 'sessions', `${pid}.json`), typeof s === 'string' ? s : JSON.stringify({ pid, cwd: '/x', name: 'n', ...s }))
+  const put = (pid, s) =>
+    writeFileSync(
+      join(dir, 'sessions', `${pid}.json`),
+      typeof s === 'string' ? s : JSON.stringify({ pid, cwd: '/x', name: 'n', ...s }),
+    )
   put(1, '{"half')
   put(2, { sessionId: 'old' }) // from a Claude Code that writes no status
   assert.equal(openSessions(dir, { isAlive: () => true }), null)
@@ -18,5 +22,7 @@ test('the open sessions are told with whether they are at work, and nothing else
   put(4, { sessionId: 'b', status: 'idle', statusUpdatedAt: 6 })
   put(5, { sessionId: 'c', status: 'busy', statusUpdatedAt: 7 }) // its process has died
   put(6, { sessionId: 'd', status: 'shell', statusUpdatedAt: 8 }) // its turn is over; a command it started still runs
-  assert.deepEqual(openSessions(dir, { isAlive: (pid) => pid !== 5 }), { sessions: { a: { busy: true, since: 5 }, b: { busy: false, since: 6 }, d: { busy: false, since: 8 } } })
+  assert.deepEqual(openSessions(dir, { isAlive: (pid) => pid !== 5 }), {
+    sessions: { a: { busy: true, since: 5 }, b: { busy: false, since: 6 }, d: { busy: false, since: 8 } },
+  })
 })

@@ -251,7 +251,8 @@
   .kp-tiles.min .kt.det {
     min-height: 132px;
   }
-  /* a tile with room to its right has its details there, in a column of their own beside the figure, starting level with it and not with its label — left-aligned,
+  /* a tile with room to its right has its details there, in a column of their own beside the figure, starting level
+     with it and not with its label — left-aligned,
      what it measures as the heading and the rest under it, wrapping — and its chart the full width under both.
      Without that room, or with no chart to sit above, they stack under the figure. */
   @container (min-width: 560px) and (min-height: 105px) {
@@ -343,7 +344,8 @@
     font-size: 10px;
     color: #566074;
   }
-  /* less room, less in it — the line of days first, then the line under the label, then the amount — never the figure */
+  /* less room, less in it — the line of days first, then the line under the label, then the amount — never the
+     figure */
   @container (max-height: 116px) {
     .kt .sparkline {
       display: none;

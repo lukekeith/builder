@@ -15,8 +15,28 @@ test('a figure typed in is held to its unit', () => {
 })
 
 test('a figure is written for its unit', () => {
-  assert.deepEqual([fmt('count', 1204), fmt('count', 48213), fmt('hours', 41.25), fmt('hours', 212.4), fmt('money', 31.8), fmt('money', 1204.4)], ['1,204', '48.2k', '41.3 h', '212 h', '$31.80', '$1,204'])
-  assert.deepEqual([fmt('percent', 87), fmt('percent', 4.25), fmt('ratio', 3.42), fmt('duration', 130), fmt('duration', 45), fmt('duration', 3000)], ['87%', '4.3%', '3.4×', '2 h 10 m', '45 min', '2 d 2 h'])
+  assert.deepEqual(
+    [
+      fmt('count', 1204),
+      fmt('count', 48213),
+      fmt('hours', 41.25),
+      fmt('hours', 212.4),
+      fmt('money', 31.8),
+      fmt('money', 1204.4),
+    ],
+    ['1,204', '48.2k', '41.3 h', '212 h', '$31.80', '$1,204'],
+  )
+  assert.deepEqual(
+    [
+      fmt('percent', 87),
+      fmt('percent', 4.25),
+      fmt('ratio', 3.42),
+      fmt('duration', 130),
+      fmt('duration', 45),
+      fmt('duration', 3000),
+    ],
+    ['87%', '4.3%', '3.4×', '2 h 10 m', '45 min', '2 d 2 h'],
+  )
   assert.deepEqual([fmt('count', null), fmt('text', 'shop')], ['—', 'shop'])
 })
 
@@ -39,15 +59,27 @@ test('what a change says depends on which way is good, and a crossed line overri
   assert.equal(status(change(120, 100, 'count'), 'none'), 'neutral')
   assert.equal(status(change(100, 100, 'count'), 'up'), 'neutral')
   assert.equal(status(change(2, 0, 'count'), 'down', { over: 0 }, 2), 'bad')
-  assert.equal(status(change(92, 80, 'percent'), 'up', { under: 95, as: 'warn' }, 92), 'warn') // better, and still under its line
-  assert.deepEqual([alerted({ over: 0 }, 0), alerted({ over: 0 }, 1), alerted({ under: 70 }, 60), alerted(null, 9)], [false, true, true, false])
+  // better, and still under its line
+  assert.equal(status(change(92, 80, 'percent'), 'up', { under: 95, as: 'warn' }, 92), 'warn')
+  assert.deepEqual(
+    [alerted({ over: 0 }, 0), alerted({ over: 0 }, 1), alerted({ under: 70 }, 60), alerted(null, 9)],
+    [false, true, true, false],
+  )
 })
 
 test('a panel is cut into equal cells that its tiles fill exactly', async () => {
   const { fit } = await import('./kpi.js')
   const filled = (f) => f.spans.reduce((a, s) => a + s, 0) === f.cols * f.rows
   const ten = [2, 2, 2, 1, 1, 1, 1, 1, 1, 1] // three heroes and seven others
-  for (const [w, h] of [[1500, 160], [1500, 420], [900, 600], [520, 700], [320, 900], [2400, 300], [700, 240]]) {
+  for (const [w, h] of [
+    [1500, 160],
+    [1500, 420],
+    [900, 600],
+    [520, 700],
+    [320, 900],
+    [2400, 300],
+    [700, 240],
+  ]) {
     const f = fit(ten, w, h)
     assert.ok(filled(f), `${w}×${h}: ${JSON.stringify(f)}`) // no empty cell, whatever the cut
     assert.ok(f.spans.every((s) => s >= 1 && s <= f.cols))
@@ -62,8 +94,17 @@ test('a panel is cut into equal cells that its tiles fill exactly', async () => 
 
 test('a large count can be typed short, and what is not one is turned away', async () => {
   const { amount, offered } = await import('./kpi.js')
-  assert.deepEqual(['3M', '800k', '2,500,000', ' 1.25 m ', ''].map((t) => amount(t).v), [3e6, 8e5, 25e5, 125e4, null])
+  assert.deepEqual(
+    ['3M', '800k', '2,500,000', ' 1.25 m ', ''].map((t) => amount(t).v),
+    [3e6, 8e5, 25e5, 125e4, null],
+  )
   for (const t of ['-3M', '0', 'lots', '3MM', '1.2.3']) assert.equal(amount(t).ok, false, t)
-  const all = [{ key: 'base', default: 'average' }, { key: 'target', when: { base: ['target'] } }]
-  assert.deepEqual([offered(all[0], {}, all), offered(all[1], {}, all), offered(all[1], { base: 'target' }, all)], [true, false, true])
+  const all = [
+    { key: 'base', default: 'average' },
+    { key: 'target', when: { base: ['target'] } },
+  ]
+  assert.deepEqual(
+    [offered(all[0], {}, all), offered(all[1], {}, all), offered(all[1], { base: 'target' }, all)],
+    [true, false, true],
+  )
 })

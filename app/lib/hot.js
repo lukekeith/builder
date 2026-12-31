@@ -8,15 +8,28 @@
 if (top === window) {
   let boot = null
   const es = new EventSource('/dev/changes')
-  es.addEventListener('boot', (e) => { if (boot != null && e.data !== boot) location.reload(); boot = e.data }) // it went away and came back with other code
+  es.addEventListener('boot', (e) => {
+    if (boot != null && e.data !== boot) location.reload()
+    boot = e.data
+  }) // it went away and came back with other code
   es.onmessage = (e) => {
     let path = ''
-    try { path = JSON.parse(e.data).path } catch { return }
+    try {
+      path = JSON.parse(e.data).path
+    } catch {
+      return
+    }
     const view = /^views\/(\d[\w-]*)\/(?!view\.js|docs\.js).+\.(?:js|css)$/.exec(path)?.[1]
     if (!view) return location.reload()
-    const inside = { '16-run': '23-run', '22-session': '23-run' } // a view another view loads: the panels showing that one load again too
+    // a view another view loads: the panels showing that one load again too
+    const inside = { '16-run': '23-run', '22-session': '23-run' }
     const m = new URLSearchParams(location.search).get('m')
-    if ((m === view || m === inside[view]) && /view\.html$/.test(location.pathname)) return location.reload() // the view on its own page
-    dispatchEvent(new CustomEvent('builder:saved', { detail: { ids: [view, ...Object.keys(inside).filter((m) => inside[m] === view)], at: Date.now() } })) // lib/seat.js
+    // the view on its own page
+    if ((m === view || m === inside[view]) && /view\.html$/.test(location.pathname)) return location.reload()
+    dispatchEvent(
+      new CustomEvent('builder:saved', {
+        detail: { ids: [view, ...Object.keys(inside).filter((m) => inside[m] === view)], at: Date.now() },
+      }),
+    ) // lib/seat.js
   }
 }

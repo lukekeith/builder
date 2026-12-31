@@ -1,4 +1,5 @@
-// Every KPI there is: what it is called, what it counts, where its figure comes from and how it is judged. The pages and
+// Every KPI there is: what it is called, what it counts, where its figure comes from and how it is judged. The pages
+// and
 // the monitor read it alike, so a KPI is added here, given its figure by its source, and is then offered everywhere.
 //
 //   id      the name it is saved under on every panel that has it: never changed
@@ -9,10 +10,12 @@
 //           landed) is neither good nor bad, so it is never green or red. A tile can be given another
 //   how     what a period is made of its days: 'sum' a count added up · 'rate' a share or a ratio, each part added up ·
 //           'mid' their median · 'max' the most on any day · 'days' how many days had any · 'last' as it is now
-//   source  who has its figure: 'kpis' (monitor/feeds/kpis.mjs) · 'now' (monitor/feeds/pace.mjs, by the second) · 'waits' (monitor/feeds/waits.mjs)
+//   source who has its figure: 'kpis' (monitor/feeds/kpis.mjs) · 'now' (monitor/feeds/pace.mjs, by the second) ·
+//   'waits' (monitor/feeds/waits.mjs)
 //   motion  it is of what is running this minute: its figure moves by the second and its line is the last three minutes
-//   comparable   it means the same whatever the size of the work, so projects and periods can be held against each other
-//   alert   { over } or { under } a figure, as 'warn' or 'bad' · sub(figure)  the line under the figure · none  said there when there is none
+//   comparable it means the same whatever the size of the work, so projects and periods can be held against each other
+//   alert { over } or { under } a figure, as 'warn' or 'bad' · sub(figure) the line under the figure · none said there
+//   when there is none
 import { daysIn, daysSoFar } from '../lib/buckets.js'
 
 export const GROUPS = {

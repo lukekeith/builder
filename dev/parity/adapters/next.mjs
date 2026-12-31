@@ -3,10 +3,12 @@ import { adapter as pin } from './pin.mjs'
 
 export const adapter = {
   ...pin,
-  panels: (page) => page.locator('.panelframe:not(.stage *, .list *)'), // the dashboard's own: a grid shown in the catalog is a view there
+  // the dashboard's own: a grid shown in the catalog is a view there
+  panels: (page) => page.locator('.panelframe:not(.stage *, .list *)'),
   lines: (page) => page.locator('.split-line'),
   menu: (page) => page.locator('.menu'),
-  tool: (page, act) => page.locator(`.dz .floatbar [data-do=${{ done: 'layout', go: 'done' }[act] ?? act}]`), // two of them leave it, the changes kept: the first
+  // two of them leave it, the changes kept: the first
+  tool: (page, act) => page.locator(`.dz .floatbar [data-do=${{ done: 'layout', go: 'done' }[act] ?? act}]`),
   grip: (page) => page.locator('.dz .floatbar-grip'),
   another: (page) => page.locator('.strip button[data-do=new]'),
   choice: (page, name) => adapter.menu(page).getByRole('menuitem', { name }),
@@ -15,6 +17,17 @@ export const adapter = {
   stages: (page) => page.locator('.stage-view, .stage .preview').count(), // and the pictures of presets beside it
   bar: (page, n) => adapter.panels(page).nth(n).locator('.titlebar'),
   files: { view: (id) => `app/views/${id}/draw.js`, shared: 'app/lib/flat.js' },
-  gear: (page, n) => adapter.panels(page).nth(n).getByRole('button', { name: /^settings for/ }),
-  looks: (page) => page.evaluate(() => { const { selection: { context }, timelines } = window.BUILDER.session; return { scope: context.scope, runs: context.runs.length, windows: timelines.list.map((t) => t.span) } }),
+  gear: (page, n) =>
+    adapter
+      .panels(page)
+      .nth(n)
+      .getByRole('button', { name: /^settings for/ }),
+  looks: (page) =>
+    page.evaluate(() => {
+      const {
+        selection: { context },
+        timelines,
+      } = window.BUILDER.session
+      return { scope: context.scope, runs: context.runs.length, windows: timelines.list.map((t) => t.span) }
+    }),
 }

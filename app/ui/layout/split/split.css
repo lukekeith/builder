@@ -1,16 +1,58 @@
 /* A tree of splits: rows and columns of whatever is in them, with lines between to drag. */
-.split-all { position: absolute; inset: 0; display: flex; }
-.split { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; }
-.split.col { flex-direction: column; }
-.split > :not(.split-line) { flex-basis: 0; min-width: 12px; min-height: 12px; }
+.split-all {
+  position: absolute;
+  inset: 0;
+  display: flex;
+}
+.split {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+}
+.split.col {
+  flex-direction: column;
+}
+.split > :not(.split-line) {
+  flex-basis: 0;
+  min-width: 12px;
+  min-height: 12px;
+}
 /* the line between two cells: 1px to look at, wider to take hold of */
-.split-line { flex: none; position: relative; background: #454d5c; z-index: 3; } /* a pane's edge: a step brighter than the lines between a title bar's cells (--edge) */
-.split.row > .split-line { width: 1px; cursor: col-resize; }
-.split.col > .split-line { height: 1px; cursor: row-resize; }
-.split-line::after { content: ''; position: absolute; }
-.split.row > .split-line::after { inset: 0 -4px; }
-.split.col > .split-line::after { inset: -4px 0; }
-.split-line:not(.still):hover, .split-line.drag { background: rgba(92, 200, 255, .6); }
-.split-line.still { cursor: default; }
-.split-line.snap { background: rgba(92, 200, 255, .6); } /* the edge a dragged line has come to rest on */
-.split-dragging .panelframe-view { pointer-events: none; }
+.split-line {
+  flex: none;
+  position: relative;
+  background: #454d5c;
+  z-index: 3;
+} /* a pane's edge: a step brighter than the lines between a title bar's cells (--edge) */
+.split.row > .split-line {
+  width: 1px;
+  cursor: col-resize;
+}
+.split.col > .split-line {
+  height: 1px;
+  cursor: row-resize;
+}
+.split-line::after {
+  content: '';
+  position: absolute;
+}
+.split.row > .split-line::after {
+  inset: 0 -4px;
+}
+.split.col > .split-line::after {
+  inset: -4px 0;
+}
+.split-line:not(.still):hover,
+.split-line.drag {
+  background: rgba(92, 200, 255, 0.6);
+}
+.split-line.still {
+  cursor: default;
+}
+.split-line.snap {
+  background: rgba(92, 200, 255, 0.6);
+} /* the edge a dragged line has come to rest on */
+.split-dragging .panelframe-view {
+  pointer-events: none;
+}

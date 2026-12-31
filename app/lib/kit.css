@@ -1,41 +1,222 @@
-/* What every view starts from, held to its panel (lib/panel.js): the text, the colors, and the parts views share. Its rules weigh
+/* What every view starts from, held to its panel (lib/panel.js): the text, the colors, and the parts views share. Its
+   rules weigh
    nothing beyond what they are written with (:where). The panels of floating text are see-through here. */
-html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 13px/1.45 var(--sans); overflow: hidden; }
-#app { position: fixed; inset: 0; }
-.panel .err, #app + .err { position: fixed; inset: 20px; color: var(--parked); white-space: pre-wrap; z-index: 9; }
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font: 13px/1.45 var(--sans);
+  overflow: hidden;
+}
+#app {
+  position: fixed;
+  inset: 0;
+}
+.panel .err,
+#app + .err {
+  position: fixed;
+  inset: 20px;
+  color: var(--parked);
+  white-space: pre-wrap;
+  z-index: 9;
+}
 /* measured by itself (@container panel), and what is fixed inside it is fixed to it, not to the page */
-.panel { --panel: rgba(10, 14, 22, .72); --rule: rgba(255, 255, 255, .1); position: absolute; inset: 0; container: panel / size; contain: layout; isolation: isolate; overflow: hidden; background: var(--bg); color: var(--text); font: 13px/1.45 var(--sans); }
+.panel {
+  --panel: rgba(10, 14, 22, 0.72);
+  --rule: rgba(255, 255, 255, 0.1);
+  position: absolute;
+  inset: 0;
+  container: panel / size;
+  contain: layout;
+  isolation: isolate;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font: 13px/1.45 var(--sans);
+}
 /* over every cell, for what of a panel may pass its edge (lib/cell.js) */
-.panel.panel-over { position: fixed; z-index: 900; background: none; pointer-events: none; }
-.panel:focus { outline: none; }
-:where(.panel), :where(.panel) * { box-sizing: border-box; }
+.panel.panel-over {
+  position: fixed;
+  z-index: 900;
+  background: none;
+  pointer-events: none;
+}
+.panel:focus {
+  outline: none;
+}
+:where(.panel),
+:where(.panel) * {
+  box-sizing: border-box;
+}
 :where(.panel) {
-  canvas { display: block; cursor: grab; }
-  code, .n, .lab.m { font-family: var(--mono); }
-  .src { text-align: right; color: var(--dim); font-size: 11px; display: flex; flex-direction: column; gap: 2px; }
-  .src code { color: #b9c4d6; font-size: 11px; }
-  .lab { position: absolute; left: 0; top: 0; white-space: nowrap; font-size: 11px; color: var(--dim); margin: -7px 0 0 10px; text-shadow: 0 0 6px #000, 0 0 2px #000; will-change: transform; }
-  .lab.b { color: var(--text); font-weight: 600; font-size: 12px; }
-  .lab.s { font-size: 10px; }
-  .lab.c { margin-left: 0; translate: -50% 0; }
-  .lab.up { margin-top: -22px; }
-  .lab.warn { color: var(--warn); }
-  .lab.bad { color: var(--parked); }
-  .lab em { font-style: normal; color: var(--dim); font-weight: 400; }
-  .flat-tip { position: absolute; left: 0; top: 0; max-width: 240px; padding: 9px 11px; background: rgba(8, 11, 18, .94); border: 1px solid var(--rule-strong); border-radius: 8px; font-size: 12px; pointer-events: none; opacity: 0; transition: opacity .12s; z-index: 5; }
-  .flat-tip b { display: block; font-size: 13px; margin-bottom: 2px; }
-  .flat-tip span { color: var(--dim); }
-  .scrub { position: absolute; left: 24px; right: 24px; bottom: 14px; display: flex; align-items: center; gap: 12px; padding: 7px 12px; pointer-events: auto; background: var(--panel); border: 1px solid var(--rule); border-radius: 10px; backdrop-filter: blur(10px); }
-  .scrub button { all: unset; cursor: pointer; width: 20px; text-align: center; font-size: 11px; color: var(--text); }
-  .scrub input { flex: 1; margin: 0; height: 4px; border-radius: 2px; cursor: pointer; appearance: none; -webkit-appearance: none; background: linear-gradient(to right, #6aabf1 var(--p, 0%), rgba(255, 255, 255, .14) var(--p, 0%)); outline: none; }
-  .scrub input::-webkit-slider-thumb { -webkit-appearance: none; width: 4px; height: 18px; border-radius: 2px; background: var(--text); }
-  .scrub input::-moz-range-thumb { width: 4px; height: 18px; border: 0; border-radius: 2px; background: var(--text); }
-  .scrub output { min-width: 132px; text-align: right; font-size: 12px; color: var(--dim); font-variant-numeric: tabular-nums; }
-  .scrub .spd { width: auto; padding: 1px 8px; border: 1px solid var(--rule); border-radius: 999px; color: var(--dim); white-space: nowrap; }
-  .scrub .spd[hidden] { display: none; }
+  canvas {
+    display: block;
+    cursor: grab;
+  }
+  code,
+  .n,
+  .lab.m {
+    font-family: var(--mono);
+  }
+  .src {
+    text-align: right;
+    color: var(--dim);
+    font-size: 11px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .src code {
+    color: #b9c4d6;
+    font-size: 11px;
+  }
+  .lab {
+    position: absolute;
+    left: 0;
+    top: 0;
+    white-space: nowrap;
+    font-size: 11px;
+    color: var(--dim);
+    margin: -7px 0 0 10px;
+    text-shadow:
+      0 0 6px #000,
+      0 0 2px #000;
+    will-change: transform;
+  }
+  .lab.b {
+    color: var(--text);
+    font-weight: 600;
+    font-size: 12px;
+  }
+  .lab.s {
+    font-size: 10px;
+  }
+  .lab.c {
+    margin-left: 0;
+    translate: -50% 0;
+  }
+  .lab.up {
+    margin-top: -22px;
+  }
+  .lab.warn {
+    color: var(--warn);
+  }
+  .lab.bad {
+    color: var(--parked);
+  }
+  .lab em {
+    font-style: normal;
+    color: var(--dim);
+    font-weight: 400;
+  }
+  .flat-tip {
+    position: absolute;
+    left: 0;
+    top: 0;
+    max-width: 240px;
+    padding: 9px 11px;
+    background: rgba(8, 11, 18, 0.94);
+    border: 1px solid var(--rule-strong);
+    border-radius: 8px;
+    font-size: 12px;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.12s;
+    z-index: 5;
+  }
+  .flat-tip b {
+    display: block;
+    font-size: 13px;
+    margin-bottom: 2px;
+  }
+  .flat-tip span {
+    color: var(--dim);
+  }
+  .scrub {
+    position: absolute;
+    left: 24px;
+    right: 24px;
+    bottom: 14px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 7px 12px;
+    pointer-events: auto;
+    background: var(--panel);
+    border: 1px solid var(--rule);
+    border-radius: 10px;
+    backdrop-filter: blur(10px);
+  }
+  .scrub button {
+    all: unset;
+    cursor: pointer;
+    width: 20px;
+    text-align: center;
+    font-size: 11px;
+    color: var(--text);
+  }
+  .scrub input {
+    flex: 1;
+    margin: 0;
+    height: 4px;
+    border-radius: 2px;
+    cursor: pointer;
+    appearance: none;
+    -webkit-appearance: none;
+    background: linear-gradient(to right, #6aabf1 var(--p, 0%), rgba(255, 255, 255, 0.14) var(--p, 0%));
+    outline: none;
+  }
+  .scrub input::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 4px;
+    height: 18px;
+    border-radius: 2px;
+    background: var(--text);
+  }
+  .scrub input::-moz-range-thumb {
+    width: 4px;
+    height: 18px;
+    border: 0;
+    border-radius: 2px;
+    background: var(--text);
+  }
+  .scrub output {
+    min-width: 132px;
+    text-align: right;
+    font-size: 12px;
+    color: var(--dim);
+    font-variant-numeric: tabular-nums;
+  }
+  .scrub .spd {
+    width: auto;
+    padding: 1px 8px;
+    border: 1px solid var(--rule);
+    border-radius: 999px;
+    color: var(--dim);
+    white-space: nowrap;
+  }
+  .scrub .spd[hidden] {
+    display: none;
+  }
 
-  /* A widget: the view alone, filling whatever it is given — the grid cell around it carries the title and the settings (?widget). */
-  &.widget .flat { padding: 0; gap: 0; }
-  &.widget .flat > header, &.widget .flat > .bar, &.widget .flat > .span, &.widget .flat > footer, &.widget .flat > .scrub { display: none; }
-  &.widget .flat .chart { border: 0; border-radius: 0; background: none; }
+  /* A widget: the view alone, filling whatever it is given — the grid cell around it carries the title and the
+     settings (?widget). */
+  &.widget .flat {
+    padding: 0;
+    gap: 0;
+  }
+  &.widget .flat > header,
+  &.widget .flat > .bar,
+  &.widget .flat > .span,
+  &.widget .flat > footer,
+  &.widget .flat > .scrub {
+    display: none;
+  }
+  &.widget .flat .chart {
+    border: 0;
+    border-radius: 0;
+    background: none;
+  }
 }

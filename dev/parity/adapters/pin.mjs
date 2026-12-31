@@ -2,7 +2,11 @@
 // side's adapter (next.mjs) answers the same questions; a scenario asks only these, and is the same for both.
 export const adapter = {
   /** what the page's views are told to look at, and how long each timeline shows */
-  looks: (page) => page.evaluate(() => { const S = window.BUILDER_STORE; return { scope: S.context.scope, runs: S.context.runs.length, windows: S.timelines.map((t) => t.span) } }),
+  looks: (page) =>
+    page.evaluate(() => {
+      const S = window.BUILDER_STORE
+      return { scope: S.context.scope, runs: S.context.runs.length, windows: S.timelines.map((t) => t.span) }
+    }),
   /** the panels of the dashboard, in reading order, and the lines between them */
   panels: (page) => page.locator('.cell'),
   lines: (page) => page.locator('.gv .line'),
@@ -14,7 +18,11 @@ export const adapter = {
   stages: (page) => page.locator('.stage iframe').count(),
   /** a panel's title bar, and the settings button in it */
   bar: (page, n) => page.locator('.cell').nth(n).locator('.tbar'),
-  gear: (page, n) => page.locator('.cell').nth(n).getByRole('button', { name: /^settings for/ }),
+  gear: (page, n) =>
+    page
+      .locator('.cell')
+      .nth(n)
+      .getByRole('button', { name: /^settings for/ }),
   /** the timeline strip in a view: where the pointer works it, and the cursor it shows */
   strip: (view) => view.locator('.tl .track').first(),
   /** the catalog: its bar, and the part beside its list */
@@ -27,7 +35,8 @@ export const adapter = {
   files: { view: (id) => `mockups/scenes/${id}.js`, shared: 'mockups/lib/flat.js' },
   dialog: (page) => page.getByRole('dialog', { name: 'panel settings' }),
   menu: (page) => page.locator('.dmenu'),
-  tool: (page, act) => page.locator(act === 'go' ? '.dz .fbar .go' : `.dz .fbar [data-do=${act}]`).first(), // of the layout editor's
+  // of the layout editor's
+  tool: (page, act) => page.locator(act === 'go' ? '.dz .fbar .go' : `.dz .fbar [data-do=${act}]`).first(),
   grip: (page) => page.locator('.dz .fbar .grip'),
   another: (page) => page.locator('.tabs button[data-do=new]'), // the + after the last tab
   choice: (page, name) => adapter.menu(page).getByRole('button', { name }), // one of the menu's

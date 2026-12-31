@@ -1,32 +1,179 @@
 /* The drawing board: the layouts to pick from, then the board a layout is drawn on. */
-.dz { position: absolute; inset: 0; overflow: hidden; user-select: none; -webkit-user-select: none; font-size: 12px; }
-.dz > svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.dz.draw > svg { cursor: crosshair; }
-.dz text { fill: var(--dim); font: 11px/1 ui-sans-serif, -apple-system, system-ui, sans-serif; font-variant-numeric: tabular-nums; pointer-events: none; }
+.dz {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  font-size: 12px;
+}
+.dz > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.dz.draw > svg {
+  cursor: crosshair;
+}
+.dz text {
+  fill: var(--dim);
+  font:
+    11px/1 ui-sans-serif,
+    -apple-system,
+    system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
 /* 1 · the layouts */
-.dz .pick { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 22px; padding: 24px; transition: opacity .18s ease; }
-.dz .pick.off { opacity: 0; pointer-events: none; }
-.dz .pick h2 { margin: 0; font-size: 17px; font-weight: 600; color: var(--text); }
-.dz .pick p { margin: -14px 0 0; color: var(--dim); font-size: 13px; }
-.dz .pick h3 { margin: 4px 0 -10px; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--dim); }
-.dz .card.ready span { white-space: normal; }
-.dz .cards { display: grid; grid-template-columns: repeat(4, 168px); gap: 12px; }
-.dz .card { all: unset; cursor: pointer; box-sizing: border-box; display: grid; gap: 9px; padding: 13px 13px 11px; border: 1px solid rgba(255, 255, 255, .14); border-radius: 10px; background: #0b0f17; }
-.dz .card:hover, .dz .card:focus-visible { border-color: rgba(255, 255, 255, .6); background: #0e131c; }
-.dz .card svg { width: 100%; height: auto; display: block; }
-.dz .card svg rect { fill: rgba(255, 255, 255, .05); stroke: rgba(255, 255, 255, .34); }
-.dz .card:hover svg rect { stroke: rgba(255, 255, 255, .7); }
-.dz .card svg .m { stroke: rgba(255, 255, 255, .25); fill: none; }
-.dz .card svg .w { stroke: #fff; stroke-width: 1.5; fill: none; }
-.dz .card svg rect.n { fill: #fff; stroke: none; }
-.dz .card b { font-weight: 600; color: var(--text); }
-.dz .card span { display: block; margin-top: 3px; color: var(--dim); font-size: 11px; }
+.dz .pick {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 22px;
+  padding: 24px;
+  transition: opacity 0.18s ease;
+}
+.dz .pick.off {
+  opacity: 0;
+  pointer-events: none;
+}
+.dz .pick h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--text);
+}
+.dz .pick p {
+  margin: -14px 0 0;
+  color: var(--dim);
+  font-size: 13px;
+}
+.dz .pick h3 {
+  margin: 4px 0 -10px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+.dz .card.ready span {
+  white-space: normal;
+}
+.dz .cards {
+  display: grid;
+  grid-template-columns: repeat(4, 168px);
+  gap: 12px;
+}
+.dz .card {
+  all: unset;
+  cursor: pointer;
+  box-sizing: border-box;
+  display: grid;
+  gap: 9px;
+  padding: 13px 13px 11px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 10px;
+  background: #0b0f17;
+}
+.dz .card:hover,
+.dz .card:focus-visible {
+  border-color: rgba(255, 255, 255, 0.6);
+  background: #0e131c;
+}
+.dz .card svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.dz .card svg rect {
+  fill: rgba(255, 255, 255, 0.05);
+  stroke: rgba(255, 255, 255, 0.34);
+}
+.dz .card:hover svg rect {
+  stroke: rgba(255, 255, 255, 0.7);
+}
+.dz .card svg .m {
+  stroke: rgba(255, 255, 255, 0.25);
+  fill: none;
+}
+.dz .card svg .w {
+  stroke: #fff;
+  stroke-width: 1.5;
+  fill: none;
+}
+.dz .card svg rect.n {
+  fill: #fff;
+  stroke: none;
+}
+.dz .card b {
+  font-weight: 600;
+  color: var(--text);
+}
+.dz .card span {
+  display: block;
+  margin-top: 3px;
+  color: var(--dim);
+  font-size: 11px;
+}
 /* 2 · drawing */
-.dz .hint { position: absolute; left: 0; right: 0; bottom: 14px; text-align: center; color: var(--dim); pointer-events: none; transition: opacity .18s ease; }
-.dz .hint.off { opacity: 0; }
-.dz .hint b { color: var(--text); font-weight: 600; }
+.dz .hint {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 14px;
+  text-align: center;
+  color: var(--dim);
+  pointer-events: none;
+  transition: opacity 0.18s ease;
+}
+.dz .hint.off {
+  opacity: 0;
+}
+.dz .hint b {
+  color: var(--text);
+  font-weight: 600;
+}
 /* a panel's width and height: a red measure across it, its value on a tag in the middle — click the tag to type one */
-.dz .dv { all: unset; position: absolute; z-index: 2; transform: translate(-50%, -50%); box-sizing: border-box; height: 20px; padding: 0 7px; border-radius: 5px; background: #e5484d; color: #fff; font: 600 11px/20px ui-sans-serif, -apple-system, system-ui, sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap; cursor: pointer; }
-.dz button.dv:not(.off):hover { background: #f2555a; }
-.dz .dv.off { background: var(--bg); border: 1px solid rgba(255, 77, 90, .45); color: rgba(255, 77, 90, .9); line-height: 18px; cursor: default; } /* not this panel's to set: outlined in the line's own red, no fill (the board's colour behind the number, so the line does not strike through it) */
-.dz input.dv { width: 72px; text-align: center; cursor: text; outline: 1.5px solid #fff; }
+.dz .dv {
+  all: unset;
+  position: absolute;
+  z-index: 2;
+  transform: translate(-50%, -50%);
+  box-sizing: border-box;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 5px;
+  background: #e5484d;
+  color: #fff;
+  font:
+    600 11px/20px ui-sans-serif,
+    -apple-system,
+    system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.dz button.dv:not(.off):hover {
+  background: #f2555a;
+}
+.dz .dv.off {
+  background: var(--bg);
+  border: 1px solid rgba(255, 77, 90, 0.45);
+  color: rgba(255, 77, 90, 0.9);
+  line-height: 18px;
+  cursor: default;
+}
+/* not this panel's to set: outlined in the line's own red, no fill (the board's colour behind the number, so the line
+   does not strike through it) */
+.dz input.dv {
+  width: 72px;
+  text-align: center;
+  cursor: text;
+  outline: 1.5px solid #fff;
+}

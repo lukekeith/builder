@@ -10,6 +10,27 @@ export default {
     { name: 'Everything', about: 'the whole record', params: {} },
     { name: 'The last 30 days', about: 'a shorter list', params: { limit: '30d' } },
   ],
-  data: [{ feed: 'work', fields: ['projects[]', 'units[].p', 'units[].k', 'units[].a', 'units[].b', 'units[].id', 'units[].title', 'units[].feature', 'units[].model', 'fleets[].id', 'fleets[].feats[]', 'fleets[].open'] }],
-  notes: ['It tells the dashboard what was picked: a project, or a run. Run, Run detail and Agent activity follow it.', '⌘-click (Ctrl-click) picks several: Agent activity shows them all, the others the last one picked.'],
+  data: [
+    {
+      feed: 'work',
+      fields: [
+        'projects[]',
+        'units[].p',
+        'units[].k',
+        'units[].a',
+        'units[].b',
+        'units[].id',
+        'units[].title',
+        'units[].feature',
+        'units[].model',
+        'fleets[].id',
+        'fleets[].feats[]',
+        'fleets[].open',
+      ],
+    },
+  ],
+  notes: [
+    'It tells the dashboard what was picked: a project, or a run. Run, Run detail and Agent activity follow it.',
+    '⌘-click (Ctrl-click) picks several: Agent activity shows them all, the others the last one picked.',
+  ],
 }

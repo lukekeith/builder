@@ -7,6 +7,8 @@ import { make } from './trees.mjs'
 import { listed } from '../../monitor/approval.mjs'
 
 test('the views approved are exactly those that were', async () => {
-  const { SCENES } = await import(pathToFileURL(join(make('pin'), 'mockups', 'lib', 'scenes.js')).href), of = (l) => l.filter((v) => v.approved).map((v) => v.id)
-  assert.equal(of(SCENES).length, 17); assert.deepEqual(of(await listed()), of(SCENES))
+  const { SCENES } = await import(pathToFileURL(join(make('pin'), 'mockups', 'lib', 'scenes.js')).href),
+    of = (l) => l.filter((v) => v.approved).map((v) => v.id)
+  assert.equal(of(SCENES).length, 17)
+  assert.deepEqual(of(await listed()), of(SCENES))
 })

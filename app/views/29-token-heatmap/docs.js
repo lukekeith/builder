@@ -1,7 +1,11 @@
 // 29-token-heatmap: its docs, as the catalog shows them. A field of data is named as lib/feeds.js names it.
 export default {
   answers: 'At which hours of which days tokens were written, and which days and hours come to the most.',
-  use: ['Seeing the rhythm of the weeks', 'Finding the hours when most is used', 'A wide panel: time runs across it, the hours of the day down its side'],
+  use: [
+    'Seeing the rhythm of the weeks',
+    'Finding the hours when most is used',
+    'A wide panel: time runs across it, the hours of the day down its side',
+  ],
   avoid: ['How fast it is right now, or who is writing: Token monitor', 'What it cost: Spend ridges'],
   examples: [
     { name: '30 days', about: 'a column for each day, a cell for each hour', params: {} },

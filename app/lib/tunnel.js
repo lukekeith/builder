@@ -10,7 +10,10 @@ export const TAU = Math.PI * 2
 const bend = (x, k) => (k > 1e-6 ? Math.expm1(k * x) / Math.expm1(k) : x)
 const unbend = (y, k) => (k > 1e-6 ? Math.log1p(y * Math.expm1(k)) / k : y)
 
-/** between the radii rc (centre edge) and rm (outer edge): r(s) is how far out the moment s (in turns) sits, s(r) the moment at a radius */
+/**
+ * between the radii rc (centre edge) and rm (outer edge): r(s) is how far out the moment s (in turns) sits, s(r) the
+ * moment at a radius
+ */
 export function scale(v, rc, rm) {
   const span = v.max - v.min
   return {
@@ -25,7 +28,8 @@ export function scale(v, rc, rm) {
  * under() reads a point back: the turn n it is on, the moment t, and that share f.
  */
 export function under(theta, r, sc, turn) {
-  const x = sc.s(r) - theta / TAU, n = Math.floor(x)
+  const x = sc.s(r) - theta / TAU,
+    n = Math.floor(x)
   return { n, t: (n + theta / TAU) * turn, f: x - n }
 }
 
@@ -43,7 +47,8 @@ export function bands(units, rest = 0) {
   for (const u of [...units].sort((p, n) => p.a - n.a)) {
     let j = busy.findIndex((end) => end + rest <= u.a)
     if (j < 0) j = busy.length
-    busy[j] = u.b; u.band = j
+    busy[j] = u.b
+    u.band = j
   }
   return Math.max(busy.length, 1)
 }

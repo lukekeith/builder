@@ -2,11 +2,14 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { levels, rate, quiet, counts, inCall, spent } from './eq.js'
 
-const ev = [0, 0, 0, 10, 2, 0, 10, 2, 0, 50, 3, 0], long = [0, 2, 100], near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} ≠ ${b}`)
+const ev = [0, 0, 0, 10, 2, 0, 10, 2, 0, 50, 3, 0],
+  long = [0, 2, 100],
+  near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} ≠ ${b}`)
 
 test('levels weigh recent calls more and never read the future', () => {
   const l = levels(ev, 10, 20)
-  near(l[2], 1 - Math.exp(-1)); near(l[0], 1 - Math.exp(-0.25))
+  near(l[2], 1 - Math.exp(-1))
+  near(l[0], 1 - Math.exp(-0.25))
   assert.deepEqual(levels(ev, 31, 20), [0, 0, 0, 0, 0, 0])
   assert.equal(levels(ev, 5, 20)[2], 0)
   assert.deepEqual(levels([], 5, 20), [0, 0, 0, 0, 0, 0])
