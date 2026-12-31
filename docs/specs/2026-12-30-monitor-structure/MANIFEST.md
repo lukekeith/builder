@@ -1,7 +1,7 @@
 size: lg
-state: building
+state: built
 next: /builder:resume --path docs/specs/2026-12-30-monitor-structure
-head: a258ce2
+head: 0298f57
 ticket: none
 branch: feature/structure
 pr: none
