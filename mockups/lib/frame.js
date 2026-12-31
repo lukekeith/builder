@@ -1,12 +1,11 @@
 // A panel in a frame of its own: view.html, on its own page or in a cell of a grid, where the cell hands the frame what the
 // panel is given (lib/gridview.js). This is the one place that knows it is a frame.
-import { store } from './store.js'
+import { address, domain, session } from './here.js'
 import { dataFor } from './api.js'
-import { given, withQuery } from './address.js'
 import { onPage } from './onpage.js'
 
 const frame = (() => { try { return window.frameElement ?? null } catch { return null } })() // a frame from elsewhere: no reaching out
-const all = given(), form = 'widget' in all ? 'widget' : 'embed' in all ? 'embed' : 'page'
+const all = address.given(), form = 'widget' in all ? 'widget' : 'embed' in all ? 'embed' : 'page'
 
 /** what may pass the panel's edge is drawn in the page that holds the frame, over every cell, with the view's styles beside it (in a shadow root, so they touch nothing there) */
 function layer(panel) {
@@ -29,11 +28,11 @@ export const values = Object.fromEntries(Object.entries(all).filter(([k]) => !['
 export const frameHost = (app) => ({
   named: (view) => { document.title = `${view.n} ${view.title} — Builder viz` },
   form, id: frame?.panel ?? null, title: frame?.panelTitle ?? null, preview: !!frame?.preview, pin: frame?.pin ?? null,
-  session: store, data: (panel) => dataFor(panel, { pin: frame?.pin ?? null }),
+  session, data: (panel) => dataFor(panel, { domain, session, pin: frame?.pin ?? null }),
   element(name) { const el = document.createElement('div'); el.className = `panel ${name}${form === 'widget' ? ' widget' : ''}`; app.append(el); return el },
   keys: window, bar: (form === 'widget' && frame?.titlebar) || null, live: !frame?.noLive, memory: frame?.memory ?? null, waiting: frame?.waiting ?? null,
   settings: frame?.settings ?? null, layer,
-  page: onPage(frame?.ownerDocument?.body ? frame : null), linked: store.shared && frame ? new URLSearchParams(parent.location.search).getAll('run') : [], actions: (list) => frame?.host?.actions?.(list),
+  page: onPage(frame?.ownerDocument?.body ? frame : null), linked: session.shared && frame ? new URLSearchParams(parent.location.search).getAll('run') : [], actions: (list) => frame?.host?.actions?.(list),
   /** a choice made on a page of its own is kept in its address */
-  choose(key, value) { const q = new URLSearchParams(location.search); if (value == null) q.delete(key); else q.set(key, value); history.replaceState(null, '', withQuery(q)) },
+  choose: (key, value) => address.put(key, value),
 })

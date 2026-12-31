@@ -13,8 +13,7 @@
 <div id="grid"></div>
 <script type="module">
   import { GRIDS } from './lib/grids.js'
-  import { store } from './lib/store.js'
-  import { records } from './lib/api.js'
+  import { domain, session } from './lib/here.js'
   import { gridView } from './lib/gridview.js'
   const root = document.getElementById('grid'), G = GRIDS.find((g) => g.id === new URLSearchParams(location.search).get('g')) ?? GRIDS[0]
   document.title = `${G.title} — Builder viz grid`
@@ -24,13 +23,13 @@
   let layout = structuredClone(G.layout)
   try { const kept = JSON.parse(localStorage.getItem(KEY)); if (kept && shape(kept) === shape(G.layout)) layout = kept } catch {} // a layout that has been changed in lib/grids.js starts over
 
-  // one clock for every cell (lib/store.js). While a fleet is running it is the real clock: now is now. With none
+  // one clock for every cell (stores/session). While a fleet is running it is the real clock: now is now. With none
   // running it is set to somewhere in the middle of the latest long fleet run — a different moment each time the grid
   // loads — and runs from there a second a second
   if (G.moment === 'mid-run') {
-    const d = await records.json('/api/view/fleet?project='), s = d && (d.sessions[d.default] ?? d.sessions.at(-1))
-    if (d?.sessions.at(-1)?.open) store.setTime(Date.now(), 1)
-    else if (s) store.setTime(Math.round(s.a + (s.b - s.a) * (0.35 + 0.35 * Math.random())), 1) // no fleet export: each view keeps its own time
+    const d = await domain.feeds.json('/api/view/fleet?project='), s = d && (d.sessions[d.default] ?? d.sessions.at(-1))
+    if (d?.sessions.at(-1)?.open) session.clock.setTime(Date.now(), 1)
+    else if (s) session.clock.setTime(Math.round(s.a + (s.b - s.a) * (0.35 + 0.35 * Math.random())), 1) // no fleet export: each view keeps its own time
   }
 
   gridView(root, layout, { changed: () => { try { localStorage.setItem(KEY, JSON.stringify(layout)) } catch {} } })

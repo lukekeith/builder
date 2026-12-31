@@ -1,7 +1,7 @@
 // The timelines of a dashboard, and what they are to one another (scenes/18-timeline.js). Each shows a stretch of time — its
 // window — and they all read one clock. A longer one can draw the windows of the shorter ones, and move them.
 //
-//   a timeline, in store.timelines (observed, lib/store.js): { id: its panel's, title, home: how long it is set to show (ms),
+//   a timeline, in the session's list (observed, stores/session/timelines.js): { id: its panel's, title, home: how long it is set to show (ms),
 //       span: how long it shows now (zoomed, or home), end: where its window ends (ms; null: at now), zoom: can it be zoomed? }
 //
 //   timelineOf(id, { title, params })   what a panel's settings make it

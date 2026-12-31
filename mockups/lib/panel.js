@@ -48,11 +48,11 @@ function one(view, host, values, { restart, choose }) {
   const panel = {
     id: host.id, view, title: host.title, preview: !!host.preview, form: host.form, el,
     options: Object.freeze(read(view, values)),
-    get context() { return session.context },
+    get context() { return session.selection.context },
     pinned: host.pin != null,
-    clock: session, timelines: session,
+    clock: session.clock, timelines: session.timelines,
     /** what was picked on the dashboard, as it was said; set: something is picked here */
-    selection: { get now() { return session.focus ?? null }, set: (work) => { if (!gone) session.setFocus(work) } },
+    selection: { get now() { return session.selection.now }, set: (work) => { if (!gone) session.selection.pick(work) } },
     /** { w, h } of the element, in its own pixels (observed) */
     get size() { if (!sized && !gone) { sized = true; observe(el, () => mobx.runInAction(() => box.set({ w: el.clientWidth, h: el.clientHeight }))) } return box.get() },
     data: null,

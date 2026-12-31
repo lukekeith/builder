@@ -16,29 +16,23 @@
 //
 // Each caller gets a copy of its own to reshape. A panel asks through its own `data` (dataFor), and what it asked to be
 // told of goes with it. On a grid the cells are separate frames; they share the records and the one socket of the page that
-// holds them (as they share its clock, lib/store.js). A view that follows the dashboard's context is drawn anew when that
+// holds them (as they share its clock, lib/here.js). A view that follows the dashboard's context is drawn anew when that
 // moves to another project.
-import { store } from './store.js'
 import { ALL } from './context.js'
-
-/** what the page has of the monitor's: that of the grid this view sits in, if it sits in one, else its own — which only then is loaded */
-const around = (() => { try { return (window.parent !== window && window.parent.BUILDER_DOMAIN) || null } catch { return null } })() // a frame from elsewhere: no reaching in
-export const domain = around ?? (window.BUILDER_DOMAIN = (await import('../stores/domain/page.js')).domainOf(new URLSearchParams(location.search).has('sample'))) // ?sample: the catalog's made-up records (monitor/sample.mjs)
-export const records = domain.feeds
 
 /**
  * The records as one panel sees them: of what the page is looking at, its own copies, and nothing heard once it has gone.
  * panel: { pin, session, loading, bar.scope, restart, cleanup, react, still }
  */
-export function dataFor(panel, { of = domain, session = store, pin = null } = {}) {
-  const from = of.feeds
-  const project = () => pin ?? session.context?.project ?? '', { still } = panel
+export function dataFor(panel, { domain, session, pin = null }) {
+  const from = domain.feeds
+  const project = () => pin ?? session.selection.context.project ?? '', { still } = panel
   let following = false
   /** a view that draws one project is drawn anew when the dashboard's context moves to another */
   const follow = () => {
     if (following || pin || !session.shared) return
     following = true
-    panel.react(() => session.context?.project, () => { panel.loading.start(); panel.restart('another project') }) // other data
+    panel.react(() => session.selection.context.project, () => { panel.loading.start(); panel.restart('another project') }) // other data
   }
   const tell = (name) => panel.bar.scope(name) // the panel's title bar says whose records its view shows
   const scoped = (kind) => ({ one = false, besides = false } = {}) => {
@@ -59,8 +53,8 @@ export function dataFor(panel, { of = domain, session = store, pin = null } = {}
     },
     pinned: pin != null, // held to a project: what is picked elsewhere is not for it
     project,
-    sample: of.sample, // made-up records
-    kpis: of.kpis, waits: of.waits,
+    sample: domain.sample, // made-up records
+    kpis: domain.kpis, waits: domain.waits,
     /**
      * one of the monitor's feeds (stores/domain/feeds.js): { value, loading, error, first }, observed, and this panel's own copy.
      * while: is it wanted now? Asked again every second, and it is never followed out of sight

@@ -9,11 +9,11 @@ import { swatch } from '../swatch.js'
 import { amount, offered } from '../kpi.js'
 import { SCENES } from '../scenes.js'
 import { GRIDS } from '../grids.js'
-import { domainOf } from '../../stores/domain/page.js'
+import { domainOf } from '../../stores/root.js'
 import { exampleOf, panelOf, withParam } from './state.js'
 import { h, segment, shutOutside } from './ui.js'
 
-const approvals = domainOf().approvals
+const approvals = domainOf(window).approvals
 
 /** Approve, or Approved: taking it back says where the view is in use first */
 function approval(onChange) {

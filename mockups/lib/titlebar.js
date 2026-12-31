@@ -7,7 +7,7 @@
 //
 //   const bar = titlebar({ title, tags, gear })   bar.el goes in the cell; the cell's frame is given bar (frame.titlebar);
 //                                            gear: what the settings button does (without it there is no button)
-//                                            clock: the shared clock (lib/store.js) — at its left end the bar says whether the
+//                                            clock: the shared clock (stores/session/clock.js) — at its left end the bar says whether the
 //                                            panel is live (lit) or not — its tooltip how far behind — and a press goes back. 'now': a view
 //                                            that shows the latest whatever the clock says, so there is nothing to press
 //   bar.scope(name)                          whose records the view shows — a project, or all projects — said after the title
@@ -140,20 +140,20 @@ function tellLive(b) {
   b.text = text; b.el.lastChild.textContent = text
   if (was != null && !b.sizing) b.fit?.()
 }
-function liveCell(clock) {
+function liveCell(clock, goLive) {
   const el = document.createElement(clock === 'now' ? 'span' : 'button'), b = { el, clock, text: null, seen: false }
   el.className = 'lv'; el.append(document.createElement('i'), '')
-  if (clock !== 'now') el.addEventListener('click', () => { clock.goLive(); for (const x of lives) tellLive(x); el.blur() }) // now, running at real time — and every timeline's window with it
+  if (clock !== 'now') el.addEventListener('click', () => { goLive(); for (const x of lives) tellLive(x); el.blur() }) // now, running at real time — and every timeline's window with it
   lives.add(b); tellLive(b)
   beat ??= setInterval(() => { for (const x of lives) { if (x.el.isConnected) { x.seen = true; tellLive(x) } else if (x.seen) lives.delete(x) } }, 500)
   return b
 }
-export function titlebar({ title, tags = [], picks = null, picked = null, gear = null, clock = null }) {
+export function titlebar({ title, tags = [], picks = null, picked = null, gear = null, clock = null, goLive = null }) {
   if (!document.getElementById('tbar-css')) document.head.insertAdjacentHTML('beforeend', `<style id="tbar-css">${CSS}</style>`)
   const el = document.createElement('div')
   el.className = 'tbar'
   el.innerHTML = `<b class=tt title="${esc(title)}">${esc(title)}</b><span class=wh></span><div class=tc></div><div class=ta></div><div class=ts></div><span class=mo tabindex=0 hidden></span><span class=tg></span><i class=sp></i><div class=te></div><button class=gear tabindex=-1 title="settings for this view" aria-label="settings for ${esc(title)}">${GEAR}</button>`
-  const live = clock && liveCell(clock), wh = el.querySelector('.wh')
+  const live = clock && liveCell(clock, goLive), wh = el.querySelector('.wh')
   if (live) el.prepend(live.el) // first of all, the title to its right
   const cog = el.querySelector('.gear')
   if (gear) cog.addEventListener('click', () => { gear(); cog.blur() }); else cog.hidden = true // no settings to open: no button

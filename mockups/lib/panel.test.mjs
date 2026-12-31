@@ -25,7 +25,7 @@ const drawn = () => { const f = [...live.frames.values()]; live.frames.clear(); 
 const { makePanel, Nothing, pointIn } = await import('./panel.js')
 const counts = () => ({ listeners: live.listeners, timers: live.timers.size, frames: live.frames.size, observers: live.observers, reactions: mobx.getObserverTree(seen).observers?.length ?? 0 })
 const seen = mobx.observable.box(0)
-const session = { context: { scope: 'all' }, setFocus() {} }, target = new El()
+const session = { selection: { context: { scope: 'all' }, pick() {} } }, target = new El()
 const host = (more) => ({ form: 'widget', session, element: () => { live.els++; return new El() }, waiting: { on: false, start() { this.on = true }, done() { this.on = false } }, ...more })
 const OPT = [{ key: 'rows', type: 'number', default: 4, title: 'Rows' }]
 const settle = async (p) => { for (let i = 0; i < 4; i++) { await new Promise((r) => setImmediate(r)); drawn() } return p }

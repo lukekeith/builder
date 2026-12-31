@@ -38,8 +38,8 @@
   } catch { /* nothing to carry over */ }
 </script>
 <!-- found one inside another they would be asked for one after another -->
-<link rel="modulepreload" href="/lib/api.js">
-<link rel="modulepreload" href="/stores/domain/page.js">
+<link rel="modulepreload" href="/lib/here.js">
+<link rel="modulepreload" href="/stores/root.js">
 <link rel="modulepreload" href="/stores/domain/index.js">
 <link rel="modulepreload" href="/stores/domain/feeds.js">
 <link rel="modulepreload" href="/stores/domain/server.js">
@@ -49,6 +49,11 @@
 <link rel="modulepreload" href="/stores/domain/waits.js">
 <link rel="modulepreload" href="/stores/domain/kpis.js">
 <link rel="modulepreload" href="/stores/domain/approvals.js">
+<link rel="modulepreload" href="/stores/session/index.js">
+<link rel="modulepreload" href="/stores/session/clock.js">
+<link rel="modulepreload" href="/stores/session/timelines.js">
+<link rel="modulepreload" href="/stores/session/selection.js">
+<link rel="modulepreload" href="/stores/ui/address.js">
 <script type="module">
   import { dashboard } from './lib/dashboard.js'
   dashboard(document.getElementById('grid'), document.getElementById('top'))

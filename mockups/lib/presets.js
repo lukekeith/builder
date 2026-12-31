@@ -14,7 +14,7 @@
 //   presetsOf(viz, fresh) → { builtin, mine } · known(viz, id) → one of the person's own, once they are read
 import { scrollView } from './scrollview.js'
 import { match, same } from './setup.js'
-import { domainOf } from '../stores/domain/page.js'
+import { domainOf } from '../stores/root.js'
 
 const icon = (d) => `<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`
 const DOTS = '<svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="3" cy="8" r="1.4"/><circle cx="8" cy="8" r="1.4"/><circle cx="13" cy="8" r="1.4"/></svg>', PLUS = icon('M8 3.5v9M3.5 8h9')
@@ -44,7 +44,7 @@ const CSS = `
 const el = (tag, cls = '', ...inside) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...inside.filter((x) => x != null)); return e }
 const button = (cls, says, run, title = '') => { const b = el('button', cls); b.type = 'button'; if (says.startsWith('<')) b.innerHTML = says; else b.textContent = says; if (title) { b.title = title; b.setAttribute('aria-label', title) } b.addEventListener('click', (e) => { e.stopPropagation(); run() }); return b }
 
-const store = domainOf().presets, asked = new Map() // by view: what was asked for
+const store = domainOf(window).presets, asked = new Map() // by view: what was asked for
 export function presetsOf(viz, fresh = false) {
   if (fresh || !asked.has(viz)) {
     const docs = import(`../docs/${viz}.js`).then((m) => m.default.examples, () => []), own = store.mine(viz, fresh)

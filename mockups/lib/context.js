@@ -1,4 +1,4 @@
-// What a dashboard is looking at, as one value every panel answers to: store.context (lib/store.js).
+// What a dashboard is looking at, as one value every panel answers to: panel.context (stores/session/selection.js).
 //
 //   { scope: 'all', project: '*', fleetRun: null, run: null, runs: [] }   nothing on the dashboard selects anything: every
 //                                                                 panel shows everything there is, all projects together
@@ -9,8 +9,8 @@
 //
 // It is worked out from two things and nothing else: what was picked last (focus), and whether anything on the
 // dashboard can pick (a view that lists `provides` in lib/scenes.js — the dashboard counts them, whichever they are).
-// So a new view that selects something only declares it and calls store.setFocus, and a new view that shows something
-// only reads the context (data.fleet() and the rest of lib/api.js already do): neither knows of the other.
+// So a new view that selects something only declares it and calls panel.selection.set, and a new view that shows something
+// only reads the context (panel.data already does): neither knows of the other.
 export const ALL = '*' // every project, as the monitor's API has it (?project=*)
 
 /** focus: what was picked last · provided: can anything here pick? (null: this is not a dashboard) */

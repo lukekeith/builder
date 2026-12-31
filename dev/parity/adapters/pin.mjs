@@ -1,6 +1,8 @@
 // Where things are on the page, on the pinned side: a panel's view is a document of its own, in an iframe. The other
 // side's adapter (next.mjs) answers the same questions; a scenario asks only these, and is the same for both.
 export const adapter = {
+  /** what the page's views are told to look at, and how long each timeline shows */
+  looks: (page) => page.evaluate(() => { const S = window.BUILDER_STORE; return { scope: S.context.scope, runs: S.context.runs.length, windows: S.timelines.map((t) => t.span) } }),
   /** panel n of the dashboard, in reading order */
   panel: (page, n) => page.locator('.cell').nth(n),
   /** the root of its view: what a scenario looks for a control in, and reads text from */

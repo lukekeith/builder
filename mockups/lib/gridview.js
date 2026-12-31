@@ -13,11 +13,11 @@
 // changed(what, node) is called after any of these is written: what is 'sizes', 'picks' or 'memory', node the split
 // or the cell it was written on. A view finds its memory on its frame: frameElement.memory is { data, save(data) };
 // and frameElement.pin is the project the cell is pinned to, if it is (`pin` on the cell: lib/api.js). frameElement.panel is
-// the cell's id, by which a timeline finds itself among the page's (store.timelines, told from the layout here).
+// the cell's id, by which a timeline finds itself among the page's (session.timelines, told from the layout here).
 // settings(cell): what a cell's settings button does; without it the title bars have none.
 import { SCENES } from './scenes.js'
 import { titlebar, seat } from './titlebar.js'
-import { store } from './store.js'
+import { session } from './here.js'
 import { tieSizes, tiedPart } from './ties.js'
 import { timelinesIn } from './timelines.js'
 
@@ -71,7 +71,7 @@ export function gridView(root, layout, { changed = () => {}, settings = null } =
   const holder = document.createElement('div'), els = new Map()
   holder.className = 'gv'
   const leaves = (n) => (n.split ? n.parts.flatMap(leaves) : [n]), idOf = (c) => c.id ?? `cell-${leaves(layout).indexOf(c)}`
-  const timelines = () => store.setTimelines(timelinesIn(leaves(layout).map((c) => ({ ...c, id: idOf(c) }))))
+  const timelines = () => session.timelines.set(timelinesIn(leaves(layout).map((c) => ({ ...c, id: idOf(c) }))))
   timelines()
 
   function cell(c) {
@@ -96,7 +96,7 @@ export function gridView(root, layout, { changed = () => {}, settings = null } =
     frame.waiting = { start: wait.start, done: wait.done }
     el.append(frame, wait.el); wait.start()
     if (c.bar !== 'none') { // none: a strip too thin to carry a bar
-      const bar = titlebar({ title: c.title || s.title, tags: c.tags, picks: c.picks, picked: (picks) => { c.picks = picks; changed('picks', c) }, gear: settings && (() => settings(c)), clock: c.live === false ? null : s.latest ? 'now' : store.shared ? store : null })
+      const bar = titlebar({ title: c.title || s.title, tags: c.tags, picks: c.picks, picked: (picks) => { c.picks = picks; changed('picks', c) }, gear: settings && (() => settings(c)), clock: c.live === false ? null : s.latest ? 'now' : session.shared ? session.clock : null, goLive: () => session.timelines.goLive() })
       frame.titlebar = bar; seat(frame, bar, c.bar); el.append(bar.el)
       frame.addEventListener('load', () => bar.fresh()) // a view that loads again starts from its own defaults: what was chosen is put back
     } else if (settings) {

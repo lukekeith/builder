@@ -40,7 +40,7 @@ test('only the domain stores speak to the monitor', () => {
   const found = [...files, ...pages].filter((f) => !f.endsWith('.test.mjs') && speaks.test(readFileSync(f, 'utf8'))).map((f) => relative(HERE, f))
   assert.deepEqual(found.sort(), ['lib/hot.js', 'stores/domain/server.js']) // hot.js: for development, told of saved files
 })
-test('the dashboard asks for every domain store at once', () => {
-  const said = [...readFileSync(join(HERE, 'index.html'), 'utf8').matchAll(/modulepreload" href="\/(stores\/domain\/[^"]+)"/g)].map((m) => m[1])
-  assert.deepEqual(said.sort(), files.map((f) => relative(HERE, f)).filter((f) => f.startsWith('stores/domain/') && !f.endsWith('.test.mjs')).sort())
+test('the dashboard asks for every store at once', () => {
+  const said = [...readFileSync(join(HERE, 'index.html'), 'utf8').matchAll(/modulepreload" href="\/(stores\/[^"]+)"/g)].map((m) => m[1])
+  assert.deepEqual(said.sort(), files.map((f) => relative(HERE, f)).filter((f) => f.startsWith('stores/') && !f.endsWith('.test.mjs')).sort())
 })

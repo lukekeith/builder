@@ -8,8 +8,7 @@
 //     dashboard's focus or is pinned to one project
 //   · sizes dragged to, choices made in a title bar, what a view asked to have kept: saved a moment after they change
 // Another page showing the same dashboard is told of each change over the monitor's socket and takes it.
-import { store } from './store.js'
-import { domain, records } from './api.js'
+import { domain, session } from './here.js'
 import { gridView } from './gridview.js'
 import { FORM_CSS, boxed, choose, field, input, optionSections, panelSection, section } from './panelform.js'
 import { ownConfig, usualBar } from './setup.js'
@@ -27,7 +26,7 @@ import { esc } from './text.js'
 const LOGO = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M12 12V3M12 12l-7.8 4.5M12 12l7.8 4.5" opacity=".35"/><path d="M12 3l7.8 4.5v9L12 21l-7.8-4.5v-9z"/><path d="M12 21v-9M12 12L4.2 7.5M12 12l7.8-4.5"/></svg>'
 
 const ME = Math.random().toString(36).slice(2, 10) // this page, so it can tell its own changes from another's
-const { dashboards } = domain
+const { dashboards } = domain, { selection } = session
 const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
 const parse = (t) => { try { return typeof t === 'string' ? JSON.parse(t) : t } catch { return null } }
 
@@ -163,29 +162,29 @@ export async function dashboard(root, top) {
   const tree = blank ? { split: 'row', sizes: [], parts: [] } : grow(d.layout)
   let known = JSON.stringify(d.layout)
 
-  // one clock for every panel, the real one; and one thing looked at (store.context): what was picked last, where a
+  // one clock for every panel, the real one; and one thing looked at (selection.context): what was picked last, where a
   // panel can pick — kept with the dashboard, or with none kept the project whose fleet is running now — else everything
-  const provide = () => store.setProvided(providedBy(leaves(tree).map((c) => c.m), SCENES))
+  const provide = () => selection.provide(providedBy(leaves(tree).map((c) => c.m), SCENES))
   provide()
-  store.setTime(Date.now(), 1)
+  session.clock.setTime(Date.now(), 1)
   const projects = (await dashboards.projects()).body ?? []
   let focus = d.focus?.project && projects.some((p) => p.id === d.focus.project) ? d.focus : null
   const at = (await dashboards.focus()).body ?? {}
   focus ??= { project: at.project ?? null, fleetRun: null }
-  store.setFocus({ project: focus.project, fleetRun: focus.fleetRun ?? null, run: d.focus?.run ?? null, more: d.focus?.more ?? [], seen: d.focus?.seen ?? null })
+  selection.pick({ project: focus.project, fleetRun: focus.fleetRun ?? null, run: d.focus?.run ?? null, more: d.focus?.more ?? [], seen: d.focus?.seen ?? null })
   // A fleet run that starts is looked at, at once and with no reload of the page: the dashboard moves to it the first
   // time it hears of it (`seen` is the last one it moved to — so picking other work afterwards is not undone).
-  const follow = (running) => { if (running?.id && running.id !== store.focus.seen && projects.some((p) => p.id === running.project)) store.setFocus({ project: running.project, fleetRun: running.id, run: { kind: 'fleet', id: running.id }, seen: running.id }) }
+  const follow = (running) => { if (running?.id && running.id !== selection.now.seen && projects.some((p) => p.id === running.project)) selection.pick({ project: running.project, fleetRun: running.id, run: { kind: 'fleet', id: running.id }, seen: running.id }) }
   // What is picked in the work list is in the address — ?run=fleet:<fleet run> · session:<session>:<when> · run:<agent
   // run>:<when>, once for each — so the address can be copied and opens on the same thing (the work list reads it: scenes/21-worklist.js).
   const linked = new URLSearchParams(location.search).get('run')
-  if (linked) store.setFocus({ seen: at.running?.id ?? store.focus.seen }) // a link is to what it names: a fleet running now does not take its place
+  if (linked) selection.pick({ seen: at.running?.id ?? selection.now.seen }) // a link is to what it names: a fleet running now does not take its place
   else follow(at.running)
   const linkOf = (r) => (!r ? null : r.kind === 'fleet' ? `fleet:${r.id}` : `${r.kind}:${r.ids?.[0] ?? ''}:${r.at ?? ''}`)
   const address = (l) => { const u = new URL(location.href); u.searchParams.delete('run'); for (const r of l) u.searchParams.append('run', linkOf(r)); if (u.href !== location.href) history.replaceState(null, '', u) }
-  if (!linked || !store.provided.length) address(store.context.runs)
-  store.mobx.reaction(() => store.context.runs.map(linkOf).join(), () => address(store.context.runs))
-  records.on('work', async () => {
+  if (!linked || !selection.provided.length) address(selection.context.runs)
+  session.mobx.reaction(() => selection.context.runs.map(linkOf).join(), () => address(selection.context.runs))
+  domain.feeds.on('work', async () => {
     const r = await dashboards.focus()
     if (r.ok && r.body?.running && !projects.some((p) => p.id === r.body.running.project)) projects.push(...((await dashboards.projects()).body ?? []).filter((p) => !projects.some((x) => x.id === p.id))) // a project first heard of with this run
     if (r.ok) follow(r.body?.running)
@@ -198,7 +197,7 @@ export async function dashboard(root, top) {
     if (what === 'sizes') later('layout', () => { const layout = shrink(tree); known = JSON.stringify(layout); return edited.whole({ layout }) })
     else if (node.id) later(`${what}:${node.id}`, () => edited.panel(node.id, { [what]: node[what] ?? null }))
   }
-  store.mobx.reaction(() => store.focus, (f) => later('focus', () => edited.whole({ focus: { project: f.project, fleetRun: f.fleetRun ?? null, run: f.run ?? null, more: f.more ?? [], seen: f.seen ?? null } })))
+  session.mobx.reaction(() => selection.now, (f) => later('focus', () => edited.whole({ focus: { project: f.project, fleetRun: f.fleetRun ?? null, run: f.run ?? null, more: f.more ?? [], seen: f.seen ?? null } })))
   // leaving with a change not yet written: it is sent on the way out
   addEventListener('pagehide', () => edited.leave())
 
@@ -249,7 +248,7 @@ export async function dashboard(root, top) {
   }) : null
 
   // ── another page changed this dashboard: take it ──
-  records.on(`dashboard:${id}`, (m) => {
+  domain.feeds.on(`dashboard:${id}`, (m) => {
     if (!m || m.data?.by === ME) return
     if (m.entity === 'dashboard') {
       if (m.op === 'del') return location.replace('/')
@@ -281,7 +280,7 @@ export async function dashboard(root, top) {
     told = document.createElement('div'); told.className = 'dmenu troubles'; told.setAttribute('role', 'dialog'); told.setAttribute('aria-label', 'What the monitor could not read'); drawTold(); document.body.append(told)
     trouble.classList.add('open'); trouble.setAttribute('aria-expanded', 'true'); addEventListener('pointerdown', off, true); addEventListener('blur', hush); addEventListener('keydown', esc_, true)
   })
-  records.watch('problems', '/api/problems', (d) => {
+  domain.feeds.watch('problems', '/api/problems', (d) => {
     wrong = d.problems ?? []; trouble.hidden = !wrong.length; trouble.lastChild.textContent = `${wrong.length} ${wrong.length === 1 ? 'problem' : 'problems'}`
     if (told) wrong.length ? drawTold() : hush()
   })

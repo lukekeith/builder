@@ -18,7 +18,7 @@
 //   bare      a strip that has no title bar unless the panel's settings say otherwise
 //   live      it has a Live button of its own, for when there is no title bar to carry one
 //   latest    it shows the latest there is, whatever moment the dashboard's clock is on: its title bar says so
-//   provides  ['project', 'run']: what can be picked in it, for every other panel to show (store.setFocus). A dashboard none
+//   provides  ['project', 'run']: what can be picked in it, for every other panel to show (panel.selection.set). A dashboard none
 //             of whose views provide anything shows all projects together (lib/context.js)
 import { TYPES } from './options.js'
 
