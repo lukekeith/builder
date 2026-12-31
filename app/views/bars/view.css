@@ -49,9 +49,6 @@
     grid-template-columns: subgrid;
     align-items: center;
   }
-  .ba-row:hover {
-    background: var(--bright-a04);
-  }
   .ba-name {
     overflow: hidden;
     text-align: right;
@@ -108,11 +105,10 @@
   .ba .going {
     opacity: 0.6;
   }
-  .ba [data-k] {
-    transition: opacity 0.12s;
-  }
-  .ba .back {
-    opacity: 0.25;
+  .ba-row:hover i,
+  .ba rect:hover,
+  .ba .lit {
+    filter: brightness(1.25);
   }
   .ba-map:not(.keyed) .ba-key {
     display: none;

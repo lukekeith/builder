@@ -83,7 +83,7 @@ export async function mount(panel) {
         `<b>${esc(g.name)}</b>${dim === 'feature' && g.project ? ` · ${esc(g.project)}` : ''}`,
         `<b>${n(g.value)}</b> · ${share(g.value, r.sum)} of all`,
         c &&
-          `${n(g.prev)} in ${BEFORE[state.period]}${c.dir === 'flat' ? '' : ` · ${c.dir === 'up' ? '+' : c.dir === 'down' ? '−' : ''}${c.pctText}`}`,
+          `${n(g.prev)} in ${BEFORE[state.period]}${c.dir === 'flat' ? '' : ` · ${c.pctText === 'new' ? '' : c.dir === 'up' ? '+' : c.dir === 'down' ? '−' : ''}${c.pctText}`}`,
       ]
     })
     const wide = (v) => `${((v / most) * 100).toFixed(2)}%`
@@ -275,10 +275,10 @@ export async function mount(panel) {
     const under = pointer && document.elementFromPoint(pointer.clientX, pointer.clientY),
       el = under && map.contains(under) ? under.closest('[data-i]') : null,
       lines = el && says[+el.getAttribute('data-i')]
-    // one of them pointed at, the others step back
-    const k = el?.getAttribute('data-k')
+    // a name in the key pointed at: its part of every bar
+    const k = el?.closest('.ba-key') ? el.getAttribute('data-k') : null
     for (const x of map.querySelectorAll('[data-k]'))
-      x.classList.toggle('back', k != null && x.getAttribute('data-k') !== k)
+      x.classList.toggle('lit', k != null && x.getAttribute('data-k') === k)
     tip.hidden = !lines
     if (!lines) return
     tip.innerHTML = lines.filter(Boolean).join('<br>')
