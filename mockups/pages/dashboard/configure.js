@@ -4,11 +4,12 @@
 //
 //   configure(root, { board, grid, settings, remove, gone })     settings(cell) · remove(cell) · gone()   it was left
 //   wasOn(id)     it was on for this dashboard when the page was loaded again
-import { floatbar } from '../../lib/designer.js'
 import { SCENES } from '../../lib/scenes.js'
 import { h } from '../../ui/el.js'
 import { GEAR } from '../../ui/icons.js'
+import { floatbar } from '../../ui/layout/floatbar/floatbar.js'
 import { button } from '../../ui/primitive/button/button.js'
+import { arrive } from './passage.js'
 
 const TRASH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-12M9 7V4h6v3"/></svg>'
 const KEY = 'builder.configure'
@@ -16,7 +17,8 @@ export const wasOn = (id) => { try { return sessionStorage.getItem(KEY) === id }
 
 export function configure(root, { board, grid, settings, remove, gone }) {
   try { sessionStorage.setItem(KEY, board.id) } catch { /* no storage: the mode ends with the page */ }
-  const bar = floatbar(root, `<button class=on data-do=done title="configure mode — press to leave it (Esc)">${GEAR}Configure</button>`, 'builder.configure.bar')
+  const bar = floatbar(root, { key: 'builder.configure.bar', items: [{ act: 'done', icon: GEAR, text: 'Configure', on: true, title: 'configure mode — press to leave it (Esc)', onPress: () => done() }] })
+  arrive(root, bar.el)
   const name = (c) => c.title || SCENES.find((x) => x.id === c.m)?.title || (c.m === 'empty' ? 'Empty panel' : c.m)
   const cfgt = (...buttons) => h('div', { class: 'cfgt', role: 'toolbar' }, ...buttons.map((b) => button(null, { look: 'tool', ...b }).el))
   const tools = (o) => {
@@ -29,8 +31,7 @@ export function configure(root, { board, grid, settings, remove, gone }) {
   const click = (e) => { if (e.target.isConnected && e.target.closest('.cfgo') && !e.target.closest('.cfgt')) done() } // a press on the cover itself, off the tools: out of configure mode
   const key = (e) => { if (e.key === 'Escape' && !document.querySelector('.dialog, .menu, .troubles, .select-menu')) done() }
   const seen = new MutationObserver(cover) // a panel drawn again (its settings applied) is covered again
-  const done = () => { try { sessionStorage.removeItem(KEY) } catch { /* nothing kept */ } seen.disconnect(); root.removeEventListener('click', click); removeEventListener('keydown', key); bar.remove(); for (const o of root.querySelectorAll('.cfgo')) o.remove(); gone() }
+  const done = () => { try { sessionStorage.removeItem(KEY) } catch { /* nothing kept */ } seen.disconnect(); root.removeEventListener('click', click); removeEventListener('keydown', key); bar.dispose(); for (const o of root.querySelectorAll('.cfgo')) o.remove(); gone() }
   root.addEventListener('click', click); addEventListener('keydown', key)
-  bar.addEventListener('click', (e) => { if (e.target.closest('[data-do=done]')) done() })
   seen.observe(root, { childList: true, subtree: true }); cover()
 }

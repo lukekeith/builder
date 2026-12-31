@@ -6,6 +6,8 @@ export const adapter = {
   panels: (page) => page.locator('.panelframe'),
   lines: (page) => page.locator('.split-line'),
   menu: (page) => page.locator('.menu'),
+  tool: (page, act) => page.locator(`.dz .floatbar [data-do=${{ done: 'layout', go: 'done' }[act] ?? act}]`), // two of them leave it, the changes kept: the first
+  grip: (page) => page.locator('.dz .floatbar-grip'),
   another: (page) => page.locator('.strip button[data-do=new]'),
   choice: (page, name) => adapter.menu(page).getByRole('menuitem', { name }),
   view: (page, n) => adapter.panels(page).nth(n).frameLocator('iframe').locator('body'),

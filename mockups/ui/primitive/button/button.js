@@ -22,5 +22,5 @@ export function button(into, props = {}) {
   }
   draw()
   into?.append(el)
-  return { el, set(more) { p = { ...p, ...more }; draw() }, dispose: () => el.remove() }
+  return { el, set(more) { if (Object.entries(more).every(([k, v]) => p[k] === v)) return; p = { ...p, ...more }; draw() }, dispose: () => el.remove() }
 }

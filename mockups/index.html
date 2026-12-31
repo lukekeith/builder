@@ -7,12 +7,14 @@
 <link rel="icon" type="image/svg+xml" href="/logo.svg">
 <link rel="stylesheet" href="ui/tokens.css">
 <link rel="stylesheet" href="/pages/dashboard/dashboard.css">
+<link rel="stylesheet" href="/pages/dashboard/designer/designer.css">
 <link rel="stylesheet" href="/pages/settings/form.css">
 <link rel="stylesheet" href="/pages/settings/presets.css">
 <link rel="stylesheet" href="/ui/chart/canvas/canvas.css">
 <link rel="stylesheet" href="/ui/chart/legend/legend.css">
 <link rel="stylesheet" href="/ui/chart/sparkline/sparkline.css">
 <link rel="stylesheet" href="/ui/layout/dialog/dialog.css">
+<link rel="stylesheet" href="/ui/layout/floatbar/floatbar.css">
 <link rel="stylesheet" href="/ui/layout/panelframe/panelframe.css">
 <link rel="stylesheet" href="/ui/layout/scrollview/scrollview.css">
 <link rel="stylesheet" href="/ui/layout/split/split.css">
@@ -40,9 +42,9 @@
 <header id="top"></header>
 <div id="grid"></div>
 <script>
-  // coming into or out of the layout editor (lib/designer.js, leave): the floating toolbar that was on the page before
+  // coming into or out of the layout editor (pages/dashboard/passage.js): the floating toolbar that was on the page before
   // is put back where it was at once, so it never blinks out while this page loads; the real one takes over from it
-  // the matrix of points behind the panels, as it was last drawn for a page this size (lib/designer.js, matrix): up
+  // the matrix of points behind the panels, as it was last drawn for a page this size (pages/dashboard/matrix.js): up
   // with the first paint, so it is simply there across a reload
   try {
     const g = document.getElementById('grid'), k = JSON.parse(localStorage.getItem('builder.matrix'))
@@ -51,38 +53,42 @@
   try {
     const m = JSON.parse(sessionStorage.getItem('builder.morph'))
     if (m && m.html && Date.now() - m.at < 4000) {
-      document.head.insertAdjacentHTML('beforeend', `<style id="fbar-css">${m.css}</style>`)
-      const g = document.getElementById('grid'); g.insertAdjacentHTML('beforeend', m.html); g.lastElementChild.classList.add('ghost')
+      const g = document.getElementById('grid'); g.insertAdjacentHTML('beforeend', m.html); g.lastElementChild.classList.add('floatbar-ghost')
     }
   } catch { /* nothing to carry over */ }
 </script>
 <!-- found one inside another they would be asked for one after another -->
 <link rel="modulepreload" href="/pages/dashboard/index.js">
 <link rel="modulepreload" href="/lib/context.js">
-<link rel="modulepreload" href="/lib/designer.js">
 <link rel="modulepreload" href="/lib/grids.js">
 <link rel="modulepreload" href="/lib/gridview.js">
 <link rel="modulepreload" href="/lib/here.js">
 <link rel="modulepreload" href="/lib/layout.js">
 <link rel="modulepreload" href="/lib/scenes.js">
 <link rel="modulepreload" href="/stores/ui/dashboard.js">
+<link rel="modulepreload" href="/ui/layout/floatbar/floatbar.js">
 <link rel="modulepreload" href="/pages/dashboard/bar.js">
 <link rel="modulepreload" href="/pages/dashboard/configure.js">
+<link rel="modulepreload" href="/pages/dashboard/designer/designer.js">
 <link rel="modulepreload" href="/pages/dashboard/looking.js">
+<link rel="modulepreload" href="/pages/dashboard/matrix.js">
+<link rel="modulepreload" href="/pages/dashboard/passage.js">
 <link rel="modulepreload" href="/pages/dashboard/settings.js">
 <link rel="modulepreload" href="/pages/dashboard/tabs.js">
-<link rel="modulepreload" href="/lib/text.js">
-<link rel="modulepreload" href="/lib/num.js">
 <link rel="modulepreload" href="/ui/layout/panelframe/panelframe.js">
 <link rel="modulepreload" href="/ui/layout/split/split.js">
 <link rel="modulepreload" href="/ui/layout/titlebar/titlebar.js">
 <link rel="modulepreload" href="/lib/timelines.js">
 <link rel="modulepreload" href="/stores/ui/address.js">
+<link rel="modulepreload" href="/lib/num.js">
 <link rel="modulepreload" href="/scenes/index.js">
 <link rel="modulepreload" href="/scenes/approved.js">
 <link rel="modulepreload" href="/ui/el.js">
-<link rel="modulepreload" href="/ui/icons.js">
 <link rel="modulepreload" href="/ui/primitive/button/button.js">
+<link rel="modulepreload" href="/lib/text.js">
+<link rel="modulepreload" href="/ui/icons.js">
+<link rel="modulepreload" href="/pages/dashboard/designer/board.js">
+<link rel="modulepreload" href="/pages/dashboard/designer/layouts.js">
 <link rel="modulepreload" href="/pages/settings/form.js">
 <link rel="modulepreload" href="/pages/settings/presets.js">
 <link rel="modulepreload" href="/pages/settings/preview.js">
@@ -91,9 +97,9 @@
 <link rel="modulepreload" href="/ui/layout/scrollview/scrollview.js">
 <link rel="modulepreload" href="/ui/primitive/field/field.js">
 <link rel="modulepreload" href="/ui/primitive/menu/menu.js">
-<link rel="modulepreload" href="/schema/units.js">
 <link rel="modulepreload" href="/lib/ties.js">
 <link rel="modulepreload" href="/ui/primitive/select/select.js">
+<link rel="modulepreload" href="/schema/units.js">
 <link rel="modulepreload" href="/scenes/02-river/view.js">
 <link rel="modulepreload" href="/scenes/06-ridges/view.js">
 <link rel="modulepreload" href="/scenes/10-radar/view.js">

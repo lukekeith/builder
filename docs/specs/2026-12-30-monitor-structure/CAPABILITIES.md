@@ -18,13 +18,13 @@ the script grows: `script`, `test` or `walk`.
 | C11 | panel settings | a double-click opens them on a panel with no title bar | script |
 | C12 | presets | arrow keys; the three-dot menu by keyboard; rename, duplicate, delete, Save as new, This panel | script |
 | C13 | lines | dragging snaps at 8 px; Alt moves freely; tying and untying | script |
-| C14 | designer | seven layouts and Custom; lines drawn, moved, slid and shortened; Alt moves one stretch | script; sliding and shortening a line: walk |
-| C15 | designer | Delete and Backspace; undo; each level of Esc; typed sizes; Cancel; Hide, and the toolbar's kept place | script; Hide and the kept place of the toolbar: walk |
+| C14 | designer | seven layouts and Custom; lines drawn, moved, slid and shortened; Alt moves one stretch | script |
+| C15 | designer | Delete and Backspace; undo; each level of Esc; typed sizes; Cancel; Hide, and the toolbar's kept place | script |
 | C16 | designer | a draft is abandoned or kept; the change from one layout to the next is animated | script; the animation: walk |
 | C17 | work list | a click picks, with ⌘ several; arrows, Enter and Esc in search; filters kept; repeated `?run=` | script |
 | C18 | timelines | click, drag, pull past the end, zoom, window drag, stretch, reset, the handle's cursor; play, pause, skip, speeds, steps | script; stretching a window: walk |
 | C19 | title bars | choices are kept by panel; a narrow bar folds into its menu; top, bottom and none | script; pictures at small sizes |
-| C20 | KPIs | add, move, edit, cancel, target, polarity, two colors, layouts; Open waits opened and ignored | script; targets, polarity and colors: pictures; Open waits: test and walk |
+| C20 | KPIs | add, move, edit, cancel, target, polarity, two colors, layouts; Open waits opened and ignored | script; a choice run from Open waits: test and walk |
 | C21 | catalog | list width by mouse and arrows; list or cards; filter; ↑ and ↓ change view | script |
 | C22 | catalog | sample or this machine; three modes; sizes; fps; options folded; docs and Copy; Configure moved and resized | script; Copy, and Configure resized: walk |
 | C23 | catalog | every form of the address; what the browser keeps; thumbnails hold still after 3 s | script |

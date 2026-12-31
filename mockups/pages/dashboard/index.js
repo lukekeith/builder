@@ -10,16 +10,19 @@
 //   · sizes dragged to, choices made in a title bar, what a view asked to have kept: saved a moment after they change
 // Another page showing the same dashboard is told of each change over the monitor's socket and takes it.
 import { providedBy } from '../../lib/context.js'
-import { arrive, designer, floatbar, LAYOUT_ICON, leave, matrix } from '../../lib/designer.js'
 import { GRIDS } from '../../lib/grids.js'
 import { gridView } from '../../lib/gridview.js'
 import { domain, session } from '../../lib/here.js'
 import { without } from '../../lib/layout.js'
 import { SCENES } from '../../lib/scenes.js'
 import { Dashboard, DRAFT } from '../../stores/ui/dashboard.js'
+import { floatbar } from '../../ui/layout/floatbar/floatbar.js'
 import { bar } from './bar.js'
 import { configure, wasOn } from './configure.js'
+import { designer, KEY, LAYOUT_ICON } from './designer/designer.js'
 import { looking } from './looking.js'
+import { matrix } from './matrix.js'
+import { arrive, leave } from './passage.js'
 import { panelSettings } from './settings.js'
 import { tabStrip } from './tabs.js'
 
@@ -101,8 +104,9 @@ export async function dashboard(root, top) {
  * left empty on purpose — until its layout is edited again; the way back to the editor is then the dashboard's own menu (Edit layout).
  */
 function toolbar(root, { edit, away }) {
-  const fb = floatbar(root, `<button data-do=design title="the layout editor: move, add or join panels">${LAYOUT_ICON}Layout</button><i class=sep></i><button data-do=away title="put this bar away — Edit layout in the dashboard's menu brings the editor back">Hide</button>`, 'builder.designer.bar')
-  fb.addEventListener('click', (e) => { const what = e.target.closest('[data-do]')?.dataset.do; if (what === 'design') edit(); else if (what === 'away') { away(); fb.remove() } })
+  const fb = floatbar(root, { key: KEY, items: [{ act: 'design', icon: LAYOUT_ICON, text: 'Layout', title: 'the layout editor: move, add or join panels', onPress: edit }, 'line',
+    { act: 'away', text: 'Hide', title: "put this bar away — Edit layout in the dashboard's menu brings the editor back", onPress() { away(); fb.dispose() } }] })
+  arrive(root, fb.el)
 }
 /** a saved layout as the layout editor starts from it: each panel by its name */
 function onBoard(layout, panels) {

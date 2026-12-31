@@ -27,6 +27,8 @@ export const adapter = {
   files: { view: (id) => `mockups/scenes/${id}.js`, shared: 'mockups/lib/flat.js' },
   dialog: (page) => page.getByRole('dialog', { name: 'panel settings' }),
   menu: (page) => page.locator('.dmenu'),
+  tool: (page, act) => page.locator(act === 'go' ? '.dz .fbar .go' : `.dz .fbar [data-do=${act}]`).first(), // of the layout editor's
+  grip: (page) => page.locator('.dz .fbar .grip'),
   another: (page) => page.locator('.tabs button[data-do=new]'), // the + after the last tab
   choice: (page, name) => adapter.menu(page).getByRole('button', { name }), // one of the menu's
   tabs: (page) => page.getByRole('tab'),

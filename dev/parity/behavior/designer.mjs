@@ -18,15 +18,25 @@ export default [[0, 1, 2, 3], [4, 5, 6]].map((some) => ({ name: `the ready layou
     const p = await line(); w.say('the line is at', p.map(Math.round)); await w.drag(p, [p[0] + 150, p[1]]); await look('moved')
     await w.page.keyboard.press('Meta+z'); await look('taken back')
     const q = await line(); await w.page.mouse.click(...q); await look('picked out'); await w.page.keyboard.press('Escape'); await look('let go'); await w.page.mouse.click(...(await line())); await w.page.keyboard.press('Delete'); await look('deleted')
-    await w.page.locator('.dz .fbar [data-do=undo]').click(); await look('and back'); await w.page.keyboard.press('Escape'); await look('to the layouts')
-    await board(w).getByRole('button', { name: /^Custom/ }).click(); await w.pass(600); await look('drawn again'); await w.page.locator('.dz .fbar [data-do=done]').first().click(); await w.until(w.panels()); await w.look('made')
+    await w.a.tool(w.page, 'undo').click(); await look('and back'); await w.page.keyboard.press('Escape'); await look('to the layouts')
+    await board(w).getByRole('button', { name: /^Custom/ }).click(); await w.pass(600); await look('drawn again'); await w.a.tool(w.page, 'done').click(); await w.until(w.panels()); await w.look('made')
   } },
   { name: 'a size typed, on a dashboard that is there; Cancel; Hide', covers: 'C15', async run(w) {
-    await w.go({ board: 2 }); const edit = async () => { await w.a.tabs(w.page).locator('.more').click(); await w.a.choice(w.page, 'Edit layout').click(); await w.until(w.page.locator('.dz .fbar')) }
+    await w.go({ board: 2 }); const edit = async () => { await w.a.tabs(w.page).locator('.more').click(); await w.a.choice(w.page, 'Edit layout').click(); await w.until(w.a.tool(w.page, 'done')) }
     await edit(); await w.look('the editor'); await w.shot('the editor'); await w.page.mouse.click(...(await at(w, 0.25, 0.5))); await w.pass(400); await w.shot('a panel chosen')
     await board(w).locator('button.dv:not(.off)').first().click(); await w.pass(200); await board(w).getByRole('textbox', { name: /width|height/ }).fill('500px'); await w.page.keyboard.press('Enter'); await w.pass(500); w.say('500 px', await drawn(w))
-    await w.page.locator('.dz .fbar [data-do=cancel]').click(); await w.until(w.panels()); await w.look('left as it was')
+    await w.a.tool(w.page, 'cancel').click(); await w.until(w.panels()); await w.look('left as it was')
     await edit(); await w.page.mouse.click(...(await at(w, 0.25, 0.5))); await w.pass(300); await board(w).locator('button.dv:not(.off)').first().click(); await board(w).getByRole('textbox', { name: /width|height/ }).fill('30%'); await w.page.keyboard.press('Enter'); await w.pass(400)
-    await w.page.locator('.dz .fbar [data-do=done]').first().click(); await w.until(w.panels()); await w.look('30% kept')
+    await w.a.tool(w.page, 'done').click(); await w.until(w.panels()); await w.look('30% kept')
+  } },
+  { name: 'a panel slid by its handle, a line shortened and run on, the toolbar moved and put away', covers: 'C14 C15', async run(w) {
+    await fresh(w); await board(w).getByRole('button', { name: /^Custom/ }).click(); await w.pass(500); const look = async (n) => { await w.pass(400); w.say(n, await drawn(w)); await w.shot(n) }
+    for (const x of [0.25, 0.75]) await w.drag(await at(w, x, 0.03), await at(w, x, 0.97))
+    await look('three across'); await w.drag(await at(w, 0.5, 0.5), await at(w, 0.58, 0.5)); await look('the middle one slid')
+    await w.a.tool(w.page, 'undo').click(); await look('and back'); await w.drag(await at(w, 0.02, 0.3), await at(w, 0.98, 0.3)); await look('a line across all three')
+    await w.page.mouse.click(...(await at(w, 0.12, 0.3))); await look('picked out'); await w.drag(await at(w, 0.998, 0.3), await at(w, 0.74, 0.3)); await look('shortened'); await w.drag(await at(w, 0.75, 0.3), await at(w, 0.99, 0.3)); await look('run on')
+    const g = await w.a.grip(w.page).boundingBox(), from = [g.x + g.width / 2, g.y + g.height / 2]; await w.drag(from, [from[0] - 300, from[1] - 200]); await look('the toolbar moved')
+    await w.a.tool(w.page, 'go').click(); await w.until(w.panels()); await w.shot('made, its toolbar where it was left')
+    await w.page.getByRole('button', { name: 'Hide', exact: true }).click(); await w.pass(400); await w.shot('put away'); await w.page.reload(); await w.settle(); await w.shot('and after a reload')
   } },
 ])
