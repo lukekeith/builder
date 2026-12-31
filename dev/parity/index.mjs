@@ -44,7 +44,7 @@ await Promise.all(Array.from({ length: LANES }, async () => {
     try {
       let a, c, r
       // different: taken again, both of them, twice at most. What is really different is different every time.
-      for (let i = 0; i < 3; i++) { [a, c] = await Promise.all([old(s, i > 0), take(next, s)]); r = diff(a.png, c.png); if (!r.failed && a.waiting === c.waiting) { if (i) retaken++; break } }
+      for (let i = 0; i < 3; i++) { try { [a, c] = await Promise.all([old(s, i > 0), take(next, s)]) } catch (e) { if (i === 2) throw e; continue } r = diff(a.png, c.png); if (!r.failed && a.waiting === c.waiting) { if (i) retaken++; break } }
       const said = c.errors
       for (const e of a.errors) known.add(plain(e))
       noise.push(r.worst)
