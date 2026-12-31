@@ -1341,11 +1341,15 @@
     "title": "Height",
     "values": [
      "runs",
-     "alike"
+     "alike",
+     "tokens",
+     "agents"
     ],
     "names": [
      "how many runs",
-     "all the same"
+     "all the same",
+     "tokens a second, live",
+     "runs at work, live"
     ]
    },
    "most": {
@@ -1427,6 +1431,17 @@
      "slow",
      "medium",
      "fast"
+    ]
+   },
+   "stirs": {
+    "title": "Flow follows",
+    "values": [
+     "steady",
+     "live"
+    ],
+    "names": [
+     "nothing, it is steady",
+     "tokens being written"
     ]
    },
    "tails": {

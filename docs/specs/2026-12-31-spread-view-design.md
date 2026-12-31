@@ -18,6 +18,11 @@ is usual, how broad it is how much that varies (8 in 10 runs), and how high it i
   in streams with tails, or as one even sheet. All go at one
   speed over the surface itself, uphill and down, so none hurries over a peak.
 - **With no graphics card** it has fewer particles and stands still: the processor could not keep up with it.
+- **Live heights** (the owner): a peak can be as high as the tokens a second its runs wrote over the last minute, or as
+  the number of them at work, and glides from one to the next. Where it stands is still what is usual. It is framed for
+  any of them at its tallest, so nothing moves but the peaks. The heights are worked out on the graphics card. A kind
+  something goes on in takes the place of one where nothing has for ten minutes.
+- **The flow can follow the tokens being written** (the owner), all of it at one speed. It is steady until set so.
 - **Values** (the owner): KPIs on one of the four sides, as the Token monitor has them; or a name and a figure over each
   peak; or both, or neither. They are KPIs across the top until set otherwise.
   Their room is dragged, and the panel keeps it.

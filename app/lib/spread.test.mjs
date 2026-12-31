@@ -44,3 +44,10 @@ test('a place along the scale is an amount, and back', () => {
   for (const m of Object.values(SPREADS))
     for (const t of m.ticks) assert.ok(Math.abs(amount(m, place(m, t)) / t - 1) < 1e-9)
 })
+test('those asked for first are among them, and the order is still by how many', () => {
+  const runs = [...many(90, 'a', 60), ...many(80, 'b', 60), ...many(70, 'c', 60)]
+  const keys = (first) => spread(runs, { ...how, most: 2, first: new Set(first) }).list.map((g) => g.key)
+  assert.deepEqual(keys([]), ['a', 'b'])
+  assert.deepEqual(keys(['c']), ['a', 'c'])
+  assert.deepEqual(keys(['c', 'b', 'nothing']), ['b', 'c'])
+})

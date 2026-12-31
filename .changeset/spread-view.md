@@ -8,6 +8,8 @@ kind: added
   spend, lines, files, test runs), how broad it is how much that varies, how high it is how many there were. A run at
   work is a dot climbing its peak, and changes color past where 19 in 20 end. It turns slowly, framed so that all
   of it stays in view: a button in its title bar stops it, and dragging turns it by hand.
+- Its peaks can be live: as high as the tokens a second being written, or the runs at work, for each. They rise and sink
+  as it happens, and what flows over them can go faster the more is written.
 - It is drawn in particles, in streams or an even sheet of them that run across it and over the peaks (with their number, size and pace
   to choose), or as a smooth surface. The values are KPIs on any side
   of it, on the peaks, both or neither; the colors can be each peak's own, one color, or from one to another, left to

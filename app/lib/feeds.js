@@ -350,6 +350,10 @@ export const FEEDS = {
       f('rows.project[].v[]', 'number', 'its tokens a second'),
       f('rows.work[].name', 'text', 'a kind of work'),
       f('rows.model[].name', 'text', 'a model'),
+      f('runs[].project', 'text', 'the same by all three at once: the project'),
+      f('runs[].work', 'text', 'the type of work, as a run as a whole has it'),
+      f('runs[].model', 'text', 'the model', nul),
+      f('runs[].v[]', 'number', 'its tokens a second'),
     ],
   },
   tests: {

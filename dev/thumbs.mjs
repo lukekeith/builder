@@ -62,8 +62,11 @@ try {
         })
       for (let next = todo.shift(); next; next = todo.shift()) {
         const { name, to, file } = next,
-          page = to ? small : whole
+          // one with its main settings on the bar has several rows of them over it
+          rows = VIEWS[name].options?.some((o) => o.top),
+          page = to || rows ? small : whole
         try {
+          await page.setViewportSize({ width: 1060, height: rows ? 760 : 450 })
           await page.goto('about:blank')
           await page.goto(`${at}/catalog#${name}${to}`)
           const el = page.locator(`.v-${name}`).last()

@@ -3,7 +3,8 @@
 // itself does is the stage it began in; a session of the person's own has no kind but that, and neither has a headless
 // run started outside a fleet.
 //
-//   workOf({ kind, role, stage }) its name · WORK: name → colour · BANDS: what the time goes on inside a run, in words
+//   workOf({ kind, role, stage }) its name · runKind({ kind, role, feature }) the same of a run as a whole, where one
+//   of a feature is the fleet's · WORK: name → colour · BANDS: what the time goes on inside a run, in words
 import { INK } from './palette.js'
 
 export const WORK = {
@@ -31,6 +32,11 @@ export const workOf = ({ kind, role, stage }) =>
   ROLE[role] ??
   STAGE[stage] ??
   (kind === 'session' ? 'at the keyboard' : kind === 'run' && !role ? 'headless runs' : 'other')
+
+export const runKind = ({ kind, role, feature }) => {
+  const work = workOf({ kind, role, stage: null })
+  return work === 'headless runs' && feature ? 'fleet runs' : work
+}
 
 export const ACTS = ['thinking and writing', 'shell', 'tests', 'reading', 'editing', 'waiting on agents']
 // a tool call's band → its place there; what no call took is the first

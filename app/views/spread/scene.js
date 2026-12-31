@@ -3,13 +3,17 @@
 //
 //   const s = scene(el)            el: the canvas it draws on. Throws where the browser has no WebGL
 //   s.show(peaks, { drawn, density, grain, tails, sheet, ticks })
-//                                  peaks: [{ x, left, right, tall, hue(x) }], from the back
+//                                  peaks: [{ id, x, left, right, tall, warm, most, hue(x) }], from the back
 //                                  x: where along the scale it stands, 0 to 1 · left, right: how far it goes either way
-//                                  tall: 1 for the tallest · hue: its color at a place along the scale
+//                                  tall: 1 for the tallest · most: the tallest it may get while it is shown, which
+//                                  is what it is framed for · warm: how much of its color it has, 0 to 1
+//                                  hue: its color at a place along the scale
 //                                  drawn: 'particles', 'surface' or 'flow' · sheet: the color of what they rise from
 //                                  tails: 'flow' is in streams, not one even sheet
 //                                  density, grain: how many particles and how large, 1 to 5
 //                                  ticks: places along the scale with a line over the surface
+//   s.heights([{ tall, warm }])    the same peaks, on their way to other heights
+//   s.move(ms)                     so much further on that way → are they still on it? Infinity: they are there
 //   s.fit({ w, h, head, foot })    the size, and what is left for words over and under it. It is framed so that every
 //                                  peak is in view from any side, and turning it changes nothing of that
 //   s.start()                      the side it is first seen from, in front: left or right, as spreads them more
@@ -25,6 +29,7 @@
 import * as THREE from '../../vendor/three.module.min.js'
 import { INK } from '../../lib/palette.js'
 import { flow } from './flow.js'
+import { LAND, part, settle, tell, uniformsOf } from './land.js'
 
 const TILT = 0.64, // how far down it is looked at: nearly as an isometric drawing is
   SIDE = 0.72, // and from how far to a side, at first
@@ -41,26 +46,28 @@ const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 25
   }
 
 const VERTEX = `
-  attribute vec3 hue; attribute vec4 more; // how high for its peak, how much is left of it, whose it is, along the scale
-  uniform float grown, px, on;
-  varying vec3 c, n, eye; varying float up, left, lit, along;
+  uniform float grown, px; uniform vec2 ends; // where it begins to fade, and where it has gone
+  varying vec3 c, n, eye; varying float rise, left, bright, along;
+${LAND}
   void main() {
-    vec4 p = modelViewMatrix * vec4(position.x, position.y * grown, position.z, 1.0);
-    c = hue; up = more.x; left = more.y; along = more.w;
-    lit = abs(more.z - on) < 0.5 ? more.x : 0.0;
-    n = normalMatrix * vec3(normal.x * grown, normal.y, normal.z * grown); eye = -p.xyz;
+    float x = position.x + mid;
+    land(x, position.z);
+    vec4 p = modelViewMatrix * vec4(x, height * grown, position.z, 1.0);
+    c = hue; rise = up; bright = lit; along = x / ${W}.0 + 0.5;
+    left = 1.0 - smoothstep(ends.x, ends.y, length(position.xz) / ${FAR}.0);
+    n = normalMatrix * vec3(slant.x * grown, slant.y, slant.z * grown); eye = -p.xyz;
     gl_Position = projectionMatrix * p;
     gl_PointSize = max(1.0, px * (1.0 + 0.5 * up) / -p.z);
   }`,
   SHARED = `
   uniform vec3 ground, sheet, ink; uniform float ticks[12];
-  varying vec3 c, n, eye; varying float up, left, lit, along;
+  varying vec3 c, n, eye; varying float rise, left, bright, along;
   vec3 body(float face, float edge) {
     // the sheet's color at the foot, its own as it rises, and paler at the summit
-    vec3 v = mix(sheet, c, smoothstep(0.04, 0.4, up));
-    v = mix(v, ink, 0.3 * smoothstep(0.55, 1.0, up));
-    v *= mix(1.0, 0.45 + 0.75 * face, 0.35 + 0.65 * smoothstep(0.0, 0.3, up));
-    return v + v * 0.4 * edge + v * 0.45 * lit;
+    vec3 v = mix(sheet, c, smoothstep(0.04, 0.4, rise));
+    v = mix(v, ink, 0.3 * smoothstep(0.55, 1.0, rise));
+    v *= mix(1.0, 0.45 + 0.75 * face, 0.35 + 0.65 * smoothstep(0.0, 0.3, rise));
+    return v + v * 0.4 * edge + v * 0.45 * bright;
   }`,
   FRAGMENT = {
     particles: `${SHARED}
@@ -68,14 +75,14 @@ const VERTEX = `
     float d = length(gl_PointCoord - 0.5);
     if (d > 0.5) discard;
     vec3 k = normalize(n);
-    vec3 v = body(0.75 + 0.25 * k.y, 0.0) * mix(1.6, 1.3, smoothstep(0.0, 0.5, up));
+    vec3 v = body(0.75 + 0.25 * k.y, 0.0) * mix(1.6, 1.3, smoothstep(0.0, 0.5, rise));
     gl_FragColor = vec4(mix(ground, v, left), 1.0);
   }`,
     surface: `${SHARED}
   void main() {
     vec3 k = normalize(n), e = normalize(eye);
     float face = clamp(dot(k, normalize(vec3(-0.45, 0.8, 0.5))), 0.0, 1.0);
-    float edge = pow(1.0 - clamp(dot(k, e), 0.0, 1.0), 3.0) * smoothstep(0.02, 0.4, up);
+    float edge = pow(1.0 - clamp(dot(k, e), 0.0, 1.0), 3.0) * smoothstep(0.02, 0.4, rise);
     vec3 v = body(face, edge);
     float line = 0.0;
     float wide = max(fwidth(along), 1e-5);
@@ -106,9 +113,10 @@ export function scene(el) {
     camera = new THREE.PerspectiveCamera(20, 1, 50, 30000),
     vec = new THREE.Vector3(),
     uniforms = {
+      ...uniformsOf(),
       grown: { value: 1 },
+      ends: { value: new THREE.Vector2() },
       px: { value: 1 },
-      on: { value: -1 },
       ground: { value: new THREE.Vector3(...rgb(INK.bg)) },
       ink: { value: new THREE.Vector3(...rgb(INK.text)) },
       sheet: { value: new THREE.Vector3() },
@@ -118,8 +126,11 @@ export function scene(el) {
     drawn = 'particles',
     trailing = true,
     stream = null, // what runs over it (flow.js)
-    been = null, // and how far it has
-    apart = APART[2],
+    been = null, // and how much of its way each row has gone
+    stale = 0, // how often it is still to be told of other heights
+    made = '', // what the sheet was made for
+    apart = APART[2], // from one particle to the next
+    asked = apart, // as it was asked for: in a small panel they are further apart, or they run together
     grain = GRAIN[2],
     high = 300, // the tallest
     half = 0, // from the middle to the first peak and to the last
@@ -128,62 +139,21 @@ export function scene(el) {
     mid = 0, // the middle of the peaks, along the scale: what it turns on
     framed = null // how it is framed: { far, off }
 
-  /** a peak at a place: a round summit whose sides run out level, so it has no foot to see */
-  function part(p, x, z) {
-    const dx = x - p.at,
-      a = dx < 0 ? p.l : p.r,
-      d = Math.hypot(dx / a, (z - p.z) / p.deep)
-    return d > 3.2 ? 0 : Math.exp(-(Math.sqrt(d * d * 9 + 0.55) - Math.sqrt(0.55)))
-  }
   const heightAt = (x, z) => peaks.reduce((n, p) => n + part(p, x, z) * p.up, 0) * high
 
+  /** the sheet, level: how high it is anywhere is for the graphics card to say */
   function geometry(step) {
-    const x0 = mid - FAR,
-      z0 = -FAR,
-      nx = Math.ceil((2 * FAR) / step) + 1,
-      nz = nx,
-      count = nx * nz,
-      position = new Float32Array(count * 3),
-      normal = new Float32Array(count * 3),
-      hue = new Float32Array(count * 3),
-      more = new Float32Array(count * 4),
-      e = step / 2
-    for (let j = 0, k = 0; j < nz; j++)
-      for (let i = 0; i < nx; i++, k++) {
+    const nx = Math.ceil((2 * FAR) / step) + 1,
+      position = new Float32Array(nx * nx * 3)
+    for (let j = 0, k = 0; j < nx; j++)
+      for (let i = 0; i < nx; i++, k += 3) {
         // every other row half a step along, so there are no lines of them
-        const x = x0 + (i + (drawn === 'particles' && j % 2 ? 0.5 : 0)) * step,
-          z = z0 + j * step,
-          u = x / W + 0.5
-        let y = 0,
-          all = 0,
-          most = 0,
-          of = -1
-        const c = [0, 0, 0]
-        for (const [q, p] of peaks.entries()) {
-          const v = part(p, x, z)
-          if (v < 0.002) continue
-          y += v * p.up
-          // two that run into each other share the color, by how far up each it is
-          const t = v * v,
-            h = p.hue(Math.min(1, Math.max(0, u)))
-          for (let m = 0; m < 3; m++) c[m] += h[m] * t
-          all += t
-          if (v > most) [most, of] = [v, q]
-        }
-        const near = Math.hypot(x - mid, z) / FAR
-        position.set([x, y * high, z], k * 3)
-        if (y) {
-          const sx = (heightAt(x + e, z) - heightAt(x - e, z)) / step,
-            sz = (heightAt(x, z + e) - heightAt(x, z - e)) / step,
-            len = Math.hypot(sx, 1, sz)
-          normal.set([-sx / len, 1 / len, -sz / len], k * 3)
-        } else normal[k * 3 + 1] = 1
-        hue.set(all ? c.map((v) => v / all) : c, k * 3)
-        more.set([most, 1 - smooth(drawn === 'surface' ? (near - 0.3) / 0.68 : (near - 0.4) / 0.6), of, u], k * 4)
+        position[k] = (i + (drawn === 'particles' && j % 2 ? 0.5 : 0)) * step - FAR
+        position[k + 2] = j * step - FAR
       }
-    const index = new Uint32Array((nx - 1) * (nz - 1) * 6)
+    const index = new Uint32Array((nx - 1) * (nx - 1) * 6)
     let at = 0
-    for (let j = 1; j < nz; j++)
+    for (let j = 1; j < nx; j++)
       for (let i = 1; i < nx; i++) {
         const d = j * nx + i,
           b = d - nx
@@ -192,9 +162,6 @@ export function scene(el) {
       }
     const g = new THREE.BufferGeometry()
     g.setAttribute('position', new THREE.BufferAttribute(position, 3))
-    g.setAttribute('normal', new THREE.BufferAttribute(normal, 3))
-    g.setAttribute('hue', new THREE.BufferAttribute(hue, 3))
-    g.setAttribute('more', new THREE.BufferAttribute(more, 4))
     g.setIndex(new THREE.BufferAttribute(index, 1))
     return g
   }
@@ -221,7 +188,7 @@ export function scene(el) {
         polygonOffsetUnits: 6,
       })
       if (drawn === 'flow') {
-        stream = flow({ peaks, high, mid, far: FAR, apart, tails: trailing, heightAt, been, uniforms })
+        stream = flow({ peaks, high: () => high, mid, far: FAR, apart, tails: trailing, been, uniforms })
         been = stream.been
       }
       world.add(new THREE.Mesh(shape, under))
@@ -267,7 +234,7 @@ export function scene(el) {
   function frame() {
     const { w, h, head, foot } = size,
       shape = peaks.flatMap((p) => [
-        [p.at, p.tall * high, p.z],
+        [p.at, p.most * high, p.z],
         ...Array.from({ length: 8 }, (_, i) => {
           const c = Math.cos((i * Math.PI) / 4),
             s = Math.sin((i * Math.PI) / 4)
@@ -321,14 +288,27 @@ export function scene(el) {
     look()
   }
 
+  /** how far apart they are to be, for each to be seen as one */
+  function spaced() {
+    const px = size.h / (2 * Math.tan((camera.fov * Math.PI) / 360) * framed.far)
+    return Math.max(asked, 2.9 / px)
+  }
+  /** they are of other heights */
+  function raise() {
+    settle(peaks)
+    tell(uniforms, peaks)
+    stale = 3
+  }
+
   return {
     slow,
     show(list, { drawn: as, density, grain: size, tails, sheet, ticks }) {
       drawn = as
       trailing = tails
-      apart = Math.max(slow ? 14 : 0, APART[density - 1])
+      asked = Math.max(slow ? 14 : 0, APART[density - 1])
       grain = GRAIN[size - 1]
       half = ((list.length - 1) / 2) * GAP
+      const had = new Map(peaks.map((p) => [p.id, p]))
       peaks = list.map((p, i) => {
         const l = Math.max(130, p.left * W * 1.5),
           r = Math.max(130, p.right * W * 1.5)
@@ -339,23 +319,51 @@ export function scene(el) {
           r,
           // as deep as it is wide, or it is a wall
           deep: Math.min(240, (l + r) / 2),
-          tall: p.tall,
-          up: p.tall,
+          id: p.id,
+          // one that was there goes on from the height it had
+          tall: had.get(p.id)?.tall ?? p.tall,
+          warm: had.get(p.id)?.warm ?? p.warm,
+          most: p.most,
+          goal: { tall: p.tall, warm: p.warm },
+          up: 0,
           hue: (x) => rgb(p.hue(x)),
         }
       })
-      // they are heaped on one another where they meet, and each summit is still as high as it says: a neighbor's side
-      // is taken off its own
-      for (let n = 0; n < 30; n++)
-        for (const p of peaks) p.up = Math.max(p.tall * 0.12, p.up + (p.tall - heightAt(p.at, p.z) / high) * 0.7)
       uniforms.sheet.value.set(...rgb(sheet))
       uniforms.ticks.value = Array.from({ length: 12 }, (_, i) => ticks[i] ?? -9)
       const ends = peaks.flatMap((p) => [p.at - p.l * 0.6, p.at + p.r * 0.6]),
         to = ends.length ? (Math.min(...ends) + Math.max(...ends)) / 2 : 0,
         moved = Math.abs(to - mid) > 25
-      if (moved) mid = to
-      make()
+      if (moved) uniforms.mid.value = mid = to
+      if (drawn === 'surface') uniforms.ends.value.set(0.3, 0.98)
+      else uniforms.ends.value.set(0.4, 1)
+      raise()
       reframe(moved)
+      apart = spaced()
+      const now = `${drawn} ${apart}`
+      if (now !== made || drawn === 'flow') make()
+      made = now
+    },
+    heights(list) {
+      for (const [i, p] of peaks.entries()) p.goal = list[i]
+    },
+    move(ms) {
+      const k = 1 - Math.exp(-ms * 0.0018)
+      let on = false
+      for (const p of peaks)
+        for (const key of ['tall', 'warm']) {
+          const by = p.goal[key] - p[key]
+          if (!by) continue
+          on = true
+          p[key] = Math.abs(by) < 0.001 ? p.goal[key] : p[key] + by * k
+        }
+      if (on) raise()
+      if (stale && stream) {
+        stream.bend()
+        stale--
+        on = true
+      }
+      return on
     },
     fit(to) {
       size = to
@@ -363,10 +371,15 @@ export function scene(el) {
       gl.setSize(to.w, to.h, false)
       const tall = Math.max(170, Math.min(520, (W * (to.h - to.head - to.foot) * 0.95) / Math.max(60, to.w)))
       if (Math.abs(tall - high) > 8) {
-        high = tall
-        if (peaks.length) make()
+        uniforms.high.value = high = tall
+        stale = 3
       }
       reframe(true)
+      const wide = spaced()
+      if (!made || drawn === 'surface' || Math.abs(wide / apart - 1) < 0.15) return
+      apart = wide
+      made = `${drawn} ${apart}`
+      make()
     },
     start() {
       let k = 0

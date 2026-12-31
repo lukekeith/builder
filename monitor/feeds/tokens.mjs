@@ -7,12 +7,13 @@
 //       tens the last 24 hours by ten minutes: { at: the first, v } · hours: 91 days by the hour: { at: [day, …], v:
 //       [[24], …] }
 //       since     the first there is on record · todo: transcripts not read for their tokens yet
-//   tokensNow(db, now) { now, step, end, landed, rows: as above, a value every `step` ms } — tokens a second over the
-//   minute before
+//   tokensNow(db, now) { now, step, end, landed, rows: as above, a value every `step` ms, runs } — tokens a second
+//   over the minute before
+//       runs      [{ project, work, model, v }] the same by all three at once; work: as a run as a whole (runKind)
 //   agentsNow(db, now) { now, agents: [{ id, name, project, feature, work, model, a, out }] } — out: in the last ten
 //   minutes
 import { bucketsOf, startOf } from '../../app/lib/buckets.js'
-import { workOf } from '../../app/lib/work.js'
+import { runKind, workOf } from '../../app/lib/work.js'
 import { modelOf } from '../collect/tokens.mjs'
 import { STEP, POINTS, aliveOf } from './pace.mjs'
 import { THROWAWAY } from '../repo/work.mjs'
@@ -44,6 +45,7 @@ export function about(db) {
         project: names.get(a.pid),
         feature: a.feature,
         work: workOf(a),
+        run: runKind(a),
         stage: a.stage,
         model: a.model ? modelOf(a.model) : null,
         name: a.what ?? a.title,
@@ -130,22 +132,36 @@ export function tokensView(db, now = Date.now()) {
   }
 }
 
-const NONE = { project: 'not recorded', work: 'other', model: null }
+const NONE = { project: 'not recorded', work: 'other', run: 'other', model: null }
 export function tokensNow(db, now = Date.now()) {
   const end = Math.floor(now / STEP) * STEP,
     first = end - (POINTS - 1) * STEP,
     who = about(db),
-    s = sums(POINTS)
+    s = sums(POINTS),
+    runs = new Map()
   let landed = 0
   // a session taken up again starts with a copy of what it was: a reply is counted once
   for (const r of db.all('select min(agent_id) id, max(at) at, max(out) out from live_reply group by live_reply.id')) {
     if (!r.out || r.at > now) continue
     if (r.at > end - 5 * MINUTE && r.at <= end) landed += r.out
-    const it = who.get(r.id) ?? NONE
-    for (let i = Math.max(0, Math.ceil((r.at - first) / STEP)); i < POINTS && first + i * STEP - r.at < MINUTE; i++)
+    const it = who.get(r.id) ?? NONE,
+      key = JSON.stringify([it.project, it.run, it.model]),
+      one = runs.get(key) ?? { project: it.project, work: it.run, model: it.model, v: new Array(POINTS).fill(0) }
+    runs.set(key, one)
+    for (let i = Math.max(0, Math.ceil((r.at - first) / STEP)); i < POINTS && first + i * STEP - r.at < MINUTE; i++) {
       s.add(it, i, r.out / 60)
+      one.v[i] += r.out / 60
+    }
   }
-  return { now, step: STEP, end, landed, rows: s.rows((v) => Math.round(v * 10) / 10) }
+  const tenth = (v) => Math.round(v * 10) / 10
+  return {
+    now,
+    step: STEP,
+    end,
+    landed,
+    rows: s.rows(tenth),
+    runs: [...runs.values()].map((r) => ({ ...r, v: r.v.map(tenth) })),
+  }
 }
 
 export function agentsNow(db, now = Date.now()) {

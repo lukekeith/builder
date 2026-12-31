@@ -16,7 +16,7 @@
 //                      share: the smallest of SHARES whose line it is inside of, or null · rings(q): the lines that
 //                      hold that share of them, each a list of [x, y]
 //   judge(past, m)     → (kind, s, n) → { odd, usual, over } held to finished runs of its own kind; null for too few
-import { workOf } from './work.js'
+import { runKind } from './work.js'
 import { sum } from './num.js'
 import { count } from './text.js'
 
@@ -66,12 +66,6 @@ const CALLS = MEASURES['tool-calls']
 /** the middle one, of any numbers */
 const middle = (list) => [...list].sort((a, b) => a - b)[list.length >> 1] ?? 0
 
-/** a run that belongs to a feature is the fleet's; it has no kind of its own beyond that */
-const kindOf = (u) => {
-  const kind = workOf({ kind: u.k, role: u.role, stage: null })
-  return kind === 'headless runs' && u.feature ? 'fleet runs' : kind
-}
-
 export function runsOf(work) {
   const runs = [],
     byId = new Map()
@@ -90,7 +84,7 @@ export function runsOf(work) {
       id: u.id,
       p: u.p,
       session,
-      kind: kindOf(u),
+      kind: runKind({ kind: u.k, role: u.role, feature: u.feature }),
       name: u.what ?? u.title ?? u.feature ?? null,
       model: u.model,
       bin: work.bin,

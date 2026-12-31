@@ -8,10 +8,12 @@
 //   · turning  it goes round slowly, and stands still while something is pointed at. A button in the title bar stops
 //              it. Drag turns it too, and a double click turns it back. It is only ever turned: how it is framed is
 //              worked out for the whole way round, and stays
+//   · live     the heights may follow what is going on now instead: tokens a second, or runs at work (pulse.js)
 //   · on a dashboard looking back it shows that moment: what was over by then, and what was at work
 //
-// Records: the work feed, the measure feed for anything but working time and tool calls, which agents are at work now
-// (the agents feed), and the focus feed, so that a project has the color it has in the Bar view.
+// Records: the work feed, the measure feed for anything but working time and tool calls, the tokensNow feed (and the
+// measure feed's tokens, for looking back) where something follows what is written, which agents are at work now (the
+// agents feed), and the focus feed, so that a project has the color it has in the Bar view.
 import { canvas } from '../../ui/chart/canvas/canvas.js'
 import { TURN } from '../../ui/icons.js'
 import { INK, colorOf } from '../../lib/palette.js'
@@ -20,8 +22,9 @@ import { huesOf, ranked } from '../../lib/bars.js'
 import { WORK } from '../../lib/work.js'
 import { count, esc } from '../../lib/text.js'
 import { measured, runsOf, split } from '../../lib/density.js'
-import { amount, place, spread, SPREADS } from '../../lib/spread.js'
+import { amount, keyOf, place, spread, SPREADS } from '../../lib/spread.js'
 import { Nothing } from '../../lib/panel.js'
+import { heightOf, pulse, speedOf, topOf } from './pulse.js'
 import { scene } from './scene.js'
 import { roomOf, words } from './words.js'
 import { tiles } from './tiles.js'
@@ -89,6 +92,9 @@ export async function mount(panel) {
   let work = null,
     reading = false,
     runs = [],
+    every = [], // the same, as the work feed has them
+    flows = 0, // how fast, on its way to how fast it is to
+    busy = new Map(), // what goes on now, key → { now, most }
     alive = new Map(),
     focus = null,
     drawn = { list: [], sum: 0 }, // the peaks, the first at the back
@@ -107,7 +113,9 @@ export async function mount(panel) {
     pace = 0, // how fast it turns, 0 to 1: it starts and stops gently
     // what its button was last left at, until the setting is changed
     turning = panel.memory.value?.was === set.turning ? panel.memory.value.turning : set.turning && !still()
-  const globs = new Map(), // id → a dot
+  const beat = pulse(panel, { heard: () => lift() }),
+    seen = new Map(), // key → when something last went on there
+    globs = new Map(), // id → a dot
     kept = new Map() // where the names over the peaks are
 
   const often = (v) => `${v < 0.01 ? 'under 1' : Math.round(v * 100)}%`
@@ -118,7 +126,54 @@ export async function mount(panel) {
     return split(p == null ? runs : runs.filter((r) => r.p === p), back() ?? Date.now(), { alive, days: +set.period })
   }
   const figure = (g) => (m.figure ?? m.tick)(g.usual)
-  const keyOf = (run) => ({ work: run.kind, project: run.p, model: run.model })[state.by]
+  const live = () => state.size === 'tokens' || state.size === 'agents'
+  /** what goes on at each peak, by what the heights follow */
+  function goingOn() {
+    const at = back()
+    if (state.size === 'agents') {
+      const out = new Map()
+      for (const { run } of now().live) {
+        const n = (out.get(keyOf(run, state.by))?.now ?? 0) + 1
+        out.set(keyOf(run, state.by), { now: n, most: n })
+      }
+      return out
+    }
+    const project = panel.data.project(),
+      i = project && project !== ALL ? work.ids.indexOf(project) : null
+    return beat.tokens({
+      at,
+      runs: every,
+      project: i == null ? null : at == null ? work.projects[i] : i,
+      // looking back a project is told by its place, and live by its name
+      keyOf: (it) =>
+        state.by === 'project' && typeof it.project === 'string' ? work.projects.indexOf(it.project) : it[state.by],
+    })
+  }
+  const most = () => topOf(busy, state.size === 'agents' ? 4 : undefined)
+  const heights = () => {
+    const top = most()
+    return drawn.list.map((g) => heightOf(busy.get(g.key)?.now ?? 0, top))
+  }
+  /** the peaks, as high as what goes on now makes them */
+  function lift() {
+    if (!work || !(live() || set.stirs === 'live')) return
+    busy = goingOn()
+    if (live()) {
+      const t = Date.now()
+      for (const [key, x] of busy) if (x.now) seen.set(key, t)
+      for (const [key, at] of seen) if (t - at > 6e5) seen.delete(key)
+      const shown = new Set(drawn.list.map((g) => g.key))
+      // one that is not shown takes the place of one where nothing goes on
+      if (
+        [...seen.keys()].some((k) => !shown.has(k) && drawn.could?.has(k)) &&
+        drawn.list.some((g) => !seen.has(g.key))
+      )
+        return build()
+      three.heights(heights())
+    }
+    dirty = true
+    head()
+  }
 
   /** the color each is told by, and what it is along the scale */
   function paint(list) {
@@ -140,19 +195,30 @@ export async function mount(panel) {
   }
   function build() {
     if (!work) return
-    const past = now().past
-    drawn = spread(past, { by: state.by, measure: set.measure, most: +set.most })
+    const past = now().past,
+      how = { by: state.by, measure: set.measure },
+      all = live() ? spread(past, { ...how, most: Infinity }).list : []
+    if (state.size === 'tokens' || set.stirs === 'live') beat.want()
+    if (live()) busy = goingOn()
+    drawn = {
+      ...spread(past, { ...how, most: +set.most, first: live() ? new Set(seen.keys()) : undefined }),
+      could: new Set(all.map((g) => g.key)),
+    }
     if (state.by === 'project') for (const g of drawn.list) g.name = work.projects[g.key]
     const colors = paint(drawn.list),
-      most = drawn.list[0]?.n ?? 1
+      many = drawn.list[0]?.n ?? 1,
+      high = live() ? heights() : null
     three.show(
       // the most runs first, so the tallest is at the back, where it hides none
       drawn.list.map((g, i) => ({
         x: place(m, g.usual),
         left: place(m, g.usual) - place(m, g.from),
         right: place(m, g.to) - place(m, g.usual),
+        id: `${state.by} ${g.key}`,
         // the smallest is still a peak
-        tall: state.size === 'alike' ? 0.7 : 0.1 + (0.9 * g.n) / most,
+        ...(high ? high[i] : { tall: state.size === 'alike' ? 0.7 : 0.1 + (0.9 * g.n) / many, warm: 1 }),
+        // any of them may come to be the tallest, and it is framed for that
+        most: high ? 1 : state.size === 'alike' ? 0.7 : 0.1 + (0.9 * g.n) / many,
         hue: colors[i],
       })),
       {
@@ -189,7 +255,7 @@ export async function mount(panel) {
       // it says what it cost when it ends; and one with nothing yet has no place on this scale
       const v = timed ? s : n
       if (!v || (set.measure === 'spend' && run.session)) continue
-      const g = drawn.list.find((x) => x.key === keyOf(run))
+      const g = drawn.list.find((x) => x.key === keyOf(run, state.by))
       if (!g) continue
       here.add(run.id)
       const d = globs.get(run.id) ?? { x: null, gone: 0 },
@@ -215,6 +281,12 @@ export async function mount(panel) {
       build()
     }
   /** a tile for each peak: what is usual, and how many there are or are at work */
+  const rate = (v) => `${v >= 1000 ? `${(v / 1000).toFixed(1)}k` : Math.round(v)} tok/s`
+  /** the figure a peak is told by: what its height says, where that is live */
+  const toldBy = (g) => {
+    const n = busy.get(g.key)?.now ?? 0
+    return state.size === 'tokens' ? rate(n) : state.size === 'agents' ? `${n} at work` : figure(g)
+  }
   function legend() {
     keys.set(
       drawn.list.map((g, i) => {
@@ -222,14 +294,21 @@ export async function mount(panel) {
           slow = on.some((d) => d.slow)
         return {
           name: g.name,
-          value: figure(g),
-          says: on.length ? `${on.length} at work${slow ? ', slow' : ''}` : `${count(g.n, 'run')} · ${often(g.share)}`,
+          value: toldBy(g),
+          says: slow
+            ? `${on.length} at work, slow`
+            : live()
+              ? `usually ${figure(g)}`
+              : on.length
+                ? `${on.length} at work`
+                : `${count(g.n, 'run')} · ${often(g.share)}`,
           hue: hues[i],
           late: slow ? late : null,
         }
       }),
     )
   }
+  const total = () => [...busy.values()].reduce((n, x) => n + x.now, 0)
   function turn() {
     turning = !turning
     panel.memory.save({ ...panel.memory.value, turning, was: set.turning })
@@ -245,6 +324,7 @@ export async function mount(panel) {
               ['slow', String(slow), slow ? late : undefined],
             ]
           : []),
+        ...(state.size === 'tokens' ? [['writing', rate(total())]] : []),
         ['runs', drawn.sum.toLocaleString('en-US')],
       ]
     if (!timed && set.running) stats[1][0] = 'past usual'
@@ -292,6 +372,7 @@ export async function mount(panel) {
       `<b>${esc(g.name)}</b> · ${count(g.n, 'run')}, ${often(g.share)}`,
       `usually <b>${m.said(g.usual)}</b>`,
       `8 in 10 between ${m.said(g.from)} and ${m.said(g.to)}`,
+      live() ? `now <b>${toldBy(g)}</b>` : '',
       g.late == null ? '' : `1 in 20 over ${m.said(g.late)}`,
       `${often(g.over(v))} ${timed ? 'took' : 'came to'} less than ${m.said(v)}`,
     ]
@@ -329,7 +410,7 @@ export async function mount(panel) {
         h,
         three,
         m,
-        names: labels ? drawn.list.map((g, i) => ({ name: g.name, value: figure(g), hue: hues[i] })) : [],
+        names: labels ? drawn.list.map((g, i) => ({ name: g.name, value: toldBy(g), hue: hues[i] })) : [],
         kept,
         dots: [...globs.values()]
           .filter((d) => drawn.list.includes(d.g))
@@ -379,7 +460,7 @@ export async function mount(panel) {
 
   const read = async () => {
     work = await panel.still(panel.data.work())
-    runs = runsOf(work)
+    runs = every = runsOf(work)
     if (timed || set.measure === 'tool-calls') return
     const d = await panel.data.read('measure', { of: set.measure })
     reading = d.reading
@@ -393,6 +474,7 @@ export async function mount(panel) {
   const heard = panel.data.watch('agents', (d) => {
       alive = new Map(d.agents.map((a) => [a.id, a.a]))
       seat()
+      if (state.size === 'agents') lift()
     }),
     shares = panel.data.watch('focus', (d) => {
       const first = !focus
@@ -426,7 +508,10 @@ export async function mount(panel) {
     if (ten !== tens) {
       tens = ten
       build()
-    } else if (at !== then) seat()
+    } else if (at !== then) {
+      seat()
+      lift()
+    }
     then = at
     if (since !== Infinity) {
       since ??= t
@@ -441,11 +526,15 @@ export async function mount(panel) {
       gliding = true
     }
     if (set.drawn === 'flow' && !still()) {
-      three.run(dt * PACE[+set.pace - 1])
+      // with what is written, all of it at once: by degrees, so it never starts forward
+      const to = set.stirs === 'live' ? speedOf(total()) : 1
+      flows += (to - flows) * (flows ? 1 - Math.exp(-dt * 0.001) : 1)
+      three.run(dt * PACE[+set.pace - 1] * flows)
       gliding = true
     }
     if (!dirty && !(gliding && dt)) return
     dirty = gliding = false
+    if (three.move(still() || at != null ? Infinity : dt)) gliding = true
     for (const [id, d] of globs) {
       if (d.over) {
         d.gone += still() || at != null ? 1 : dt / OFF

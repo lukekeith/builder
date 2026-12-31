@@ -4,8 +4,10 @@
 //   SPREADS               what they are laid out along, by the names of the KPIs: MEASURES, and how long a run worked.
 //                         value(run) is how much of it a run has · figure(n): a usual one in short, where tick won't do
 //   place(m, v) · amount(m, x)   how much, to a place from 0 to 1 along the scale, and back
-//   spread(runs, { by, measure, most })  → { list, sum, others }   by: work, project or model
+//   keyOf(run, by)        what a run is counted under
+//   spread(runs, { by, measure, most, first })  → { list, sum, others }   by: work, project or model
 //     list: [{ key, name, n, share, usual, from, to, late, over(v) }] the most runs first, `most` of them at the most.
+//       first: a Set of keys that are among them before any other, for as many as there is room for
 //       One with too few runs to say what is usual is left out, and so are runs of no kind (others: how many)
 //       usual: the middle run · from, to: 8 in 10 are between · late: 19 in 20 are under it, null for too few to say
 //       over(v): how much of them is under v, 0 to 1
@@ -41,17 +43,19 @@ export function amount(m, x) {
 
 const at = (sorted, q) => sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))]
 const KEY = { work: (r) => r.kind, project: (r) => r.p, model: (r) => r.model }
-export function spread(runs, { by, measure, most = 6 }) {
+export const keyOf = (run, by) => KEY[by](run) ?? null
+export function spread(runs, { by, measure, most = 6, first = new Set() }) {
   const { value } = SPREADS[measure],
     groups = new Map()
   for (const r of runs) {
-    const key = KEY[by](r) ?? null
+    const key = keyOf(r, by)
     if (key != null && key !== 'other') groups.set(key, [...(groups.get(key) ?? []), value(r)])
   }
   const shown = [...groups]
       .filter(([, of]) => of.length >= FEW)
-      .sort((a, b) => b[1].length - a[1].length)
-      .slice(0, most),
+      .sort((a, b) => Number(first.has(b[0])) - Number(first.has(a[0])) || b[1].length - a[1].length)
+      .slice(0, most)
+      .sort((a, b) => b[1].length - a[1].length),
     all = sum(shown.map(([, of]) => of.length))
   const list = shown.map(([key, of]) => {
     const values = of.sort((a, b) => a - b)

@@ -5,6 +5,7 @@ export const BufferAttribute: any
 export const ColorManagement: any
 export const DoubleSide: any
 export const Group: any
+export const Vector2: any
 export const DataTexture: any
 export const FloatType: any
 export const RedFormat: any
