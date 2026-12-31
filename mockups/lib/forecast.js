@@ -88,3 +88,21 @@ export function predict(f, T, EST, t0 = T) {
   add('ship', EST.ship)
   return { segs, end: t, sd, after }
 }
+
+/** a placed feature's run that is going now has no end yet: it goes on until the records say it ended. (Its b, as read, is only when it was read.) */
+export function goOn(f) { for (const r of f.runs) if (r.open) r.b = Math.max(r.b, f.b) }
+
+/** the fleet's own word for where an in-flight feature stands: held, walking, awaiting walk … null where there is none */
+export const standing = (f) => (f.open && f.status ? f.status.replaceAll('-', ' ') : null)
+
+/** what a page drew of some features, as a string: when it is another, there is something to draw again */
+export const stamp = (feats) => feats.map((f) => `${f.name}:${f.open ? 1 : 0}:${f.status ?? ''}:${f.runs.filter((r) => r.open).length}:${f.progress?.pct ?? ''}:${f.size?.tasks ?? ''}:${f.runs.length}:${f.runs.reduce((n, r) => n + r.disp.length, 0)}`).join(',')
+
+/**
+ * What was going on in placed feature f at minute T: { run, d, word }. now: the live edge, and near how close to it still counts as now (in the caller's unit: two minutes, in minutes). The fleet's status is
+ * how things stand now and is not kept over time, so it is only said there; before that a gap between runs is 'waiting'.
+ */
+export function doing(f, T, now, near = 2) {
+  const run = f.runs.find((r) => T >= r.a && T < r.b), d = run?.disp.find((p) => T >= p.a && T < p.b), st = T >= now - near ? standing(f) : null
+  return { run, d, word: run && st === 'walking' ? st : d ? `${d.k}${d.t ? ' · T' + d.t : ''}` : run ? run.label : st ?? 'waiting' }
+}
