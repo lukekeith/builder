@@ -28,6 +28,7 @@
 // State is MobX: the clock's settings (anchor, pace, playing) and what has been loaded are observable, so a page
 // can react to them — autorun(() => …store.pace…) — with the same MobX the store was made with (store.mobx).
 // now() itself is read every frame, not observed: time passing is not a change of state.
+import { isView } from './address.js'
 import * as mobx from '../vendor/mobx.esm.js'
 import { contextOf } from './context.js'
 import { placed, carried } from './timelines.js'
@@ -103,8 +104,8 @@ class Store {
   }
 }
 
-/** the page's store: the one of the grid this view sits in, if it sits in one, else its own */
+/** the page's store: the one of the grid this view sits in, if it sits in one, else its own (as a dashboard's always is) */
 export const store = (() => {
-  try { if (window.parent !== window && window.parent.BUILDER_STORE) return window.parent.BUILDER_STORE } catch {} // a frame from elsewhere: no reaching in
+  try { if (window.parent !== window && isView() && window.parent.BUILDER_STORE) return window.parent.BUILDER_STORE } catch {} // a frame from elsewhere: no reaching in
   return (window.BUILDER_STORE = new Store())
 })()

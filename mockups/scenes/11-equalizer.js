@@ -20,6 +20,7 @@
 import { C } from '../lib/kit.js'
 import { page } from '../lib/flat.js'
 import { store } from '../lib/store.js'
+import { withQuery } from '../lib/address.js'
 import { KIND, LANE, card } from '../lib/fleet.js'
 import { data } from '../lib/api.js'
 import { levels, rate, quiet, counts, inCall, spent } from '../lib/eq.js'
@@ -425,7 +426,7 @@ if (MINE || (store.shared && FEATS.some((f) => f.open))) {
 }
 // something else is picked: this view is drawn again for that
 if (store.shared && !data.pinned) { const off = store.mobx.reaction(() => JSON.stringify(store.context.runs), () => fresh()); addEventListener('pagehide', off) }
-const fresh = () => { q.delete('s'); location.replace('?' + q.toString().replace(/=(&|$)/g, '$1')) }
+const fresh = () => { q.delete('s'); location.replace(withQuery(q)) }
 let inside = MINE, since = 0 // is the clock where what is picked was at work? When that has changed for good, not in passing, the view follows
 function followRun() {
   if (PICKED) {
@@ -437,7 +438,7 @@ function followRun() {
   if (k !== wantRun) { wantRun = k; wantSince = performance.now() }
   if (wantRun === SI || performance.now() - wantSince < 350) return
   q.set('s', wantRun); wantSince = Infinity
-  location.replace('?' + q.toString().replace(/=(&|$)/g, '$1'))
+  location.replace(withQuery(q))
 }
 pg.onFrame((T, moving) => {
   if (store.shared) followRun()

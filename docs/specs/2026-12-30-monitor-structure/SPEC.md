@@ -271,7 +271,7 @@ reset the timelines. Open the catalog, try a preset, and look through the Compon
 
 | # | Finding | Resolution |
 |---|---|---|
-| F1 | A dashboard left open once lost its project ("all projects") and the 12-hour window on its 30-day timeline. The cause is unknown and it was not reproduced. | The walk's hour with arriving records looks for it. If it is found, it is fixed with a test. If not, it stays open and is reported as such, never as fixed. |
+| F1 | A dashboard left open lost its project ("all projects") and the 12-hour window on its 30-day timeline. | Found, reproduced and fixed before the pin. When a fleet started, views 11 and 16 loaded again at a relative address, which the browser read from the dashboard's page: a whole dashboard opened in the panel and wrote its own project, picks and timelines to the page's store. Views now name their own page in full, and only a view shares the store of the page around it (`lib/address.js`). Two scenarios in `dev/parity/behavior/records.mjs` watch for it; with no iframes the cause is gone altogether. |
 | F2 | The fix that lets timelines take in new records had to be on `main` before the pin. | Done: it is the pin, `dc28f6e`. |
 | F3 | Views share the page's memory and styles once they are mounted in it, so a leak or a loose selector reaches further than before. | The dispose test, the CSS rule and D15. |
 | F4 | Several SVG views use fixed element ids for gradients and the playhead. Two in one page would clash. | The unique-id rule, checked with every view mounted twice. |

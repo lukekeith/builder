@@ -14,6 +14,16 @@ export default [0, 1].map((board) => ({ name: `a run starts, moves on, ends, and
     await w.go({ board: 0 }); const now = w.side.now(), P = 'sample-billing', id = `${P}/late-fees`
     await come(w, ['fleet_run', { id: `${P}@now`, project_id: P, a: now, open: 1, feats: ['late-fees'] }], ['feature', { id, project_id: P, name: 'late-fees', open: 1, status: 'building', picked_up: now }], ['run', { id: `${id}#build#1`, feature_id: id, project_id: P, n: 1, lane: 'build', stage: 'audit', a: now, open: 1, turns: 1, cost_usd: 0 }])
     await all(w, 'after'); await w.look('the page')
+    // every panel is still its view: once, the views that load again for a new fleet loaded the dashboard in their place
+    const other = w.page.frames().slice(1).map((f) => new URL(f.url()).pathname).filter((x) => x !== '/view.html'); if (other.length) throw new Error(`${other.length} panels hold another page: ${other.join(' ')}`)
+    const list = w.a.view(w.page, 0); await w.a.row(list, 2).click(); await w.settle(); await w.look('and what is picked is shown'); w.say('by the Run panel', await w.text(1))
+  } },
+  { name: 'a fleet starts, and the first dashboard is another one with a timeline of its own', covers: 'C26', async run(w) {
+    const list = await w.get('/api/dashboards'), two = Object.keys((await w.get(`/api/dashboards/${list[2].id}`)).panels), now = w.side.now(), P = 'sample-billing', id = `${P}/late-fees`
+    await w.send('PATCH', `/api/panels/${two[0]}`, { viz: '25-kpis', config: {} }); await w.send('PATCH', `/api/panels/${two[1]}`, { viz: '18-timeline', config: { span: '30d' } }); await w.send('PATCH', '/api/dashboards', { order: [2, 0, 1].map((i) => list[i].id) })
+    await w.go({ board: 1 }); const looks = () => w.page.evaluate(() => { const S = window.BUILDER_STORE; return { scope: S.context.scope, runs: S.context.runs.length, windows: S.timelines.map((t) => t.span) } }); w.say('before', await looks())
+    await come(w, ['fleet_run', { id: `${P}@now`, project_id: P, a: now, open: 1, feats: ['late-fees'] }], ['feature', { id, project_id: P, name: 'late-fees', open: 1, status: 'building', picked_up: now }], ['run', { id: `${id}#build#1`, feature_id: id, project_id: P, n: 1, lane: 'build', stage: 'audit', a: now, open: 1, turns: 1, cost_usd: 0 }])
+    const after = await looks(); w.say('after', after); if (after.scope !== 'project' || after.windows.length !== 2) throw new Error(`the page lost what it looks at: ${JSON.stringify(after)}`); await all(w, 'after')
   } },
   { name: 'an hour goes by, and midnight', covers: 'C26', async run(w) {
     await w.go({ board: 1 }); const jump = async (ms, name) => { await w.side.tick(ms); await real(900); await w.page.clock.fastForward(ms); await w.pass(3000); await w.settle(); await all(w, name) }

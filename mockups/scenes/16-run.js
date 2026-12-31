@@ -16,6 +16,7 @@
 import { C } from '../lib/kit.js'
 import { page } from '../lib/flat.js'
 import { store } from '../lib/store.js'
+import { withQuery } from '../lib/address.js'
 import { projectColors } from '../lib/projects.js'
 import { KIND, LANE, esc, card } from '../lib/fleet.js'
 import { data } from '../lib/api.js'
@@ -365,7 +366,7 @@ function followRun() {
   if (k !== wantRun) { wantRun = k; wantSince = performance.now() }
   if (wantRun === SI || performance.now() - wantSince < 350) return
   q.set('s', wantRun); wantSince = Infinity
-  location.replace('?' + q.toString().replace(/=(&|$)/g, '$1'))
+  location.replace(withQuery(q))
 }
 pg.onFrame((T, moving) => {
   if (store.shared) followRun()
