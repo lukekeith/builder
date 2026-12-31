@@ -1,7 +1,7 @@
 size: lg
-state: spec
+state: audited
 next: /builder:resume --path docs/specs/2026-12-30-monitor-structure
-head: 1e04d3b
+head: f46c08a
 ticket: none
 branch: feature/structure
 pr: none

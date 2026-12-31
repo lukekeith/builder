@@ -10,7 +10,7 @@ apps:
     commit: auto
 
 agent_walk:
-  driver: Playwright, headless Chromium, from the repo's own dev tools (monitor/dev/) where they exist
+  driver: Playwright, headless Chromium, from the repo's own dev tools (dev/) where they exist
   reset: rm -rf .builder/walk && mkdir -p .builder/walk
   start: CLAUDE_CONFIG_DIR="$PWD/.builder/walk" node monitor/serve.mjs 4599
   smoke: curl -sf localhost:4599/api/projects
@@ -59,7 +59,7 @@ smoke:      curl -sf localhost:4599/api/projects
 - Never read or write the real monitor database, and never start a monitor without its own `CLAUDE_CONFIG_DIR`: opening a database applies its migrations.
 - A dashboard someone made is theirs: never put one in git. Only the starters in `lib/grids.js` ship.
 - A view's approval is the owner's alone: never add, remove or infer one.
-- No runtime dependency and no build step. Development tools stay under `monitor/dev/` and nothing shipped imports them.
+- No runtime dependency and no build step. Development tools stay under `dev/` and nothing shipped imports them.
 - Flat drawing: solids and transparency. No glow, bloom or large pulses. Right of now is a forecast.
 - Every change a user would notice has a changeset in the same commit: `node scripts/changeset.mjs add <bump> <kind> <slug>`.
 - Commits: **exactly one commit for this task** — code and tests together — `<area>: <what is true now>`, such as `monitor: …`. If review sends you back, each fix round is its own commit. **Never `git commit --amend`.**

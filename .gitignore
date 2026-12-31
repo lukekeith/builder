@@ -20,3 +20,8 @@
 
 # evidence gathered from real projects: stays on this machine
 /reports/
+
+# development tools and what the comparison runs in
+node_modules/
+/.builder/parity/
+/.builder/walk/
