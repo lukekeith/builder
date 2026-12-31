@@ -210,17 +210,19 @@ async function ask(side, [method, path, body, from]) {
   return `${r.status} ${r.headers.get('content-type')} ${r.headers.get('cache-control')} ${text}`
 }
 /** the sample machine is made at random */
-/** the views: nine are gone, and an option says more of itself than it did */
-const seen = (a) =>
-  JSON.stringify(
-    JSON.parse(a.slice(a.indexOf('['))).map(({ options, name: _, ...v }) => ({
-      ...v,
-      keys: options.map((o) => [o.key, o.title, o.values, o.names]),
-    })),
-  )
+/** the views: nine are gone, an option says more of itself than it did, and there are some the pin has never had */
+const list = (a) => JSON.parse(a.slice(a.indexOf('['))),
+  both = (a, b) => list(b).filter((v) => list(a).some((w) => w.id === v.id)),
+  seen = (views) =>
+    JSON.stringify(
+      views.map(({ options, name: _, ...v }) => ({
+        ...v,
+        keys: options.map((o) => [o.key, o.title, o.values, o.names]),
+      })),
+    )
 const same = (a, b, path) =>
   a === b ||
-  (path === '/api/vizzes' && seen(a) === seen(b)) ||
+  (path === '/api/vizzes' && seen(list(a)) === seen(both(a, b))) ||
   (path.startsWith('/sample/') && a.slice(0, 60) === b.slice(0, 60))
 let bad = 0
 for (const q of asked) {

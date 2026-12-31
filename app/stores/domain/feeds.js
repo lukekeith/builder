@@ -64,6 +64,7 @@ export const FEED = {
   agents: { path: () => '/api/kpis/agents', sent: 'kpis:agents' },
   tokens: { path: () => '/api/tokens', sent: 'tokens' },
   tokensNow: { path: () => '/api/tokens/now', sent: 'tokens:now' },
+  tests: { path: () => '/api/tests', sent: 'tests:now' },
   waits: { path: () => '/api/waits', sent: 'waits' },
   problems: { path: () => '/api/problems', sent: 'problems' },
 }

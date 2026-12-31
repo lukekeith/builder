@@ -13,6 +13,7 @@ import { kpisView, commitsBy, focusOf } from './kpis.mjs'
 import { lastingNow } from './lasting.mjs'
 import { paceView, STEP } from './pace.mjs'
 import { tokensView, tokensNow, agentsNow } from './tokens.mjs'
+import { testsView } from './tests.mjs'
 import { waitsView } from './waits.mjs'
 import { problemsView } from './problems.mjs'
 
@@ -60,6 +61,12 @@ export const STATES = {
     about: 'tokens a second, over the last six minutes',
     clock: STEP,
     make: (db) => tokensNow(db),
+  },
+  'tests:now': {
+    path: '/api/tests',
+    about: 'the test runs waiting, going and lately over, and the step each is at',
+    clock: 1000,
+    make: (db) => testsView(db),
   },
   waits: { path: '/api/waits', about: 'what is waiting on a person, and its choices', make: (db) => waitsView(db) },
   problems: {

@@ -18,6 +18,7 @@ import focus from './focus/view.js'
 import chart from './chart/view.js'
 import tokens from './tokens/view.js'
 import tokenHeatmap from './token-heatmap/view.js'
+import testRuns from './test-runs/view.js'
 
 export const VIEWS = Object.fromEntries(
   [
@@ -39,5 +40,6 @@ export const VIEWS = Object.fromEntries(
     chart,
     tokens,
     tokenHeatmap,
+    testRuns,
   ].map((v) => [v.name, v]),
 )

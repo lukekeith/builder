@@ -7,6 +7,7 @@ import { projectOf, projects } from '../repo/work.mjs'
 import { kpisView, focusOf } from './kpis.mjs'
 import { tokensView, tokensNow, agentsNow } from './tokens.mjs'
 import { statesOf } from './states.mjs'
+import { testsView } from './tests.mjs'
 
 const bad = (id, data) => {
   assert.ok(data, id)
@@ -38,6 +39,7 @@ test('what the monitor sends is what its description says', async () => {
     ...bad('tokens', tokensView(db, now)),
     ...bad('tokensNow', tokensNow(db, now)),
     ...bad('agents', agentsNow(db, now)),
+    ...bad('tests', testsView(db, now)),
   )
   const waits = await statesOf(db).waits?.make?.()
   if (waits) out.push(...bad('waits', waits))

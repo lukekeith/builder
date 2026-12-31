@@ -7,9 +7,9 @@ import { VIEWS } from '../views/index.js'
 const NAMES = JSON.parse(readFileSync(new URL('./names.json', import.meta.url), 'utf8'))
 
 test('every definition loads with no page', () => {
-  assert.equal(Object.keys(VIEWS).length, 18)
+  assert.equal(Object.keys(VIEWS).length, 19)
   assert.equal(typeof document, 'undefined')
-  assert.equal(new Set(Object.values(VIEWS).map((v) => v.id)).size, 18)
+  assert.equal(new Set(Object.values(VIEWS).map((v) => v.id)).size, 19)
   for (const [name, v] of Object.entries(VIEWS)) {
     assert.equal(v.name, name)
     assert.ok(Object.isFrozen(v) && Object.isFrozen(v.options))

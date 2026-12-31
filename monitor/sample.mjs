@@ -7,6 +7,7 @@
 //
 // Nothing here is real: the projects, features, titles and file names are invented.
 import { open } from './store.mjs'
+import { sampleTests } from './sample-tests.mjs'
 import { derive, link } from './collect/fleet.mjs'
 import { DAY, HOUR, MINUTE as MIN } from '../app/schema/units.js'
 
@@ -612,6 +613,8 @@ export function sampleDb(now = Date.now()) {
         { rate: 1.3, steps: true, usd: mins * 0.05, going: true },
       )
   })
+  const ids = Object.fromEntries(PROJECTS.map((name) => [name, pid(name)]))
+  db.tests = (at) => sampleTests(ids, at) // in place of the test service's files (feeds/tests.mjs)
   db.commits = db
     .all(
       "select s.at, a.project_id p from step s join agent a on a.id = s.agent_id where s.kind = 'commit' order by s.at",

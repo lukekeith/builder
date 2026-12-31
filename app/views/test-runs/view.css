@@ -1,0 +1,44 @@
+:where(.v-test-runs) {
+  .tr {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    background: var(--bg);
+  }
+  .tr-tip {
+    position: absolute;
+    z-index: 2;
+    max-width: 340px;
+    box-sizing: border-box;
+    padding: 9px 12px;
+    border: 1px solid var(--edge);
+    border-radius: 6px;
+    background: var(--pop);
+    color: var(--text);
+    font-size: 12px;
+    line-height: 17px;
+    font-variant-numeric: tabular-nums;
+    pointer-events: none;
+  }
+  .tr-tip[hidden] {
+    display: none;
+  }
+  .tr-tip small {
+    display: block;
+    color: var(--dim);
+    font-size: 11px;
+  }
+  .tr-tip dl {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 1px 12px;
+    margin: 6px 0 0;
+  }
+  .tr-tip dt {
+    color: var(--dim);
+  }
+  .tr-tip dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+}

@@ -19,7 +19,7 @@ const VIEWS = await listed(),
   NAMES = VIEWS.map((v) => v.name)
 
 test('the views and which are approved, read anew each time', async () => {
-  assert.equal(VIEWS.length, 18)
+  assert.equal(VIEWS.length, 19)
   assert.ok(VIEWS.every((v) => typeof v.approved === 'boolean'))
   assert.deepEqual(
     (await listed(1)).map((v) => [v.id, v.approved]),
