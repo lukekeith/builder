@@ -11,34 +11,30 @@
 //   · the session's line along the bottom: solid while it worked, thin while it sat idle
 // Nothing is planned ahead in a session, so nothing is drawn right of the present: a session still going ends at an
 // open edge. Flat SVG that fills its container; the wheel zooms time, a drag pans it.
-// Which one: ?ids=<agent id>[,…] (and ?at=<epoch ms>, the moment to open on); on a dashboard, the one picked in the work list (store.context.run); else the newest.
+// Which one: ?ids=<agent id>[,…] (and ?at=<epoch ms>, the moment to open on); on a dashboard, the one picked in the work list (panel.context.run); else the newest.
 import { page } from '../lib/flat.js'
-import { store } from '../lib/store.js'
+import { Nothing } from '../lib/panel.js'
 import { KIND, card } from '../lib/fleet.js'
-import { data, records } from '../lib/api.js'
-import { loading } from '../lib/loading.js'
 import { isRunning, mark } from '../lib/running.js'
 import { lanes, fold } from '../lib/lanes.js'
 import { ACTS, actOf, groups, named } from '../lib/stages.js'
 import { esc, clock as hhmm, durationDays, monthDay } from '../lib/text.js'
-import { given } from '../lib/address.js'
-import { read } from '../schema/options.js'
-import view from './22-session/view.js'
 
-const set = read(view, given())
+export async function mount(panel) {
+  const U = panel.uid(''), set = panel.options
 const ROLE = { audit: KIND.audit, implement: KIND.implement, review: KIND['task-review'], fix: KIND.fix, walk: KIND.walk }, GREY = '#aebcd6', INK = '#e8ecf2', GREEN = '#3fb950'
 const SIT = 20 // minutes: stretches of work closer together than this are one sitting
 
-const picked = () => { const r = store.context.run; return r && r.kind !== 'fleet' && r.ids?.length ? r.ids : null }
+const picked = () => { const r = panel.context.run; return r && r.kind !== 'fleet' && r.ids?.length ? r.ids : null }
 let ids = set.ids ?? picked()
-if (!ids?.length) { const w = await data.work(), want = set.kind, last = (w?.units ?? []).filter((u) => u.k === want && u.id && (want === 'session' || !u.feature)).sort((x, y) => y.b - x.b)[0]; ids = last ? [last.id] : null } // ?kind=run: the newest agent run instead (the Run view's switch, on a page of its own)
-if (!ids?.length) throw new Error('No session on record yet — or the monitor is not running (npm run dev:all).')
+if (!ids?.length) { const w = await panel.data.work(), want = set.kind, last = (w?.units ?? []).filter((u) => u.k === want && u.id && (want === 'session' || !u.feature)).sort((x, y) => y.b - x.b)[0]; ids = last ? [last.id] : null } // ?kind=run: the newest agent run instead (the Run view's switch, on a page of its own)
+if (!ids?.length) throw new Nothing('No session on record yet — or the monitor is not running (npm run dev:all).')
 // on a dashboard, another session or agent run picked in the work list is loaded in this one's place
-if (store.shared && !set.ids) { const was = ids.join(), off = store.mobx.reaction(() => picked()?.join() ?? was, (now) => { if (now !== was) { loading.start(); location.reload() } }); addEventListener('pagehide', off) }
+if (panel.clock.shared && !set.ids) { const was = ids.join(); panel.react(() => picked()?.join() ?? was, (now) => { if (now !== was) { panel.loading.start(); panel.restart('another one is picked') } }) }
 const SRC = `/api/view/session?ids=${ids.map(encodeURIComponent).join(',')}`
-const load = () => records.json(SRC) // from the page's records (lib/api.js), as every view's are
-let [D, OPEN] = await Promise.all([load(), data.sessions()]) // OPEN: the sessions open now, and which are at work
-if (!D) throw new Error('That session is no longer on record.')
+const load = () => panel.data.json(SRC) // from the page's records (lib/api.js), as every view's are
+let [D, OPEN] = await Promise.all([load(), panel.data.sessions()]) // OPEN: the sessions open now, and which are at work
+if (!D) throw new Nothing('That session is no longer on record.')
 
 // ── what is drawn, worked out from the record (again each time the record changes) ──
 let PLAN = null // the lanes everything is on, worked out for one scale (plan)
@@ -65,7 +61,7 @@ function going() { return GOING }
 const tell = () => { const it = { k: D.kind, b: Math.max(...D.parts.map((p) => A + p.b * 60000)), till: Math.max(0, ...D.agents.map((a) => A + a.b * 60000)), now: D.parts.at(-1).id }; mark([it], OPEN); GOING = isRunning(it, Date.now()) }
 tell()
 /** how far the record runs, in minutes: to the present while it is going, else to its last work */
-const edge = () => (going() ? Math.max(MIN(D.b), MIN(store.live())) : MIN(D.b))
+const edge = () => (going() ? Math.max(MIN(D.b), MIN(panel.clock.live())) : MIN(D.b))
 const END = () => Math.max(edge(), 1)
 
 const at = (m) => new Date(A + m * 60000)
@@ -75,20 +71,19 @@ const usd = (n) => '$' + (n >= 100 ? n.toFixed(0) : n.toFixed(2))
 const KINDNAME = { session: 'session', run: 'agent run', agent: 'agent' }
 const NAME = D.kind === 'run' ? (D.feature ? D.feature.replace(/-/g, ' ').replace(/^./, (c) => c.toUpperCase()) : 'Agent run') : D.title ?? 'Session'
 
-const pg = page({
-  n: '22', title: 'Session run', question: 'Inside one session: what was it asked, what did it do for each, when, and how long did it all take?',
+const pg = page(panel, {
   source: 'Claude transcripts (stretches of work, tool calls, agents sent out)', real: `real records · ${D.project}`,
   encoding: 'scroll zooms time · drag pans · top = the agents it sent out · then its work, a row for each kind · then its commits, higher = more lines changed · a line down = a new request',
   time: { start: END(), end: END() + 1440, rate: 1 / 60, speeds: [1, 60, 600], speed: 1, ms: (ms) => Math.max(0, MIN(ms)), label: (m) => `${date(m)} · ${clock(m)} · ${durationDays(Math.max(0, m))} in` },
   legend: [...Object.values(ACTS).map(([, c, label]) => ({ c, label, shape: 'bar' })), { c: GREY, label: 'an agent it sent out', shape: 'bar' }, { c: GREEN, label: 'a commit', shape: 'bar' }],
 })
-document.head.insertAdjacentHTML('beforeend', `<style>
+panel.style(`
   .sr text { font-size: 10px; fill: #8d97a8; font-variant-numeric: tabular-nums; }
-  #app > .tip dt .sw { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 8px; }
+  .tip dt .sw { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 8px; }
   .sr .bar text { fill: ${INK}; font-size: 11px; pointer-events: none; }
   .sr .lab { fill: #6d778a; }
   .sr .who { fill: ${INK}; font-size: 12px; font-weight: 600; }
-</style>`)
+`)
 
 // ── the window of time on screen ──
 const PADL = 54, PADR = 10, AXIS = 22, TOP = 10
@@ -111,14 +106,14 @@ const look = (v0, span = SPAN, free = false) => {
 const sitting = (m) => SITS.find((s) => m >= s.a - 1 && m <= s.b + 1) ?? SITS.findLast((s) => s.a <= m) ?? SITS[0]
 /** show one sitting whole, its ends the same few pixels in (up to the present, when it is the one going) */
 const fit = (m) => { const s = sitting(m); if (!s) return look(0, most()); const b = going() && s === SITS.at(-1) ? edge() : s.b, span = Math.max(b - s.a, 4) / (1 - (EDGEPX + afterPx()) / plotW()); look(s.a - (EDGEPX * span) / plotW(), span) }
-const OPENED = set.at ? MIN(set.at) : store.shared ? MIN(store.now()) : edge()
+const OPENED = set.at ? MIN(set.at) : panel.clock.shared ? MIN(panel.clock.now()) : edge()
 fit(OPENED) // ?at=<ms>: open on the sitting round that moment
 
 pg.chart.addEventListener('wheel', (e) => {
   e.preventDefault(); touched = performance.now()
   if (!e.ctrlKey && Math.abs(e.deltaX) > Math.abs(e.deltaY)) { loose = false; look(V0 + e.deltaX / PX); return left() }
   // the scale is worked out from the window as it is this instant (PX is refreshed once a frame; several wheel steps can land in one)
-  const px = e.clientX - pg.chart.getBoundingClientRect().left, f = (px - PADL) / plotW(), m = V0 + f * SPAN
+  const px = panel.point(e, pg.chart).x, f = (px - PADL) / plotW(), m = V0 + f * SPAN
   const span = Math.max(Math.min(SPAN * Math.exp(e.deltaY * (e.ctrlKey ? 0.01 : 0.0018)), most()), Math.min(most(), 2))
   // The zoom is about the pointer and nothing else: the moment under it stays under it, even when that leaves an end
   // of the session short of the chart's edge. Nothing pulls the window back afterwards (loose) — a pan does, by hand.
@@ -134,7 +129,7 @@ pg.grab = () => { held = true; held0 = V0 }
 pg.drop = () => (held = false) // stretched past an end, it springs back in the frame loop
 pg.drag = (dx) => { touched = performance.now(); const [lo, hi] = bounds(), to = held0 - dx / PX; look(loose ? to : stretch(to, lo, hi, plotW(), PX), SPAN, true); if (loose) loose = V0 < lo || V0 > hi; left() } // loose: it follows the pointer exactly until it is back inside
 const win = pg.span.querySelector('.win'), nowTick = pg.span.querySelector('.now')
-new ResizeObserver(() => (dirty = true)).observe(pg.chart)
+panel.observe(pg.chart, () => (dirty = true))
 
 // ── drawing ──
 const STEPS = [1, 2, 5, 10, 15, 30, 60, 120, 180, 360, 720, 1440, 2880, 10080]
@@ -180,7 +175,7 @@ function layout() {
   const x = (m) => PADL + (m - V0) * PX, m0 = V0, m1 = V0 + SPAN, E = edge()
   lineY = H - AXIS - 12
   const { row } = plan(lineY - TOP - 6, E)
-  let s = `<svg class=sr viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><defs><clipPath id=plot><rect x="${PADL}" y="0" width="${W - PADL - PADR}" height="${H}"/></clipPath></defs>`
+  let s = `<svg class=sr viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><defs><clipPath id="${U}plot"><rect x="${PADL}" y="0" width="${W - PADL - PADR}" height="${H}"/></clipPath></defs>`
   // the hours: a rule and a time at each
   const step = STEPS.find((t) => t * PX >= 64) ?? STEPS.at(-1), off = (at(0).getHours() * 60 + at(0).getMinutes() + at(0).getSeconds() / 60) % step
   let day = ''
@@ -247,13 +242,13 @@ function layout() {
   for (const st of STRETCH) if (st.b >= m0 && st.a <= m1) s += `<rect x="${x(st.a)}" y="${lineY - 1.5}" width="${Math.max(1.5, (st.b - st.a) * PX)}" height="3" fill="${INK}"/>`
   // Left of the playhead is what has happened, in full colour; right of it the same marks are faint: not yet, at the
   // moment on show. A bar the playhead is passing through is cut there (the two clips are moved with it, each frame).
-  s = `${all}<clipPath id=past><rect x="0" y="0" width="0" height="${H}"/></clipPath><clipPath id=ahead><rect x="0" y="0" width="${W}" height="${H}"/></clipPath><g clip-path="url(#plot)"><g clip-path="url(#past)">${s}</g><g clip-path="url(#ahead)" opacity=".22" style="pointer-events:none">${s}</g>`
-  s += going() ? `<circle id=open cx="${x(E)}" cy="${lineY}" r="3.5" fill="#06080c" stroke="${INK}" stroke-width="1.5"/>` : `<rect x="${x(E) - 1}" y="${lineY - 5}" width="2" height="10" fill="${INK}" fill-opacity=".6"/>`
+  s = `${all}<clipPath id="${U}past"><rect x="0" y="0" width="0" height="${H}"/></clipPath><clipPath id="${U}ahead"><rect x="0" y="0" width="${W}" height="${H}"/></clipPath><g clip-path="url(#${U}plot)"><g clip-path="url(#${U}past)">${s}</g><g clip-path="url(#${U}ahead)" opacity=".22" style="pointer-events:none">${s}</g>`
+  s += going() ? `<circle id="${U}open" cx="${x(E)}" cy="${lineY}" r="3.5" fill="#06080c" stroke="${INK}" stroke-width="1.5"/>` : `<rect x="${x(E) - 1}" y="${lineY - 5}" width="2" height="10" fill="${INK}" fill-opacity=".6"/>`
   s += `</g>`
   // what the rows are, down the left
   for (const k in row) if (row[k].h >= 10) s += `<text class=lab x="6" y="${row[k].y + Math.min(row[k].h / 2 + 3.5, 15)}"${ACTS[k] ? ` style="fill:${ACTS[k][1]}"` : ''}>${ACTS[k]?.[0] ?? k}</text>`
   s += `<text class=lab x="6" y="${lineY + 3}">${D.kind === 'run' ? 'run' : 'session'}</text>`
-  s += `<g clip-path="url(#plot)"><line id=hover y1="${TOP}" y2="${lineY + 6}" stroke="#fff" stroke-opacity=".3" style="display:none"/><line id=play y1="${TOP}" y2="${lineY + 6}" stroke="${INK}" stroke-width="1.5"/><g id=playh style="pointer-events:none"><rect x="-6" y="${lineY - 4}" width="12" height="16" rx="3" fill="#e8ecf2"/><path d="M-2 ${lineY + 0.5}v7M2 ${lineY + 0.5}v7" stroke="#06080c" stroke-width="1.2" stroke-linecap="round"/></g></g></svg>`
+  s += `<g clip-path="url(#${U}plot)"><line id="${U}hover" y1="${TOP}" y2="${lineY + 6}" stroke="#fff" stroke-opacity=".3" style="display:none"/><line id="${U}play" y1="${TOP}" y2="${lineY + 6}" stroke="${INK}" stroke-width="1.5"/><g id="${U}playh" style="pointer-events:none"><rect x="-6" y="${lineY - 4}" width="12" height="16" rx="3" fill="#e8ecf2"/><path d="M-2 ${lineY + 0.5}v7M2 ${lineY + 0.5}v7" stroke="#06080c" stroke-width="1.2" stroke-linecap="round"/></g></g></svg>`
   pg.chart.innerHTML = s
 }
 
@@ -262,7 +257,7 @@ let hoverX = null // DRAWN: the chart's rows as last drawn — what a moment is 
 pg.tip = (e, own) => {
   const r = pg.chart.getBoundingClientRect(), px = e ? e.clientX - r.left : -1
   hoverX = px >= PADL && px <= W - PADR ? px : null
-  const l = pg.chart.querySelector('#hover'); if (l) { l.style.display = hoverX == null ? 'none' : ''; l.setAttribute('x1', hoverX ?? 0); l.setAttribute('x2', hoverX ?? 0) }
+  const l = pg.chart.querySelector(`#${U}hover`); if (l) { l.style.display = hoverX == null ? 'none' : ''; l.setAttribute('x1', hoverX ?? 0); l.setAttribute('x2', hoverX ?? 0) }
   if (hoverX == null) return own
   // One card for the moment under the pointer, wherever on the chart it is: everything going on then, on every row.
   // It changes only as the pointer moves through time, not as it crosses from one bar to the next.
@@ -291,13 +286,12 @@ figures()
 // ── the record changing under it (a session still going): read again, redrawn where it is ──
 let busy = false
 const again = async () => { if (busy) return; busy = true; const d = await load(); busy = false; if (d) { D = d; derive(); tell(); figures(); dirty = true } }
-if (D.projectId) { const off = records.on(`project:${D.projectId}`, again); addEventListener('pagehide', off) }
+if (D.projectId) panel.data.on(`project:${D.projectId}`, again)
 
 // what its session is doing changes without a record changing
-const asking = setInterval(async () => { if (document.hidden) return; OPEN = await data.sessions(); const was = GOING; tell(); if (GOING !== was) { figures(); dirty = true } }, 2000)
-addEventListener('pagehide', () => clearInterval(asking))
+panel.every(2000, async () => { if (document.hidden) return; OPEN = await panel.data.sessions(); const was = GOING; tell(); if (GOING !== was) { figures(); dirty = true } })
 
-let lastT = store.shared && !set.at ? OPENED : null, // from the moment it opened on: the clock may be set (by a link) before the first frame
+let lastT = panel.clock.shared && !set.at ? OPENED : null, // from the moment it opened on: the clock may be set (by a link) before the first frame
   lastE = 0, shownAt = 0
 pg.onFrame((T, moving) => {
   const E = edge()
@@ -321,12 +315,13 @@ pg.onFrame((T, moving) => {
   }
   pg.lastMs = performance.now()
   if (dirty) layout()
-  const p = pg.chart.querySelector('#play'), X = PADL + (Math.min(T, E) - V0) * PX
-  if (p) { p.setAttribute('x1', X); p.setAttribute('x2', X); pg.chart.querySelector('#playh')?.setAttribute('transform', `translate(${X} 0)`); playX = X }
-  const past = pg.chart.querySelector('#past rect'), ahead = pg.chart.querySelector('#ahead rect')
+  const p = pg.chart.querySelector(`#${U}play`), X = PADL + (Math.min(T, E) - V0) * PX
+  if (p) { p.setAttribute('x1', X); p.setAttribute('x2', X); pg.chart.querySelector(`#${U}playh`)?.setAttribute('transform', `translate(${X} 0)`); playX = X }
+  const past = pg.chart.querySelector(`#${U}past rect`), ahead = pg.chart.querySelector(`#${U}ahead rect`)
   const lit = T >= E - 0.05 ? Math.max(W, X) : Math.max(0, X) // at the present there is nothing ahead: words that run on past it are not faint
   if (past) { past.setAttribute('width', lit); ahead.setAttribute('x', lit) }
   const end = END(), w0 = Math.max(0, Math.min(end, V0)), w1 = Math.max(0, Math.min(end, V0 + SPAN))
   win.style.left = (w0 / end) * 100 + '%'; win.style.width = (Math.max(w1 - w0, 0) / end) * 100 + '%'; nowTick.style.left = (Math.min(T, end) / end) * 100 + '%'
   if (performance.now() - shownAt > 20000) { shownAt = performance.now(); figures() } // running → ended, and the length, as time passes
 })
+}

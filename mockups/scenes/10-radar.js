@@ -20,18 +20,15 @@
 // Options: ?p=7d (1d 7d 1mo all): how long a wait that is over stays on the radar
 import { C } from '../lib/colors.js'
 import { page } from '../lib/flat.js'
-import { store } from '../lib/store.js'
+import { Nothing } from '../lib/panel.js'
 import { select } from '../lib/select.js'
-import { data } from '../lib/api.js'
 import { card } from '../lib/fleet.js'
 import { clock, durationMinutes, monthDay } from '../lib/text.js'
 import { DAY, HOUR, MINUTE as MIN } from '../schema/units.js'
-import { given } from '../lib/address.js'
-import { read } from '../schema/options.js'
-import view from './10-radar/view.js'
 
-const [FLEET, ACT] = await Promise.all([data.fleet(), data.activity()])
-if (!FLEET?.sessions.length || !ACT) throw new Error('No fleet has run in this project yet — or the monitor is not running (npm run dev:all).')
+export async function mount(panel) {
+const [FLEET, ACT] = await Promise.all([panel.data.fleet(), panel.data.activity()])
+if (!FLEET?.sessions.length || !ACT) throw new Nothing('No fleet has run in this project yet — or the monitor is not running (npm run dev:all).')
 const TAU = Math.PI * 2, BG = C.bg
 const FONT = 'ui-sans-serif, system-ui, sans-serif'
 const KINDS = { open: { c: C.st.waiting, name: 'waiting on you now' }, parked: { c: C.st.parked, name: 'parked, then picked up again' }, failed: { c: C.st.failed, name: 'failed, then picked up again' } }
@@ -51,8 +48,7 @@ const A = (WAITS.length ? WAITS[0].a : Date.now()) - DAY, wall = () => (Date.now
 const at = (h) => A + h * HOUR
 
 let LIVE = true, auto = false
-const pg = page({
-  n: '10', title: 'Needs-you radar', question: 'What is waiting on a human, and for how long?',
+const pg = page(panel, {
   source: '.builder/fleet/fleet.out (when and why a feature parked or failed) · .builder/fleet/archive.json (when work on it began again)', real: 'real records',
   encoding: 'you are the centre · a blip = one feature that parked or failed · distance = how long it has waited (the rings) · solid, named, with a line to you = still waiting on you · a ring = a wait that is over, left where it stopped: how long that one took · direction = the feature, always the same · scroll zooms · the scrubber looks back',
   time: {
@@ -61,35 +57,32 @@ const pg = page({
   },
   legend: [{ c: KINDS.open.c, label: KINDS.open.name }, { c: KINDS.parked.c, label: KINDS.parked.name, shape: 'ring' }, { c: KINDS.failed.c, label: KINDS.failed.name, shape: 'ring' }, { c: '#8d97a8', label: 'further out = waited longer', shape: 'sq soft' }],
 })
-document.head.insertAdjacentHTML('beforeend', `<style>
+panel.style(`
   .chart { cursor: default !important; }
   .chart canvas { display: block; width: 100%; height: 100%; }
   .flat .span { display: none; }
-  .views button.live.on { color: ${C.st.running}; }
-</style>`)
+  .views button[data-v=live].on { color: ${C.st.running}; }
+`)
 const flat = pg.chart.closest('.flat'), playBtn = flat.querySelector('.scrub button')
 const cv = document.createElement('canvas'), ctx = cv.getContext('2d')
 pg.chart.append(cv)
 
 // Live: the radar shows the clock on the wall. Anything that moves time by hand looks back; the live button, or
 // catching up with the clock, goes back to live.
-const live = document.createElement('div')
-live.className = 'views'
-live.innerHTML = `<button class=live tabindex=-1 title="follow the clock: what is waiting now">● live</button>`
-const setLive = (on) => { LIVE = on; live.firstChild.classList.toggle('on', on) }
+const live = pg.choice({ options: [['live', '● live', 'follow the clock: what is waiting now']], value: '', pick: () => setLive(true) })
+const setLive = (on) => { LIVE = on; live.set({ value: on ? 'live' : '' }) }
 const press = (el) => { auto = true; el?.click(); auto = false } // a click of our own, not the viewer's
-live.addEventListener('click', () => { setLive(true); live.firstChild.blur() })
 flat.querySelector('.scrub').addEventListener('click', (e) => { if (!auto && e.target.closest('button')) setLive(false) })
 flat.querySelector('.scrub input').addEventListener('input', () => setLive(false))
-addEventListener('keydown', (e) => { if (e.target.tagName !== 'INPUT' && [' ', 'r', 'R'].includes(e.key)) setLive(false) })
-setLive(!store.shared) // on a grid's shared clock it shows that moment
+panel.keys((e) => { if (e.target.tagName !== 'INPUT' && [' ', 'r', 'R'].includes(e.key)) setLive(false) })
+setLive(!panel.clock.shared) // on a grid's shared clock it shows that moment
 
 // How long a wait that is over stays on the radar.
 const KEEPS = [{ id: '1d', name: '1 d', ms: DAY }, { id: '7d', name: '7 d', ms: 7 * DAY }, { id: '1mo', name: '1 mo', ms: 30 * DAY }, { id: 'all', name: 'all', ms: Infinity }]
-let KEEP = KEEPS.find((k) => k.id === read(view, given()).p)
+let KEEP = KEEPS.find((k) => k.id === panel.options.p)
 const keeps = select({ title: 'how long a wait that is over stays on the radar', label: 'keep', options: KEEPS, value: KEEP.id, onPick: (id) => { KEEP = KEEPS.find((k) => k.id === id) ?? KEEP } })
 const tag = Object.assign(document.createElement('span'), { className: 'lbl', textContent: 'keep' })
-pg.bar.prepend(...(store.shared ? [] : [live]), tag, keeps.el)
+pg.put(...(panel.clock.shared ? [] : [live]), tag, keeps)
 
 // ── geometry ──────────────────────────────────────────────────────────────────────────────────────────────────────
 let W = 0, H = 0, CX = 0, CY = 0, R = 0, FAR = 0, ZOOM = 1, ZNOW = 1, lastReal = performance.now(), hover = null, HIT = [] // HIT: what was drawn last frame, for the pointer: [x, y, radius, wait]
@@ -100,7 +93,7 @@ function fit() {
   cv.width = Math.max(1, Math.round(W * d)); cv.height = Math.max(1, Math.round(H * d)); ctx.setTransform(d, 0, 0, d, 0, 0)
   CX = W / 2; CY = H / 2; R = Math.max(40, Math.min(W / 2 - 14, H / 2 - 14)); FAR = Math.hypot(W, H) / 2
 }
-new ResizeObserver(fit).observe(pg.chart); fit()
+panel.observe(pg.chart, fit); fit()
 // Distance is the length of the wait, on a scale that gives a minute and a day room alike. The rings run on past
 // the edges of the page, so the radar fills whatever it is given. As it opens, the longest wait in the record (a day
 // at least) just fits the page's shorter side; the wheel zooms: in, and the short waits near you spread out; out,
@@ -197,7 +190,7 @@ let NOW = 0
 pg.tip = (e) => {
   hover = null
   if (!e) return null
-  const r = cv.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top
+  const { x: px, y: py } = panel.point(e, cv)
   let best = Infinity
   for (let i = 0; i < HIT.length; i += 4) { const d = Math.hypot(px - HIT[i], py - HIT[i + 1]); if (d <= HIT[i + 2] && d < best) { best = d; hover = HIT[i + 3] } }
   const w = hover
@@ -213,10 +206,11 @@ pg.tip = (e) => {
 
 pg.onFrame((t) => {
   const now = wall()
-  if (!LIVE && !store.shared && t >= now) setLive(true) // a look back that has caught up with the clock
+  if (!LIVE && !panel.clock.shared && t >= now) setLive(true) // a look back that has caught up with the clock
   const T = LIVE ? now : t
   if (LIVE) { pg.seek(T); if (playBtn.textContent === '▶') press(playBtn) } // live is never paused
   NOW = at(T)
   draw(NOW)
   pg.retip()
 })
+}

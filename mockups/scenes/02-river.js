@@ -19,20 +19,18 @@
 // Flat SVG that always exactly fills its container. `?recent=<hours>` sets how long a shipped feature stays listed.
 import { C } from '../lib/colors.js'
 import { page } from '../lib/flat.js'
-import { store } from '../lib/store.js'
-import { data } from '../lib/api.js'
+import { Nothing } from '../lib/panel.js'
 import { LANE, card } from '../lib/fleet.js'
 import { label, estimates, place, goOn, doing, stamp, predict, walk1 } from '../lib/forecast.js'
 import { esc, clock as hhmm, duration, monthDay } from '../lib/text.js'
 import { median } from '../lib/num.js'
 import { HOUR } from '../schema/units.js'
-import { given } from '../lib/address.js'
-import { read } from '../schema/options.js'
-import view from './02-river/view.js'
 
-const DATA = await data.fleet()
-if (!DATA?.sessions.length) throw new Error('No fleet has run in this project yet — or the monitor is not running (npm run dev:all).')
-const set = read(view, given()), RECENT = set.recent, ROWS = +set.rows || Infinity // rows=4: no more than this many features, however much room there is
+export async function mount(panel) {
+  const set = panel.options
+const DATA = await panel.data.fleet()
+if (!DATA?.sessions.length) throw new Nothing('No fleet has run in this project yet — or the monitor is not running (npm run dev:all).')
+const RECENT = set.recent, ROWS = +set.rows || Infinity // rows=4: no more than this many features, however much room there is
 const GREY = '#aebcd6', AMBER = C.st.waiting
 const STAGES = [['queued', 'queued'], ['audit', 'audit'], ['plan', 'plan'], ['build', 'build'], ['towalk', 'waiting for walk'], ['walk', 'walk'], ['after', 'after walk']].map(([id, name]) => ({ id, name }))
 const IDX = Object.fromEntries(STAGES.map((s, i) => [s.id, i]))
@@ -55,7 +53,7 @@ for (const f of FEATS) place(f, A, HOUR)
 for (const s of SESS) { s.a = (s.ms[0] - A) / HOUR; s.b = (s.ms[1] - A) / HOUR; for (const f of s.feats) f.ses = s }
 // a run started or ended, or a feature stands elsewhere: the page takes the new (as 16 does)
 const STAMP = stamp(FEATS)
-if (store.shared) data.on('project', async () => { const d = await data.fleet(); if (d?.sessions.length && stamp(d.sessions.flatMap((s) => s.features)) !== STAMP) location.reload() })
+if (panel.clock.shared) panel.data.on('project', async () => { const d = await panel.data.fleet(); if (d?.sessions.length && stamp(d.sessions.flatMap((s) => s.features)) !== STAMP) panel.restart('the fleet’s runs have changed') })
 const N = Math.max(...SESS.map((s) => s.b))
 for (const s of SESS) if (s.feats.some((f) => f.open)) s.b = N * 20 + 1e6 // a fleet with a feature in flight has not ended
 for (const f of FEATS) if (f.open) { f.b = N * 20 + 1e6; goOn(f) } // still in flight: not merged at any moment there is, and its run going now not ended
@@ -96,12 +94,11 @@ function state(f, T, free) {
   return { f, shipped, queued, now, p, cells, here, over: here && here.usual ? here.spent / here.usual : 0 }
 }
 
-const pg = page({
-  n: '02', title: 'Pipeline', question: 'Where is every feature right now, and is anything taking longer than usual?',
+const pg = page(panel, {
   source: '.builder/fleet/archive.jsonl (run times and lanes)', real: `real records · ${DATA.project}`,
   encoding: 'one row per feature the fleet has in hand, one column per stage · a bar = time spent in that stage, against the usual (the tick) · blue = an agent is working, amber = waiting or past the usual · outlines = stages still to come, as long as expected · usual = median of features landed earlier',
   time: {
-    end: store.shared && FEATS.some((f) => f.open) ? N * 20 : N, // on a dashboard, a fleet in flight goes on past its last record: up to now
+    end: panel.clock.shared && FEATS.some((f) => f.open) ? N * 20 : N, // on a dashboard, a fleet in flight goes on past its last record: up to now
     rate: 1 / 3600, speeds: [1, 60, 600, 3600, 21600], speedNames: ['real time', '1 min/s', '10 min/s', '1 h/s', '6 h/s'], speed: 2, speedMenu: true,
     start: (() => { const s = SESS[DATA.default] ?? SESS.at(-1); return s.a + (s.b - s.a) * 0.3 })(), // the replay opens part-way into a busy fleet session, as a live view would be found
     label: (h) => `${date(h)} · ${clock(h)}`, ms: (ms) => (ms - A) / HOUR,
@@ -111,14 +108,14 @@ const pg = page({
 })
 pg.span.style.display = 'none' // no time axis here: nothing to zoom or pan
 pg.chart.style.cursor = 'default'
-document.head.insertAdjacentHTML('beforeend', `<style>
+panel.style(`
   .chart text.dim { fill-opacity: .55; }
   .chart text.warn { fill: ${AMBER}; }
   .chart .row:hover .bg { fill-opacity: .045; }
-</style>`)
+`)
 
 let dirty = true, shown = -1
-new ResizeObserver(() => (dirty = true)).observe(pg.chart)
+panel.observe(pg.chart, () => (dirty = true))
 
 function draw(T) {
   const W = pg.chart.clientWidth, H = pg.chart.clientHeight, small = W < 760
@@ -149,7 +146,7 @@ function draw(T) {
   if (!rows.length) s += `<text x="${W / 2}" y="${(H + HEAD) / 2}" text-anchor="middle">no fleet is running, and nothing shipped in the last ${RECENT} h</text>`
   list.forEach((r, i) => {
     const y0 = HEAD + i * rh, yc = y0 + rh / 2, f = r.f, cut = (t, w) => (t.length * 6.6 > w ? t.slice(0, Math.max(3, Math.floor(w / 6.6) - 1)) + '…' : t)
-    const { word } = doing(f, T, (store.live() - A) / HOUR, 1 / 30), how = r.now?.working && word !== 'walking' ? 'agent working' : word // walking, held … as the fleet says; before now, a gap is only 'waiting'
+    const { word } = doing(f, T, (panel.clock.live() - A) / HOUR, 1 / 30), how = r.now?.working && word !== 'walking' ? 'agent working' : word // walking, held … as the fleet says; before now, a gap is only 'waiting'
     const what = r.shipped ? `shipped ${clock(f.b)} · took ${dur(f.b - f.a)}` : r.queued ? 'in the queue' : `${how} · ${dur(r.here.spent)} in ${r.here.st.name}`
     pg.tips.set(`f${i}`, () => card(f.name, r.shipped ? 'shipped' : r.queued ? 'in the queue' : `in ${r.here.st.name} · ${how}`, [
       ['Size', f.size ? `${f.size.tasks} tasks · ${f.size.phases} phases · ${f.size.apps} apps` : ''], ['Picked up', T >= f.a ? `${date(f.a)} · ${clock(f.a)}` : ''],
@@ -193,3 +190,4 @@ pg.onFrame((T) => {
   dirty = false; shown = key
   draw(T); pg.retip()
 })
+}

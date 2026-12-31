@@ -28,21 +28,19 @@
 //   · so the forecast tightens as it goes: the plan pins the build, finished tasks shorten it, and the past replaces it
 // Flat SVG that always exactly fills its container, like 16 · Fleet run.
 import { page } from '../lib/flat.js'
-import { data } from '../lib/api.js'
-import { store } from '../lib/store.js'
+import { Nothing } from '../lib/panel.js'
 import { scrollBar } from '../lib/scrollview.js'
 import { KIND, LANE, card } from '../lib/fleet.js'
 import { label, estimates, place, predict, walk1 } from '../lib/forecast.js'
 import { esc, clock as hhmm, monthDay } from '../lib/text.js'
 import { HOUR } from '../schema/units.js'
-import { given } from '../lib/address.js'
-import { read } from '../schema/options.js'
-import view from './06-ridges/view.js'
 
-const [SPEND_IN, FLEET_IN] = await Promise.all([data.spend(), data.fleet()])
-if (!SPEND_IN || !FLEET_IN) throw new Error('No fleet has run in this project yet — or the monitor is not running (npm run dev:all).')
+export async function mount(panel) {
+  const U = panel.uid(''), set = panel.options
+const [SPEND_IN, FLEET_IN] = await Promise.all([panel.data.spend(), panel.data.fleet()])
+if (!SPEND_IN || !FLEET_IN) throw new Nothing('No fleet has run in this project yet — or the monitor is not running (npm run dev:all).')
 const DATA = SPEND_IN, FLEET = FLEET_IN
-if (!DATA.cells?.length) throw new Error('No fleet session of this project recorded what it cost.')
+if (!DATA.cells?.length) throw new Nothing('No fleet session of this project recorded what it cost.')
 const GREY = '#aebcd6'
 const COLOR = { orchestrator: LANE.build, audit: KIND.audit, implement: KIND.implement, review: KIND['task-review'], fix: KIND.fix, walk: KIND.walk, other: '#8d97a8' }
 const MEANS = { orchestrator: 'the run’s own session: reads the plan, sends the others out', audit: 'checks the spec against the code', implement: 'builds one task', review: 'reviews a task, a fix or the whole branch', fix: 'works a review’s findings', walk: 'walks the finished feature', other: 'anything else a run sent out' }
@@ -149,12 +147,10 @@ for (const s of LIVE) for (let T = Math.max(s.a, 0); T < Math.min(s.b, (Date.now
 
 // The views. A period view is "the last so much, and this much ahead"; the fleet view is one fleet session.
 const VIEWS = [{ id: '24h', name: 'last 24 h', h: 24 }, { id: '3d', name: '3 d', h: 72 }, { id: '7d', name: '7 d', h: 168 }, { id: 'fleet', name: 'this fleet' }, { id: 'all', name: 'all' }], AHEADS = [1, 6, 24]
-const set = read(view, given())
 let VIEW = VIEWS.find((v) => v.id === set.p), AHEAD = +set.ahead
 const last = LIVE.at(-1)
 
-const pg = page({
-  n: '06', title: 'Spend ridges', question: 'Which kind of agent is costing money, and when?',
+const pg = page(panel, {
   source: 'the fleet worktrees’ Claude transcripts (times, models, token counts and each session’s recorded cost)', real: `real records · ${DATA.project}`,
   encoding: 'one ridge per kind of agent · height = $ per hour, one shared scale · left of now: recorded cost, split across a session’s agents by the tokens each used · right of now: a wedge per kind, as tall as the dollars still expected of it (stages the running fleet has left × what each usually costs) — nothing when no fleet is running · scroll zooms, drag pans; pick a view again to follow now',
   time: {
@@ -165,31 +161,18 @@ const pg = page({
   },
   legend: [...ROWS.map((r) => ({ c: r.c, label: r.name, shape: 'sq' })), ...(DATA.guessed ? [{ c: GREY, label: '≈ estimated: still running, no cost recorded yet', shape: 'sq soft' }] : []), { c: GREY, label: 'fleet session', shape: 'bar' }, { c: GREY, label: 'still expected: height at now = dollars to come', shape: 'sq soft' }, { c: '#fff', label: '00:00–06:00', shape: 'sq soft' }],
 })
-document.head.insertAdjacentHTML('beforeend', `<style>
+panel.style(`
   .chart .ridge { pointer-events: fill; }
-  .views { display: flex; border: 1px solid var(--rule); border-radius: 8px; background: var(--panel); overflow: hidden; }
-  .views button { all: unset; cursor: pointer; padding: 5px 12px; font-size: 12px; color: var(--dim); white-space: nowrap; }
-  .views button + button { border-left: 1px solid var(--rule); }
-  .views button.on { color: var(--text); background: rgba(255, 255, 255, .09); }
   .views.off { opacity: .4; }
-</style>`)
-const group = (title, items, on) => {
-  const el = document.createElement('div')
-  el.className = 'views'; el.title = title
-  el.innerHTML = items.map(([id, name]) => `<button data-v="${id}" tabindex=-1>${name}</button>`).join('')
-  el.addEventListener('click', (e) => { if (e.target.dataset?.v != null) { on(e.target.dataset.v); e.target.blur() } })
-  return el
-}
+`)
 let follow = true // the window keeps to its view; a zoom or pan by hand lets go of it
-const views = group('how much time to watch', VIEWS.map((v) => [v.id, v.name]), (id) => { VIEW = VIEWS.find((v) => v.id === id); follow = true; snap = true; mark() })
-const aheads = group('how far past now a period view shows', AHEADS.map((h) => [h, `+${h} h`]), (h) => { AHEAD = +h; follow = true; snap = true; mark() })
+const views = pg.choice({ title: 'how much time to watch', options: VIEWS.map((v) => [v.id, v.name]), value: '', pick(id) { VIEW = VIEWS.find((v) => v.id === id); follow = true; snap = true; mark() } })
+const aheads = pg.choice({ title: 'how far past now a period view shows', options: AHEADS.map((h) => [h, `+${h} h`]), value: AHEAD, pick(h) { AHEAD = h; follow = true; snap = true; mark() } })
 const mark = () => {
-  for (const b of views.children) b.classList.toggle('on', follow && b.dataset.v === VIEW.id)
-  for (const b of aheads.children) b.classList.toggle('on', +b.dataset.v === AHEAD)
-  aheads.classList.toggle('off', !follow || !VIEW.h)
+  views.set({ value: follow ? VIEW.id : '' }); aheads.set({ value: AHEAD, off: !follow || !VIEW.h })
   shown = -1
 }
-pg.bar.prepend(views, aheads)
+pg.put(views, aheads)
 
 // Layout. The window of time on screen is [V0, V0 + SPAN] hours.
 const AXIS = 26, PADL = 118, PADR = 50, OVER = 1.8, MINSPAN = 2 // OVER: how many rows tall the highest step stands
@@ -206,12 +189,12 @@ const scroller = document.createElement('div'), spacer = document.createElement(
 scroller.style.cssText = 'position:absolute;overflow-y:auto;overflow-x:hidden;pointer-events:none'
 scroller.append(spacer); pg.chart.after(scroller)
 const rail = scrollBar(scroller)
-let MAXS = 0, S = 0, RIX = 0, settle = 0 // MAXS: how far it can scroll (px) · S: where it is · RIX: the row at the top
+let MAXS = 0, S = 0, RIX = 0, settle = null // MAXS: how far it can scroll (px) · S: where it is · RIX: the row at the top
 const shift = () => { for (const g of [els.rows, els.labs]) g?.setAttribute('transform', `translate(0 ${-S.toFixed(1)})`) }
 scroller.addEventListener('scroll', () => {
   S = scroller.scrollTop; shift()
-  clearTimeout(settle)
-  settle = setTimeout(() => { RIX = Math.round(S / ROW); const to = Math.min(MAXS, RIX * ROW); if (Math.abs(to - scroller.scrollTop) > 0.5) scroller.scrollTo({ top: to, behavior: 'smooth' }) }, 140) // it comes to rest on a row
+  settle?.()
+  settle = panel.after(140, () => { RIX = Math.round(S / ROW); const to = Math.min(MAXS, RIX * ROW); if (Math.abs(to - scroller.scrollTop) > 0.5) scroller.scrollTo({ top: to, behavior: 'smooth' }) }) // it comes to rest on a row
 })
 
 function layout() {
@@ -233,7 +216,7 @@ function layout() {
   base = (i) => top + (over + i) * row // where it stands before any scrolling
   y = (i, v) => base(i) - (v / SC.max) * over * row
   const b0 = Math.max(0, Math.floor(V0 / BIN)), b1 = Math.min(Math.round(N / BIN), Math.ceil((V0 + SPAN) / BIN)), X = (h) => x(h).toFixed(1)
-  let s = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><defs><clipPath id=past><rect id=pastRect x="${PADL}" y=0 width=0 height="${H}"/></clipPath><clipPath id=plot><rect x="${PADL}" y=0 width="${W - PADL - PADR}" height="${H}"/></clipPath><clipPath id=rowsClip><rect x=0 y="${fits ? 0 : top + 1}" width="${W}" height="${fits ? H : bottom - top}"/></clipPath></defs><g clip-path="url(#plot)">`
+  let s = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><defs><clipPath id="${U}past"><rect id="${U}pastRect" x="${PADL}" y=0 width=0 height="${H}"/></clipPath><clipPath id="${U}plot"><rect x="${PADL}" y=0 width="${W - PADL - PADR}" height="${H}"/></clipPath><clipPath id="${U}rowsClip"><rect x=0 y="${fits ? 0 : top + 1}" width="${W}" height="${fits ? H : bottom - top}"/></clipPath></defs><g clip-path="url(#${U}plot)">`
   // nights, once a day is wide enough to tell one from the next
   if (PX * 24 >= 36) for (let d = Math.floor(V0 / 24) * 24; d < V0 + SPAN; d += 24) s += `<rect x="${X(d)}" y="6" width="${(6 * PX).toFixed(1)}" height="${H - AXIS - 6}" fill="#fff" fill-opacity=".03"/>`
   const step = [1 / 6, 0.25, 0.5, 1, 2, 3, 6, 12, 24, 48, 96, 168, 336].find((h) => h * PX >= 64) ?? 336
@@ -244,14 +227,14 @@ function layout() {
     if (x(h) < W - PADR - 14) axis += `<text x="${X(h)}" y="${H - 8}" text-anchor="middle">${step >= 24 || midnight ? date(h) : clock(h)}</text>`
   }
   // when the fleet was running: a bar along the foot of the chart
-  s += '<g clip-path="url(#past)">'
+  s += `<g clip-path="url(#${U}past)">`
   LIVE.forEach((f, k) => {
     if (f.b < V0 || f.a > V0 + SPAN) return
     const w = Math.max((f.b - f.a) * PX, 2).toFixed(1)
     pg.tips.set(`s${k}`, () => card(f.feats.map((t) => t.name).join(', '), 'fleet session', [['Began', `${date(f.a)} · ${clock(f.a)}`], [f.b > NOW ? 'Running for' : 'Ran', dur(Math.min(f.b, NOW) - f.a)], ['Features', f.feats.length], ['Fleet’s own total', usd(f.feats.reduce((n, t) => n + t.cost, 0))]]))
     s += `<rect x="${X(f.a)}" y="${H - AXIS - 5}" width="${w}" height="3" rx="1.5" fill="${GREY}" fill-opacity=".55"/><rect data-tip="s${k}" x="${X(f.a)}" y="${H - AXIS - 11}" width="${w}" height="12" fill="transparent"/>`
   })
-  s += `</g><g id=foot></g><g clip-path="url(#rowsClip)"><g id=rows transform="translate(0 ${-S.toFixed(1)})">`
+  s += `</g><g id="${U}foot"></g><g clip-path="url(#${U}rowsClip)"><g id="${U}rows" transform="translate(0 ${-S.toFixed(1)})">`
   let labels = ''
   ROWS.forEach((r, i) => {
     const yb = base(i).toFixed(1), val = (b) => (r.cum[(b + 1) * SC.m] - r.cum[b * SC.m]) / BIN, est = (b) => (r.gcum[(b + 1) * SC.m] - r.gcum[b * SC.m]) / BIN
@@ -272,17 +255,17 @@ function layout() {
     for (let b = b0; b < b1; b++) if (est(b) > 1e-6) { const lo = y(i, val(b) - est(b)).toFixed(1); g += `M${X(b * BIN)} ${lo}V${y(i, val(b)).toFixed(1)}H${X((b + 1) * BIN)}V${lo}Z` }
     pg.tips.set(`r${i}`, () => card(r.name, MEANS[r.name] ?? 'kind of agent', [['Spend, all on record', near(r.gcum, 0, N) + usd(r.total)], ['Share', Math.round((r.total / CUM[NC]) * 100) + '%'], ['Agents', DATA.agents[r.name]], ...Object.entries(r.models).sort((p, q) => q[1] - p[1]).map(([m, v]) => [m, usd(v)])]))
     s += `<path d="M${PADL} ${yb}H${W - PADR}" stroke="${r.c}" stroke-opacity=".22"/><path d="M${PADL} ${y(i, TICK).toFixed(1)}H${W - PADR}" stroke="#fff" stroke-opacity=".07" stroke-dasharray="2 5"/>`
-    s += `<g id="fc${i}"></g>` // what is expected, redrawn as now moves
+    s += `<g id="${U}fc${i}"></g>` // what is expected, redrawn as now moves
     // a lower ridge stands in front of the one above it: a dark backing, then the colour
-    s += `<g clip-path="url(#past)"><path d="${d}" fill="#06080c" fill-opacity=".85"/>${g ? `<path class=ridge data-tip="r${i}" d="${g}" fill="${r.c}" fill-opacity=".2" stroke="${r.c}" stroke-opacity=".6" stroke-width="1" stroke-dasharray="3 2"/>` : ''}<path class=ridge data-tip="r${i}" d="${rec}" fill="${r.c}" fill-opacity=".42" stroke="${r.c}" stroke-width="1.25" stroke-linejoin="round"/></g>`
-    labels += `<rect x="10" y="${base(i) - 25}" width="8" height="8" rx="2" fill="${r.c}"/><text class=b x="24" y="${base(i) - 17}">${esc(r.name)}</text><text id="tot${i}" x="24" y="${base(i) - 3}"></text>`
+    s += `<g clip-path="url(#${U}past)"><path d="${d}" fill="#06080c" fill-opacity=".85"/>${g ? `<path class=ridge data-tip="r${i}" d="${g}" fill="${r.c}" fill-opacity=".2" stroke="${r.c}" stroke-opacity=".6" stroke-width="1" stroke-dasharray="3 2"/>` : ''}<path class=ridge data-tip="r${i}" d="${rec}" fill="${r.c}" fill-opacity=".42" stroke="${r.c}" stroke-width="1.25" stroke-linejoin="round"/></g>`
+    labels += `<rect x="10" y="${base(i) - 25}" width="8" height="8" rx="2" fill="${r.c}"/><text class=b x="24" y="${base(i) - 17}">${esc(r.name)}</text><text id="${U}tot${i}" x="24" y="${base(i) - 3}"></text>`
       + `<text x="${W - PADR + 6}" y="${y(i, TICK) + 4}" fill-opacity="${i ? 0.45 : 1}">$${TICK}/h</text>`
   })
   const pk = SC.peak
-  s += `</g></g></g>${axis}<g clip-path="url(#rowsClip)"><g id=labs transform="translate(0 ${-S.toFixed(1)})">${labels}<text id=peak class="b" text-anchor="middle" x="${Math.max(PADL + 60, Math.min(W - PADR - 60, x(pk.h + BIN / 2)))}" y="${Math.max(14, y(pk.ri, pk.v) - 7)}">${usd(pk.v)} an hour · ${ROWS[pk.ri].name}</text></g></g>`
-  s += `<path id=hover d="M0 6V${H - AXIS}" stroke="#e8ecf2" stroke-opacity=".4" style="display:none;pointer-events:none"/><path id=playhead d="M0 0V${H - AXIS + 4}" stroke="#e8ecf2" stroke-opacity=".9"/></svg>`
+  s += `</g></g></g>${axis}<g clip-path="url(#${U}rowsClip)"><g id="${U}labs" transform="translate(0 ${-S.toFixed(1)})">${labels}<text id="${U}peak" class="b" text-anchor="middle" x="${Math.max(PADL + 60, Math.min(W - PADR - 60, x(pk.h + BIN / 2)))}" y="${Math.max(14, y(pk.ri, pk.v) - 7)}">${usd(pk.v)} an hour · ${ROWS[pk.ri].name}</text></g></g>`
+  s += `<path id="${U}hover" d="M0 6V${H - AXIS}" stroke="#e8ecf2" stroke-opacity=".4" style="display:none;pointer-events:none"/><path id="${U}playhead" d="M0 0V${H - AXIS + 4}" stroke="#e8ecf2" stroke-opacity=".9"/></svg>`
   pg.chart.innerHTML = s
-  const $ = (id) => pg.chart.querySelector('#' + id)
+  const $ = (id) => pg.chart.querySelector('#' + U + id)
   els = { rows: $('rows'), labs: $('labs'), past: $('pastRect'), foot: $('foot'), fc: ROWS.map((_, i) => $('fc' + i)), head: $('playhead'), hover: $('hover'), peak: $('peak'), tot: ROWS.map((_, i) => $('tot' + i)) }
   drawn = shown = -1
 }
@@ -293,7 +276,7 @@ pg.chart.addEventListener('wheel', (e) => {
   e.preventDefault()
   if (MAXS > 0 && !e.ctrlKey && Math.abs(e.deltaY) >= Math.abs(e.deltaX)) { scroller.scrollTop += e.deltaY; return } // more rows than fit: up and down goes through them (pinch still zooms)
   if (!e.ctrlKey && Math.abs(e.deltaX) > Math.abs(e.deltaY)) return look(V0 + (e.deltaX / (W - PADL - PADR)) * SPAN)
-  const f = (e.clientX - pg.chart.getBoundingClientRect().left - PADL) / (W - PADL - PADR), h = V0 + f * SPAN, span = Math.max(Math.min(SPAN * Math.exp(e.deltaY * (e.ctrlKey ? 0.01 : 0.0018)), END), MINSPAN)
+  const f = (panel.point(e, pg.chart).x - PADL) / (W - PADL - PADR), h = V0 + f * SPAN, span = Math.max(Math.min(SPAN * Math.exp(e.deltaY * (e.ctrlKey ? 0.01 : 0.0018)), END), MINSPAN)
   look(h - f * span, span) // the moment under the pointer stays under it
 }, { passive: false })
 let held0 = 0, moved = false
@@ -309,7 +292,7 @@ pg.span.addEventListener('pointerdown', (e) => {
 })
 pg.span.addEventListener('pointermove', (e) => { if (bar0) look(bar0.v0 + ((e.clientX - bar0.x) / bar0.w) * END) })
 pg.span.addEventListener('pointerup', () => (bar0 = null))
-new ResizeObserver(() => (dirty = true)).observe(pg.chart)
+panel.observe(pg.chart, () => (dirty = true))
 
 /** the fleet session a moment belongs to: the one running, else the last one to have started */
 const fleetAt = (T) => LIVE.findLast((s) => s.a <= T) ?? LIVE[0]
@@ -326,7 +309,7 @@ function frame(T) {
 let hoverX = null
 const placeHover = () => { if (els.hover) { els.hover.style.display = hoverX == null ? 'none' : ''; els.hover.setAttribute('transform', `translate(${hoverX ?? 0} 0)`) } }
 pg.tip = (e, own) => {
-  const px = e ? e.clientX - pg.chart.getBoundingClientRect().left : -1
+  const px = e ? panel.point(e, pg.chart).x : -1
   hoverX = px >= PADL && px <= W - PADR ? px : null; placeHover()
   if (hoverX == null) return own
   const m = V0 + (px - PADL) / PX
@@ -351,7 +334,7 @@ pg.onFrame((T, moving) => {
   // What is on record is drawn as the record, on both sides of the playhead (as on 16 · Fleet run): a dashboard taken
   // back in time takes nothing off the chart. Only what lies past the record — past the present — is an estimate, and
   // it starts where the record ends (E), not at the playhead. On its own the page replays, and the record ends at T.
-  const E = store.shared ? Math.max(T, Math.min(N, (store.live() - A) / HOUR)) : T
+  const E = panel.clock.shared ? Math.max(T, Math.min(N, (panel.clock.live() - A) / HOUR)) : T
   if (E !== NOW) { NOW = E; FC = ahead(E); drawn = -1; if (hoverX != null) pg.retip() }
   if (follow) { // the window keeps to its view: a period slides with now, the fleet view stretches to the estimated end
     const f = frame(T), k = snap || VIEW.h ? 1 : 1 - Math.exp(-dt / 220) // estimates jump; the window glides after them
@@ -361,7 +344,7 @@ pg.onFrame((T, moving) => {
     // on its own, replaying: now is kept on screen as it plays. Not while the window is held, and not on a dashboard's
     // clock — there now never stops, so a window moved by hand would be pulled straight back; it stays where it was put
     // until a range is chosen again
-    if (moving && !held && !store.shared && (T < V0 || T > V0 + SPAN * 0.92) && SPAN < END) { V0 = Math.max(0, Math.min(END - SPAN, T - SPAN * 0.3)); dirty = true }
+    if (moving && !held && !panel.clock.shared && (T < V0 || T > V0 + SPAN * 0.92) && SPAN < END) { V0 = Math.max(0, Math.min(END - SPAN, T - SPAN * 0.3)); dirty = true }
     if (!held && (V0 < 0 || V0 > END - SPAN)) { const to = V0 < 0 ? 0 : END - SPAN; V0 = Math.abs(to - V0) * PX < 0.5 ? to : V0 + (to - V0) * (1 - Math.exp(-dt / 110)); dirty = true }
   }
   if (dirty) { layout(); placeHover(); if (hoverX != null) pg.retip() }
@@ -413,10 +396,11 @@ mark()
 // kind of agent with no row yet, another day, or a fleet that has started, finished or moved a feature on a run.
 const shape = (d, f) => JSON.stringify([[...new Set(d.cells.filter((_, k) => k % 4 === 1))].sort(), d.cells.at(-4) * d.step >= +dayN, f.sessions.length, f.sessions.at(-1)?.features.map((x) => [x.name, x.runs.length, !!x.open])])
 const SHAPE = shape(SPEND_IN, FLEET_IN)
-data.on('project', async () => {
-  const [d, f] = await Promise.all([data.spend(), data.fleet()])
+panel.data.on('project', async () => {
+  const [d, f] = await Promise.all([panel.data.spend(), panel.data.fleet()])
   if (!d?.cells?.length || !f) return
-  if (shape(d, f) !== SHAPE) return location.reload()
+  if (shape(d, f) !== SHAPE) return panel.restart('the picture is laid out by other work')
   if (JSON.stringify([d.cells, d.guess]) === JSON.stringify([DATA.cells, DATA.guess])) return
   Object.assign(DATA, d); tally(); scales.clear(); dirty = true; shown = -1
 })
+}

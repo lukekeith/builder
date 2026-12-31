@@ -10,8 +10,8 @@
 //   p.pause(on)         its frames stop, and go on where they were
 //
 // host: what the panel is in (lib/frame.js):
-//   { form, id, title, preview, pin, session, data(panel), element(), keys, bar, live, memory, waiting, settings, layer(panel), choose(key, value) }
-import * as mobx from '../vendor/mobx.esm.js'
+//   { named?(view), form, id, title, preview, pin, session, data(panel), element(), keys, bar, live, memory, waiting, settings, layer(panel), choose(key, value) }
+import * as own from '../vendor/mobx.esm.js'
 import { read } from '../schema/options.js'
 import { addStyle, classOf } from './style.js'
 
@@ -30,7 +30,9 @@ export function pointIn(el, e) {
 const never = new Promise(() => {})
 
 /** one mounting of a view: the panel it is given, and what undoes it */
+let made = 0
 function one(view, host, values, { restart, choose }) {
+  const key = `p${++made}`
   const undo = new Set(), frames = new Set(), el = host.element(classOf(view.id))
   let gone = false, paused = false
   /** keeps the way to undo something; asked for once the panel has gone, it is undone at once */
@@ -39,10 +41,10 @@ function one(view, host, values, { restart, choose }) {
     undo.add(off)
     return () => { if (undo.delete(off)) off() }
   }
+  const { session, bar } = host, mobx = session.mobx ?? own // the MobX the store was made with: another copy (a frame has one) would never hear of its changes
   const box = mobx.observable.box({ w: el.clientWidth, h: el.clientHeight }, { deep: false })
   const observe = (target, fn) => { if (gone) return () => {}; const o = new ResizeObserver(fn); for (const t of [target].flat()) o.observe(t); return keep(() => o.disconnect()) }
   let sized = false
-  const session = host.session, bar = host.bar
   const panel = {
     id: host.id, view, title: host.title, preview: !!host.preview, form: host.form, el,
     options: Object.freeze(read(view, values)),
@@ -54,13 +56,15 @@ function one(view, host, values, { restart, choose }) {
     get size() { if (!sized && !gone) { sized = true; observe(el, () => mobx.runInAction(() => box.set({ w: el.clientWidth, h: el.clientHeight }))) } return box.get() },
     data: null,
     memory: { get value() { return host.memory?.data ?? null }, get kept() { return !!host.memory }, save(next) { if (!gone) host.memory?.save(next) } },
-    bar: { present: !!bar, live: host.live !== false, set(v) { if (!gone) bar?.set(v) }, scope(name) { if (!gone) bar?.scope(name) } },
+    bar: { present: !!bar, live: host.live !== false, says: !!bar?.live /* it has a Live of its own */, set(v) { if (!gone) bar?.set(v) }, scope(name) { if (!gone) bar?.scope(name) } },
     loading: { start() { if (!gone) host.waiting?.start() }, done() { if (!gone) host.waiting?.done() } },
     get layer() { return (this._layer ??= host.layer(panel)) },
     settings: !!host.settings, openSettings: () => host.settings?.(),
     /** a setting changed in the view itself, on a page of its own: kept in its address, and there when it is drawn again (null: no longer set) */
     choose(key, value) { if (!gone) { choose(key, value); host.choose?.(key, value) } },
     restart(why) { if (!gone) restart(why) },
+    /** a name for an id inside the view, this panel's own: two of a view may be on a page */
+    uid: (name) => `${key}-${name}`,
     style: (css) => addStyle(classOf(view.id), css),
     point: (e, of = el) => pointIn(of, e),
     focus: () => el.focus({ preventScroll: true }),
@@ -83,11 +87,20 @@ function one(view, host, values, { restart, choose }) {
     /** fn() before the next frame, once */
     next(fn) { if (gone) return () => {}; const off = keep(() => cancelAnimationFrame(t)), t = requestAnimationFrame((now) => { off(); fn(now) }); return off },
     cleanup: keep,
+    /** another view, drawn in this panel in this one's place: its own settings, styles and name, and the rest is this panel's */
+    async draw(other) {
+      const name = classOf(other.id)
+      el.classList.add(name); host.named?.(other)
+      try {
+        return await other.mount(Object.create(panel, { view: { value: other }, options: { value: Object.freeze(read(other, values)) }, style: { value: (css) => addStyle(name, css) } }))
+      } catch (e) { el.classList.remove(name); host.named?.(view); throw e }
+    },
     /** what a promise gives, for as long as the panel is there: a view that has gone never hears */
     still: (p) => Promise.resolve(p).then((v) => (gone ? never : v), (e) => { if (gone) return never; throw e }),
     get gone() { return gone },
   }
   panel.data = host.data?.(panel) ?? null
+  host.named?.(view)
   return {
     panel, el,
     pause(on) { if (paused === on) return; paused = on; for (const f of frames) { if (on) { cancelAnimationFrame(f.id); f.id = 0 } else if (!f.id) f.id = requestAnimationFrame(f.run) } },

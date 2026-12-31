@@ -24,18 +24,16 @@
 // stand on the time axis and stack upward, the fleet band above them; top hangs them from the top edge instead)
 import { C } from '../lib/colors.js'
 import { page } from '../lib/flat.js'
-import { store } from '../lib/store.js'
-import { data } from '../lib/api.js'
+import { Nothing } from '../lib/panel.js'
 import { projectColors, isWork } from '../lib/projects.js'
 import { KIND, LANE, card } from '../lib/fleet.js'
 import { clock, durationMinutes, monthDay } from '../lib/text.js'
 import { DAY, HOUR } from '../schema/units.js'
-import { given } from '../lib/address.js'
-import { read } from '../schema/options.js'
-import view from './19-agent-timeline/view.js'
 
-const WORK = await data.work()
-if (!WORK) throw new Error('The monitor has no work on record yet.\nIs it running? npm run dev:all')
+export async function mount(panel) {
+  const set = panel.options
+const WORK = await panel.data.work()
+if (!WORK) throw new Nothing('The monitor has no work on record yet.\nIs it running? npm run dev:all')
 const FLEETC = C.st.running
 const KINDS = [
   { id: 'session', name: 'your session', c: '#e8ecf2' }, { id: 'run', name: 'headless run', c: LANE.build }, { id: 'audit', name: 'audit', c: KIND.audit }, { id: 'implement', name: 'implement', c: KIND.implement },
@@ -58,64 +56,51 @@ function take(w) {
   ;({ color: PCOLOR, calls, rank } = projectColors(w))
   FIRST = Math.min(AGENTS[0]?.a ?? Infinity, FLEETS[0]?.a ?? Infinity, at0)
   SINCE = at0 - (w.days ?? 0) * DAY
-  packs.clear(); legend()
+  packs.clear()
 }
 take(WORK)
 
 // On a grid, now is the grid's live edge — not the moment its scrubber is at, which is drawn as a line of its own:
 // the strip is where you choose a moment from, so it does not lose what lies after the one you chose.
-const now = () => (store.shared ? store.live() : Date.now())
+const now = () => (panel.clock.shared ? panel.clock.live() : Date.now())
 
-const pg = page({
-  n: '19', title: 'Agent timeline', question: 'When did fleets and agents run — over a day, a month, years?',
+const pg = page(panel, {
   source: 'every Claude transcript under ~/.claude/projects (times and tool-call counts only) · .builder/fleet/archive.jsonl and fleet.json of every project that has them', real: `real records · this machine · agent runs: the last ${WORK.days} days · fleet runs: all there are`,
   encoding: 'time runs left to right and ends at now · upper band: one rectangle per fleet run (a stretch of headless fleet work with no gap over 20 minutes) · under it: one rectangle per agent run · colour = the project · rows only keep apart what ran at the same time, and share whatever height there is · wheel zooms, drag pans',
   time: { end: 1, rate: 0, ms: () => 0 },
   legend: [],
 })
-document.head.insertAdjacentHTML('beforeend', `<style>
+panel.style(`
   .flat > .scrub, .flat > .span { display: none; } /* it follows the clock; there is nothing of its own to play */
   .flat .chart, .flat .chart:active { cursor: grab; }
   .chart canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-</style>`)
+`)
 const cv = document.createElement('canvas'), ctx = cv.getContext('2d')
 pg.chart.style.position = 'relative'; pg.chart.append(cv)
 
 // ── what is on show ───────────────────────────────────────────────────────────────────────────────────────────────
 // only the stretches there are records to fill: a year is not offered over two months of records
 // ?limit=30d: no further back than that — the strip shows the last 30 days and nothing before them, whatever is on record
-const set = read(view, given()), LIMIT = set.limit
+const LIMIT = set.limit
 const low = () => (LIMIT ? Math.max(FIRST, now() - LIMIT) : FIRST) // the earliest moment there is to show
 const SPANS = [['1d', DAY], ['7d', 7 * DAY], ['1mo', 30 * DAY], ['3mo', 91 * DAY], ['1y', 365 * DAY], ['all', 0]].filter(([, ms]) => ms < Math.min(Date.now() - FIRST, LIMIT || Infinity))
 const allSpan = () => (LIMIT ? Math.max(DAY, Math.min(LIMIT, now() - FIRST)) : Math.max(DAY, (now() - FIRST) * 1.02))
 let SPAN = 0, END = null // SPAN: ms of time across the chart · END: the moment at its right edge, or null while that is now
 let SHOW = set.show
 const ALIGN = set.align // where the rows sit when they do not need all the height
-const group = (title, items, cur, on) => {
-  const el = document.createElement('div')
-  el.className = 'views'; el.title = title
-  el.innerHTML = items.map(([id, name]) => `<button data-v="${id}" tabindex=-1>${name ?? id}</button>`).join('')
-  el.mark = (id) => { for (const b of el.children) b.classList.toggle('on', b.dataset.v === id) }
-  el.addEventListener('click', (e) => { if (e.target.dataset?.v != null) { on(e.target.dataset.v); el.mark(e.target.dataset.v); e.target.blur() } })
-  el.mark(cur); return el
-}
 const P0 = SPANS.some(([id]) => id === set.p) ? set.p : 'all'
 const setSpan = (id) => { const ms = SPANS.find(([k]) => k === id)[1]; SPAN = ms || allSpan(); END = null }
-const spans = group('how much time is on show', SPANS.map(([id]) => [id, id.replace(/(\d+)/, '$1 ')]), P0, setSpan)
-const shows = group('what is drawn', [['both'], ['fleets'], ['agents']], SHOW, (v) => { SHOW = v })
+const spans = pg.choice({ title: 'how much time is on show', options: SPANS.map(([id]) => [id, id.replace(/(\d+)/, '$1 ')]), value: P0, pick(id) { setSpan(id); spans.set({ value: id }) } })
+const shows = pg.choice({ title: 'what is drawn', options: [['both'], ['fleets'], ['agents']], value: SHOW, pick(v) { SHOW = v; shows.set({ value: v }) } })
 function legend() {
   const live = rank.filter((i) => calls[i] > 0), items = live.slice(0, 8).map((i) => ({ c: PCOLOR[i], label: PROJECTS[i] })).concat(live.length > 8 ? [{ c: '#77819a', label: `${live.length - 8} more, each its own colour` }] : [])
-  const el = document.querySelector('.flat .legend'); if (el) el.innerHTML = items.map((i) => `<li><i class=bar style="--c:${i.c}"></i>${i.label}</li>`).join('')
+  pg.legend(items.map((i) => ({ ...i, shape: 'bar' })))
 }
 // To the fleet run before, to the one after, and to now — the master timeline's kind of button. On a grid they move
 // the grid's clock, and every view with it; on a page of its own there is no such clock, and they move what is on show.
 const ICON = { prev: 'M11 6v12l-8-6zM21 6v12l-8-6z', next: 'M3 6v12l8-6zM13 6v12l8-6z', now: 'M4 6v12l11-6zM17 6h3v12h-3z' }
-const acts = document.createElement('div')
-acts.className = 'acts'
-acts.innerHTML = [['prev', 'the fleet run before'], ['next', 'the fleet run after'], ['now', 'to now']].map(([id, name]) => `<button data-a=${id} tabindex=-1 title="${name}"><svg viewBox="0 0 24 24"><path d="${ICON[id]}"/></svg></button>`).join('')
-const act = Object.fromEntries([...acts.children].map((b) => [b.dataset.a, b]))
-acts.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; step(b.dataset.a); b.blur() })
-pg.bar.prepend(spans, shows, acts); setSpan(P0); legend()
+const acts = pg.actions([['prev', 'the fleet run before'], ['next', 'the fleet run after'], ['now', 'to now']].map(([id, title]) => ({ title, icon: `<svg viewBox="0 0 24 24"><path d="${ICON[id]}"/></svg>`, run: () => step(id) })))
+pg.put(spans, shows, acts); setSpan(P0); legend()
 const colorOf = (u) => PCOLOR[u.p] ?? FLEETC
 
 // ── rows ──────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -137,7 +122,7 @@ function pack(list, cap, key) {
 let W = 0, H = 0, hover = null, HIT = [] // HIT: what was drawn last frame, for the pointer: [x0, x1, y0, y1, unit]
 const AXIS = 15, MINROW = 3, MAXROW = 14
 const fit = () => { const d = devicePixelRatio || 1; W = pg.chart.clientWidth; H = pg.chart.clientHeight; cv.width = Math.round(W * d); cv.height = Math.round(H * d); ctx.setTransform(d, 0, 0, d, 0, 0) }
-new ResizeObserver(fit).observe(pg.chart); fit()
+panel.observe(pg.chart, fit); fit()
 const STEPS = [HOUR, 3 * HOUR, 6 * HOUR, 12 * HOUR, DAY, 2 * DAY, 7 * DAY, 14 * DAY, 'month', 'quarter', 'year']
 /** the tick marks between t0 and t1, at a spacing that leaves room for their names */
 function ticks(t0, t1) {
@@ -218,22 +203,22 @@ function draw() {
     ctx.fillStyle = '#8d97a8'
     if (px - 6 - ctx.measureText(name).width > 0) { ctx.textAlign = 'right'; ctx.fillText(name, px - 6, H - AXIS - 5); ctx.textAlign = 'left' }
   }
-  if (store.shared) { // the stretch the master timeline shows, as on a longer one — here only to be seen: it is moved there, not here
-    const wb = Math.min(store.live(), store.viewEnd ?? Infinity), wa = wb - (store.viewSpan ?? 12 * HOUR)
+  if (panel.clock.shared) { // the stretch the master timeline shows, as on a longer one — here only to be seen: it is moved there, not here
+    const wb = Math.min(panel.clock.live(), panel.timelines.viewEnd ?? Infinity), wa = wb - (panel.timelines.viewSpan ?? 12 * HOUR)
     const xa = x(wa), ww = Math.max(3, x(wb) - xa), wx = Math.min(xa, x(wb) - ww)
     if (wx < W && wx + ww > 0) {
       ctx.fillStyle = 'rgba(232,236,242,.18)'; ctx.fillRect(wx, 0, ww, H - AXIS) // filled and see-through, with no outline: a mark, not a handle
     }
   }
-  if (store.shared) { // the playhead: the moment the grid is showing, with a head to take hold of
-    const px = Math.min(W - 1, Math.round(x(store.now())))
+  if (panel.clock.shared) { // the playhead: the moment the grid is showing, with a head to take hold of
+    const px = Math.min(W - 1, Math.round(x(panel.clock.now())))
     if (px >= 0 && px <= W) {
       ctx.fillStyle = '#e8ecf2'; ctx.fillRect(px - 1, 0, 2, H - AXIS + 3)
       ctx.beginPath(); ctx.moveTo(px - 5, 0); ctx.lineTo(px + 5, 0); ctx.lineTo(px + 5, 4); ctx.lineTo(px, 9); ctx.lineTo(px - 5, 4); ctx.closePath(); ctx.fill()
     }
   }
   const ar = around()
-  dim(act.prev, !ar.prev); dim(act.next, !ar.next); dim(act.now, atNow())
+  acts.off(!ar.prev, !ar.next, atNow())
   if (LIMIT && LOW > t0) { const px = Math.round(x(LOW)); ctx.fillStyle = 'rgba(6,8,12,.55)'; ctx.fillRect(0, 0, px, H - AXIS) } // pulled past the far end: nothing there
   if (T > t1) { ctx.fillStyle = '#8d97a8'; ctx.textAlign = 'right'; ctx.fillText('now →', W - 4, 10); ctx.textAlign = 'left' } // now is off to the right
   else if (END != null) { // now is on screen with room after it: a line where time stops, and nothing beyond
@@ -252,12 +237,12 @@ function draw() {
 pg.tip = (e) => {
   hover = null
   if (!e) return null
-  const r = cv.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top
+  const { x: px, y: py } = panel.point(e, cv)
   for (let i = HIT.length - 5; i >= 0; i -= 5) if (px >= HIT[i] && px <= HIT[i + 1] && py >= HIT[i + 2] && py < HIT[i + 3]) { hover = HIT[i + 4]; break }
   const u = hover, end = u && Math.min(u.b, now())
-  pg.chart.style.cursor = scrub || onHead() ? 'ew-resize' : u?.fleet && store.shared ? 'pointer' : ''
+  pg.chart.style.cursor = scrub || onHead() ? 'ew-resize' : u?.fleet && panel.clock.shared ? 'pointer' : ''
   if (!u) return null
-  if (u.fleet) return card(PROJECTS[u.p] ?? 'Fleet run', `fleet run · ${u.feats.length} feature${u.feats.length === 1 ? '' : 's'}`, [['when', `${monthDay(u.a)} · ${clock(u.a)} → ${monthDay(end) === monthDay(u.a) ? '' : monthDay(end) + ' · '}${clock(end)}`], ['ran', durationMinutes(end - u.a)], ['features', u.feats.slice(0, 6).join(', ') + (u.feats.length > 6 ? ` +${u.feats.length - 6}` : '')]], !store.shared ? '' : 'Click: every view goes to this run.')
+  if (u.fleet) return card(PROJECTS[u.p] ?? 'Fleet run', `fleet run · ${u.feats.length} feature${u.feats.length === 1 ? '' : 's'}`, [['when', `${monthDay(u.a)} · ${clock(u.a)} → ${monthDay(end) === monthDay(u.a) ? '' : monthDay(end) + ' · '}${clock(end)}`], ['ran', durationMinutes(end - u.a)], ['features', u.feats.slice(0, 6).join(', ') + (u.feats.length > 6 ? ` +${u.feats.length - 6}` : '')]], !panel.clock.shared ? '' : 'Click: every view goes to this run.')
   const kind = KINDS.find((k) => k.id === u.kind).name
   return card(PROJECTS[u.p] ?? '', u.k === 'agent' ? (kind === 'other agent' ? 'agent' : kind + ' agent') : kind, [['what', u.what], ['feature', u.feature], ['when', `${monthDay(u.a)} · ${clock(u.a)} → ${clock(end)}`], ['ran', durationMinutes(end - u.a)], ['model', u.model], ['tool calls', u.n]], u.open && u.b > now() ? 'Still working at this moment.' : '')
 }
@@ -290,55 +275,54 @@ function show(m) {
 // The strip follows the grid's clock. Whenever the clock is put somewhere — the master timeline's scrubber dragged,
 // its live button pressed, a skip — the strip brings that moment on show, wherever it had been panned to; live is
 // its right edge again. (Not while its own playhead is held: then it is the strip that is moving the clock.)
-if (store.shared) store.mobx.reaction(() => [store.anchor, store.setAt], () => { if (!scrub) show(store.now()) })
+if (panel.clock.shared) panel.react(() => [panel.clock.anchor, panel.clock.setAt], () => { if (!scrub) show(panel.clock.now()) })
 const mid = (u) => u.a + (Math.min(u.b, now()) - u.a) / 2 // of what there is of it so far, for a run still going
-const half = () => (store.viewSpan ?? 12 * HOUR) / 2 // a moment is put in the middle of the timelines' window
+const half = () => (panel.timelines.viewSpan ?? 12 * HOUR) / 2 // a moment is put in the middle of the timelines' window
 function goTo(u) {
   const m = mid(u), end = Math.min(u.b + HOUR / 2, m + half())
   show(m)
-  if (!store.shared) return
-  store.look(end >= store.live() - 60000 ? null : end)
-  store.seek(m)
-  if (u.fleet && IDS[u.p]) store.setFocus({ project: IDS[u.p], fleetRun: u.id ?? null, ...(u.id ? { run: { kind: 'fleet', id: u.id } } : null) }) // and the views of one project's fleet load that project
+  if (!panel.clock.shared) return
+  panel.timelines.look(end >= panel.clock.live() - 60000 ? null : end)
+  panel.clock.seek(m)
+  if (u.fleet && IDS[u.p]) panel.selection.set({ project: IDS[u.p], fleetRun: u.id ?? null, ...(u.id ? { run: { kind: 'fleet', id: u.id } } : null) }) // and the views of one project's fleet load that project
 }
 // Before and after are told by the middle of a run, which is where a run is gone to — so from inside one, "before"
 // is the run before it, not its own start.
-const here = () => (store.shared ? store.now() : (END ?? now()) - SPAN / 2) // the moment the buttons step from
+const here = () => (panel.clock.shared ? panel.clock.now() : (END ?? now()) - SPAN / 2) // the moment the buttons step from
 const around = () => { const t = here(), runs = FLEETS.filter((u) => u.a < now() && mid(u) >= low()); return { prev: runs.filter((u) => mid(u) < t - 1000).sort((p, n) => mid(n) - mid(p))[0], next: runs.filter((u) => mid(u) > t + 1000).sort((p, n) => mid(p) - mid(n))[0] } }
-const atNow = () => (store.shared ? store.live() - store.now() < 1500 : true) && END == null
+const atNow = () => (panel.clock.shared ? panel.clock.live() - panel.clock.now() < 1500 : true) && END == null
 function step(a) {
-  if (a === 'now') { END = null; if (store.shared) { store.look(null); store.seek(Infinity); store.play() } return }
+  if (a === 'now') { END = null; if (panel.clock.shared) { panel.timelines.look(null); panel.clock.seek(Infinity); panel.clock.play() } return }
   const u = around()[a]
   if (u) goTo(u)
 }
-const dim = (b, off) => { if (b.disabled !== off) b.disabled = off }
 // The playhead is the grid's scrubber too: taken hold of, it drags the clock (held still while it is dragged, as on
 // the master timeline), and let go at the right edge it is back at now.
 let from = null, pressed = null, moved = false, PX = -1, scrub = null // PX: where the pointer is · scrub: { x, resume } while the playhead is held
-const headX = () => (((store.now() - ((END ?? now()) - SPAN)) / SPAN) * W)
-const onHead = () => store.shared && PX >= 0 && Math.abs(PX - headX()) <= 6
-cv.addEventListener('pointermove', (e) => { PX = e.clientX - cv.getBoundingClientRect().left })
+const headX = () => (((panel.clock.now() - ((END ?? now()) - SPAN)) / SPAN) * W)
+const onHead = () => panel.clock.shared && PX >= 0 && Math.abs(PX - headX()) <= 6
+cv.addEventListener('pointermove', (e) => { PX = panel.point(e, cv).x })
 cv.addEventListener('pointerleave', () => { PX = -1 })
 pg.grab = () => {
   from = END ?? now(); pressed = hover; moved = false; held = true
-  if (onHead()) { scrub = { x: PX, resume: store.playing }; store.pause() }
+  if (onHead()) { scrub = { x: PX, resume: panel.clock.playing }; panel.clock.pause() }
 }
 pg.drop = () => {
   held = false
-  if (scrub) { if (store.live() - store.now() < 1500) { store.seek(Infinity); store.play() } else if (scrub.resume) store.play(); scrub = null }
-  else if (!moved && pressed?.fleet && store.shared) goTo(pressed)
+  if (scrub) { if (panel.clock.live() - panel.clock.now() < 1500) { panel.clock.seek(Infinity); panel.clock.play() } else if (scrub.resume) panel.clock.play(); scrub = null }
+  else if (!moved && pressed?.fleet && panel.clock.shared) goTo(pressed)
   pressed = null
 }
 pg.drag = (dx) => { // a drag pans, and stops at the ends of what there is; let go at now and it follows now again
   if (scrub) { // the timelines' window comes along, so the moment is on them too
-    const t1 = END ?? now(), t = Math.min(store.live(), t1 - SPAN + (Math.max(0, Math.min(W, scrub.x + dx)) / W) * SPAN)
-    store.look(t + half() >= store.live() - 60000 ? null : t + half())
-    return store.seek(t)
+    const t1 = END ?? now(), t = Math.min(panel.clock.live(), t1 - SPAN + (Math.max(0, Math.min(W, scrub.x + dx)) / W) * SPAN)
+    panel.timelines.look(t + half() >= panel.clock.live() - 60000 ? null : t + half())
+    return panel.clock.seek(t)
   }
   if (Math.abs(dx) < 4 && !moved) return
   moved = true
   END = rubber(from - (dx / W) * SPAN); loose = false
-  spans.mark('')
+  spans.set({ value: '' })
 }
 // The wheel turned sideways (two fingers across a trackpad) pans, and gives at the ends as a drag does — each turn
 // moves it less the further past an end it is, and when the wheel rests it springs back.
@@ -350,24 +334,25 @@ cv.addEventListener('wheel', (e) => {
   if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
     const [l, h] = ends(), at = END ?? h, over = at < l ? l - at : at > h ? at - h : 0, out = (at <= l && e.deltaX < 0) || (at >= h && e.deltaX > 0)
     END = at + (e.deltaX / W) * SPAN * (out ? GIVE * Math.max(0, 1 - over / (SPAN * 0.12)) : 1)
-    wheeled = performance.now(); loose = false; spans.mark('')
+    wheeled = performance.now(); loose = false; spans.set({ value: '' })
     return
   }
-  const r = cv.getBoundingClientRect(), f = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)), under = (END ?? now()) - (1 - f) * SPAN
+  const f = Math.max(0, Math.min(1, panel.point(e, cv).x / Math.max(1, W))), under = (END ?? now()) - (1 - f) * SPAN
   SPAN = Math.max(HOUR, Math.min(MAXSPAN(), SPAN * Math.exp((e.deltaMode ? e.deltaY * 16 : e.deltaY) * 0.0016)))
   END = under + (1 - f) * SPAN
   if (LIMIT) { const [l, h] = ends(); END = Math.max(l, Math.min(h, END)); if (END >= h) END = null } else loose = true
-  spans.mark('')
+  spans.set({ value: '' })
 }, { passive: false })
 // The records are read again when the monitor says they have changed (lib/api.js).
 let asking = false
 async function refresh() {
   if (asking || document.hidden) return
   asking = true
-  const w = await data.work()
-  if (w && w.exported !== exported) take(w)
+  const w = await panel.data.work()
+  if (w && w.exported !== exported) { take(w); legend() }
   asking = false
 }
 // the first answer is whatever was on disk; asking sets the server reading, so the second, a few seconds on, is current
-data.on('work', refresh)
+panel.data.on('work', refresh)
 pg.onFrame(() => { draw(); pg.retip() })
+}

@@ -19,30 +19,25 @@
 // from the fleet worktrees' Claude transcripts.
 import { C } from '../lib/colors.js'
 import { page } from '../lib/flat.js'
-import { store } from '../lib/store.js'
-import { withQuery } from '../lib/address.js'
+import { Nothing } from '../lib/panel.js'
 import { KIND, LANE, card } from '../lib/fleet.js'
-import { data } from '../lib/api.js'
 import { levels, rate, quiet, counts, inCall, spent } from '../lib/eq.js'
 import { scrollBar } from '../lib/scrollview.js'
 import { esc, clock as hhmm, duration, monthDay } from '../lib/text.js'
-import { given } from '../lib/address.js'
-import { read } from '../schema/options.js'
-import view from './11-equalizer/view.js'
 
-// On a dashboard it shows what is picked there (store.context.runs) — some fleet runs, sessions and agent runs, alone or
+export async function mount(panel) {
+  const U = panel.uid(''), set = panel.options
+// On a dashboard it shows what is picked there (panel.context.runs) — some fleet runs, sessions and agent runs, alone or
 // several at once — whatever else is running. When nothing is, or the clock has been taken back to a moment outside what
 // is, it shows the fleet run of the clock's moment, as it always has.
-const PICKS = store.shared && !data.pinned ? store.context.runs.filter((r) => r.kind === 'fleet' || r.ids?.length) : []
-const PICKED = PICKS.length ? await data.selection(PICKS) : null
-const within = () => { const s = PICKED?.fleet.sessions[0], t = store.now(); return !!s && t >= s.a - 1000 && (s.open || t <= s.b || store.live() - t < 5000) }
+const PICKS = panel.clock.shared && !panel.data.pinned ? panel.context.runs.filter((r) => r.kind === 'fleet' || r.ids?.length) : []
+const PICKED = PICKS.length ? await panel.data.selection(PICKS) : null
+const within = () => { const s = PICKED?.fleet.sessions[0], t = panel.clock.now(); return !!s && t >= s.a - 1000 && (s.open || t <= s.b || panel.clock.live() - t < 5000) }
 const MINE = within()
-const [DATA, ACT] = MINE ? [PICKED.fleet, PICKED.activity] : await Promise.all([data.fleet(), data.activity()])
-if (!DATA?.sessions.length || !ACT) throw new Error('No fleet has run in this project yet — or the monitor is not running (npm run dev:all).')
-const q = new URLSearchParams(location.search), set = read(view, given())
+const [DATA, ACT] = MINE ? [PICKED.fleet, PICKED.activity] : await Promise.all([panel.data.fleet(), panel.data.activity()])
+if (!DATA?.sessions.length || !ACT) throw new Nothing('No fleet has run in this project yet — or the monitor is not running (npm run dev:all).')
 // which fleet run: the one asked for (?s); on a grid, the one the grid's clock is in; else the one the export marked
-const START = (() => { let k = -1; if (store.shared) DATA.sessions.forEach((x, i) => { if (x.a <= store.now()) k = i }); return k < 0 ? DATA.default : k })()
-if (MINE) q.delete('s')
+const START = (() => { let k = -1; if (panel.clock.shared) DATA.sessions.forEach((x, i) => { if (x.a <= panel.clock.now()) k = i }); return k < 0 ? DATA.default : k })()
 const SI = !MINE && DATA.sessions[set.s] ? set.s : START, SES = DATA.sessions[SI], FEATS = SES.features
 for (const f of FEATS) if (f.open) f.b = Infinity // still in flight: not merged at any moment
 const AGENTS = ACT.sessions[SI] ?? [], A = SES.a, END = (SES.b - SES.a) / 60000
@@ -77,8 +72,7 @@ const at = (m) => new Date(A + m * 60000)
 const clock = (m) => hhmm(at(m))
 const date = (m) => monthDay(at(m))
 
-const pg = page({
-  n: '11', title: 'Agent activity', question: 'Which agents are running right now, and how busy is each one?',
+const pg = page(panel, {
   source: 'the fleet worktrees’ Claude transcripts (call times and tool names only) · parks from the fleet’s output log', real: `real records · ${DATA.project}`,
   encoding: 'one equalizer per agent the session used, always in the same place · dot: muted = not started, white = working, green = done · six bars = kinds of work · a bar rises on a real call, stays up while the call runs, then falls away · the faster the bars bounce, the more calls a minute',
   time: { end: END, rate: 1 / 60, speeds: [1, 60, 600, 3600], speed: 1, ms: (ms) => (ms - A) / 60000, label: (m) => `${date(m)} · ${clock(m)} · ${duration(Math.max(0, m))} in` },
@@ -88,42 +82,18 @@ const pg = page({
 scrollBar(pg.chart) // when the agents do not fit, the chart scrolls: under our own scrollbar (lib/scrollview.js), as everywhere
 const pick = document.createElement('select')
 pick.innerHTML = DATA.sessions.map((s, i) => `<option value=${i}${i === SI ? ' selected' : ''}>${new Date(s.a).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} · ${((s.b - s.a) / 3600000).toFixed(1)} h · ${s.features.length} feature${s.features.length > 1 ? 's' : ''} · ${ACT.sessions[i] ? s.features.map((f) => f.name).join(', ').slice(0, 50) : 'no transcripts kept'}</option>`).reverse().join('')
-pick.addEventListener('change', () => { location.search = `?m=11-equalizer&s=${pick.value}&v=${VIEW}&look=${LOOK}${q.has('embed') ? '&embed' : ''}` })
-if (!q.has('widget')) pg.bar.prepend(pick) // on a grid every view shows the same fleet run: there is nothing to choose
+pick.addEventListener('change', () => { panel.choose('s', pick.value); panel.restart('another fleet run') })
 // Two ways to lay out the same agents: a grid of small equalizers, or one row per agent under six shared columns.
 let VIEW = set.v // fleet: only the strip that tops the grid — the whole fleet as one equalizer
-const views = document.createElement('div')
-views.className = 'views'; views.title = 'how the agents are laid out'
-views.innerHTML = ['grid', 'rows', 'fleet'].map((v) => `<button data-v=${v} tabindex=-1>${v}</button>`).join('')
-const mark = () => { for (const b of views.children) b.classList.toggle('on', b.dataset.v === VIEW) }
-views.addEventListener('click', (e) => {
-  const v = e.target.dataset?.v
-  if (!v || v === VIEW) return
-  VIEW = v; dirty = true; mark(); e.target.blur()
-  q.set('v', v); history.replaceState(null, '', '?' + q.toString().replace(/=(&|$)/g, '$1') + location.hash)
-})
-mark(); pick.after(views)
+const views = pg.choice({ title: 'how the agents are laid out', options: [['grid'], ['rows'], ['fleet']], value: VIEW, pick(v) { if (v === VIEW) return; VIEW = v; dirty = true; views.set({ value: v }); panel.choose('v', v) } })
 // Two ways to draw an agent at work: six bars by kind of work, or a heatmap cell that pulses and fills.
 let LOOK = set.look // the heatmap unless the equalizer is asked for
-const looks = document.createElement('div')
-looks.className = 'views'; looks.title = 'how a working agent is drawn'
-looks.innerHTML = [['equalizer', 'Equalizer'], ['heatmap', 'Heatmap']].map(([v, t]) => `<button data-v=${v} tabindex=-1>${t}</button>`).join('')
-const markLook = () => { for (const b of looks.children) b.classList.toggle('on', b.dataset.v === LOOK) }
-looks.addEventListener('click', (e) => {
-  const v = e.target.dataset?.v
-  if (!v || v === LOOK) return
-  LOOK = v; dirty = true; markLook(); e.target.blur()
-  q.set('look', v); history.replaceState(null, '', '?' + q.toString().replace(/=(&|$)/g, '$1') + location.hash)
-})
-markLook(); views.after(looks)
+const looks = pg.choice({ title: 'how a working agent is drawn', options: [['equalizer', 'Equalizer'], ['heatmap', 'Heatmap']], value: LOOK, pick(v) { if (v === LOOK) return; LOOK = v; dirty = true; looks.set({ value: v }); panel.choose('look', v) } })
+if (panel.form !== 'widget') pg.put(pick, views, looks) // on a grid every view shows the same fleet run, laid out as its panel is set: there is nothing to choose
 pg.span.style.display = 'none' // the whole session is always in view: there is no window to show
-document.head.insertAdjacentHTML('beforeend', `<style>
+panel.style(`
   .flat .chart, .flat .chart:active { cursor: default; }
   .flat, .tip { user-select: none; -webkit-user-select: none; } /* a drag pans the rows; it should never select text, here or in the page around the chart */
-  .views { display: flex; border: 1px solid var(--rule); border-radius: 8px; background: var(--panel); overflow: hidden; }
-  .views button { all: unset; cursor: pointer; padding: 5px 12px; font-size: 12px; color: var(--dim); }
-  .views button + button { border-left: 1px solid var(--rule); }
-  .views button.on { color: var(--text); background: rgba(255, 255, 255, .09); }
   .chart .row .hit { fill: transparent; }
   .chart .row:hover .hit { fill: rgba(255, 255, 255, .05); }
   .flat .chart.pans, .flat .chart.pans:active { cursor: grab; }
@@ -134,11 +104,11 @@ document.head.insertAdjacentHTML('beforeend', `<style>
   .chart.grad .cell:not(.row).done > text { opacity: .9; fill: #e8ecf2; } /* the title sits on the cell's colour */
   /* where an agent stands, as a dot before its name: muted = not started, white and breathing = working, green = done */
   .chart .dot { fill: #2c3340; }
-  .chart .cell.on .dot { fill: #fff; animation: working 1.3s ease-in-out infinite; }
+  .chart .cell.on .dot { fill: #fff; animation: equalizer-working 1.3s ease-in-out infinite; }
   .chart .cell.done .dot { fill: ${C.st.done}; }
   .chart .cell.parked .dot, .chart .slice.parked .dot { fill: ${C.st.failed}; } /* parked or failed: it stopped and is waiting on someone */
   .chart .slice.parked text, .chart text.parked { fill: ${C.st.failed}; }
-  @keyframes working { 50% { fill-opacity: .35; } }
+  @keyframes equalizer-working { 50% { fill-opacity: .35; } }
   /* Cells touch, so neighbours draw the same edge twice. The borders are solid colours on whole pixels,
      never see-through, so an edge drawn twice looks exactly like an edge drawn once. */
   .chart .cell > rect.box { fill: rgba(255, 255, 255, .02); stroke: #1e2229; stroke-width: 1; shape-rendering: crispEdges; }
@@ -147,13 +117,13 @@ document.head.insertAdjacentHTML('beforeend', `<style>
   .chart .cell.on text.w { fill: #e8ecf2; font-weight: 600; }
   .chart .row.on text.w { fill: #c3cbd8; font-weight: 400; } /* in rows only the feature's name is white */
   .chart .slice text { fill: #fff; }
-  .chart .slice.on .dot { fill: #fff; animation: working 1.3s ease-in-out infinite; } /* an agent is on it */
+  .chart .slice.on .dot { fill: #fff; animation: equalizer-working 1.3s ease-in-out infinite; } /* an agent is on it */
   .chart .slice.wait .dot { fill: #8d97a8; } /* picked up, nobody on it this minute */
   .chart .slice.done .dot { fill: ${C.st.done}; }
   .chart .track { fill: rgba(255, 255, 255, .05); }
   .chart text.r { text-anchor: end; font-variant-numeric: tabular-nums; }
   .chart text.m { text-anchor: middle; }
-</style>`)
+`)
 
 // Layout: the SVG is exactly the size of its container and holds the whole wall, cut once per size.
 // Features are bands, one above the other; every cell is the same size, as large as lets them all fit.
@@ -204,7 +174,7 @@ function heatmap() {
   let s = `<svg width=${W} height=${H} viewBox="0 0 ${W} ${H}">`
   CELLS.forEach((r, i) => {
     const x = X(i % cols), y = Y(Math.floor(i / cols)), w = X(i % cols + 1) - x, h = Y(Math.floor(i / cols) + 1) - y
-    s += `<g class=cell id=c${i} data-tip="${r.a.id}"><rect class=box x=${x + 0.5} y=${y + 0.5} width=${w} height=${h} /><rect class=wash x=${x + 1} y=${y + 1} width=${w - 1} height=${h - 1} fill="${HEAT}" fill-opacity=0 /></g>`
+    s += `<g class=cell id="${U}c${i}" data-tip="${r.a.id}"><rect class=box x=${x + 0.5} y=${y + 0.5} width=${w} height=${h} /><rect class=wash x=${x + 1} y=${y + 1} width=${w - 1} height=${h - 1} fill="${HEAT}" fill-opacity=0 /></g>`
     r.id = i; r.len = h; r.unit = 4
     pg.tips.set(r.a.id, () => tip(r.a))
   })
@@ -212,7 +182,7 @@ function heatmap() {
   for (const g of BY) g.bars = g.row = null
   pg.chart.style.overflowY = 'hidden'; pg.chart.classList.remove('pans')
   pg.chart.innerHTML = s + '</svg>'
-  for (const r of CELLS) { const g = pg.chart.querySelector('#c' + r.id); r.g = g; r.bars = []; r.wash = g.querySelector('.wash'); r.wy = +r.wash.getAttribute('y'); r.wh = +r.wash.getAttribute('height'); r.note = null; r.state = '' }
+  for (const r of CELLS) { const g = pg.chart.querySelector(`#${U}c` + r.id); r.g = g; r.bars = []; r.wash = g.querySelector('.wash'); r.wy = +r.wash.getAttribute('y'); r.wh = +r.wash.getAttribute('height'); r.note = null; r.state = '' }
 }
 
 // A grid cell shares each border with a neighbour drawn over it, so a hovered cell's own outline shows only
@@ -220,14 +190,14 @@ function heatmap() {
 pg.chart.addEventListener('mouseover', (e) => {
   const cell = e.target.closest?.('.cell:not(.row)'), svg = pg.chart.querySelector('svg')
   if (!svg) return
-  let hov = svg.querySelector('#hov')
+  let hov = svg.querySelector(`#${U}hov`)
   if (!cell) { hov?.setAttribute('visibility', 'hidden'); return }
-  if (!hov) { hov = document.createElementNS('http://www.w3.org/2000/svg', 'rect'); hov.id = 'hov'; hov.setAttribute('fill', 'none'); hov.setAttribute('stroke', '#9a9ea6'); hov.setAttribute('shape-rendering', 'crispEdges'); hov.style.pointerEvents = 'none' }
+  if (!hov) { hov = document.createElementNS('http://www.w3.org/2000/svg', 'rect'); hov.id = U + 'hov'; hov.setAttribute('fill', 'none'); hov.setAttribute('stroke', '#9a9ea6'); hov.setAttribute('shape-rendering', 'crispEdges'); hov.style.pointerEvents = 'none' }
   const box = cell.querySelector('.box')
   for (const k of ['x', 'y', 'width', 'height']) hov.setAttribute(k, box.getAttribute(k))
   hov.setAttribute('visibility', 'visible'); svg.appendChild(hov) // last, so nothing is drawn over it
 })
-pg.chart.addEventListener('mouseleave', () => pg.chart.querySelector('#hov')?.setAttribute('visibility', 'hidden'))
+pg.chart.addEventListener('mouseleave', () => pg.chart.querySelector(`#${U}hov`)?.setAttribute('visibility', 'hidden'))
 
 function grid() {
   const GRAD = LOOK === 'heatmap', ALL = GRAD ? 0 : STRIP // the heatmap is the cells alone: the whole fleet's six meters are the equalizer's (and a panel of their own on a grid)
@@ -243,35 +213,35 @@ function grid() {
   const lines = BY.reduce((n, g) => n + Math.ceil(g.list.length / cols), 0), cw = Math.floor(Math.min((W - 2 * PAD + GAP) / cols - GAP, 300)), ch = Math.max(MINH, Math.floor(Math.min(room / lines - GAP, 220))), tall = Math.max(H, 2 * PAD + ALL + BY.length * NAME + (BY.length - 1) * 8 + lines * ch)
   const top = 20, foot = 15, m = 8, bh = Math.max(4, ch - top - foot), bw = (cw - 2 * m + 3) / 6, pitch = bh >= 120 ? 8 : bh >= 50 ? 5 : 4, gap = pitch >= 8 ? 2 : 1
   // bars are cut into steps, like a level meter: one mask, in each cell's own coordinates
-  let s = `<svg width=${W} height=${tall} viewBox="0 0 ${W} ${tall}" style="height:${tall}px"><defs><pattern id=steps width=8 height=${pitch} y=${bh % pitch} patternUnits=userSpaceOnUse><rect width=8 height=${pitch - gap} y=${gap} fill="#fff"/></pattern><mask id=meter maskUnits=userSpaceOnUse x=0 y=0 width=${cw} height=${bh}><rect width=${cw} height=${bh} fill="url(#steps)"/></mask></defs>`
+  let s = `<svg width=${W} height=${tall} viewBox="0 0 ${W} ${tall}" style="height:${tall}px"><defs><pattern id="${U}steps" width=8 height=${pitch} y=${bh % pitch} patternUnits=userSpaceOnUse><rect width=8 height=${pitch - gap} y=${gap} fill="#fff"/></pattern><mask id="${U}meter" maskUnits=userSpaceOnUse x=0 y=0 width=${cw} height=${bh}><rect width=${cw} height=${bh} fill="url(#${U}steps)"/></mask></defs>`
   pg.tips.clear()
   // Above the grid, the whole fleet as one equalizer: the six kinds of work, added up over every agent
   // running now. It is also the key to the six columns inside each cell.
   const gw = (W - 2 * PAD) / 6, gl = Math.floor((gw - 14) / 5) * 5
-  s = s.replace('</defs>', `<pattern id=gsteps x=${PAD} width=5 height=8 patternUnits=userSpaceOnUse><rect width=4 height=8 fill="#fff"/></pattern><mask id=gmeter maskUnits=userSpaceOnUse x=0 y=0 width=${W} height=${tall}><rect width=${W} height=${tall} fill="url(#gsteps)"/></mask></defs>`)
+  s = s.replace('</defs>', `<pattern id="${U}gsteps" x=${PAD} width=5 height=8 patternUnits=userSpaceOnUse><rect width=4 height=8 fill="#fff"/></pattern><mask id="${U}gmeter" maskUnits=userSpaceOnUse x=0 y=0 width=${W} height=${tall}><rect width=${W} height=${tall} fill="url(#${U}gsteps)"/></mask></defs>`)
   let all = ''
   for (let k = 0; k < 6 && !GRAD; k++) {
     const x = PAD + Math.round(k * gw / 5) * 5
-    s += `<text x=${x} y=${PAD + 11}><tspan fill="#e8ecf2" font-weight=600>${gw >= 110 ? BANDS[k] : SHORT[k]}</tspan>${gw >= 340 ? `<tspan dx=8>${SHORT[k]} · ${MEANS[k]}</tspan>` : gw >= 110 ? `<tspan dx=8>${SHORT[k]}</tspan>` : ''}</text><text class=r id=gv${k} x=${x + gl} y=${PAD + 11}></text>`
-    all += `<rect class=track x=${x} y=${PAD + 19} width=${gl} height=16 /><rect id=gb${k} x=${x} y=${PAD + 19} width=0 height=16 fill="${GREY}" />`
+    s += `<text x=${x} y=${PAD + 11}><tspan fill="#e8ecf2" font-weight=600>${gw >= 110 ? BANDS[k] : SHORT[k]}</tspan>${gw >= 340 ? `<tspan dx=8>${SHORT[k]} · ${MEANS[k]}</tspan>` : gw >= 110 ? `<tspan dx=8>${SHORT[k]}</tspan>` : ''}</text><text class=r id="${U}gv${k}" x=${x + gl} y=${PAD + 11}></text>`
+    all += `<rect class=track x=${x} y=${PAD + 19} width=${gl} height=16 /><rect id="${U}gb${k}" x=${x} y=${PAD + 19} width=0 height=16 fill="${GREY}" />`
   }
-  s += `<g mask="url(#gmeter)">${all}</g>`
+  s += `<g mask="url(#${U}gmeter)">${all}</g>`
   let y = PAD + ALL, id = 0
   for (const g of BY) {
-    s += `<text class=b x=${PAD} y=${y + 13}>${esc(g.f.name)}</text><text id=fm${BY.indexOf(g)} x=${PAD + g.f.name.length * 7.4 + 12} y=${y + 13}></text>`
+    s += `<text class=b x=${PAD} y=${y + 13}>${esc(g.f.name)}</text><text id="${U}fm${BY.indexOf(g)}" x=${PAD + g.f.name.length * 7.4 + 12} y=${y + 13}></text>`
     y += NAME
     g.list.forEach((r, j) => {
       const x = PAD + (j % cols) * (cw + GAP), cy = y + Math.floor(j / cols) * (ch + GAP), c = color(r.a)
-      s += `<g class=cell id=c${id} data-tip="${r.a.id}"><rect class=box x=${x + 0.5} y=${cy + 0.5} width=${cw} height=${ch} />`
+      s += `<g class=cell id="${U}c${id}" data-tip="${r.a.id}"><rect class=box x=${x + 0.5} y=${cy + 0.5} width=${cw} height=${ch} />`
       if (GRAD) s += `<rect class=wash x=${x + 1} y=${cy + 1} width=${cw - 1} height=${ch - 1} fill="${HEAT}" fill-opacity=0 />` // heatmap: the whole cell is the mark
-      s += `<circle class=dot cx=${x + m + 3.5} cy=${cy + 10.5} r=3 /><text class=w x=${x + m + 12} y=${cy + 14} style="font-size:10.5px">${cut(r.a.what, cw - 2 * m - 12 - (cw >= 190 ? 96 : 0))}</text>` + (cw >= 190 ? `<text class=r id=n${id} x=${x + cw - m} y=${cy + 14} style="font-size:10.5px"></text>` : '')
+      s += `<circle class=dot cx=${x + m + 3.5} cy=${cy + 10.5} r=3 /><text class=w x=${x + m + 12} y=${cy + 14} style="font-size:10.5px">${cut(r.a.what, cw - 2 * m - 12 - (cw >= 190 ? 96 : 0))}</text>` + (cw >= 190 ? `<text class=r id="${U}n${id}" x=${x + cw - m} y=${cy + 14} style="font-size:10.5px"></text>` : '')
       let meter = ''
       for (let k = 0; k < 6 && !GRAD; k++) {
         const bx = m + k * bw
         meter += `<rect class=track x=${bx} width=${bw - 3} height=${bh} /><rect class=bar x=${bx} y=${bh} width=${bw - 3} height=0 fill="${c}" fill-opacity=.92 />`
         s += `<text class=m x=${x + bx + (bw - 3) / 2} y=${cy + top + bh + 11} style="font-size:9.5px">${bw >= 40 ? BANDS[k] : SHORT[k]}</text>`
       }
-      s += `<g transform="translate(${x} ${cy + top})"><g mask="url(#meter)">${meter}</g></g></g>`
+      s += `<g transform="translate(${x} ${cy + top})"><g mask="url(#${U}meter)">${meter}</g></g></g>`
       r.id = id++; r.len = bh; r.unit = pitch
       pg.tips.set(r.a.id, () => tip(r.a))
     })
@@ -282,7 +252,7 @@ function grid() {
   pg.chart.style.overflowY = tall > H ? 'auto' : 'hidden'; pg.chart.classList.remove('pans')
   if (!CELLS.length) s += EMPTY()
   pg.chart.innerHTML = s + '</svg>'
-  for (const r of CELLS) { const g = pg.chart.querySelector('#c' + r.id); r.g = g; r.bars = [...g.querySelectorAll('.bar')]; r.wash = g.querySelector('.wash'); if (r.wash) { r.wy = +r.wash.getAttribute('y'); r.wh = +r.wash.getAttribute('height') } r.note = g.querySelector('#n' + r.id); r.state = '' }
+  for (const r of CELLS) { const g = pg.chart.querySelector(`#${U}c` + r.id); r.g = g; r.bars = [...g.querySelectorAll('.bar')]; r.wash = g.querySelector('.wash'); if (r.wash) { r.wy = +r.wash.getAttribute('y'); r.wh = +r.wash.getAttribute('height') } r.note = g.querySelector(`#${U}n` + r.id); r.state = '' }
 }
 
 // Only the whole fleet's equalizer — the strip that tops the grid — filling the chart: six meters, one per kind of
@@ -290,17 +260,17 @@ function grid() {
 // to add them up; they just have nothing of their own on screen. ?size=sm draws the meters 4px high.
 function fleet() {
   const gw = (W - 2 * PAD) / 6, gl = Math.max(5, Math.floor((gw - 14) / 5) * 5), SM = set.size === 'sm', top = PAD + (SM ? 17 : 19), bh = SM ? 4 : Math.max(8, Math.min(40, H - top - PAD)) // ?size=sm: meters 4px high, for a strip that should take little room
-  let s = `<svg width=${W} height=${H} viewBox="0 0 ${W} ${H}"><defs><pattern id=gsteps x=${PAD} width=5 height=8 patternUnits=userSpaceOnUse><rect width=4 height=8 fill="#fff"/></pattern><mask id=gmeter maskUnits=userSpaceOnUse x=0 y=0 width=${W} height=${H}><rect width=${W} height=${H} fill="url(#gsteps)"/></mask></defs>`, all = ''
+  let s = `<svg width=${W} height=${H} viewBox="0 0 ${W} ${H}"><defs><pattern id="${U}gsteps" x=${PAD} width=5 height=8 patternUnits=userSpaceOnUse><rect width=4 height=8 fill="#fff"/></pattern><mask id="${U}gmeter" maskUnits=userSpaceOnUse x=0 y=0 width=${W} height=${H}><rect width=${W} height=${H} fill="url(#${U}gsteps)"/></mask></defs>`, all = ''
   pg.tips.clear()
   for (let k = 0; k < 6; k++) {
     const x = PAD + Math.round(k * gw / 5) * 5
-    s += `<text x=${x} y=${PAD + 11}><tspan fill="#e8ecf2" font-weight=600>${gw >= 110 ? BANDS[k] : SHORT[k]}</tspan>${gw >= 340 ? `<tspan dx=8>${SHORT[k]} · ${MEANS[k]}</tspan>` : gw >= 110 ? `<tspan dx=8>${SHORT[k]}</tspan>` : ''}</text><text class=r id=gv${k} x=${x + gl} y=${PAD + 11}></text>`
-    all += `<rect class=track x=${x} y=${top} width=${gl} height=${bh} /><rect id=gb${k} x=${x} y=${top} width=0 height=${bh} fill="${GREY}" />`
+    s += `<text x=${x} y=${PAD + 11}><tspan fill="#e8ecf2" font-weight=600>${gw >= 110 ? BANDS[k] : SHORT[k]}</tspan>${gw >= 340 ? `<tspan dx=8>${SHORT[k]} · ${MEANS[k]}</tspan>` : gw >= 110 ? `<tspan dx=8>${SHORT[k]}</tspan>` : ''}</text><text class=r id="${U}gv${k}" x=${x + gl} y=${PAD + 11}></text>`
+    all += `<rect class=track x=${x} y=${top} width=${gl} height=${bh} /><rect id="${U}gb${k}" x=${x} y=${top} width=0 height=${bh} fill="${GREY}" />`
   }
   G = { len: gl, wide: gw >= 170 }; TOTALS = null
   for (const g of BY) g.bars = g.row = null
   pg.chart.style.overflowY = 'hidden'; pg.chart.classList.remove('pans')
-  pg.chart.innerHTML = s + `<g mask="url(#gmeter)">${all}</g></svg>`
+  pg.chart.innerHTML = s + `<g mask="url(#${U}gmeter)">${all}</g></svg>`
   for (const r of CELLS) { r.g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); r.bars = []; r.wash = r.note = null; r.state = ''; r.len = r.unit = 1 }
 }
 
@@ -317,7 +287,7 @@ function rows() {
   const lab = colW >= 420 ? Math.min(240, colW * 0.3) : 0, note = colW >= 560 ? 190 : 0, fs = Math.min(11.5, rh - 4)
   const mw = Math.floor(((colW - DOT - lab - note - 8) / 6 - COLGAP) / STEP) * STEP - 1, bw = mw + COLGAP, x0 = PAD, mx = x0 + DOT + lab, tall = n * rh + PAD
   // bars are cut into steps, like a level meter: one mask, used by each column in its own coordinates, so every column starts on a whole step
-  const s = `<svg width=${W} height=${H} viewBox="0 0 ${W} ${H}"><defs><pattern id=steps width=${STEP} height=8 patternUnits=userSpaceOnUse><rect width=${STEP - 1} height=8 fill="#fff"/></pattern><mask id=meter maskUnits=userSpaceOnUse x=0 y=0 width=${mw} height=${tall}><rect width=${mw} height=${tall} fill="url(#steps)"/></mask><clipPath id=under><rect x=0 y=${HEAD} width=${W} height=${H - HEAD} /></clipPath></defs>`
+  const s = `<svg width=${W} height=${H} viewBox="0 0 ${W} ${H}"><defs><pattern id="${U}steps" width=${STEP} height=8 patternUnits=userSpaceOnUse><rect width=${STEP - 1} height=8 fill="#fff"/></pattern><mask id="${U}meter" maskUnits=userSpaceOnUse x=0 y=0 width=${mw} height=${tall}><rect width=${mw} height=${tall} fill="url(#${U}steps)"/></mask><clipPath id="${U}under"><rect x=0 y=${HEAD} width=${W} height=${H - HEAD} /></clipPath></defs>`
   let body = ''
   const meters = ['', '', '', '', '', '']
   pg.tips.clear()
@@ -326,27 +296,27 @@ function rows() {
     if (g) { // the feature: same column and size as its agents, in white, with all of them added up
       const i = BY.indexOf(g)
       g.len = mw + 1
-      body += `<g class=slice id=sl${i} data-tip="feat${i}"><circle class=dot cx=${x0 + 4} cy=${y + h / 2} r=3.5 /><text x=${x0 + DOT} y=${ty} style="font-size:${fs}px">${cut(g.f.name, lab - 10, fs * 0.56)}</text></g>` + (note ? `<text class=r id=fm${i} x=${x0 + colW} y=${ty} style="font-size:${fs}px"></text>` : '')
-      for (let k = 0; k < 6; k++) meters[k] += `<rect class=track y=${y} width=${mw} height=${h} /><rect id=gs${i}_${k} y=${y} width=0 height=${h} fill="${GREY}" />`
+      body += `<g class=slice id="${U}sl${i}" data-tip="feat${i}"><circle class=dot cx=${x0 + 4} cy=${y + h / 2} r=3.5 /><text x=${x0 + DOT} y=${ty} style="font-size:${fs}px">${cut(g.f.name, lab - 10, fs * 0.56)}</text></g>` + (note ? `<text class=r id="${U}fm${i}" x=${x0 + colW} y=${ty} style="font-size:${fs}px"></text>` : '')
+      for (let k = 0; k < 6; k++) meters[k] += `<rect class=track y=${y} width=${mw} height=${h} /><rect id="${U}gs${i}_${k}" y=${y} width=0 height=${h} fill="${GREY}" />`
       return
     }
     r.id = j; r.len = mw + 1; r.unit = STEP; r.y = y
-    body += `<g class="cell row" id=c${j} data-tip="${r.a.id}"><rect class=hit x=${x0 - 4} y=${y} width=${colW + 4} height=${rh} /><circle class=dot cx=${x0 + 4} cy=${y + h / 2} r=3.5 />`
+    body += `<g class="cell row" id="${U}c${j}" data-tip="${r.a.id}"><rect class=hit x=${x0 - 4} y=${y} width=${colW + 4} height=${rh} /><circle class=dot cx=${x0 + 4} cy=${y + h / 2} r=3.5 />`
     if (lab) body += `<text class=w x=${x0 + DOT} y=${ty} style="font-size:${fs}px">${cut(r.a.what, lab - 10, fs * 0.56)}</text>`
-    if (note) body += `<text class=r id=n${j} x=${x0 + colW} y=${ty} style="font-size:${fs}px"></text>`
+    if (note) body += `<text class=r id="${U}n${j}" x=${x0 + colW} y=${ty} style="font-size:${fs}px"></text>`
     body += '</g>'
-    for (let k = 0; k < 6; k++) meters[k] += `<rect class=track y=${y} width=${mw} height=${h} /><rect class=bar id=b${j}_${k} y=${y} width=0 height=${h} fill="${color(r.a)}" fill-opacity=.92 />`
+    for (let k = 0; k < 6; k++) meters[k] += `<rect class=track y=${y} width=${mw} height=${h} /><rect class=bar id="${U}b${j}_${k}" y=${y} width=0 height=${h} fill="${color(r.a)}" fill-opacity=.92 />`
     pg.tips.set(r.a.id, () => tip(r.a))
   })
   let heads = ''
   // each column's head: its name on the left, and on the right the time the whole session has put into it so far
-  for (let k = 0; k < 6; k++) heads += `<text x=${mx + k * bw} y=15 fill="#e8ecf2" style="font-size:10.5px">${bw >= 90 ? BANDS[k] : SHORT[k]}</text><text class=r id=ht${k} x=${mx + k * bw + mw} y=15 style="font-size:10.5px"></text>`
-  pg.chart.innerHTML = s + (n ? `<g clip-path="url(#under)"><g id=pan>${body}${meters.map((m, k) => `<g transform="translate(${mx + k * bw} 0)"${GRAD ? '' : ' mask="url(#meter)"'} style="pointer-events:none">${m}</g>`).join('')}</g></g>${heads}` : EMPTY()) + '</svg>'
-  for (const r of CELLS) { r.g = pg.chart.querySelector('#c' + r.id); r.bars = [0, 1, 2, 3, 4, 5].map((k) => pg.chart.querySelector(`#b${r.id}_${k}`)); r.wash = null; r.note = pg.chart.querySelector('#n' + r.id); r.state = '' }
-  BY.forEach((g, i) => { pg.tips.set('feat' + i, () => featTip(g)); g.bars = [0, 1, 2, 3, 4, 5].map((k) => pg.chart.querySelector(`#gs${i}_${k}`)); g.row = pg.chart.querySelector('#sl' + i); })
+  for (let k = 0; k < 6; k++) heads += `<text x=${mx + k * bw} y=15 fill="#e8ecf2" style="font-size:10.5px">${bw >= 90 ? BANDS[k] : SHORT[k]}</text><text class=r id="${U}ht${k}" x=${mx + k * bw + mw} y=15 style="font-size:10.5px"></text>`
+  pg.chart.innerHTML = s + (n ? `<g clip-path="url(#${U}under)"><g id="${U}pan">${body}${meters.map((m, k) => `<g transform="translate(${mx + k * bw} 0)"${GRAD ? '' : ` mask="url(#${U}meter)"`} style="pointer-events:none">${m}</g>`).join('')}</g></g>${heads}` : EMPTY()) + '</svg>'
+  for (const r of CELLS) { r.g = pg.chart.querySelector(`#${U}c` + r.id); r.bars = [0, 1, 2, 3, 4, 5].map((k) => pg.chart.querySelector(`#${U}b${r.id}_${k}`)); r.wash = null; r.note = pg.chart.querySelector(`#${U}n` + r.id); r.state = '' }
+  BY.forEach((g, i) => { pg.tips.set('feat' + i, () => featTip(g)); g.bars = [0, 1, 2, 3, 4, 5].map((k) => pg.chart.querySelector(`#${U}gs${i}_${k}`)); g.row = pg.chart.querySelector(`#${U}sl` + i); })
   pg.chart.classList.toggle('pans', tall > H - HEAD)
-  TOTALS = [0, 1, 2, 3, 4, 5].map((k) => pg.chart.querySelector('#ht' + k))
-  ROWS = { el: pg.chart.querySelector('#pan'), head: HEAD, rh, view: H - HEAD, max: Math.max(0, tall - (H - HEAD)), off: Math.min(ROWS?.off ?? 0, Math.max(0, tall - (H - HEAD))), hand: 0 }
+  TOTALS = [0, 1, 2, 3, 4, 5].map((k) => pg.chart.querySelector(`#${U}ht` + k))
+  ROWS = { el: pg.chart.querySelector(`#${U}pan`), head: HEAD, rh, view: H - HEAD, max: Math.max(0, tall - (H - HEAD)), off: Math.min(ROWS?.off ?? 0, Math.max(0, tall - (H - HEAD))), hand: 0 }
 }
 
 // Panning the rows. Left alone, the stack glides to keep the running agents in view: centred when they
@@ -375,7 +345,7 @@ function build() {
   // one way to set a bar for both layouts: `size` is its lit length, in whole steps
   const grad = LOOK === 'heatmap'
   pg.chart.classList.toggle('grad', grad)
-  const key = document.querySelector('.flat .legend')
+  const key = pg.key
   if (key) { // the heatmap has one colour, so the key is its scale, not the roles
     KEY ??= key.innerHTML
     const sw = (o) => `<i class=bar style="--c:${HEAT};opacity:${o}"></i>`, red = `<li><i class=bar style="--c:${RED}"></i>parked or failed · hover for why</li>`
@@ -384,8 +354,8 @@ function build() {
   // the heatmap paints a whole cell at once (paint, above): `full` is its length
   for (const r of CELLS) { r.full = flat ? r.len - 1 : r.len; r.upright = !flat }
   for (const r of CELLS) r.set = grad || VIEW === 'fleet' ? () => {} : flat ? (k, size) => r.bars[k].setAttribute('width', size) : (k, size) => { r.bars[k].setAttribute('y', r.len - size); r.bars[k].setAttribute('height', size) }
-  BY.forEach((g, i) => (g.meta = pg.chart.querySelector('#fm' + i)))
-  if (G) { G.bars = [0, 1, 2, 3, 4, 5].map((k) => pg.chart.querySelector('#gb' + k)); G.vals = [0, 1, 2, 3, 4, 5].map((k) => pg.chart.querySelector('#gv' + k)) }
+  BY.forEach((g, i) => (g.meta = pg.chart.querySelector(`#${U}fm` + i)))
+  if (G) { G.bars = [0, 1, 2, 3, 4, 5].map((k) => pg.chart.querySelector(`#${U}gb` + k)); G.vals = [0, 1, 2, 3, 4, 5].map((k) => pg.chart.querySelector(`#${U}gv` + k)) }
   dirty = false
 }
 
@@ -405,7 +375,7 @@ function tip(a) {
     ['Last minute', on ? `${rate(a.ev, t)} calls` : ''], ['In a call', call ? `${BANDS[call.band]} · ${duration(call.for / 60)}` : ''], ['Quiet for', still >= 30 ? duration(still / 60) : ''], ...BANDS.map((b, k) => [b[0].toUpperCase() + b.slice(1), n[k] || ''])])
 }
 
-new ResizeObserver(() => (dirty = true)).observe(pg.chart)
+panel.observe(pg.chart, () => (dirty = true))
 let lastT = 0, lastMs = performance.now(), pace = 60, win = 72
 // On a grid the clock can be taken anywhere in the fleet's history, not only inside the run this page opened on.
 // The wall is one fleet run's agents, so when the moment on the shared clock belongs to another run the page moves
@@ -416,19 +386,19 @@ let wantRun = SI, wantSince = 0
 // The monitor says when this project's records have changed (lib/api.js). When this run has other agents on record than the page was drawn
 // with — an agent began, a run ended, the plan was written — the page takes the new.
 const stamp = (act, fleet) => (act?.sessions?.[SI] ?? []).filter((a) => !a.future).map((a) => `${a.id}:${a.role !== 'orchestrator' && Date.parse(act.exported) - a.b < 150000 ? 1 : 0}`).join(',') + '|' + (fleet?.sessions?.[SI]?.features ?? []).map((f) => `${f.name}:${f.open ? 1 : 0}:${f.size?.tasks ?? ''}:${f.runs.length}`).join(',')
-if (MINE || (store.shared && FEATS.some((f) => f.open))) {
-  const STAMP = stamp(ACT, DATA), again = async () => { if (!MINE) return Promise.all([data.fleet(), data.activity()]); const d = await data.selection(PICKS); return [d?.fleet, d?.activity] }
-  data.on(MINE ? 'work' : 'project', async () => {
+if (MINE || (panel.clock.shared && FEATS.some((f) => f.open))) {
+  const STAMP = stamp(ACT, DATA), again = async () => { if (!MINE) return Promise.all([panel.data.fleet(), panel.data.activity()]); const d = await panel.data.selection(PICKS); return [d?.fleet, d?.activity] }
+  panel.data.on(MINE ? 'work' : 'project', async () => {
     const [f, a] = await again()
     if (!f || !a) return
-    if (stamp(a, f) !== STAMP) return location.reload()
+    if (stamp(a, f) !== STAMP) return panel.restart('other agents are on record')
     const now = new Map((a.sessions[SI] ?? []).map((x) => [`${x.parent}/${x.id}`, x.ev])) // the same agents: what they have done since
     for (const r of CELLS) { const ev = r.a.future ? null : now.get(`${r.a.parent}/${r.a.id}`); if (ev && r.state === 'on') r.a.ev = ev }
   })
 }
 // something else is picked: this view is drawn again for that
-if (store.shared && !data.pinned) { const off = store.mobx.reaction(() => JSON.stringify(store.context.runs), () => fresh()); addEventListener('pagehide', off) }
-const fresh = () => { q.delete('s'); location.replace(withQuery(q)) }
+if (panel.clock.shared && !panel.data.pinned) panel.react(() => JSON.stringify(panel.context.runs), () => fresh())
+const fresh = () => { panel.choose('s', null); panel.restart('something else is picked') }
 let inside = MINE, since = 0 // is the clock where what is picked was at work? When that has changed for good, not in passing, the view follows
 function followRun() {
   if (PICKED) {
@@ -436,14 +406,14 @@ function followRun() {
     if (inside !== MINE && since && performance.now() - since > 350) { since = 0; return fresh() }
     if (MINE || inside) return
   }
-  const k = runAt(store.now())
+  const k = runAt(panel.clock.now())
   if (k !== wantRun) { wantRun = k; wantSince = performance.now() }
   if (wantRun === SI || performance.now() - wantSince < 350) return
-  q.set('s', wantRun); wantSince = Infinity
-  location.replace(withQuery(q))
+  wantSince = Infinity
+  panel.choose('s', String(wantRun)); panel.restart('the clock is in another fleet run')
 }
 pg.onFrame((T, moving) => {
-  if (store.shared) followRun()
+  if (panel.clock.shared) followRun()
   const ms = A + T * 60000, nowMs = performance.now(), real = Math.min((nowMs - lastMs) / 1000, 0.1)
   // the bars' memory is about a second of watching, whatever the playback speed (never under 20 s of session)
   if (moving && real > 0 && T > lastT) { pace += ((T - lastT) * 60 / real - pace) * 0.1; win = Math.max(20, Math.min(900, pace * 1.2)) }
@@ -514,7 +484,7 @@ pg.onFrame((T, moving) => {
   const finished = CELLS.filter((r) => r.state === 'done' || r.state === 'parked').length
   // In a grid cell's title bar, a few short figures: how many are running, done and still to come — and "quiet" only
   // when some have gone quiet. On a page of its own, the longer set.
-  if (q.has('widget')) pg.stats(VIEW === 'fleet' ? [['calls/min', calls]] // the meters are about tempo; the counts are the agents view's, beside it
+  if (panel.form === 'widget') pg.stats(VIEW === 'fleet' ? [['calls/min', calls]] // the meters are about tempo; the counts are the agents view's, beside it
     : [['running', live, live ? C.st.running : undefined], ['done', finished], ['to come', CELLS.length - finished - live], ...(still ? [['quiet', still, C.st.waiting]] : [])])
   else pg.stats([['agents running', `${live} of ${CELLS.length}`], ['agents done', finished], ['calls / min', calls], ['busiest', top ? `${esc(top.a.feature)} · ${esc(top.a.what)} · ${top.n}/min` : '—'], ['gone quiet', still, still ? C.st.waiting : undefined],
     ['features in flight', FEATS.filter((f) => f.a <= ms && ms < f.b).length + ' of ' + FEATS.length]])
@@ -530,3 +500,4 @@ pg.onFrame((T, moving) => {
   if (VIEW === 'rows') pan(real)
   pg.retip()
 })
+}

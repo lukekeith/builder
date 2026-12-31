@@ -26,6 +26,7 @@ function layer(panel) {
 
 export const values = Object.fromEntries(Object.entries(all).filter(([k]) => !['m', 'embed', 'widget', 'sample'].includes(k)))
 export const frameHost = (app) => ({
+  named: (view) => { document.title = `${view.n} ${view.title} — Builder viz` },
   form, id: frame?.panel ?? null, title: frame?.panelTitle ?? null, preview: !!frame?.preview, pin: frame?.pin ?? null,
   session: store, data: (panel) => dataFor(panel, { pin: frame?.pin ?? null }),
   element(name) { const el = document.createElement('div'); el.className = `panel ${name}${form === 'widget' ? ' widget' : ''}`; app.append(el); return el },

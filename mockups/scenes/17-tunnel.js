@@ -39,21 +39,18 @@
 // so the coil runs off its sides and the clock face sits along its edge.
 import { C } from '../lib/colors.js'
 import { page } from '../lib/flat.js'
-import { store } from '../lib/store.js'
-import { data } from '../lib/api.js'
+import { Nothing } from '../lib/panel.js'
 import { select } from '../lib/select.js'
 import { KIND, LANE, card } from '../lib/fleet.js'
 import { label, estimates, place, predict } from '../lib/forecast.js'
 import { TAU, scale, under, lane, bands } from '../lib/tunnel.js'
 import { esc, clock as hhmm, duration, monthDay } from '../lib/text.js'
 import { HOUR } from '../schema/units.js'
-import { given } from '../lib/address.js'
-import { read } from '../schema/options.js'
-import view from './17-tunnel/view.js'
 
-const q = new URLSearchParams(location.search), set = read(view, given()), GREY = '#aebcd6', BG = C.bg
-const [FLEET, WORK] = await Promise.all([data.fleet({ besides: true }), data.work()])
-if (!WORK) throw new Error('The monitor has no work on record yet.\nIs it running? npm run dev:all')
+export async function mount(panel) {
+  const set = panel.options, GREY = '#aebcd6', BG = C.bg
+const [FLEET, WORK] = await Promise.all([panel.data.fleet({ besides: true }), panel.data.work()])
+if (!WORK) throw new Nothing('The monitor has no work on record yet.\nIs it running? npm run dev:all')
 
 // Time is hours from a local midnight, counted back from the coming midnight, so today sits exactly on the clock face
 // (a clock change earlier in the record shifts those days by an hour). The axis ends at that midnight.
@@ -223,8 +220,7 @@ let LAP = LAPSEL === 'auto' ? autoLap(SPAN) : LAPSEL, LAPFROM = LAP, lapFade = 1
 const WOFF = ((at(0).getDay() + 6) % 7) * 24, WEEKDAY = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 let OFF = 0
 
-const pg = page({
-  n: '17', title: 'Time tunnel', question: 'When does work happen — watched as it happens, looking down time?',
+const pg = page(panel, {
   source: 'every Claude transcript under ~/.claude/projects (times and tool-call counts only) · .builder/fleet/archive.jsonl for what a fleet has left', real: `real records · this machine, the last ${WORK.days} days`,
   encoding: 'the centre is the latest moment, the outer edge the earliest · one turn = an hour, a day or a week, clockwise from the top · every arc is one unit of work — a session of yours, a headless run, or an agent sent out — in a band of its own, as long as it ran · more bands = more agents out at once · thickness = how hard it was working: tool calls a minute · grey past now = expected of a running fleet · scroll zooms time, from hours to months · live follows the clock; replay plays the stretch on screen from its start',
   time: {
@@ -233,16 +229,12 @@ const pg = page({
   },
   legend: [],
 })
-document.head.insertAdjacentHTML('beforeend', `<style>
+panel.style(`
   .chart { cursor: default !important; }
   .chart canvas { display: block; width: 100%; height: 100%; }
   .flat .span { display: none; }
-  .views { display: flex; border: 1px solid var(--rule); border-radius: 8px; background: var(--panel); overflow: hidden; }
-  .views button { all: unset; cursor: pointer; padding: 5px 12px; font-size: 12px; color: var(--dim); white-space: nowrap; }
-  .views button + button { border-left: 1px solid var(--rule); }
-  .views button.on { color: var(--text); background: rgba(255, 255, 255, .09); }
-  .views button.live.on { color: ${C.st.running}; }
-</style>`)
+  .views button[data-v=live].on { color: ${C.st.running}; }
+`)
 // every choice is a Select (lib/select.js): a row of buttons here, a dropdown in a grid cell's title bar
 const group = (title, items, on, label = '') => select({ title, label, options: items.map((v) => ({ id: v.id, name: v.name })), onPick: on })
 // The range: the shortcuts, and — when the range is one the wheel set — its length, so it always says what is on screen.
@@ -264,11 +256,9 @@ function pickRange(id) {
 // Live or replay. Live: the hand is the clock on the wall. Anything that moves time by hand — the scrubber, play,
 // a speed, space, R — is a replay; one that catches up with the clock goes back to live.
 let LIVE = true, auto = false, HELD = null // HELD: the moment a replay's stretch ends at — the tunnel is held still there while the hand plays through it
-const modes = document.createElement('div')
-modes.className = 'views'
-modes.innerHTML = `<button class=live data-m=live tabindex=-1 title="follow the clock: what is happening now">● live</button><button data-m=replay tabindex=-1 title="watch the stretch of time on screen from its start">replay ▸</button>`
+const modes = pg.choice({ options: [['live', '● live', 'follow the clock: what is happening now'], ['replay', 'replay ▸', 'watch the stretch of time on screen from its start']], value: '', pick(m) { if (m === 'live') setLive(true); else replay() } })
 const flat = pg.chart.closest('.flat'), playBtn = flat.querySelector('.scrub button')
-const setLive = (on) => { LIVE = on; if (on) HELD = null; modes.firstChild.classList.toggle('on', on); modes.lastChild.classList.toggle('on', HELD != null) }
+const setLive = (on) => { LIVE = on; if (on) HELD = null; modes.set({ value: on ? 'live' : HELD != null ? 'replay' : '' }) }
 const press = (el) => { auto = true; el?.click(); auto = false } // a click of our own, not the viewer's
 function replay() {
   const t = wall()
@@ -277,15 +267,14 @@ function replay() {
   press(flat.querySelector(`.spds button[data-g="${gearFor(SPAN)}"]`))
   if (playBtn.textContent === '▶') press(playBtn)
 }
-modes.addEventListener('click', (e) => { const m = e.target.dataset?.m; if (m === 'live') setLive(true); if (m === 'replay') replay(); e.target.blur?.() })
 flat.querySelector('.scrub').addEventListener('click', (e) => {
   if (auto || !e.target.closest('button')) return
   setLive(false)
   if (e.target.closest('.spds') && playBtn.textContent === '▶') press(playBtn) // picking a speed means play at it — never a speed chosen on a clock that stays stopped
 })
 flat.querySelector('.scrub input').addEventListener('input', () => { HELD = null; setLive(false) }) // scrubbing by hand flies with the hand again
-addEventListener('keydown', (e) => { if (e.target.tagName !== 'INPUT' && [' ', 'r', 'R'].includes(e.key)) setLive(false) })
-setLive(!store.shared) // on a grid's shared clock it shows that moment; on its own it follows the wall clock
+panel.keys((e) => { if (e.target.tagName !== 'INPUT' && [' ', 'r', 'R'].includes(e.key)) setLive(false) })
+setLive(!panel.clock.shared) // on a grid's shared clock it shows that moment; on its own it follows the wall clock
 
 // What an arc's colour says: the kind of work (as in the other fleet views), or the project it was done in.
 const tint = group('what colour says', [{ id: 'kind', name: 'by kind' }, { id: 'project', name: 'by project' }], (id) => { COLOR = id; tally(); legend() })
@@ -294,7 +283,7 @@ const draws = group('line: every unit of work is an arc of its own · fill: the 
 const legend = () => {
   const items = COLOR === 'project' ? PRANK.slice(0, 8).map((i) => ({ c: PCOLOR[i], label: PROJECTS[i], shape: 'bar' })).concat(PRANK.length > 8 ? [{ c: '#77819a', label: `${PRANK.length - 8} more`, shape: 'bar' }] : []) : KINDS.map((k) => ({ c: k.c, label: k.name, shape: 'bar' }))
   items.push({ c: GREY, label: MODE === 'fill' ? 'share of the coil = share of the units working' : 'thicker = more tool calls a minute', shape: 'sq soft' }, { c: C.st.done, label: 'merged' }, { c: GREY, label: 'expected of a running fleet', shape: 'bar' }, { c: C.st.done, label: 'estimated merge', shape: 'ring' })
-  flat.querySelector('.legend').innerHTML = items.map((l) => `<li><i class="${l.shape ?? ''}" style="--c:${l.c}"></i>${l.label}</li>`).join('')
+  pg.legend(items)
   tint.set({ value: COLOR }); draws.set({ value: MODE })
 }
 // how long one lap of the coil is: auto, which follows the range, or a length of its own
@@ -303,7 +292,7 @@ const laps = group('lap: how much time one turn of the coil is — auto picks it
 const markLap = () => laps.set({ options: [{ id: 'auto', name: LAPSEL === 'auto' ? `auto · ${lapName(LAP)}` : 'auto' }, ...LAPS], value: String(LAPSEL) })
 const lapTag = Object.assign(document.createElement('span'), { textContent: 'lap', title: laps.el.title })
 lapTag.style.cssText = 'font-size:11px;color:var(--dim);margin:0 -2px 0 4px'
-pg.bar.prepend(draws.el, ...(store.shared ? [] : [modes]), range.el, lapTag, laps.el, tint.el) // on a grid the shared clock decides the moment: live and replay belong to its timeline
+pg.put(draws, ...(panel.clock.shared ? [] : [modes]), range, lapTag, laps, tint) // on a grid the shared clock decides the moment: live and replay belong to its timeline
 mark(); markLap(); legend()
 
 // The view looks back over SPAN hours, and SPAN is continuous: the wheel zooms it, a shortcut sends it to its
@@ -338,7 +327,7 @@ function fit() {
   CX = W / 2; CY = H / 2
   RM = Math.max(30, Math.hypot(W, H) / 2); RC = Math.max(16, Math.min(46, Math.min(W, H) * 0.085)) // the outer edge is at the corners: the tunnel fills the container, whatever its shape
 }
-new ResizeObserver(fit).observe(pg.chart); fit()
+panel.observe(pg.chart, fit); fit()
 
 const rgba = (hex, o) => `rgba(${parseInt(hex.slice(1, 3), 16)},${parseInt(hex.slice(3, 5), 16)},${parseInt(hex.slice(5, 7), 16)},${o})`
 const seen = (a, b) => (b + OFF) / cur.turn > cur.min - 1 && (a + OFF) / cur.turn < cur.max + 1
@@ -669,7 +658,7 @@ let pointer = null, HOVER = null // HOVER: the unit under the pointer, lit while
 pg.tip = (e) => {
   pointer = e; HOVER = null
   if (!e || !sc) return null
-  const box = cv.getBoundingClientRect(), dx = e.clientX - box.left - CX, dy = e.clientY - box.top - CY, rad = Math.hypot(dx, dy)
+  const p = panel.point(e, cv), dx = p.x - CX, dy = p.y - CY, rad = Math.hypot(dx, dy)
   if (rad <= RC || rad >= RM) return null
   const u = under((Math.atan2(dx, -dy) + TAU) % TAU, rad, sc, cur.turn), t = u.t - OFF
   const inLane = (j, nl) => { const L = lane(j, nl); return Math.abs(u.f - L.mid) <= Math.max(L.half, 3 / Math.max(sc.r(u.n) - sc.r(u.n + 1), 1)) }
@@ -701,19 +690,19 @@ let asking = false
 async function refresh() {
   if (asking || document.hidden) return
   asking = true
-  const w = await data.work()
+  const w = await panel.data.work()
   if (w && w.exported !== exported) take(w)
   asking = false
 }
 // the first answer is whatever was on disk; asking sets the server reading, so the second, a few seconds on, is current
-data.on('work', refresh)
+panel.data.on('work', refresh)
 
 let shown = ''
 pg.onFrame((t) => {
   mark()
   const now = wall()
-  if (now >= N) return location.reload() // past midnight: the axis starts again from the new day
-  if (!store.shared && !LIVE && t >= now) setLive(true) // a replay that has caught up with the clock. On a dashboard the moment is always the shared clock's: at the live edge it is not to let go of it
+  if (now >= N) return panel.restart('a new day') // past midnight: the axis starts again from the new day
+  if (!panel.clock.shared && !LIVE && t >= now) setLive(true) // a replay that has caught up with the clock. On a dashboard the moment is always the shared clock's: at the live edge it is not to let go of it
   const T = LIVE ? now : t
   if (LIVE) {
     pg.seek(T)
@@ -732,7 +721,8 @@ pg.onFrame((t) => {
     ['doing', kinds.slice(0, 4).join(', ') || '—'],
     ['fleet expected done', FC ? `${date(FC.end)} · ${clock(FC.end)}` : '—'],
     ['one turn', cur.turn === 1 ? 'an hour' : cur.turn === 24 ? 'a day' : cur.turn === 168 ? 'a week' : cur.turn + ' hours'],
-  ].slice(q.has('widget') ? 5 : 0), key = JSON.stringify(rows) // in a grid cell's title bar none are shown: the bar has the view's choices, and that is enough there
+  ].slice(panel.form === 'widget' ? 5 : 0), key = JSON.stringify(rows) // in a grid cell's title bar none are shown: the bar has the view's choices, and that is enough there
   if (key !== shown) { shown = key; pg.stats(rows) }
   if (pointer) pg.retip()
 })
+}

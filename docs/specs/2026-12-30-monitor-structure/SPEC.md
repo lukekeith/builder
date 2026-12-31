@@ -146,6 +146,7 @@ cover both lists; any other key is `unknown`, which is not a misfit. The page's 
   bar,                              // present, live; set({ controls, actions, tools, figures, scope, sample }) — data, never elements
   loading,                          // start() · done()
   el, layer,                        // where the view draws · where what may pass its edge is drawn
+  draw(view),                       // another view drawn in this one's place, in the same panel (Run)
   settings, openSettings(),         // is there a settings button to press · press it
   restart(why), choose(key, value), // choose: a setting changed in the view, there after a restart; on its own page, in the address
   style(css), uid(name),            // its styles, once a page and held to its class · an element id of this panel's own

@@ -6,7 +6,7 @@ import { apart, scoped } from './style.js'
 // a page as far as a panel needs one: what is listening, timed, drawn each frame and measured is counted
 const live = { listeners: 0, timers: new Set(), frames: new Map(), observers: 0, els: 0 }
 class El extends EventTarget {
-  children = []; clientWidth = 300; clientHeight = 200; offsetWidth = 300; textContent = ''
+  children = []; names = new Set(); classList = { add: (n) => this.names.add(n), remove: (n) => this.names.delete(n) }; clientWidth = 300; clientHeight = 200; offsetWidth = 300; textContent = ''
   addEventListener(...a) { live.listeners++; super.addEventListener(...a) }
   removeEventListener(...a) { live.listeners--; super.removeEventListener(...a) }
   append(...x) { this.children.push(...x) }
@@ -74,4 +74,20 @@ test('the pointer is in the element’s own pixels, however big it is drawn', ()
 test('styles are held to their own element; @keyframes stand apart', () => {
   assert.deepEqual(apart('.a { b: c } @keyframes t { to { d: e } } .f { g: h }'), { rules: '.a { b: c }  .f { g: h }', frames: '@keyframes t { to { d: e } }\n' })
   assert.equal(scoped('v-x', '.a { b: c }'), ':where(.v-x) {.a { b: c }}')
+})
+test('a view drawn in another’s place has its own settings and name, and that one’s panel', async () => {
+  const names = [], base = host({ named: (v) => names.push(v.id) }), got = []
+  const other = (id, mount) => ({ id, options: [{ key: 'ids', type: 'number', default: 7, title: 'Ids' }], addressing: [], mount })
+  const none = other('none', () => { throw new Nothing('nothing here') }), two = other('two', (panel) => { got.push(panel); panel.on(target, 'x', () => {}) })
+  const before = counts(), p = makePanel({ id: 'one', options: OPT, addressing: [], async mount(panel) { try { await panel.draw(none) } catch (e) { assert.ok(e instanceof Nothing); await panel.draw(two) } } }, base, { ids: '3' })
+  await settle(p.mount())
+  assert.deepEqual([got[0].options.ids, got[0].view.id, got[0].el === p.panel.el, p.panel.options.rows], [3, 'two', true, 4])
+  assert.deepEqual(names, ['one', 'none', 'one', 'two']); assert.deepEqual([...p.panel.el.names], ['v-two'])
+  p.dispose(); assert.deepEqual(counts(), before)
+})
+test('it reacts with the MobX its store was made with: a frame has a copy of its own, which would hear nothing', async () => {
+  const used = [], theirs = { ...mobx, reaction: (...a) => { used.push('reaction'); return mobx.reaction(...a) }, autorun: (...a) => { used.push('autorun'); return mobx.autorun(...a) } }
+  const p = makePanel({ id: 'x', options: OPT, addressing: [], mount: all }, host({ session: { ...session, mobx: theirs } }))
+  await settle(p.mount()); p.dispose()
+  assert.deepEqual(used, ['autorun', 'reaction'])
 })

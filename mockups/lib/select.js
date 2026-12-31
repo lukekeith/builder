@@ -97,10 +97,12 @@ export function select({ options = [], value = null, mode = 'buttons', title = '
   const api = {
     el,
     get value() { return value },
+    /** the choice as a title bar is told of it (lib/titlebar.js); told, when set, hears of each change */
+    control: () => ({ label, title, options: opts.map((o) => o.name), on: opts.findIndex((o) => String(o.id) === String(value)), pick: (n) => opts[n] && pick(String(opts[n].id)) }),
     set(v = {}) {
       const next = v.options ? v.options.map((o) => (typeof o === 'object' ? o : { id: o, name: o })) : opts, val = 'value' in v ? v.value : value
       if (JSON.stringify([next, val]) === JSON.stringify([opts, value])) return api
-      opts = next; value = val; render()
+      opts = next; value = val; render(); api.told?.()
       return api
     },
   }

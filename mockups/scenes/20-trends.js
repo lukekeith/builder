@@ -18,20 +18,17 @@
 // transcripts that have grown every half minute; the scrubber looks back. Only times and counts are read, never text.
 import { C } from '../lib/colors.js'
 import { page } from '../lib/flat.js'
-import { store } from '../lib/store.js'
-import { data } from '../lib/api.js'
+import { Nothing } from '../lib/panel.js'
 import { select } from '../lib/select.js'
 import { KIND, LANE, card } from '../lib/fleet.js'
 import { scale } from '../lib/tunnel.js'
 import { esc, clock as hhmm, monthDay } from '../lib/text.js'
 import { HOUR } from '../schema/units.js'
-import { given } from '../lib/address.js'
-import { read as settings } from '../schema/options.js'
-import view from './20-trends/view.js'
 
-const q = new URLSearchParams(location.search), set = settings(view, given()), TAU = Math.PI * 2, BG = C.bg, OTHERS = '#77819a'
-const WORK = await data.work()
-if (!WORK) throw new Error('The monitor has no work on record yet.\nIs it running? npm run dev:all')
+export async function mount(panel) {
+  const set = panel.options, TAU = Math.PI * 2, BG = C.bg, OTHERS = '#77819a'
+const WORK = await panel.data.work()
+if (!WORK) throw new Nothing('The monitor has no work on record yet.\nIs it running? npm run dev:all')
 
 // Time is hours from a local midnight, as in 17: the axis ends at the coming midnight.
 const dayN = new Date(); dayN.setHours(24, 0, 0, 0)
@@ -106,8 +103,7 @@ const gearFor = (h) => (h <= 8 ? 2 : h <= 48 ? 3 : h <= 400 ? 4 : 5)
 let PRESET = typeof set.p === 'string' ? set.p : null // a shortcut, or a length in hours
 let SPAN = PRESET ? spanOf(PRESET, wall()) : zoomed(set.p), SPANNOW = SPAN
 
-const pg = page({
-  n: '20', title: 'Time trends', question: 'Which work is growing, which has gone quiet — and since when?',
+const pg = page(panel, {
   source: 'every Claude transcript under ~/.claude/projects (times and tool-call counts only)', real: `real records · this machine, the last ${WORK.days} days`,
   encoding: 'the centre is now, the earliest moment at the corners · every hairline out from the centre is one kind of work (or one project) · every data point is an arc of the circle it sits on, centred on its line: one slice of time · longer arc = more tool calls a minute then, against the busiest slice of that line · no arc = nothing then · hover picks a ring: the time between two circles, and what every line did in it · scroll flies through time, back and forward at one rate and one scale: a circle is always the same length of time · the range sets that scale',
   time: {
@@ -116,28 +112,25 @@ const pg = page({
   },
   legend: [],
 })
-document.head.insertAdjacentHTML('beforeend', `<style>
+panel.style(`
   .chart { cursor: default !important; }
   .chart canvas { display: block; width: 100%; height: 100%; }
   .flat .span { display: none; }
-  .views button.live.on { color: ${C.st.running}; }
-</style>`)
+  .views button[data-v=live].on { color: ${C.st.running}; }
+`)
 const flat = pg.chart.closest('.flat'), playBtn = flat.querySelector('.scrub button')
 
 // Live: the outer circle is the clock on the wall. Anything that moves time by hand — the scrubber, play, a speed —
 // looks back instead; catching up with the clock, or the live button, goes back to live.
 let LABELS = set.labels // the names of the lines, at the edges of the page: on unless ?labels=off
 let LIVE = true, auto = false, FLY = null // FLY: the moment the wheel has asked for, held until the scrubber or live takes over
-const live = document.createElement('div')
-live.className = 'views'
-live.innerHTML = `<button class=live tabindex=-1 title="follow the clock: what is happening now">● live</button>`
-const setLive = (on) => { LIVE = on; if (on) FLY = null; live.firstChild.classList.toggle('on', on) }
+const live = pg.choice({ options: [['live', '● live', 'follow the clock: what is happening now']], value: '', pick: () => setLive(true) })
+const setLive = (on) => { LIVE = on; if (on) FLY = null; live.set({ value: on ? 'live' : '' }) }
 const press = (el) => { auto = true; el?.click(); auto = false } // a click of our own, not the viewer's
-live.addEventListener('click', () => { setLive(true); live.firstChild.blur() })
 flat.querySelector('.scrub').addEventListener('click', (e) => { if (!auto && e.target.closest('button')) { FLY = null; setLive(false) } })
 flat.querySelector('.scrub input').addEventListener('input', () => { FLY = null; setLive(false) })
-addEventListener('keydown', (e) => { if (e.target.tagName !== 'INPUT' && [' ', 'r', 'R'].includes(e.key)) { FLY = null; setLive(false) } })
-setLive(!store.shared) // on a grid's shared clock it shows that moment
+panel.keys((e) => { if (e.target.tagName !== 'INPUT' && [' ', 'r', 'R'].includes(e.key)) { FLY = null; setLive(false) } })
+setLive(!panel.clock.shared) // on a grid's shared clock it shows that moment
 
 // The choices, each a Select (lib/select.js): the range, and what a line is.
 const range = select({ title: 'range: how much time is on show, which fixes what a circle is — scroll on the chart to fly through time at that scale', options: PRESETS, onPick: (id) => { if (!PRESETS.some((x) => x.id === id)) return; PRESET = id; SPAN = spanOf(id, wall()); mark(); press(flat.querySelector(`.spds button[data-g="${gearFor(SPAN)}"]`)) } })
@@ -156,11 +149,11 @@ const legend = () => {
   if (BY === 'project' && GROUPS.length > 8) items.push({ c: OTHERS, label: `${GROUPS.length - 8} more`, shape: 'bar' })
   items.push({ c: '#aebcd6', label: 'longer arc = more tool calls a minute in that slice of time, for that line', shape: 'sq soft' })
   if (LEFT) items.push({ c: OTHERS, label: `${LEFT} smaller projects not drawn`, shape: 'sq soft' })
-  flat.querySelector('.legend').innerHTML = items.map((l) => `<li><i class="${l.shape ?? ''}" style="--c:${l.c}"></i>${l.label}</li>`).join('')
+  pg.legend(items)
 }
 const labels = select({ title: 'the names of the lines, at the edges of the page', label: 'labels', options: [{ id: 'on', name: 'on' }, { id: 'off', name: 'off' }], value: LABELS ? 'on' : 'off', onPick: (id) => { LABELS = id === 'on' } })
 const labelsTag = Object.assign(document.createElement('span'), { className: linesTag.className, textContent: 'labels' })
-pg.bar.prepend(...(store.shared ? [] : [live]), range.el, linesTag, lines.el, labelsTag, labels.el); mark(); legend()
+pg.put(...(panel.clock.shared ? [] : [live]), range, linesTag, lines, labelsTag, labels); mark(); legend()
 
 const cv = document.createElement('canvas'), ctx = cv.getContext('2d')
 pg.chart.append(cv)
@@ -173,7 +166,7 @@ function fit() {
   CX = W / 2; CY = H / 2
   RM = Math.max(30, Math.hypot(W, H) / 2); RC = Math.max(16, Math.min(46, Math.min(W, H) * 0.085)) // the earliest moment is at the corners: the picture fills the container, whatever its shape
 }
-new ResizeObserver(fit).observe(pg.chart); fit()
+panel.observe(pg.chart, fit); fit()
 
 const unit = (x) => Math.max(0, Math.min(1, x))
 const widen = () => 1.6 // how much the circles widen toward the viewer: the same at every range, so zooming changes the time on show and nothing else
@@ -331,7 +324,7 @@ let lastReal = performance.now()
 // begins. How much time is on show is the range's to say, and only the range's.
 cv.addEventListener('wheel', (e) => {
   e.preventDefault()
-  if (store.shared) return // on a grid the shared clock decides the moment
+  if (panel.clock.shared) return // on a grid the shared clock decides the moment
   const now = wall(), turn = ((e.deltaMode ? e.deltaY * 16 : e.deltaY) / 100) * (SPAN / 16)
   FLY = Math.max(Math.min(now, SPAN * 0.15), Math.min(now, (FLY ?? NOW) - turn))
   setLive(false)
@@ -343,7 +336,7 @@ cv.addEventListener('wheel', (e) => {
 pg.tip = (e) => {
   pointer = e; HOVER = null; HOV = null; HOVS = null
   if (!e || !SLICES.length || !sc) return null
-  const box = cv.getBoundingClientRect(), mx = e.clientX - box.left - CX, my = e.clientY - box.top - CY, r = Math.hypot(mx, my), th = (Math.atan2(mx, -my) + TAU) % TAU
+  const p = panel.point(e, cv), mx = p.x - CX, my = p.y - CY, r = Math.hypot(mx, my), th = (Math.atan2(mx, -my) + TAU) % TAU
   if (r < RC || r > RM) return null
   const tp = sc.s(r), a = Math.max(T0, ...MARKS.filter((t) => t <= tp)), b = Math.min(NOW, ...MARKS.filter((t) => t > tp))
   if (!(b > a)) return null
@@ -373,22 +366,22 @@ let asking = false
 async function refresh() {
   if (asking || document.hidden) return
   asking = true
-  const w = await data.work()
+  const w = await panel.data.work()
   if (w && w.exported !== exported) { take(w); legend() }
   asking = false
 }
-data.on('work', refresh)
+panel.data.on('work', refresh)
 
 let shown = ''
 pg.onFrame((t) => {
   mark()
   const now = wall()
-  if (now >= N) return location.reload() // past midnight: the axis starts again from the new day
+  if (now >= N) return panel.restart('a new day') // past midnight: the axis starts again from the new day
   if (FLY != null && !LIVE) { // following the wheel: most of the way there each moment, then held
     t = Math.abs(FLY - t) < 1e-4 ? FLY : t + (FLY - t) * (1 - Math.exp(-(Math.min(performance.now() - lastReal, 100) / 1000) * 12))
     if (FLY >= now - 1e-6 && now - t < SPAN / 400) { FLY = null; setLive(true) } else pg.seek(t)
   }
-  if (!LIVE && !store.shared && t >= now) setLive(true) // a look back that has caught up with the clock
+  if (!LIVE && !panel.clock.shared && t >= now) setLive(true) // a look back that has caught up with the clock
   const T = LIVE ? now : t
   if (LIVE) {
     pg.seek(T)
@@ -401,7 +394,8 @@ pg.onFrame((t) => {
     ['working now', working || 'none', working ? C.st.running : undefined],
     ['busiest', busiest ? busiest.name : '—'],
     ['range', dur(SPANNOW)],
-  ].slice(0, q.has('widget') ? 2 : 4), key = JSON.stringify(rows)
+  ].slice(0, panel.form === 'widget' ? 2 : 4), key = JSON.stringify(rows)
   if (key !== shown) { shown = key; pg.stats(rows) }
   if (pointer) pg.retip()
 })
+}
