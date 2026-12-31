@@ -187,12 +187,12 @@ export default defineView({
     {
       key: 'running',
       section: 'Look',
-      title: 'Runs at work',
+      title: 'Dots for runs at work',
       type: 'flag',
       values: ['on', 'off'],
       names: ['shown', 'hidden'],
-      default: 'on',
-      hint: 'A dot for each, on the peak it belongs to. It climbs as it works, and goes down the far side.',
+      default: 'off',
+      hint: 'One for each, on the peak it belongs to. It climbs as it works, and goes down the far side.',
     },
     {
       key: 'colors',

@@ -277,7 +277,7 @@ export async function mount(panel) {
   /** the dots, each told where along its peak to be */
   function seat() {
     if (!work) return
-    const live = set.running && drawn.list.length ? now().live : [],
+    const live = drawn.list.length ? now().live : [],
       here = new Set()
     for (const { run, s, n } of live) {
       // it says what it cost when it ends; and one with nothing yet has no place on this scale
@@ -348,16 +348,12 @@ export async function mount(panel) {
     const live = [...globs.values()].filter((d) => !d.over),
       slow = live.filter((d) => d.slow).length,
       stats = [
-        ...(set.running
-          ? [
-              ['at work', String(state.size === 'agents' ? total() : live.length)],
-              ['slow', String(slow), slow ? late : undefined],
-            ]
-          : []),
+        ['at work', String(state.size === 'agents' ? total() : live.length)],
+        ['slow', String(slow), slow ? late : undefined],
         ...(state.size === 'tokens' ? [['writing', rate(total())]] : []),
         ['runs', drawn.sum.toLocaleString('en-US')],
       ]
-    if (!timed && set.running) stats[1][0] = 'past usual'
+    if (!timed) stats[1][0] = 'past usual'
     legend()
     const w = map.clientWidth,
       key = JSON.stringify([stats, w, state, turning, drawn.list.map((g) => g.name), hues])
@@ -390,7 +386,7 @@ export async function mount(panel) {
     if (!pointer || held) return {}
     let dot = null,
       far = 13
-    for (const d of globs.values()) {
+    for (const d of set.running ? globs.values() : []) {
       if (d.over || !drawn.list.includes(d.g)) continue
       const p = spot(d),
         by = Math.hypot(p.x - pointer.x, p.y - pointer.y)
@@ -448,7 +444,8 @@ export async function mount(panel) {
           ? drawn.list.map((g, i) => ({ name: g.name, value: toldBy(g), hue: hues[i], idle: idle(g) }))
           : [],
         kept,
-        dots: [...globs.values()]
+        solid: set.drawn === 'surface',
+        dots: (set.running ? [...globs.values()] : [])
           .filter((d) => drawn.list.includes(d.g))
           .map((d) => ({ ...d, ...spot(d), near: d === on.dot })),
         late,

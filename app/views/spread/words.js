@@ -3,7 +3,7 @@
 //
 //   words(g, { w, h, three, m, scaled, names, kept, dots, late }) → is something still on its way to its place?
 //     scaled: with the scale · names: [{ name, value, hue, idle }] in the order of the peaks, or none
-//     kept: a Map of its own, for where they are
+//     solid: the land is a smooth surface · kept: a Map of its own, for where they are
 //     dots: [{ x, y, slow, near, gone }], on the screen
 //   roomOf(w, h, labels)      { head, foot }: how much is left for words over and under the land
 import { INK, fade } from '../../lib/palette.js'
@@ -49,7 +49,7 @@ function scale(g, { w, h, three, m }) {
  * each name over its summit; where another is in the way, a little to the side or higher, whichever is nearer. As it
  * turns, a name keeps the place it has beside its summit while it can, and glides to another → is one on its way?
  */
-function summits(g, { w, three, names, kept }) {
+function summits(g, { w, three, names, kept, solid }) {
   const taken = []
   let moving = false
   const all = names
@@ -100,15 +100,14 @@ function summits(g, { w, three, names, kept }) {
     g.lineTo(x, y + 2)
     g.stroke()
     g.textAlign = 'center'
-    g.lineWidth = 5
-    g.strokeStyle = fade(INK.bg, 0.92)
-    g.strokeText(name, x, y - 25)
-    g.fillStyle = INK.dim
-    g.fillText(name, x, y - 25)
-    g.font = `600 16px ${FONT}`
-    g.strokeText(value, x, y - 8)
+    // over a smooth surface, which can be as pale as the words: a soft shade behind them, with no edge
+    if (solid) Object.assign(g, { shadowColor: INK.bg, shadowBlur: 9 * devicePixelRatio })
     g.fillStyle = INK.text
-    g.fillText(value, x, y - 8)
+    for (let i = 0; i < (solid ? 3 : 1); i++) g.fillText(name, x, y - 25)
+    g.font = `600 16px ${FONT}`
+    g.fillStyle = INK.text
+    for (let i = 0; i < (solid ? 3 : 1); i++) g.fillText(value, x, y - 8)
+    g.shadowBlur = 0
   }
   g.globalAlpha = 1
   return moving

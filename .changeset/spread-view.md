@@ -6,7 +6,7 @@ kind: added
 - A Spread view, in 3D: one surface that fades out on every side, with a peak rising from it for each type of work,
   project or model. Where a peak stands says how long its runs usually take or what they come to (tool calls, tokens,
   spend, lines, files, test runs), how broad it is how much that varies, how high it is how many there were. A run at
-  work is a dot climbing its peak, and changes color past where 19 in 20 end. It turns slowly, framed so that all
+  work can be a dot climbing its peak, which changes color past where 19 in 20 end (off unless asked for). It turns slowly, framed so that all
   of it stays in view: a button in its title bar stops it, its speed is a slider
   in its settings, and dragging turns it by hand.
 - Its peaks can be live: as high as the tokens a second being written, or the runs at work, for each. They rise and sink

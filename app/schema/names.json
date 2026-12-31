@@ -1505,7 +1505,7 @@
     ]
    },
    "running": {
-    "title": "Runs at work",
+    "title": "Dots for runs at work",
     "values": [
      "on",
      "off"

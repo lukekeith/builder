@@ -5756,8 +5756,8 @@
       [false, ["off"]]
     ],
     "running": [
-      [true, [null, "", "x", "on"]],
-      [false, ["off"]]
+      [true, ["on"]],
+      [false, [null, "", "x", "off"]]
     ],
     "colors": [
       ["own", [null, "", "x", "own"]],
