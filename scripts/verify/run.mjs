@@ -330,6 +330,14 @@ async function judgeRequest(req, ctx, tmp, slots) {
   const verdict = { request: req.id, branch: req.branch, sha: req.sha, tier: req.tier, status: 'green', regressions: [], flakes: [], known: [], debt: [], broken: [], selection: {}, reused: 0, ms: 0 }
   const rows = []
   let n = 0
+  // Which step the run is in, said as each command begins (ctx.step, serve.mjs): for whoever watches, so
+  // it can never fail the run. app: the folder the command runs in, when it is not the whole repo.
+  const say = (step, o = {}) => {
+    try {
+      const { cwd, ...rest } = o
+      ctx.step?.({ step, ...rest, ...(cwd && cwd !== '.' && { app: cwd }) })
+    } catch {}
+  }
   const known = ledger.known(req.target).ids
   const owns = req.changed ?? []
   const branchOwns = (file) => Boolean(file) && owns.some((c) => c === file || c.endsWith(`/${file}`) || file.endsWith(`/${c}`))
@@ -394,6 +402,7 @@ async function judgeRequest(req, ctx, tmp, slots) {
     // Diagnostics name absolute paths in the run's checkout; the branch's changes are repo-relative.
     if (named.some((p) => owns.some((c) => p === c || p.endsWith(`/${c}`)))) return 'branch'
     if (!ctx.targetCheckout) return 'branch'
+    say('judging', { name: suite.name, cwd: suite.cwd })
     const there = await runSuite(suite, files, { where: await ctx.targetCheckout() })
     return there.build ? 'target' : 'branch'
   }
@@ -406,11 +415,13 @@ async function judgeRequest(req, ctx, tmp, slots) {
     const cands = fails.filter((f) => !known.has(f.id) && !ledger.isFlaky(f.id))
     let here = null
     let there = null
-    const hereAll = () => (here ??= cands.length ? rerunMany(suite, cands, checkout) : new Map())
+    const judging = () => say('judging', { name: suite.name, cwd: suite.cwd })
+    const hereAll = () => (here ??= cands.length ? (judging(), rerunMany(suite, cands, checkout)) : new Map())
     const thereAll = () =>
       (there ??= (async () => {
         const h = await hereAll()
         const still = cands.filter((f) => h.get(f.id) !== 'pass')
+        if (still.length) judging()
         const target = await ctx.targetCheckout()
         // A test file the branch adds has no counterpart on the target: missing there, not broken.
         const present = still.filter((f) => existsSync(join(target, f.file)))
@@ -491,8 +502,10 @@ async function judgeRequest(req, ctx, tmp, slots) {
 
   // 1. Checks.
   const checksRun = new Map()
-  for (const c of verify.checks.filter((x) => x.tiers.includes(req.tier))) {
+  const checks = verify.checks.filter((x) => x.tiers.includes(req.tier))
+  for (const [i, c] of checks.entries()) {
     if (signal?.aborted) break
+    say('checks', { name: c.name, cwd: c.cwd, n: i + 1, of: checks.length })
     const r = await checkFails(c, checkout)
     if (signal?.aborted) break
     const id = `check::${c.name}`
@@ -506,9 +519,13 @@ async function judgeRequest(req, ctx, tmp, slots) {
     const f = { id, file: null, name: c.name, msg: r.msg, ...(r.raw && { raw: true }) }
     const k = await judge(
       f,
-      async () => ((await checkFails(c, checkout)).fail ? 'fail' : 'pass'),
+      async () => {
+        say('judging', { name: c.name, cwd: c.cwd })
+        return (await checkFails(c, checkout)).fail ? 'fail' : 'pass'
+      },
       async () => {
         if (c.compare === 'lines') return 'pass'
+        say('judging', { name: c.name, cwd: c.cwd })
         const t = await checkFails(c, await ctx.targetCheckout())
         return t.missing ? 'missing' : t.fail ? 'fail' : 'pass'
       },
@@ -526,7 +543,7 @@ async function judgeRequest(req, ctx, tmp, slots) {
   // earlier commit of the range it covers that nothing since reaches (spec §Phase tier). The ledger
   // is read once, and the import graph once per distinct commit, never once per file.
   const reuse = req.tier === 'phase' ? phaseReuse(req, ctx, suites) : null
-  for (const s of suites) {
+  for (const [i, s] of suites.entries()) {
     if (signal?.aborted) break
     let { files, why } = sel[s.name]
     // A whole selection (a lockfile changed somewhere on the branch) is judged file by file over the
@@ -548,6 +565,7 @@ async function judgeRequest(req, ctx, tmp, slots) {
     if (files !== 'all' && !files.length) continue
     // Timed for test-cost (§E0): the suite's own run, lease wait included, and the judging re-runs after it.
     const ranAt = Date.now()
+    say('suites', { name: s.name, cwd: s.cwd, n: i + 1, of: suites.length })
     let res = await runSuite(s, files)
     // A missing report is retried once in a fresh lease; a timeout is not — it would only double the
     // wait — and neither is a build that failed: the same code fails the same way.
@@ -616,10 +634,20 @@ async function judgeRequest(req, ctx, tmp, slots) {
   for (const g of verdict.regressions) if (g.build) g.introducedBy = req.commits?.at(-1) ?? req.sha
   const toBisect = verdict.regressions.filter((g) => !g.build)
   if (toBisect.length && (req.commits?.length ?? 0) > 1 && !signal?.aborted) {
+    let at = null
+    let told = null
     await bisect(toBisect, req.commits, {
       signal,
-      atCommit: ctx.atCommit,
-      statusAt: async (g) => (g.suite === 'check' ? ((await checkFails(checksRun.get(g.id), checkout)).fail ? 'fail' : 'pass') : rerun(suiteOf.get(g.suite), g, checkout)),
+      atCommit: async (sha) => {
+        at = sha
+        await ctx.atCommit(sha)
+      },
+      statusAt: async (g) => {
+        // Said once a commit, and only for one that is tested: bisect ends by moving back to the last.
+        if (told !== at) say('tracing', { name: at.slice(0, 7), n: req.commits.indexOf(at) + 1, of: req.commits.length })
+        told = at
+        return (g.suite === 'check' ? ((await checkFails(checksRun.get(g.id), checkout)).fail ? 'fail' : 'pass') : rerun(suiteOf.get(g.suite), g, checkout))
+      },
     })
   } else for (const g of toBisect) g.introducedBy = req.commits?.at(-1) ?? req.sha
   verdict.status = signal?.aborted ? 'cancelled' : verdict.regressions.length ? 'red' : verdict.broken.length ? 'env-broken' : 'green'

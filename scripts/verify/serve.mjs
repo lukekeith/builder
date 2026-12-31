@@ -299,6 +299,7 @@ export async function serve(root, { idleMs = 10 * 60000, tickMs = 500, heartbeat
       if (crashes < MAX_CRASHES) ledger.saveRequest({ ...noted, state: 'queued' })
       else finishCrashed(noted, `the verifier service died ${crashes} times running this request${crash ? ` — last: ${crash}` : ''}`)
     }
+    ledger.clearSteps()
     try {
       pool.dropOrphans()
     } catch {}
@@ -316,7 +317,7 @@ export async function serve(root, { idleMs = 10 * 60000, tickMs = 500, heartbeat
     const requeueOwn = (cur, req) => {
       if (cur?.state === 'running' && cur.pid === process.pid && cur.startedAt === req.startedAt) ledger.saveRequest({ ...cur, state: 'queued', startedAt: undefined, pid: undefined })
     }
-    const finish = (req, verdict) => {
+    const finish = (req, verdict, steps = []) => {
       const cur = ledger.getRequest(req.id) ?? req
       // A landed merge is never undone, so its verdict stands; anything else goes back to the queue.
       if (superseded && !verdict.landed) return void requeueOwn(cur, req)
@@ -332,7 +333,7 @@ export async function serve(root, { idleMs = 10 * 60000, tickMs = 500, heartbeat
         if (attempts < MAX_LAND_ATTEMPTS) return ledger.saveRequest({ ...cur, state: 'queued', attempts, startedAt: undefined })
         verdict = empty(req, 'env-broken', { broken: [{ suite: '-', reason: `could not land after ${attempts} tries: ${verdict.reason}` }] })
       }
-      const done = { ...cur, state: 'done', doneAt: new Date().toISOString(), verdict: { ...verdict, request: req.id, branch: req.branch, sha: req.sha, tier: req.tier } }
+      const done = { ...cur, ...(steps.length && { steps }), state: 'done', doneAt: new Date().toISOString(), verdict: { ...verdict, request: req.id, branch: req.branch, sha: req.sha, tier: req.tier } }
       ledger.saveRequest(done)
       // The ledger's list: a commit request can fold into this one while it runs (foldIntoPhase).
       for (const id of done.foldedFrom ?? req.foldedFrom ?? []) {
@@ -341,7 +342,7 @@ export async function serve(root, { idleMs = 10 * 60000, tickMs = 500, heartbeat
       }
     }
 
-    const execute = async (req, slot, signal) => {
+    const execute = async (req, slot, signal, step) => {
       if (!commitExists(root, req.sha)) return empty(req, 'gone')
       if (tryGit(root, 'rev-parse', '--verify', '-q', `refs/heads/${req.target}`) === null) return empty(req, 'env-broken', { broken: [{ suite: '-', reason: `target branch "${req.target}" does not exist` }] })
       const targetSha = git(root, 'rev-parse', `refs/heads/${req.target}`)
@@ -371,6 +372,7 @@ export async function serve(root, { idleMs = 10 * 60000, tickMs = 500, heartbeat
           if (prior) return { ...prior.verdict, reusedFrom: prior.id, base, ms: 0 }
         }
       }
+      step({ step: 'preparing' })
       const checkout = ensureCheckout(root, slot)
       let sha = req.sha
       if (req.tier === 'merge') {
@@ -388,6 +390,7 @@ export async function serve(root, { idleMs = 10 * 60000, tickMs = 500, heartbeat
         checkout,
         targetSha,
         signal,
+        step,
         baseEnv: {},
         lease: async (needs, o) => {
           // Waits for capacity, but never past a cancel: the run is told at once, not after a poll.
@@ -450,10 +453,17 @@ export async function serve(root, { idleMs = 10 * 60000, tickMs = 500, heartbeat
       ledger.saveRequest(r)
       const abort = new AbortController()
       running.set(r.id, { req: r, abort })
-      execute(r, slot, abort.signal)
+      // Each step as it begins, written whole for whoever watches (ledger saveSteps).
+      const steps = []
+      const step = (s) => {
+        steps.push({ ...s, at: Date.now() })
+        ledger.saveSteps({ id: r.id, slot, startedAt: r.startedAt, limitMs: v.timeoutMs, steps })
+      }
+      execute(r, slot, abort.signal, step)
         .catch((e) => abort.signal.aborted ? empty(r, 'cancelled') : empty(r, 'env-broken', { broken: [{ suite: '-', reason: String(e.message ?? e).slice(0, 1000) }] }))
-        .then((verdict) => finish(r, verdict))
+        .then((verdict) => finish(r, verdict, steps))
         .finally(() => {
+          ledger.clearSteps(r.id)
           running.delete(r.id)
           slots.push(slot)
         })

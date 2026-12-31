@@ -957,3 +957,27 @@ test('a cancel is still a cancel when a run limit is set', async () => {
   const v = await runRequest(req(), ctxFor(co, co, { signal: ac.signal, verify: { suites: [suite], checks: [], timeoutMs: 60000, runTimeoutMs: 60000, db: null } }))
   assert.equal(v.status, 'cancelled')
 })
+
+test('it says each step as it begins: checks, judging and back, suites, then tracing', async () => {
+  const co = project({ 'test/a.test.mjs': T(`test('adds', () => assert.equal(1, 2))`) })
+  const target = project({ 'test/a.test.mjs': T(`test('adds', () => {})`), old: '' })
+  const check = (name, run, cwd = '.') => ({ name, run, cwd, compare: 'exit', match: null, tiers: ['commit'], needs: [] })
+  mkdirSync(join(co, 'app'))
+  mkdirSync(join(target, 'app'))
+  const said = []
+  const v = await runRequest(
+    req({ commits: ['c1', 'c2', 'abc'] }),
+    ctxFor(co, target, {
+      verify: { suites: [suite], checks: [check('types', 'true', 'app'), check('lint', 'test -f old'), check('build', 'true')], timeoutMs: 60000, db: null },
+      step: (s) => said.push([s.step, s.name, s.app ?? null, `${s.n ?? ''}/${s.of ?? ''}`].join(' ')),
+    }),
+  )
+  assert.equal(v.status, 'red')
+  assert.deepEqual(said, ['checks types app 1/3', 'checks lint  2/3', 'judging lint  /', 'judging lint  /', 'checks build  3/3', 'suites unit  1/1', 'judging unit  /', 'judging unit  /', 'tracing c1  1/3'])
+})
+
+test('a run with nobody listening for its steps, or a listener that throws, runs the same', async () => {
+  const co = project({ 'test/a.test.mjs': T(`test('ok', () => {})`) })
+  const v = await runRequest(req(), ctxFor(co, co, { step: () => { throw new Error('no disk') } }))
+  assert.equal(v.status, 'green')
+})

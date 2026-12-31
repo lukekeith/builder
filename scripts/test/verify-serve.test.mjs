@@ -1,7 +1,7 @@
 // scripts/test/verify-serve.test.mjs
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, realpathSync, utimesSync, statSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, realpathSync, utimesSync, statSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { spawn } from 'node:child_process'
@@ -694,4 +694,36 @@ test('a phase request is not reused from a commit-tier run when the phase tier h
   const r = l.newRequest({ worktree: root, branch: 'feat', sha: c1, tier: 'phase', target: 'main' })
   await serve(root, opts({ verify: cfg }))
   assert.equal(l.getRequest(r.id).verdict.reusedFrom, undefined)
+})
+
+test('the step a run is in is on file while it runs, and in its request once it is done', async () => {
+  const { root, feat } = repo()
+  const l = openLedger(root)
+  const file = join(root, '.builder', 'verify', 'running')
+  mkdirSync(file, { recursive: true })
+  writeFileSync(join(file, 'left-behind.json'), '{}')
+  const r = l.newRequest({ worktree: root, branch: 'feat', sha: feat, tier: 'commit', target: 'main' })
+  let during
+  const run = async (q, ctx) => {
+    ctx.step({ step: 'checks', name: 'ok', n: 1, of: 1 })
+    during = { now: JSON.parse(readFileSync(join(file, `${q.id}.json`), 'utf8')), left: existsSync(join(file, 'left-behind.json')) }
+    return { request: q.id, status: 'green', regressions: [], flakes: [], known: [], debt: [], broken: [], selection: {}, reused: 0, ms: 0 }
+  }
+  await serve(root, opts({ run }))
+  assert.equal(during.left, false, 'what a service that died left is cleared')
+  assert.equal(during.now.id, r.id)
+  assert.equal(during.now.limitMs, 60000)
+  assert.deepEqual(during.now.steps.map((s) => [s.step, s.name]), [['preparing', undefined], ['checks', 'ok']])
+  assert.ok(during.now.steps[1].at >= during.now.steps[0].at && during.now.steps[0].at > 1e12)
+  assert.equal(existsSync(join(file, `${r.id}.json`)), false, 'gone once it is over')
+  assert.deepEqual(l.getRequest(r.id).steps.map((s) => s.step), ['preparing', 'checks'])
+})
+
+test('a step that cannot be written changes nothing about the run', async () => {
+  const { root, feat } = repo()
+  const l = openLedger(root)
+  writeFileSync(join(root, '.builder', 'verify', 'running'), 'a file where the folder goes')
+  const r = l.newRequest({ worktree: root, branch: 'feat', sha: feat, tier: 'commit', target: 'main' })
+  assert.equal(await serve(root, opts()), 'idle')
+  assert.equal(l.getRequest(r.id).verdict.status, 'green')
 })
