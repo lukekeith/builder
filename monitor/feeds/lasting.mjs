@@ -13,8 +13,8 @@
 import { execFile, spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { createInterface } from 'node:readline'
-import { THROWAWAY } from './kpis.mjs'
-import { DAY } from '../mockups/schema/units.js'
+import { THROWAWAY } from '../repo/work.mjs'
+import { DAY } from '../../mockups/schema/units.js'
 
 const LEAST = 20, SHORT = 8, BACK = 200 // days read: two periods of 90, and the 14 before a commit counts
 export const LASTS = 14

@@ -14,7 +14,7 @@ export function bar(top, { domain }) {
   setInterval(() => { link.className = `link ${domain.server.state}`; link.lastChild.textContent = SAID[domain.server.state] ?? '' }, 1000)
   return { tabs, logo }
 }
-/** what the monitor could not read (monitor/problems.mjs): said while there is any, and pressed, what each one is */
+/** what the monitor could not read (monitor/feeds/problems.mjs): said while there is any, and pressed, what each one is */
 function troubles(domain) {
   const button = h('button', { class: 'trouble', 'aria-haspopup': 'dialog', 'aria-expanded': 'false', hidden: true }, h('i'), h('span'))
   let wrong = [], told = null

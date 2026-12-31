@@ -37,15 +37,15 @@
 import { execFile } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { stretches } from './waits.mjs'
-import { bucketsOf, startOf } from '../mockups/lib/buckets.js'
-import { workOf, ACT, ACTS } from '../mockups/lib/work.js'
-import { modelOf } from './collect/tokens.mjs'
-import { about, projectNames, THROWAWAY } from './tokens.mjs'
-import { DAY, HOUR, PERIODS as LENGTHS } from '../mockups/schema/units.js'
+import { bucketsOf, startOf } from '../../mockups/lib/buckets.js'
+import { workOf, ACT, ACTS } from '../../mockups/lib/work.js'
+import { modelOf } from '../collect/tokens.mjs'
+import { about, projectNames } from './tokens.mjs'
+import { THROWAWAY } from '../repo/work.mjs'
+import { DAY, HOUR, PERIODS as LENGTHS } from '../../mockups/schema/units.js'
 
 const PERIODS = LENGTHS.map(([days]) => days)
 const KEPT = 30 * DAY // how long Claude Code keeps a transcript: before the monitor's first reading there is no more than this
-export { THROWAWAY }
 
 /** events [t, v] in order of time → what they add up to in a stretch (a, b] */
 export function counted(events) {

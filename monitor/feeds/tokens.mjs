@@ -8,17 +8,17 @@
 //       since     the first there is on record · todo: transcripts not read for their tokens yet
 //   tokensNow(db, now)      { now, step, end, landed, rows: as above, a value every `step` ms } — tokens a second over the minute before
 //   agentsNow(db, now)      { now, agents: [{ id, name, project, feature, work, model, a, out }] } — out: in the last ten minutes
-import { bucketsOf, startOf } from '../mockups/lib/buckets.js'
-import { workOf } from '../mockups/lib/work.js'
-import { modelOf } from './collect/tokens.mjs'
+import { bucketsOf, startOf } from '../../mockups/lib/buckets.js'
+import { workOf } from '../../mockups/lib/work.js'
+import { modelOf } from '../collect/tokens.mjs'
 import { STEP, POINTS, aliveOf } from './pace.mjs'
-import { HOUR, MINUTE, PERIODS } from '../mockups/schema/units.js'
+import { THROWAWAY } from '../repo/work.mjs'
+import { HOUR, MINUTE, PERIODS } from '../../mockups/schema/units.js'
 
 const DAYS = PERIODS.map(([days]) => days), TEN = 10 * MINUTE
-export const THROWAWAY = /^\/(private\/)?(tmp|var\/folders)\// // copies made for a test or a benchmark
 export const DIMS = ['project', 'work', 'model']
 
-/** the projects that are not such copies: id → name */
+/** the projects that are not copies made for a test: id → name */
 export const projectNames = (db) => new Map(db.all('select p.id, p.name, group_concat(r.root, char(10)) roots from project p left join project_path r on r.project_id = p.id group by p.id').filter((p) => !p.roots || p.roots.split('\n').some((r) => !THROWAWAY.test(r))).map((p) => [p.id, p.name]))
 export function about(db) {
   const names = projectNames(db), out = new Map()

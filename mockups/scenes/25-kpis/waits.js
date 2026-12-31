@@ -1,11 +1,10 @@
 // What is waiting on a person: the panel the Open waits KPI opens beside its tile — each thing that has stopped, why,
-// and
-// what can be done about it there and then.
+// and what can be done about it there and then.
 //
 //   openWaits(panel, anchor, { changed, closed })   → its close()
 //
-// The records are GET /api/waits (monitor/waits.mjs), kept in stores/domain/waits.js. A choice is run by the monitor,
-// in a terminal window: the page sends which wait and which choice, never a command.
+// The records are GET /api/waits (monitor/feeds/waits.mjs), kept in stores/domain/waits.js. A choice is run by the
+// monitor, in a terminal window: the page sends which wait and which choice, never a command.
 import { h } from '../../ui/el.js'
 import { button } from '../../ui/primitive/button/button.js'
 import { open } from './over.js'

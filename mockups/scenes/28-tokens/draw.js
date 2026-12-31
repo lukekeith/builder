@@ -16,7 +16,7 @@
 //     is
 //                 good or bad. A target is scaled to what a point is (an hour: an eighth of the day's; a week: five
 //                 days')
-// Output tokens: a reply's are counted when it is finished. The monitor's figures: monitor/tokens.mjs.
+// Output tokens: a reply's are counted when it is finished. The monitor's figures: monitor/feeds/tokens.mjs.
 //
 //   · the line between them and the chart is dragged to give either more room, and the panel keeps it; a double click
 //     puts

@@ -1,4 +1,4 @@
-// The KPIs' figures: the monitor's (monitor/kpis.mjs, pace.mjs, waits.mjs), and a sample one for a KPI it has none for.
+// The KPIs' figures: the monitor's (monitor/feeds/kpis.mjs, pace.mjs, waits.mjs), and a sample one for a KPI it has none for.
 //
 //   figure(id, days)   what it is for a period (observed: it is drawn again when the monitor sends another)
 //   real(id) · made(id)   has it a figure of its own? · is what is shown made up? (never said of the sample records, where all is)

@@ -1,4 +1,4 @@
-// The person's own presets, a list for each view, in the monitor's database (monitor/presets.mjs).
+// The person's own presets, a list for each view, in the monitor's database (monitor/repo/presets.mjs).
 //
 //   mine(viz, fresh)   the list, asked for once; fresh: anew · known(viz, id)   one of them, once they are read
 //   create(body) · change(id, body) · remove(id)   → { got } or { why }. The list has it by then

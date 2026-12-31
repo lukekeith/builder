@@ -9,7 +9,7 @@
 //           landed) is neither good nor bad, so it is never green or red. A tile can be given another
 //   how     what a period is made of its days: 'sum' a count added up · 'rate' a share or a ratio, each part added up ·
 //           'mid' their median · 'max' the most on any day · 'days' how many days had any · 'last' as it is now
-//   source  who has its figure: 'kpis' (monitor/kpis.mjs) · 'now' (monitor/pace.mjs, by the second) · 'waits' (monitor/waits.mjs)
+//   source  who has its figure: 'kpis' (monitor/feeds/kpis.mjs) · 'now' (monitor/feeds/pace.mjs, by the second) · 'waits' (monitor/feeds/waits.mjs)
 //   motion  it is of what is running this minute: its figure moves by the second and its line is the last three minutes
 //   comparable   it means the same whatever the size of the work, so projects and periods can be held against each other
 //   alert   { over } or { under } a figure, as 'warn' or 'bad' · sub(figure)  the line under the figure · none  said there when there is none

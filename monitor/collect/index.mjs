@@ -4,13 +4,13 @@ import { watch as fsWatch, existsSync } from 'node:fs'
 import { basename, join, sep } from 'node:path'
 import { tmpdir } from 'node:os'
 import { readTranscripts, readTitles, look } from './transcripts.mjs'
-import { trimLive, writeSessions } from '../pace.mjs'
-import { openSessions } from '../sessions.mjs'
+import { trimLive, writeSessions } from '../feeds/pace.mjs'
+import { openSessions } from '../feeds/sessions.mjs'
 import { keep } from './tally.mjs'
 import { keepTokens, foldTokens } from './tokens.mjs'
 import { readFleet, link } from './fleet.mjs'
 import { fleetRoots } from './fleets.mjs'
-import { problem, solved, only } from '../problems.mjs'
+import { problem, solved, only } from '../feeds/problems.mjs'
 
 const TEMP = [tmpdir(), '/tmp', '/private/tmp', '/private/var/folders', '/var/folders'] // tests make fleets there and leave them
 export const FIRST_DAYS = 35

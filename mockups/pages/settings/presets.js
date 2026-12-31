@@ -2,7 +2,7 @@
 // (form.js). A dashboard's panel settings have them as two tabs; the catalog's Configure has the presets as a
 // list down its left side and the form in a panel of its own (split). A preset is made from what is set, saved again
 // after a change, and renamed, copied and deleted from the menu under its three dots. The ones that come with a view are its docs'
-// examples (docs/<view>.js); the person's own are in the monitor's database, never in a file (monitor/presets.mjs).
+// examples (docs/<view>.js); the person's own are in the monitor's database, never in a file (monitor/repo/presets.mjs).
 //
 //   const p = presets({ read, use, shot, onPick, split })      p.el: the two tabs, or (split) the form alone and p.list the list · p.form: where the form goes · p.tab('presets' | 'configure')
 //     read()          how the view is set up now: { config, look: { bar, live }, memory }  (lib/setup.js)

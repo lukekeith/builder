@@ -4,8 +4,8 @@ import { appendFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { paceReader, paceView, writeLive, writeSessions, trimLive, STEP, POINTS } from './pace.mjs'
-import { look } from './collect/transcripts.mjs'
-import { open } from './store.mjs'
+import { look } from '../collect/transcripts.mjs'
+import { open } from '../store.mjs'
 
 const NOW = Date.parse('2026-12-30T12:00:00.000Z'), S = 1000, at = (s) => new Date(NOW + s * S).toISOString()
 const asked = (s) => JSON.stringify({ type: 'user', timestamp: at(s), message: { content: 'go' } })

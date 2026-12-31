@@ -10,7 +10,7 @@
 //   panel.data.fleet({ one: true })   the same for a view that can only draw one project's: of all of them, the one with a fleet running, or that ran last
 //   panel.data.projects()    every project
 //   panel.data.read(feed, params)   any other of the monitor's feeds (stores/domain/feeds.js), kept the same way: one run's detail, one session's work
-//   panel.data.watch(feed, fn)      a figure or a list the monitor keeps up to date and sends as it changes (monitor/states.mjs):
+//   panel.data.watch(feed, fn)      a figure or a list the monitor keeps up to date and sends as it changes (monitor/feeds/states.mjs):
 //                      fn(state) now and each time it moves, until the off() it returns is called · off.first: once there is one
 //   panel.data.on('work' | 'project', fn)    fn() when those records have changed (at most every few seconds)
 //

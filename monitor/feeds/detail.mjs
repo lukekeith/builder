@@ -13,7 +13,7 @@
 //     agent   sub (its type), items, totals      (what the agent it sent out did, the same way)
 //     failed: true when the step came back as an error · running: true while it waits on its result in a run still going
 import { relative, isAbsolute } from 'node:path'
-import { band, linesOf } from './collect/activity.mjs'
+import { band, linesOf } from '../collect/activity.mjs'
 
 const SAY = 700, ASK = 1200, MOST = 60000 // characters of a reply and of a request that are kept; steps kept per part (the latest)
 const QUIET = 300000 // ms without a line written: the run is no longer going

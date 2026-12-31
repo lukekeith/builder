@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { open } from './store.mjs'
+import { open } from '../store.mjs'
 import { lastingOf, lastingNow, LASTS } from './lasting.mjs'
 
 const DAY = 864e5, NOW = Date.parse('2026-12-29T12:00:00.000Z')

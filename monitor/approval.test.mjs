@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { marked, approve, listed, using } from './approval.mjs'
 import { open } from './store.mjs'
-import * as D from './dashboards.mjs'
+import * as D from './repo/dashboards.mjs'
 
 const LIST = join(import.meta.dirname, '..', 'mockups', 'scenes', 'approved.js')
 const copy = () => { const dir = mkdtempSync(join(tmpdir(), 'approval-')), file = join(dir, 'approved.js'); copyFileSync(LIST, file); writeFileSync(join(dir, 'package.json'), '{"type":"module"}'); return { dir, file } }

@@ -17,17 +17,17 @@ import { readFileSync, statSync, readdirSync, watch as watchFiles } from 'node:f
 import { join, normalize, extname } from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { open, configDir } from './store.mjs'
-import { openSessions } from './sessions.mjs'
+import { openSessions } from './feeds/sessions.mjs'
 import { pass, watch } from './collect/index.mjs'
 import { machineId } from './collect/projects.mjs'
 import { api } from './api.mjs'
-import { statesOf } from './states.mjs'
+import { statesOf } from './feeds/states.mjs'
 import { sampleDb } from './sample.mjs'
 import { live } from './live.mjs'
-import { ensureFirst } from './dashboards.mjs'
+import { ensureFirst } from './repo/dashboards.mjs'
 import { approve, listed, using } from './approval.mjs'
 import { misfits } from './misfits.mjs'
-import { ownPage } from './waits.mjs'
+import { ownPage } from './feeds/waits.mjs'
 
 const pages = join(import.meta.dirname, '..', 'mockups'), args = process.argv.slice(2), port = +args.find((a) => /^\d+$/.test(a)) || 4517, url = `http://localhost:${port}/`
 const holder = () => { try { return execFileSync('lsof', ['-ti', `tcp:${port}`, '-sTCP:LISTEN'], { encoding: 'utf8' }).trim().split('\n').filter(Boolean).map(Number) } catch { return [] } }

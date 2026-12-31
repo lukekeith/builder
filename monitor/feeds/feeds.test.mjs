@@ -1,17 +1,18 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { FEEDS, check } from '../mockups/lib/feeds.js'
-import { sampleDb } from './sample.mjs'
+import { FEEDS, check } from '../../mockups/lib/feeds.js'
+import { sampleDb } from '../sample.mjs'
 import * as V from './views.mjs'
+import { projectOf, projects } from '../repo/work.mjs'
 import { kpisView, focusOf } from './kpis.mjs'
 import { tokensView, tokensNow, agentsNow } from './tokens.mjs'
 import { statesOf } from './states.mjs'
 
 const bad = (id, data) => { assert.ok(data, id); return check(FEEDS[id], data).filter((r) => r.state === 'missing' || r.state === 'wrong').map((r) => `${id} ${r.at}: ${r.state} ${r.got ?? ''}`) }
 test('what the monitor sends is what its description says', async () => {
-  const db = sampleDb(), work = V.workView(db), fleets = V.projects(db).filter((p) => p.fleet_runs), out = []
-  out.push(...bad('work', work), ...bad('projects', V.projects(db)))
-  for (const p of fleets) { const at = V.projectOf(db, p.id); out.push(...bad('fleet', V.fleetView(db, at)), ...bad('activity', V.activityView(db, at)), ...bad('spend', V.spendView(db, at))) }
+  const db = sampleDb(), work = V.workView(db), fleets = projects(db).filter((p) => p.fleet_runs), out = []
+  out.push(...bad('work', work), ...bad('projects', projects(db)))
+  for (const p of fleets) { const at = projectOf(db, p.id); out.push(...bad('fleet', V.fleetView(db, at)), ...bad('activity', V.activityView(db, at)), ...bad('spend', V.spendView(db, at))) }
   for (const k of ['session', 'run']) for (const u of work.units.filter((x) => x.k === k).slice(0, 12)) out.push(...bad('session', V.sessionView(db, [u.id])))
   const now = Date.now()
   out.push(...bad('kpis', kpisView(db, { now, commits: [now - 1000] })), ...bad('focus', focusOf(db, { now, commits: db.commits })), ...bad('tokens', tokensView(db, now)), ...bad('tokensNow', tokensNow(db, now)), ...bad('agents', agentsNow(db, now)))

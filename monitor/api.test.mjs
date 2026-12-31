@@ -11,10 +11,11 @@ import { api } from './api.mjs'
 import { live, accept } from './live.mjs'
 import { derive, link } from './collect/fleet.mjs'
 import { exportTo, importFrom, status } from './cli.mjs'
-import * as D from './dashboards.mjs'
-import * as V from './views.mjs'
+import * as D from './repo/dashboards.mjs'
+import * as V from './feeds/views.mjs'
 import { listed } from './approval.mjs'
 import { misfits } from './misfits.mjs'
+import { ROUTES } from './routes.mjs'
 
 const T0 = Date.parse('2026-12-01T10:00:00.000Z'), MIN = 60000
 /** a database with one project: a landed feature with two runs, a fleet session with an agent, its calls and its cost */
@@ -207,6 +208,34 @@ test('dashboards: made, copied, changed with a revision, and the last one is kep
   } finally { s.close() }
 })
 
+test('a setting that does not fit is refused when it is new, and is no bar to any other change when it is not', async () => {
+  const said = [], views = await listed(), db = open(':memory:'), handle = api(db, { vizzes: views, misfit: misfits(() => views, (t) => said.push(t)) })
+  const server = createServer((req, res) => handle(req, res, new URL(req.url, 'http://x')))
+  await new Promise((r) => server.listen(0, '127.0.0.1', r)); const here = `http://127.0.0.1:${server.address().port}`
+  const send = async (method, path, body) => { const r = await fetch(here + path, { method, headers: { 'content-type': 'application/json', origin: here }, body: JSON.stringify(body) }); return { status: r.status, body: await r.json() } }
+  try {
+    const bad = { period: 'soon', by: 'model' }, made = await send('POST', '/api/dashboards', { title: 'Old', layout: { m: '28-tokens', params: bad } })
+    assert.equal(made.status, 201); assert.equal(said.length, 1) // a whole dashboard is never refused: it is written down
+    const at = `/api/panels/${Object.keys(made.body.panels)[0]}`, patch = (b) => send('PATCH', at, b), keys = (r) => [r.status, r.body.fields?.map((f) => f.key)]
+    const named = await patch({ title: 'New', config: bad }); assert.deepEqual([named.status, named.body.title, named.body.config], [200, 'New', bad])
+    assert.deepEqual(keys(await patch({ config: { ...bad, by: 'nothing' } })), [400, ['by']])
+    assert.deepEqual(keys(await patch({ config: { ...bad, period: 'later' } })), [400, ['period']])
+    assert.deepEqual(keys(await patch({ config: { period: ['7'] } })), [400, ['period']])
+    assert.equal((await patch({ config: { period: '7', elsewhere: 'x' } })).status, 200) // a key it does not know is kept
+    assert.deepEqual(keys(await patch({ config: { period: '7', target: 'a lot' } })), [200, undefined]) // asked only when it is set against a target
+    assert.deepEqual(keys(await patch({ config: { period: '7', base: 'target', target: 'a lot' } })), [200, undefined]) // and that one was there
+    assert.deepEqual(keys(await patch({ config: { period: '7', base: 'target', target: 'very many' } })), [400, ['target']])
+    assert.deepEqual(keys(await patch({ viz: '18-timeline', config: { span: 'long' } })), [400, ['span']]) // by the view it will have
+    assert.equal((await patch({ picks: { period: 'soon' }, memory: { a: 1 } })).status, 200)
+    assert.deepEqual(keys(await send('POST', '/api/presets', { viz: '28-tokens', name: 'One', config: { by: 'nothing' } })), [400, ['by']])
+    const one = await send('POST', '/api/presets', { viz: '28-tokens', name: 'One', config: { by: 'model' } }); assert.equal(one.status, 201)
+    assert.deepEqual(keys(await send('PATCH', `/api/presets/${one.body.id}`, { config: { by: 'nothing' } })), [400, ['by']]); assert.equal((await send('PATCH', `/api/presets/${one.body.id}`, { name: 'Two' })).status, 200)
+  } finally { server.close(); db.close() }
+})
+test('every route says what it is, once, and is found by its path', () => {
+  assert.equal(new Set(ROUTES.map((r) => `${r.method} ${r.path}`)).size, ROUTES.length)
+  for (const r of ROUTES) assert.ok(r.path.startsWith('/api/') && r.about && typeof r.run === 'function' && ['GET', 'POST', 'PATCH', 'DELETE'].includes(r.method), r.path)
+})
 test('only an approved view can be given to a panel; the one it already has stays', async () => {
   const said = [], views = await listed()
   const db = open(':memory:'), handle = api(db, { allowed: (v) => v === 'empty' || v === '16-run', misfit: misfits(() => views, (t) => said.push(t)) })
@@ -217,8 +246,8 @@ test('only an approved view can be given to a panel; the one it already has stay
     const old = D.create(db, { title: 'Old', tree: { m: '18-timeline', params: {} } }), pid = Object.keys(old.panels)[0]
     const kept = await send('PATCH', `/api/panels/${pid}`, { viz: '18-timeline', config: { span: '6h' } })
     assert.deepEqual([kept.status, kept.body.config, said], [200, { span: '6h' }, []])
-    const odd = await send('PATCH', `/api/panels/${pid}`, { config: { span: 'long' } }) // it does not fit: saved all the same, and written down
-    assert.deepEqual([odd.status, odd.body.config, said.length], [200, { span: 'long' }, 1]); assert.match(said[0], /18-timeline span/)
+    const odd = await send('PATCH', `/api/panels/${pid}`, { config: { span: 'long' } }) // it does not fit, and is not saved
+    assert.deepEqual([odd.status, odd.body.fields.map((f) => f.key), said.length], [400, ['span'], 0]); assert.deepEqual(D.panel(db, pid).config, { span: '6h' })
     assert.equal((await send('PATCH', `/api/panels/${pid}`, { viz: '26-focus' })).status, 400)
     assert.equal((await send('PATCH', `/api/panels/${pid}`, { viz: '16-run' })).status, 200)
     assert.equal((await send('PATCH', `/api/panels/${pid}`, { viz: '18-timeline' })).status, 400)

@@ -10,7 +10,7 @@
 //   · the clock on a dashboard looking back, what came after that moment is faint and in no total, and its cell is
 //     ringed
 //
-// Output tokens, from the monitor (monitor/tokens.mjs), drawn again as they land. The cells: lib/heat.js.
+// Output tokens, from the monitor (monitor/feeds/tokens.mjs), drawn again as they land. The cells: lib/heat.js.
 // ?period=1|7|30|90 ; ?totals=on|off ; ?gap=on|off ; ?hours= and ?days= how each is written (lib/when.js) ;
 // ?color=<colour> ; ?base=none|average|target ; ?target=3M ; ?above=<colour> ; ?below=<colour>
 import { canvas, ratio } from '../../ui/chart/canvas/canvas.js'

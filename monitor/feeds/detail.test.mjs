@@ -62,7 +62,7 @@ test('a command that only mentions a commit is not one', () => {
 })
 
 test('steps are kept in the database and the view is drawn from it alone', async () => {
-  const { open } = await import('./store.mjs')
+  const { open } = await import('../store.mjs')
   const { writeSteps, detailView, detailIds } = await import('./detail.mjs')
   const db = open(':memory:'), now = T0 + 60000
   db.put('project', { id: 'p1', identity: 'shop', name: 'shop', first_seen: T0, last_seen: T0 })
@@ -96,7 +96,7 @@ test('steps are kept in the database and the view is drawn from it alone', async
 })
 
 test('the sample records fill every view the catalog draws, and nothing in them is in the future', async () => {
-  const { sampleDb } = await import('./sample.mjs')
+  const { sampleDb } = await import('../sample.mjs')
   const V = await import('./views.mjs'), { detailView } = await import('./detail.mjs')
   const now = T0, db = sampleDb(now), shop = db.get("select * from project where name = 'shop'")
   const work = V.workView(db, { now }), fleet = V.fleetView(db, shop, now), act = V.activityView(db, shop, now), spend = V.spendView(db, shop, now)
@@ -113,7 +113,7 @@ test('the sample records fill every view the catalog draws, and nothing in them 
 })
 
 test('a commit in a session is sized by what was changed since the one before it', async () => {
-  const { open } = await import('./store.mjs'), { writeSteps } = await import('./detail.mjs'), { sessionView } = await import('./views.mjs')
+  const { open } = await import('../store.mjs'), { writeSteps } = await import('./detail.mjs'), { sessionView } = await import('./views.mjs')
   const db = open(':memory:')
   db.put('project', { id: 'p1', identity: 'shop', name: 'shop', first_seen: T0, last_seen: T0 })
   db.put('agent', { id: 's1', project_id: 'p1', kind: 'session', a: T0, b: T0 + 60000, calls: 4 })

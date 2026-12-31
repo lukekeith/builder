@@ -1,5 +1,5 @@
 // What the run that is picked did, step by step: a vertical timeline to review the work by. For a session, an agent
-// run or a fleet run alike (the monitor reads it from the transcripts: the feed `detail`, monitor/detail.mjs).
+// run or a fleet run alike (the monitor reads it from the transcripts: the feed `detail`, monitor/feeds/detail.mjs).
 //
 // A step says what was done, never what was written: a file changed is its path and the lines in and out, a shell
 // command is the line that describes it, a reply is its opening with the code left out. An agent that was sent out is

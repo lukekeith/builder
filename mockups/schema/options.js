@@ -3,6 +3,8 @@
 //
 //   read(view, raw)     { key: value } for every setting and address key of a view (view.js), or of a list of them
 //   check(view, raw)    what does not fit: [{ key, why }]; read() gives the default for each. Never a key it does not know
+//   refused(view, was, raw)   of those, the ones a change brings: not what is kept already (was), nor one asked only when
+//                       another is set to something it is not
 //   unknown(view, raw)  the keys it does not know, which are kept and passed over
 //   text(option, value) a value back to the text it is kept as
 //
@@ -69,6 +71,12 @@ export function check(view, raw) {
     if (t == null) out.push({ key: o.key, why: 'not a text or a number' }); else if (FROM[o.type](o, t) === undefined) out.push({ key: o.key, why: `“${t.slice(0, 40)}” is not a ${o.type} it takes` })
   }
   return out
+}
+export function refused(view, was, raw) {
+  const before = upgraded(view, was), now = upgraded(view, raw), values = read(view, raw), of = new Map(all(view).map((o) => [o.key, o]))
+  const asked = (o) => Object.entries(o.when ?? {}).every(([k, any]) => any.includes(text(of.get(k), values[k])))
+  const same = (key) => (kept(now, key) === null ? JSON.stringify(before[key]) === JSON.stringify(now[key]) : kept(before, key) === kept(now, key))
+  return check(view, raw).filter(({ key }) => !same(key) && asked(of.get(key)))
 }
 export const unknown = (view, raw) => { const from = upgraded(view, raw), keys = new Set((Array.isArray(view) ? view : [...view.options, ...view.addressing]).map((o) => o.key)); return Object.keys(from).filter((k) => !keys.has(k)) }
 export const text = (o, value) => (value == null ? '' : (TO[o.type] ?? ((_, v) => String(v)))(o, value))

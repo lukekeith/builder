@@ -80,6 +80,8 @@ export function remove(db, did) {
     return true
   })
 }
+/** a panel, by its id */
+export const panel = (db, pid) => { const p = db.get('select * from panel where id = ?', pid); return p ? PANEL(p) : null }
 const FIELDS = { viz: 'viz', title: 'title', config: 'config', picks: 'picks', memory: 'memory', tags: 'tags', pin: 'pin_project_id', fixed: 'fixed', bar: 'bar', live: 'live' }
 export function patchPanel(db, pid, body) {
   const p = db.get('select id, dashboard_id from panel where id = ?', pid)
@@ -89,7 +91,7 @@ export function patchPanel(db, pid, body) {
   if ('bar' in body && !BARS.includes(body.bar)) return 'bad'
   if ('viz' in body && (typeof body.viz !== 'string' || !/^[\w-]+$/.test(body.viz))) return 'bad'
   db.put('panel', row)
-  return PANEL(db.get('select * from panel where id = ?', pid))
+  return panel(db, pid)
 }
 /** the first time: the dashboard this machine already had (a file), or the one the monitor starts with */
 export function ensureFirst(db, { kept = null, start = null } = {}) {

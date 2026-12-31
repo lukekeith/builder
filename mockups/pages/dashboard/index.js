@@ -1,4 +1,4 @@
-// A dashboard, as the monitor keeps it (monitor/dashboards.mjs): a layout of panels, each a view with its options.
+// A dashboard, as the monitor keeps it (monitor/repo/dashboards.mjs): a layout of panels, each a view with its options.
 // This draws one — the grid (lib/gridview.js) under a thin bar (bar.js, tabs.js) — and writes back whatever is set on it
 // (stores/ui/dashboard.js):
 //   · the bar: a tab for each dashboard and a "+" after the last that makes a new one; the open tab's mark renames,

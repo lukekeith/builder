@@ -7,8 +7,8 @@ import { open } from '../store.mjs'
 import { pass, rollup, tidy } from './index.mjs'
 import { normalRemote, projectFor } from './projects.mjs'
 import { stages, sizeOf } from './fleet.mjs'
-import { problemsView } from '../problems.mjs'
-import { workView } from '../views.mjs'
+import { problemsView } from '../feeds/problems.mjs'
+import { workView } from '../feeds/views.mjs'
 
 const T0 = Date.parse('2026-12-01T10:00:00.000Z'), at = (min) => new Date(T0 + min * 60000).toISOString(), NOW = T0 + 300 * 60000
 const line = (min, cwd, name = 'Read', id = `t${min}`) => JSON.stringify({ timestamp: at(min), type: 'assistant', cwd, message: { id: `m${min}`, model: 'claude-sonnet-5-6', content: [{ type: 'tool_use', id, name, input: {} }], usage: { input_tokens: 10, output_tokens: 5 } } }) + '\n'

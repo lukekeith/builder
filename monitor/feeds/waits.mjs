@@ -12,9 +12,9 @@ import { existsSync, readFileSync, writeFileSync, mkdtempSync } from 'node:fs'
 import { execFile, execFileSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { configDir } from './store.mjs'
-import { registryOf } from './collect/fleet.mjs'
-import { stopChoices, parkParts } from '../scripts/fleet-core.mjs'
+import { configDir } from '../store.mjs'
+import { registryOf } from '../collect/fleet.mjs'
+import { stopChoices, parkParts } from '../../scripts/fleet-core.mjs'
 
 const STOPPED = "('parked', 'failed')"
 const read = (f) => { try { return readFileSync(f, 'utf8') } catch { return null } }
@@ -92,7 +92,7 @@ function installed() {
     const at = Object.entries(all).find(([k]) => k.startsWith('builder@'))?.[1]?.[0]?.installPath
     if (at && existsSync(join(at, 'scripts', 'fleet.mjs'))) return at
   } catch { /* no plugins here */ }
-  return join(import.meta.dirname, '..')
+  return join(import.meta.dirname, '../..')
 }
 /** → { root, line }, or { why } when it cannot be run from here */
 export function commandOf(db, id, n, message = null, { builder = installed() } = {}) {

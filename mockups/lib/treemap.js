@@ -1,7 +1,7 @@
 // A treemap's sums: what its blocks are, where they go, and how large the words in the middle of each can be.
 //
 //   MAPS                    the ready-made maps: what each is grouped by, sized by and coloured by
-//   pivot(rows, how)        the monitor's rows (monitor/kpis.mjs focusOf) put together → [{ key, name, value, prev, work, parts: [the same] }]
+//   pivot(rows, how)        the monitor's rows (monitor/feeds/kpis.mjs focusOf) put together → [{ key, name, value, prev, work, parts: [the same] }]
 //   agentsBy(agents, dim)   the agents at work now, the same way: a block each
 //   steady(was, items)      the order to lay blocks in: as before, while that is still nearly by size, so they stay where they are
 //   squarify · label        a block's place, and its words

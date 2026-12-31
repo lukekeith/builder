@@ -64,7 +64,7 @@ export default [
   { name: 'an edit in another tab is taken; a change unsaved on leaving is kept', covers: 'C7 C8', async run(w) {
     await w.go({ board: 2 })
     const id = await w.board(2), d = await w.get(`/api/dashboards/${id}`), panel = Object.keys(d.panels)[1]
-    await w.send('PATCH', `/api/panels/${panel}`, { config: { kpi: 'tasks' }, title: 'Changed elsewhere' }); await w.settle(); await w.look('the page has the change')
+    await w.send('PATCH', `/api/panels/${panel}`, { config: { kpi: 'tasks-done' }, title: 'Changed elsewhere' }); await w.settle(); await w.look('the page has the change')
     await w.send('PATCH', `/api/dashboards/${id}`, { title: 'Renamed elsewhere', rev: (await w.get(`/api/dashboards/${id}`)).rev }); await w.settle(); await w.look('and the name')
     const b = await w.a.lines(w.page).nth(0).boundingBox(); await w.drag([b.x + b.width / 2, 500], [b.x + 120, 500], { wait: 0 })
     await w.page.goto('about:blank'); await new Promise((yes) => setTimeout(yes, 200)); w.say('kept on the way out', await w.saved())

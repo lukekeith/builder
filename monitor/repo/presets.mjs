@@ -1,7 +1,7 @@
 // Presets: a view set up a way worth keeping, under a name. They are this machine's own, kept in the database — the ones
 // that come with a view are its docs' examples (mockups/docs/<view>.js). A panel given one takes a copy: changing or
 // deleting a preset later changes no panel.
-//   list(db, viz) · create(db, { viz, name, config, look, memory }) · patch(db, id, { name, config, look, memory }) · remove(db, id)
+//   list(db, viz) · get(db, id) · create(db, { viz, name, config, look, memory }) · patch(db, id, { name, config, look, memory }) · remove(db, id)
 //     → the preset; or { why } where it cannot be, or null where there is no such one
 import { randomUUID } from 'node:crypto'
 
@@ -23,7 +23,7 @@ function fields(db, viz, b, id = null) {
   return { row }
 }
 export const list = (db, viz = null) => db.all('select * from preset where ? is null or viz = ? order by created, name', viz, viz).map(PRESET)
-const get = (db, id) => PRESET(db.get('select * from preset where id = ?', id))
+export const get = (db, id) => PRESET(db.get('select * from preset where id = ?', id))
 export const create = (db, b, now = Date.now()) => db.tx(() => {
   const { row, why } = fields(db, b.viz, { config: {}, look: {}, ...b, name: b.name })
   if (why) return { why }
