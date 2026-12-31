@@ -1328,7 +1328,7 @@
     ]
    },
    "scale": {
-    "title": "Scale",
+    "title": "Axis numbers",
     "values": [
      "on",
      "off"
@@ -1337,6 +1337,9 @@
      "shown",
      "hidden"
     ]
+   },
+   "zoom": {
+    "title": "Scale"
    },
    "turning": {
     "title": "Rotates",

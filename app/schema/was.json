@@ -5692,6 +5692,7 @@
       [false, ["off"]]
     ],
     "speed": [[3, [null, "", "x", "blue-500", "green", "blue-555"]]],
+    "zoom": [[10, [null, "", "x", "blue-500", "green", "blue-555"]]],
     "measure": [
       ["active-time", [null, "", "x", "active-time"]],
       ["tool-calls", ["tool-calls"]],

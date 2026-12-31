@@ -20,6 +20,8 @@ is usual, how broad it is how much that varies (8 in 10 runs), and how high it i
 - **With no graphics card** it has fewer particles and stands still: the processor could not keep up with it.
 - **No dots for the runs at work** unless they are asked for (the owner): over a live peak that has sunk they say nothing.
   How many are at work, and which are slow, is said by the figures either way.
+- **How large it is** can be set (the owner), from 50% to 150% of what fits from every side. The camera zooms, so its
+  perspective stays as it is.
 - **Live heights** (the owner): a peak can be as high as the tokens a second its runs wrote over the last minute, or as
   the number of them at work, and glides from one to the next. Where it stands is still what is usual. It is framed for
   any of them at its tallest, and what there is of them, summits to surface, is kept in the middle as they rise and sink. The heights are worked out on the graphics card. A kind

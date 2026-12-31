@@ -14,9 +14,10 @@
 //                                  ticks: places along the scale with a line over the surface
 //   s.heights([{ tall, warm }])    the same peaks, on their way to other heights
 //   s.move(ms)                     so much further on that way → are they still on it? Infinity: they are there
-//   s.fit({ w, h, head, foot })    the size, and what is left for words over and under it. It is framed so that every
-//                                  peak is in view from any side, at its tallest, and turning it changes nothing
+//   s.fit({ w, h, head, foot, zoom })   the size, and what is left for words over and under it. It is framed so that
+//                                  every peak is in view from any side, at its tallest, and turning it changes nothing
 //                                  of that. As they rise and sink they are kept in the middle, summits to surface
+//                                  zoom: how much larger than that it is drawn, 1 for as it fits
 //   s.start()                      the side it is first seen from, in front: left or right, as spreads them more
 //   s.turn(yaw)                    the side it is seen from, in radians. It turns on the spot, and is never tilted
 //   s.slow                         there is no graphics card: it has fewer particles, and is best left still
@@ -136,7 +137,7 @@ export function scene(el) {
     grain = GRAIN[2],
     high = 300, // the tallest
     half = 0, // from the middle to the first peak and to the last
-    size = { w: 1, h: 1, head: 0, foot: 0 },
+    size = { w: 1, h: 1, head: 0, foot: 0, zoom: 1 }, // zoom: how much larger than what fits
     yaw = SIDE,
     mid = 0, // the middle of the peaks, along the scale: what it turns on
     framed = null // how it is framed: { far }
@@ -275,6 +276,7 @@ export function scene(el) {
       shape = outline('most'),
       room = { w: Math.max(20, w - 40), h: Math.max(20, h - head - foot) }
     camera.aspect = w / h
+    camera.zoom = 1
     camera.clearViewOffset()
     camera.updateProjectionMatrix()
     let near = 1200,
@@ -285,6 +287,8 @@ export function scene(el) {
       if (wide > room.w || tall > room.h) near = at
       else far = at
     }
+    camera.zoom = size.zoom
+    camera.updateProjectionMatrix()
     return { far }
   }
   function look() {
@@ -296,13 +300,13 @@ export function scene(el) {
     if (anew || !framed || next.far > framed.far * 1.02 || next.far < framed.far * 0.85) framed = next
     center()
     // as large as they are far apart, in the screen's own pixels
-    uniforms.px.value = (grain * size.h * ratio()) / (2 * Math.tan((camera.fov * Math.PI) / 360))
+    uniforms.px.value = (grain * size.zoom * size.h * ratio()) / (2 * Math.tan((camera.fov * Math.PI) / 360))
     look()
   }
 
   /** how far apart they are to be, for each to be seen as one */
   function spaced() {
-    const px = size.h / (2 * Math.tan((camera.fov * Math.PI) / 360) * framed.far)
+    const px = (size.zoom * size.h) / (2 * Math.tan((camera.fov * Math.PI) / 360) * framed.far)
     return Math.max(asked, 2.9 / px)
   }
   /** they are of other heights */

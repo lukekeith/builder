@@ -271,7 +271,7 @@ export async function mount(panel) {
     const w = map.clientWidth,
       h = map.clientHeight
     if (w < 20 || h < 20) return
-    three.fit({ w, h, ...roomOf(w, h, labels) })
+    three.fit({ w, h, zoom: set.zoom / 10, ...roomOf(w, h, labels) })
     dirty = true
   }
   /** the dots, each told where along its peak to be */
