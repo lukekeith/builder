@@ -37,10 +37,6 @@ import { arrive } from '../passage.js'
 import { drawingBoard, E, endsOf, selOf, tidy } from './board.js'
 import { CUSTOM, LAYOUTS, thumb } from './layouts.js'
 
-/** the layout tool's mark: a board cut into panels */
-export const LAYOUT_ICON =
-  '<svg viewBox="0 0 16 16"><rect x="1.7" y="2.2" width="12.6" height="11.6" rx="1.6"/><path d="M6.2 2.2v11.6M6.2 8h8.1"/></svg>'
-
 export function designer(root, { done, start = null, cancel = null, presets = [], preset = null, escape = null }) {
   const el = document.createElement('div')
   el.className = 'dz'

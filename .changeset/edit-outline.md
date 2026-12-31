@@ -6,3 +6,5 @@ kind: changed
   place of their floating toolbars. In Configure, a press on a panel no longer leaves.
 - On the line are Cancel and Done, which is Save once something was changed. Save, Escape or a press on the dark keeps
   the changes; Cancel leaves the dashboard as it was. Configure writes nothing until then, a deleted panel included.
+- The floating Layout / Hide toolbar over a dashboard with an empty panel is gone too: Edit layout is in the dashboard's
+  menu.

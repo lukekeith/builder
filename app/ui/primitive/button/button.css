@@ -1,4 +1,4 @@
-/* Something to press. Looks: page (none), dialog, card (what opens over a panel), bar (one that floats), tool (a row of
+/* Something to press. Looks: page (none), dialog, card (what opens over a panel), tool (a row of
    them, joined), small.
    Tones: go, primary, danger. */
 .button {
@@ -77,42 +77,6 @@
   border-color: var(--red-a60);
   background: var(--red-a10);
   color: var(--red-pale);
-}
-
-.button-bar {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  height: 28px;
-  padding: 0 11px;
-  border: 0;
-  border-radius: 7px;
-  color: var(--silver);
-  font-weight: 600;
-}
-.button-bar svg {
-  display: block;
-  width: 14px;
-  height: 14px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.4;
-}
-.button-bar:hover {
-  background: var(--bright-a08);
-  color: var(--bright);
-}
-.button-bar.button-on {
-  background: var(--bright-a14);
-  color: var(--bright);
-}
-.button-bar:disabled {
-  opacity: 0.35;
-  pointer-events: none;
-}
-.button-bar.button-go,
-.button-bar.button-go:hover {
-  color: var(--bg);
 }
 
 .button-tool {

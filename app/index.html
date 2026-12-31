@@ -17,7 +17,6 @@
 <link rel="stylesheet" href="/ui/chart/legend/legend.css">
 <link rel="stylesheet" href="/ui/chart/sparkline/sparkline.css">
 <link rel="stylesheet" href="/ui/layout/dialog/dialog.css">
-<link rel="stylesheet" href="/ui/layout/floatbar/floatbar.css">
 <link rel="stylesheet" href="/ui/layout/outline/outline.css">
 <link rel="stylesheet" href="/ui/layout/panelframe/panelframe.css">
 <link rel="stylesheet" href="/ui/layout/scrollview/scrollview.css">
@@ -47,20 +46,12 @@
 <header id="top"></header>
 <div id="grid"></div>
 <script>
-  // coming into or out of the layout editor (pages/dashboard/passage.js): the floating toolbar that was on the page before
-  // is put back where it was at once, so it never blinks out while this page loads; the real one takes over from it
   // the matrix of points behind the panels, as it was last drawn for a page this size (pages/dashboard/matrix.js): up
   // with the first paint, so it is simply there across a reload
   try {
     const g = document.getElementById('grid'), k = JSON.parse(localStorage.getItem('builder.matrix'))
     if (k && k.W === g.clientWidth && k.H === g.clientHeight) Object.assign(g.style, k.css)
   } catch { /* the module draws it */ }
-  try {
-    const m = JSON.parse(sessionStorage.getItem('builder.morph'))
-    if (m && m.html && Date.now() - m.at < 4000) {
-      const g = document.getElementById('grid'); g.insertAdjacentHTML('beforeend', m.html); g.lastElementChild.classList.add('floatbar-ghost')
-    }
-  } catch { /* nothing to carry over */ }
 </script>
 <!-- found one inside another they would be asked for one after another -->
 <link rel="modulepreload" href="/pages/dashboard/index.js">
@@ -73,7 +64,6 @@
 <link rel="modulepreload" href="/lib/layout.js">
 <link rel="modulepreload" href="/lib/views.js">
 <link rel="modulepreload" href="/stores/ui/dashboard.js">
-<link rel="modulepreload" href="/ui/layout/floatbar/floatbar.js">
 <link rel="modulepreload" href="/pages/dashboard/bar.js">
 <link rel="modulepreload" href="/pages/dashboard/configure.js">
 <link rel="modulepreload" href="/pages/dashboard/designer/designer.js">
@@ -94,10 +84,10 @@
 <link rel="modulepreload" href="/views/approved.js">
 <link rel="modulepreload" href="/stores/ui/held.js">
 <link rel="modulepreload" href="/ui/el.js">
-<link rel="modulepreload" href="/ui/primitive/button/button.js">
 <link rel="modulepreload" href="/lib/text.js">
 <link rel="modulepreload" href="/ui/icons.js">
 <link rel="modulepreload" href="/ui/layout/outline/outline.js">
+<link rel="modulepreload" href="/ui/primitive/button/button.js">
 <link rel="modulepreload" href="/pages/dashboard/designer/board.js">
 <link rel="modulepreload" href="/pages/dashboard/designer/layouts.js">
 <link rel="modulepreload" href="/pages/settings/form.js">

@@ -11,7 +11,6 @@ import { legend } from './chart/legend/legend.js'
 import { sparkline } from './chart/sparkline/sparkline.js'
 import { tag } from './chart/tag.js'
 import { dialog } from './layout/dialog/dialog.js'
-import { floatbar } from './layout/floatbar/floatbar.js'
 import { outline } from './layout/outline/outline.js'
 import { panelframe } from './layout/panelframe/panelframe.js'
 import { scrollView } from './layout/scrollview/scrollview.js'
@@ -118,14 +117,6 @@ export const SHOWCASE = {
           buttons(into, 'card', [
             { text: 'Go', tone: 'go' },
             { text: 'Danger', tone: 'danger' },
-          ]),
-      },
-      {
-        name: 'bar',
-        draw: (into) =>
-          buttons(into, 'bar', [
-            { icon: GEAR, text: 'With an icon' },
-            { text: 'Go', tone: 'go' },
           ]),
       },
       {
@@ -323,40 +314,6 @@ export const SHOWCASE = {
           const d = dialog(into, { label: 'an example' })
           d.shut()
           return d
-        },
-      },
-    ],
-  },
-  floatbar: {
-    group: 'layout',
-    about: 'A toolbar that floats over something, dragged by its grip.',
-    states: [
-      {
-        name: 'in use',
-        high: true,
-        draw(into) {
-          const b = floatbar(into, {
-            key: 'builder.catalog.floatbar',
-            items: [
-              { act: 'layout', icon: GEAR, text: 'Layout', on: true },
-              'line',
-              'says',
-              { act: 'undo', text: 'Undo', disabled: true },
-              { act: 'done', text: 'Save', tone: 'go' },
-            ],
-          })
-          b.says('3 panels')
-          return b
-        },
-      },
-      {
-        name: 'put away',
-        high: true,
-        draw(into) {
-          into.append(pad('out of sight, its place kept'))
-          const b = floatbar(into, { key: 'builder.catalog.floatbar', items: [{ act: 'layout', text: 'Layout' }] })
-          b.set({ off: true })
-          return b
         },
       },
     ],

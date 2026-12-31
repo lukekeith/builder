@@ -109,7 +109,7 @@ export default [
       },
     },
     {
-      name: 'a size typed, on a dashboard that is there; Cancel; Hide',
+      name: 'a size typed, on a dashboard that is there; Cancel',
       covers: 'C15',
       async run(w) {
         await w.go({ board: 2 })
@@ -150,7 +150,7 @@ export default [
       },
     },
     {
-      name: 'a panel slid by its handle, a line shortened and run on, the toolbar put away',
+      name: 'a panel slid by its handle, a line shortened and run on',
       covers: 'C14 C15',
       async run(w) {
         await fresh(w)
@@ -179,10 +179,7 @@ export default [
         await look('run on')
         await w.a.keep(w.page)
         await w.until(w.panels())
-        await w.shot('made, its toolbar there')
-        await w.page.getByRole('button', { name: 'Hide', exact: true }).click()
-        await w.pass(400)
-        await w.shot('put away')
+        await w.shot('made')
         await w.page.reload()
         await w.settle()
         await w.shot('and after a reload')

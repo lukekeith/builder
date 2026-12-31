@@ -12,7 +12,6 @@ export const LOOKS = {
   page: '',
   dialog: 'button-dialog',
   card: 'button-card',
-  bar: 'button-bar',
   tool: 'button-tool',
   small: 'button-small',
 }

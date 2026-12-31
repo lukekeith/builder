@@ -20,10 +20,9 @@ import { address, domain, session } from '../../lib/here.js'
 import { without } from '../../lib/layout.js'
 import { LISTED } from '../../lib/views.js'
 import { Dashboard, DRAFT } from '../../stores/ui/dashboard.js'
-import { floatbar } from '../../ui/layout/floatbar/floatbar.js'
 import { bar } from './bar.js'
 import { configure, keptOf, wasOn } from './configure.js'
-import { designer, LAYOUT_ICON } from './designer/designer.js'
+import { designer } from './designer/designer.js'
 import { looking } from './looking.js'
 import { matrix } from './matrix.js'
 import { arrive, leave } from './passage.js'
@@ -50,8 +49,7 @@ const said = (store, key) => {
     return null
   }
 }
-const tab = () => sessionStorage,
-  browser = () => localStorage
+const tab = () => sessionStorage
 
 export async function dashboard(root, top) {
   const list = (await dashboards.list()).body
@@ -149,11 +147,7 @@ export async function dashboard(root, top) {
     leave(root, () => {
       location.href = `${to(id)}?design`
     })
-  const DONE = `builder.designer.done:${id}`
-  if (designing) say(browser, DONE, null)
-  if (grid && !said(browser, DONE) && board.cells.some((c) => c.m === 'empty'))
-    toolbar(root, { edit, away: () => say(browser, DONE, '1') })
-  else if (grid) arrive(root) // out of the layout editor with every panel filled: no bar, the views still come in
+  if (grid) arrive(root) // out of the layout editor: the views come in
   /**
    * the layout editor's answer is written, and the page drawn from it; one changed elsewhere meanwhile is taken instead
    */
@@ -225,37 +219,6 @@ export async function dashboard(root, top) {
     },
     on: (what) => (what === 'design' ? edit() : what === 'configure' ? cover() : location.replace('/')),
   })
-}
-/**
- * A dashboard still being put together — a panel of it has no view yet — keeps the way back to the drawing
- * board at hand, on a floating bar. Hide puts the bar away for this
- * dashboard — a panel may be left empty on purpose — until its layout is edited again; the way back to the editor is
- * then the dashboard's own menu (Edit layout).
- */
-function toolbar(root, { edit, away }) {
-  const fb = floatbar(root, {
-    key: 'builder.designer.bar',
-    items: [
-      {
-        act: 'design',
-        icon: LAYOUT_ICON,
-        text: 'Layout',
-        title: 'the layout editor: move, add or join panels',
-        onPress: edit,
-      },
-      'line',
-      {
-        act: 'away',
-        text: 'Hide',
-        title: "put this bar away — Edit layout in the dashboard's menu brings the editor back",
-        onPress() {
-          away()
-          fb.dispose()
-        },
-      },
-    ],
-  })
-  arrive(root, fb.el)
 }
 /** a saved layout as the layout editor starts from it: each panel by its name */
 function onBoard(layout, panels) {

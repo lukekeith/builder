@@ -298,6 +298,8 @@ export default [
       await w.page.mouse.click(...(await tab(w, 0)))
       await w.until(w.panels())
       is([(await w.get('/api/dashboards')).length, await w.panels().count()], [had + 1, 2], 'made')
+      const bars = await w.page.getByRole('button', { name: /^(Layout|Hide)$/ }).count()
+      is(bars, 0, 'nothing floats over it, though its panels are empty')
     },
   },
 ].map((s) => ({ ...s, covers: 'C6 C15 C16', now: true }))
