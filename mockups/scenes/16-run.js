@@ -19,7 +19,7 @@ import { store } from '../lib/store.js'
 import { projectColors } from '../lib/projects.js'
 import { KIND, LANE, esc, card } from '../lib/fleet.js'
 import { data } from '../lib/api.js'
-import { label, estimates, place, predict as forecast } from '../lib/forecast.js'
+import { label, estimates, place, goOn, doing, standing, stamp as drawnOf, predict as forecast } from '../lib/forecast.js'
 
 const DATA = await data.fleet({ one: true }) // one fleet run: of all projects', the one running or the last
 if (!DATA?.sessions.length) throw new Error('No fleet has run in this project yet — or the monitor is not running (npm run dev:all).')
@@ -74,6 +74,9 @@ for (const f of FEATS) {
   // climb to there keeps the shape the runs gave it; with no such reading, the stages' shares stand
   const full = f.open ? (f.progress && lv > 0 ? lv / (f.progress.pct / 100 || 0.01) : 1) : lv || 1
   f.segs.forEach((g) => { g.p0 /= full; g.p1 /= full })
+  goOn(f)
+  const going = f.runs.findIndex((r) => r.open), rest = f.segs.at(-1)
+  if (going >= 0 && rest?.b === f.b) Object.assign(rest, { c: LANE[f.runs[going].lane] ?? LANE.build, soft: true, j: going, n: -1 })
   // And where the monitor has kept the fleet's own readings of it (each time the percentage moved while the monitor was
   // running), the climb from the first reading on is the recorded one: level until a reading, then up to it. Before
   // the first reading the shape the runs gave stands, brought to meet it. A stretch the monitor was not running for
@@ -91,7 +94,7 @@ for (const f of FEATS) {
     const ups = R.map(([t], i) => (R[i + 1] ? Math.max(t, R[i + 1][0] - RISE) : Infinity))
     const levR = (t) => { let i = R.findLastIndex(([a]) => a <= t); if (i < 0) i = 0; const nx = R[i + 1]; return !nx || t <= ups[i] ? R[i][1] : R[i][1] + ((nx[1] - R[i][1]) * (t - ups[i])) / (nx[0] - ups[i] || 1) }
     const inside = (v) => v > t1 && v < f.b
-    const cuts = [...new Set([t1, ...R.map(([t]) => t), ...ups, ...f.runs.flatMap((r) => [r.a, r.b, ...(r.disp.some((d) => d.row > 0) ? [] : r.disp.flatMap((d) => [d.a, d.b]))]), f.b].filter((v) => v === t1 || v === f.b || inside(v)))].sort((p, n) => p - n)
+    const cuts = [...new Set([t1, ...R.map(([t]) => t), ...ups, ...(DATA.off ?? []).flat().map((ms) => (ms - A) / 60000), ...f.runs.flatMap((r) => [r.a, r.b, ...(r.disp.some((d) => d.row > 0) ? [] : r.disp.flatMap((d) => [d.a, d.b]))]), f.b].filter((v) => v === t1 || v === f.b || inside(v)))].sort((p, n) => p - n)
     for (let i = 0; i < cuts.length - 1; i++) {
       const u = cuts[i], v = cuts[i + 1], mid = Math.min((u + v) / 2, u + 1e6), j = f.runs.findIndex((r) => mid >= r.a && mid < r.b), r = f.runs[j], side = r?.disp.some((d) => d.row > 0)
       const n = !r || side ? -1 : r.disp.findIndex((d) => mid >= d.a && mid < d.b), d = r?.disp[n]
@@ -203,7 +206,7 @@ function layout() {
       const d = `M${x(r.a)} ${y.yb}H${Math.max(x(r.b), x(r.a) + 1)}`
       s += `<path d="${d}" stroke="${LANE[r.lane] ?? LANE.build}" stroke-width="3" stroke-linecap="butt"/>`
       if (x(r.b) - x(r.a) > 34) labels += `<text class=run data-a="${r.a}" x="${x(r.a) + 3}" y="${y.yb + 14}">${r.label}</text>`
-      s += hit(d, `r${i}.${j}`, () => card(`${r.label} run`, f.name, [['Lane', r.lane], ['Run', '#' + r.n], ['Ran', `${clock(r.a)} → ${clock(r.b)}`], ['Length', dur(r.b - r.a)], ['Turns', r.turns ?? '?'], ['Agents', r.disp.length], ['Cost', '$' + r.cost.toFixed(2)]]))
+      s += hit(d, `r${i}.${j}`, () => card(`${r.label} run`, f.name, [['Lane', r.lane], ['Run', '#' + r.n], ['Ran', r.open ? `since ${clock(r.a)}` : `${clock(r.a)} → ${clock(r.b)}`], ['Length', r.open ? `${dur(MIN(store.live()) - r.a)} so far` : dur(r.b - r.a)], ['Turns', r.turns ?? '?'], ['Agents', r.disp.length], ['Cost', '$' + r.cost.toFixed(2)]]))
     })
     for (const g of f.segs) { // the line: coloured by who was working, level whenever nothing was being added
       if (!seen(g.a, g.b)) continue
@@ -336,8 +339,8 @@ pg.tip = (e, own) => {
     if (f.a > EDGE) { h += row(f, GREY, 'in the queue'); continue }
     if (f.a > m) continue // not picked up yet at that minute
     if (!ahead) {
-      const r = f.runs.find((r) => m >= r.a && m < r.b), d = r?.disp.find((p) => m >= p.a && m < p.b)
-      h += row(f, d ? KIND[d.k] ?? GREY : r ? LANE[r.lane] ?? LANE.build : GREY, d ? `${d.k}${d.t ? ' · task ' + d.t : ''}` : r ? `${r.label} run` : 'waiting', Math.round(lev(f, m) * 100) + '%')
+      const { run: r, d, word } = doing(f, m, MIN(store.live()))
+      h += row(f, d ? KIND[d.k] ?? GREY : r ? LANE[r.lane] ?? LANE.build : GREY, d ? `${d.k}${d.t ? ' · task ' + d.t : ''}` : r ? `${r.label} run` : word, Math.round(lev(f, m) * 100) + '%')
     } else {
       const p = predict(f, EDGE), g = p.segs.find((g) => m >= g.a && m < g.b)
       h += m >= p.end ? row(f, C.st.done, 'expected merged', `est. ${clock(p.end)}`) : row(f, g ? LANE[g.lane] : GREY, g ? `expected ${g.label}` : 'expected waiting')
@@ -354,7 +357,7 @@ const runAt = (ms) => { let k = -1; DATA.sessions.forEach((x, i) => { if (x.a <=
 let wantRun = SI, wantSince = 0
 // The monitor says when this project's records have changed (lib/api.js). When what is on
 // record for this run has changed — a run ended, another began, a feature joined or merged — the page takes the new.
-const stamp = (d) => { const s = d?.sessions?.[SI]; return s ? `${d.sessions.length}:` + s.features.map((f) => `${f.name}:${f.open ? 1 : 0}:${f.progress?.pct ?? ''}:${f.size?.tasks ?? ''}:${f.runs.length}:${f.runs.reduce((n, r) => n + r.disp.length, 0)}`).join(',') : '' }
+const stamp = (d) => { const s = d?.sessions?.[SI]; return s ? `${d.sessions.length}:${drawnOf(s.features)}` : '' }
 const STAMP = stamp(DATA)
 if (store.shared) data.on('project', async () => { const d = await data.fleet({ one: true }); if (d && stamp(d) !== STAMP) location.reload() })
 function followRun() {
@@ -410,14 +413,14 @@ pg.onFrame((T, moving) => {
       u.head.style.display = u.who.style.display = open ? '' : 'none'
       u.area.classList.toggle('done', E >= f.b)
       // under the name: size once the plan exists, then the estimate against the clock
-      u.meta[0].textContent = (queued ? 'in the queue · not planned yet' : E >= f.planned && f.size ? `${f.size.tasks} tasks · ${f.size.phases} phases · ${f.size.apps} app${f.size.apps > 1 ? 's' : ''}` : 'not planned yet') + (f.open && f.progress && !queued ? ` · ${f.progress.pct}% · ${f.progress.label}` : '')
+      u.meta[0].textContent = (queued ? 'in the queue · not planned yet' : E >= f.planned && f.size ? `${f.size.tasks} tasks · ${f.size.phases} phases · ${f.size.apps} app${f.size.apps > 1 ? 's' : ''}` : 'not planned yet') + (f.open && f.progress && !queued ? ` · ${f.progress.pct}% · ${f.progress.label}` : '') + (standing(f) && f.status !== 'building' && !queued ? ` · ${standing(f)}` : '')
       u.meta[1].textContent = queued ? `est. start ${clock(sa)} · est. ${dur(p.end - sa)}` : E >= f.b ? `${f.est0 ? `est. ${dur(f.est0)} · ` : ''}took ${dur(f.b - f.a)}` + (open ? ` · ${dur(T - f.a)} in at the playhead` : '') : `est. ${dur(p.end - f.a)} · ${dur(Math.max(0, T - f.a))} so far` // a merged feature is a finished one
       const frame = (xr) => `<path d="M${x(sa)} ${y.yb}V${y.yt}H${xr}V${y.yb}" stroke="${GREY}" stroke-opacity=".3" stroke-width="2" stroke-linecap="butt" stroke-linejoin="miter"/>`
       // the head: where the playhead meets this feature's line, and what was going on there
-      const run = f.runs.find((r) => T >= r.a && T < r.b), d = run?.disp.find((p) => T >= p.a && T < p.b), LT = lev(f, T), hy = y.at(LT)
+      const { run, word } = doing(f, T, MIN(store.live())), LT = lev(f, T), hy = y.at(LT)
       u.head.setAttribute('cx', px); u.head.setAttribute('cy', hy); u.head.setAttribute('fill-opacity', run ? 1 : 0.45)
       u.who.setAttribute('x', px + 8); u.who.setAttribute('y', hy - 7)
-      u.who.textContent = (d ? `${d.k}${d.t ? ' · T' + d.t : ''}` : run ? run.label : 'waiting') + ` · ${Math.round(LT * 100)}%`
+      u.who.textContent = word + ` · ${Math.round(LT * 100)}%`
       if (!p) { u.g.innerHTML = frame(x(f.b)); u.mark.innerHTML = ''; return } // all of it is on record: nothing to estimate
       // the estimate starts where the record ends — or, for a feature still in the queue, at its expected pickup
       const L0 = queued ? 0 : lev(f, E), fy = y.at(L0), fx = queued ? x(sa) : ex
