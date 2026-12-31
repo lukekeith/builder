@@ -251,6 +251,10 @@
   user-select: none;
   -webkit-user-select: none;
 }
+/* the lines stay where they are here: they are moved in Edit layout, and on the dashboard itself */
+.split-all:has(.cfgo) .split-line {
+  pointer-events: none;
+}
 .cfgo b {
   font-weight: 600;
   white-space: nowrap;
