@@ -1,13 +1,9 @@
 // What opens over the page a panel is on, not inside the panel: a panel one tile high still has room for it.
 //   open(panel, anchor, el, closed, spot, floats, esc) → { close(), place() }      marked(panel, done, add) → off()
 //   anchor: () → the element it is about, asked again whenever that may have moved
-import { CSS } from './styles.js'
 
 const PLUS =
   '<svg width="13" height="13" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 1.5v9M1.5 6h9"/></svg>'
-const dressed = (doc) => {
-  if (!doc.getElementById('ke-css')) doc.head.insertAdjacentHTML('beforeend', `<style id="ke-css">${CSS}</style>`)
-}
 /**
  * el, opened beside what anchor() gives (an element of this page), over the page the panel is on.
  * spot: everything but the anchor goes dark, so what is being edited is the one thing lit — and a press anywhere on
@@ -17,7 +13,6 @@ const dressed = (doc) => {
 let keptAt = null // where the editor was last dragged to: it opens there again, not beside the next tile
 export function open(panel, anchor, el, closed, spot = false, floats = false, esc = null) {
   const { doc, win, rect } = panel.page
-  dressed(doc)
   const dark = spot ? Object.assign(doc.createElement('div'), { className: 'ke-dark' }) : null,
     hole = spot ? Object.assign(doc.createElement('div'), { className: 'ke-hole' }) : null
   if (spot) doc.body.append(dark, hole)
@@ -151,9 +146,8 @@ export function open(panel, anchor, el, closed, spot = false, floats = false, es
 export function marked(panel, done, add) {
   const { doc, win, cell } = panel.page
   if (!cell) return null
-  dressed(doc)
   // the dark is a thing of its own over the page, with a hole where the panel is: a press on it is caught here even
-  // where what is under it is another panel's frame, which would otherwise keep the press to itself
+  // where what is under it is another panel, which would otherwise take the press
   const ring = Object.assign(doc.createElement('div'), { className: 'ke-ring' }),
     off = Object.assign(doc.createElement('div'), { className: 'ke-off' })
   // adding is a button hung on the outside of the blue line, over the dark: under the panel, or above it when the

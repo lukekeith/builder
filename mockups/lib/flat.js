@@ -96,11 +96,11 @@ export function page(panel, o) {
   chart.addEventListener('pointerdown', (e) => {
     chart.setPointerCapture(e.pointerId)
     if (onLine(e)) { scrub = held = true; chart.style.cursor = 'ew-resize'; chart.classList.add('onplay'); return }
-    grab = { x: e.clientX, y: e.clientY }; api.grab?.()
+    grab = panel.point(e, chart); api.grab?.()
   })
   chart.addEventListener('pointermove', (e) => {
     if (scrub) return take(e)
-    if (grab) return api.drag?.(e.clientX - grab.x, e.clientY - grab.y)
+    if (grab) { const to = panel.point(e, chart); return api.drag?.(to.x - grab.x, to.y - grab.y) }
     const on = onLine(e)
     chart.style.cursor = on ? 'ew-resize' : ''; chart.classList.toggle('onplay', on) // the line turns blue under the pointer: it can be taken
   })

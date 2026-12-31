@@ -20,6 +20,6 @@ test('which example is on show', () => {
 test('the code is of what is on show', () => {
   const [cell, frame, feed] = codeFor(KPIS, { period: '30', set: "it's" }, ['kpis', 'waits'])
   assert.equal(cell.text, "{ m: '25-kpis', params: { period: '30', set: 'it\\'s' } }")
-  assert.match(frame.text, /m=25-kpis&amp;period=30/); assert.match(feed.text, /import \{ records \}.*\n.*import \{ waits \}/); assert.match(feed.text, /const waits = /)
+  assert.match(frame.text, /m=25-kpis&amp;period=30/); assert.equal(feed.text, "export async function mount(panel) {\n  panel.data.watch('kpis', (d) => …)\n  const waits = await panel.data.read('waits')\n}")
   assert.equal(codeFor({ ...KPIS, options: undefined }, {}).length, 1)
 })

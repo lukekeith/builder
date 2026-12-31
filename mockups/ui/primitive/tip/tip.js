@@ -8,15 +8,15 @@
 //   tip.out()           the pointer is on nothing that has anything to say
 //   tip.off()           away now, with no transition out to wait for (the view is doing something else)
 //
-// It is put on the page the panel is on — the body of the top document — not inside the view's own frame, so it is
+// It is put on the page the panel is on — its body — not inside the panel, so it is
 // never cut off by the edge of a small panel and is above everything on the page.
 const GAP = 14 // from the pointer to the tooltip's corner
-export function hoverTip({ page: { doc, win, at: off }, cleanup }, { delay = 500 } = {}) {
+export function hoverTip({ page: { doc, win }, cleanup }, { delay = 500 } = {}) {
   let el = doc.querySelector('body > .tip-hover') // the one tooltip of the page, whichever view is speaking
   if (!el) { el = doc.createElement('div'); el.className = 'tip-hover'; el.setAttribute('role', 'tooltip'); doc.body.append(el) }
   let wait = 0, leave = 0, on = false, html = '', at = { x: 0, y: 0 }
   const place = () => {
-    const f = off(), x = f.left + at.x, y = f.top + at.y, w = el.offsetWidth, h = el.offsetHeight
+    const { x, y } = at, w = el.offsetWidth, h = el.offsetHeight
     const left = x + GAP + w <= win.innerWidth - 4 ? x + GAP : Math.max(4, x - GAP - w), top = y + GAP + 4 + h <= win.innerHeight - 4 ? y + GAP + 4 : Math.max(4, y - GAP - h)
     el.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`
   }

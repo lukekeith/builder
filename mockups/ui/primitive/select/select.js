@@ -40,11 +40,7 @@ export function select(into, { options = [], value = null, mode = 'buttons', tit
     if (menu) box.innerHTML = items()
   }
   const pick = (id) => { const o = opts.find((o) => String(o.id) === id); if (!o) return; api.set({ value: o.id }); onPick(o.id) }
-  // The frames on the page (a dashboard's views) take their own presses, and the page never hears of them — a view
-  // that handles its own dragging does not even take the focus — so while the menu is open each of them is listened to.
-  let frames = []
-  const inFrames = (on) => { if (on) frames = [...document.querySelectorAll('iframe')].map((f) => { try { return f.contentWindow?.document ? f.contentWindow : null } catch { return null } }).filter(Boolean); for (const w of frames) { try { w[on ? 'addEventListener' : 'removeEventListener']('pointerdown', close, true) } catch { /* a frame that has gone */ } } if (!on) frames = [] }
-  const close = () => { if (!menu) return; menu.remove(); menu = null; el.classList.remove('select-open'); shut = null; inFrames(false); removeEventListener('pointerdown', away, true); removeEventListener('blur', close); removeEventListener('resize', close); removeEventListener('keydown', esc_, true) }
+  const close = () => { if (!menu) return; menu.remove(); menu = null; el.classList.remove('select-open'); shut = null; removeEventListener('pointerdown', away, true); removeEventListener('blur', close); removeEventListener('resize', close); removeEventListener('keydown', esc_, true) }
   const away = (e) => { if (!menu.contains(e.target) && !el.contains(e.target)) close() }
   const esc_ = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close() } }
   const open = () => {
@@ -61,8 +57,8 @@ export function select(into, { options = [], value = null, mode = 'buttons', tit
     menu.style.left = Math.max(gap, Math.min(r.left - (flat ? 1 : 0), innerWidth - menu.offsetWidth - gap)) + 'px'
     menu.style.top = (r.bottom + gap + menu.offsetHeight > innerHeight - 4 ? Math.max(4, r.top - gap - menu.offsetHeight) : r.bottom + gap) + 'px'
     el.classList.add('select-open'); shut = close
-    // a press anywhere else closes it — in a frame beside this page too, which takes the focus away (blur)
-    inFrames(true); addEventListener('pointerdown', away, true); addEventListener('blur', close); addEventListener('resize', close); addEventListener('keydown', esc_, true)
+    // a press anywhere else closes it, and so does the focus going to another window (blur)
+    addEventListener('pointerdown', away, true); addEventListener('blur', close); addEventListener('resize', close); addEventListener('keydown', esc_, true)
   }
   el.addEventListener('click', (e) => {
     const b = e.target.closest('button')

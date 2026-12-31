@@ -10,7 +10,7 @@
 //   c.box()                       { w, h } of the box it is in
 //   c.clear()                     as big as its box, with nothing on it and nothing left set: { g, w, h }
 //   c.set() · c.dispose()         sized again · no longer watched, and gone
-import { names } from '../../el.js'
+import { names, sizeOf } from '../../el.js'
 
 export const LOOKS = { fill: '', over: 'canvas-over' }
 /** how many of the screen's pixels are drawn to one of the page's */
@@ -21,7 +21,7 @@ export function canvas(into, { el = document.createElement('canvas'), look = 'fi
   const g = el.getContext('2d')
   el.className = `${el.className} ${names('canvas', LOOKS, look)}`.trim()
   into?.append(el)
-  const box = () => { const b = el.parentElement, r = exact ? b.getBoundingClientRect() : { width: b.clientWidth, height: b.clientHeight }; return { w: r.width, h: r.height } }
+  const box = () => { const b = el.parentElement; return exact ? sizeOf(b) : { w: b.clientWidth, h: b.clientHeight } }
   const pixels = ({ w, h }) => [w, h].map((v) => Math.max(1, Math.round(v * ratio(cap))))
   const scale = () => g.setTransform(ratio(cap), 0, 0, ratio(cap), 0, 0)
   function fit() {

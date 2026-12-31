@@ -1,15 +1,16 @@
 // A tab for each dashboard, and a "+" after the last one that makes another. The tab of the one on show carries a small mark that
 // opens what can be done with it; double-clicking its name renames it too, in place. A tab is dragged to another place among them.
 //
-//   const t = tabStrip(tabs, { board, mobx, can, go, add, named, on })     tabs: the element they go in · board: stores/ui/dashboard.js
+//   const t = tabStrip(tabs, { board, can, go, add, named, on })     tabs: the element they go in · board: stores/ui/dashboard.js
 //     can     { design, configure }   what the menu offers beside renaming, copying and deleting
 //     go(id)  to another dashboard · add()   to a new one · named()   a draft was given a name · on(what)   'design' | 'configure' | 'drop' | 'gone'
 //   t.busy    its menu is open, or a name is being written: what else is listening for Escape leaves it alone
+import * as mobx from '../../vendor/mobx.esm.js'
 import { esc } from '../../lib/text.js'
 import { menu } from '../../ui/primitive/menu/menu.js'
 import { DRAFT } from '../../stores/ui/dashboard.js'
 
-export function tabStrip(tabs, { board, mobx, can, go, add, named, on }) {
+export function tabStrip(tabs, { board, can, go, add, named, on }) {
   let opened = null, editing = false
   const draw = () => {
     tabs.innerHTML = board.all.map((x) => `<button role=tab class="tab${x.id === board.id ? ' on' : ''}" aria-selected="${x.id === board.id}" data-go="${esc(x.id)}" title="${esc(x.title)}"><span>${esc(x.title)}</span>${x.id === board.id ? '<i class=more title="rename, duplicate or delete"></i>' : ''}</button>`).join('') + `<button class="tab add" data-do=new title="new dashboard" aria-label="new dashboard">+</button>`

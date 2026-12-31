@@ -12,6 +12,7 @@
 <link rel="stylesheet" href="/pages/dashboard/designer/designer.css">
 <link rel="stylesheet" href="/pages/settings/form.css">
 <link rel="stylesheet" href="/pages/settings/presets.css">
+<link rel="stylesheet" href="/pages/settings/preview.css">
 <link rel="stylesheet" href="/ui/chart/canvas/canvas.css">
 <link rel="stylesheet" href="/ui/chart/legend/legend.css">
 <link rel="stylesheet" href="/ui/chart/sparkline/sparkline.css">
@@ -62,6 +63,7 @@
 </script>
 <!-- found one inside another they would be asked for one after another -->
 <link rel="modulepreload" href="/pages/dashboard/index.js">
+<link rel="modulepreload" href="/vendor/mobx.esm.js">
 <link rel="modulepreload" href="/lib/context.js">
 <link rel="modulepreload" href="/lib/grids.js">
 <link rel="modulepreload" href="/lib/gridview.js">
@@ -81,12 +83,12 @@
 <link rel="modulepreload" href="/ui/layout/panelframe/panelframe.js">
 <link rel="modulepreload" href="/ui/layout/split/split.js">
 <link rel="modulepreload" href="/ui/layout/titlebar/titlebar.js">
-<link rel="modulepreload" href="/lib/cell.js">
-<link rel="modulepreload" href="/lib/panel.js">
-<link rel="modulepreload" href="/scenes/index.js">
+<link rel="modulepreload" href="/lib/seat.js">
 <link rel="modulepreload" href="/lib/timelines.js">
+<link rel="modulepreload" href="/stores/root.js">
 <link rel="modulepreload" href="/stores/ui/address.js">
 <link rel="modulepreload" href="/lib/num.js">
+<link rel="modulepreload" href="/scenes/index.js">
 <link rel="modulepreload" href="/scenes/approved.js">
 <link rel="modulepreload" href="/ui/el.js">
 <link rel="modulepreload" href="/ui/primitive/button/button.js">
@@ -104,11 +106,11 @@
 <link rel="modulepreload" href="/ui/primitive/menu/menu.js">
 <link rel="modulepreload" href="/lib/ties.js">
 <link rel="modulepreload" href="/ui/primitive/select/select.js">
-<link rel="modulepreload" href="/lib/api.js">
-<link rel="modulepreload" href="/lib/onpage.js">
-<link rel="modulepreload" href="/vendor/mobx.esm.js">
-<link rel="modulepreload" href="/schema/options.js">
-<link rel="modulepreload" href="/lib/style.js">
+<link rel="modulepreload" href="/stores/session/index.js">
+<link rel="modulepreload" href="/lib/cell.js">
+<link rel="modulepreload" href="/lib/panel.js">
+<link rel="modulepreload" href="/schema/units.js">
+<link rel="modulepreload" href="/stores/domain/index.js">
 <link rel="modulepreload" href="/scenes/02-river/view.js">
 <link rel="modulepreload" href="/scenes/06-ridges/view.js">
 <link rel="modulepreload" href="/scenes/10-radar/view.js">
@@ -127,31 +129,31 @@
 <link rel="modulepreload" href="/scenes/27-chart/view.js">
 <link rel="modulepreload" href="/scenes/28-tokens/view.js">
 <link rel="modulepreload" href="/scenes/29-token-heatmap/view.js">
-<link rel="modulepreload" href="/schema/units.js">
 <link rel="modulepreload" href="/ui/primitive/side/side.js">
 <link rel="modulepreload" href="/ui/primitive/swatch/swatch.js">
 <link rel="modulepreload" href="/lib/kpi.js">
 <link rel="modulepreload" href="/ui/primitive/tabs/tabs.js">
-<link rel="modulepreload" href="/stores/root.js">
 <link rel="modulepreload" href="/ui/primitive/tip/tip.js">
-<link rel="modulepreload" href="/lib/palette.js">
-<link rel="modulepreload" href="/schema/tiles.js">
-<link rel="modulepreload" href="/schema/view.js">
-<link rel="modulepreload" href="/lib/kpi-sample.js">
-<link rel="modulepreload" href="/stores/domain/index.js">
-<link rel="modulepreload" href="/stores/session/index.js">
-<link rel="modulepreload" href="/lib/buckets.js">
+<link rel="modulepreload" href="/stores/session/clock.js">
+<link rel="modulepreload" href="/stores/session/selection.js">
+<link rel="modulepreload" href="/stores/session/timelines.js">
+<link rel="modulepreload" href="/lib/api.js">
+<link rel="modulepreload" href="/lib/onpage.js">
+<link rel="modulepreload" href="/schema/options.js">
+<link rel="modulepreload" href="/lib/style.js">
 <link rel="modulepreload" href="/stores/domain/feeds.js">
 <link rel="modulepreload" href="/stores/domain/dashboards.js">
 <link rel="modulepreload" href="/stores/domain/presets.js">
 <link rel="modulepreload" href="/stores/domain/waits.js">
 <link rel="modulepreload" href="/stores/domain/kpis.js">
 <link rel="modulepreload" href="/stores/domain/approvals.js">
-<link rel="modulepreload" href="/stores/session/clock.js">
-<link rel="modulepreload" href="/stores/session/selection.js">
-<link rel="modulepreload" href="/stores/session/timelines.js">
+<link rel="modulepreload" href="/schema/view.js">
+<link rel="modulepreload" href="/lib/kpi-sample.js">
+<link rel="modulepreload" href="/lib/palette.js">
+<link rel="modulepreload" href="/schema/tiles.js">
 <link rel="modulepreload" href="/stores/domain/resource.js">
 <link rel="modulepreload" href="/stores/domain/server.js">
+<link rel="modulepreload" href="/lib/buckets.js">
 <script type="module">
   import { dashboard } from './pages/dashboard/index.js'
   dashboard(document.getElementById('grid'), document.getElementById('top'))

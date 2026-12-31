@@ -8,7 +8,7 @@ const SAVED = { title: 'One', rev: 3, layout: { split: 'row', sizes: [1, 1], par
 function open(saved = structuredClone(SAVED)) {
   const sent = [], server = { send: async (how, path, body) => { sent.push([how, path, body]); return { ok: true, status: 200, body: { id: 'made', rev: 4 } } }, leave: (path, body) => sent.push(['LEAVE', path, body]) }
   let loads = 0
-  const board = new Dashboard(mobx, new Dashboards(server), { by: 'me', id: saved ? 'one' : 'new', saved, list: [{ id: 'one', title: 'One' }, { id: 'two', title: 'Two' }], again: () => { loads++ } })
+  const board = new Dashboard(new Dashboards(server), { by: 'me', id: saved ? 'one' : 'new', saved, list: [{ id: 'one', title: 'One' }, { id: 'two', title: 'Two' }], again: () => { loads++ } })
   return { board, sent, loads: () => loads }
 }
 const layoutOf = (l) => JSON.stringify(l)

@@ -2,9 +2,9 @@
 // to try it at a size, and on its left the settings such a panel has: the very form a dashboard's are made of
 // (pages/settings/form.js). Down the left are its presets, to edit, add to or start from (pages/settings/presets.js). The two stand side by side in the middle until either is dragged by its handle; a double-click on
 // a handle puts them back. What is set shows at once, and is in the address (state.js).
-//   configure({ frame, onSet }) → { el, show(state, scene, sample), leave() }
-//     frame(title, src) → the view in a frame, as the stage makes them      onSet({ params, panel, size, preset })
-import { titlebar, seat } from '../../ui/layout/titlebar/titlebar.js'
+//   configure({ seat, onSet }) → { el, show(state, scene, sample), leave() }
+//     seat(scene, set, { sample, … }) → the view in an element, as the stage makes them      onSet({ params, panel, size, preset })
+import { titlebar, seat as under } from '../../ui/layout/titlebar/titlebar.js'
 import { field, textBox } from '../../ui/primitive/field/field.js'
 import { optionSections, panelSection } from '../settings/form.js'
 import { ownConfig, usualBar } from '../../lib/setup.js'
@@ -14,13 +14,14 @@ import { panelOf } from './state.js'
 import { sizesFor } from './sizes.js'
 import { EDGES, HEAD, MARGIN, placed, resized, sizeOf } from './box.js'
 import { h } from '../../ui/el.js'
+import { domainOf } from '../../stores/root.js'
 
 const DOTS = '<svg viewBox="0 0 10 16" width="8" height="13" fill="currentColor" aria-hidden="true"><circle cx="2.5" cy="3" r="1.3"/><circle cx="7.5" cy="3" r="1.3"/><circle cx="2.5" cy="8" r="1.3"/><circle cx="7.5" cy="8" r="1.3"/><circle cx="2.5" cy="13" r="1.3"/><circle cx="7.5" cy="13" r="1.3"/></svg>'
 const GAP = 24, NAMES = { n: 'top', s: 'bottom', e: 'right', w: 'left' }
-export function configure({ frame, onSet }) {
+export function configure({ seat, onSet }) {
   const view = h('div', { class: 'cfg-view' }), says = h('span'), hint = 'drag to move · double-click to put both back in the middle', lift = h('div', { class: 'cfg-lift', title: hint }, h('i', { html: DOTS }), says), box = h('div', { class: 'cfg-box' }, lift, view)
-  const pre = presets({ read: () => ({ config: ownConfig(scene, draft.config), look: { bar: draft.bar, live: draft.live }, memory: memory.data }), use, shot: (box, p) => preview(box, { viz: scene, config: p.config, memory: p.memory, w: r.w, h: r.h, lazy: true, sample: records }), onPick: () => { if (scene) change() }, split: true }), name = h('b'), head = h('header', { title: hint }, h('i', { html: DOTS }), name, h('span', {}, 'Panel settings')), panel = h('aside', { class: 'cfg-panel', 'aria-label': 'panel settings' }, head, pre.el), el = h('div', { class: 'cfg' }, panel, box), all = h('div', { class: 'cfg-all' }, h('aside', { class: 'cfg-list', 'aria-label': 'presets' }, pre.list), el)
-  let scene = null, draft = null, sent = '', drawn = '', records = null, memory = null, want = null, at = null, r = null, side = null, moved = false, later = 0, W = null, H = null
+  const pre = presets({ read: () => ({ config: ownConfig(scene, draft.config), look: { bar: draft.bar, live: draft.live }, memory: memory.data }), use, shot: (box, p) => preview(box, { viz: scene, config: p.config, memory: p.memory, w: r.w, h: r.h, lazy: true, domain: domainOf(window, records) }), onPick: () => { if (scene) change() }, split: true }), name = h('b'), head = h('header', { title: hint }, h('i', { html: DOTS }), name, h('span', {}, 'Panel settings')), panel = h('aside', { class: 'cfg-panel', 'aria-label': 'panel settings' }, head, pre.el), el = h('div', { class: 'cfg' }, panel, box), all = h('div', { class: 'cfg-all' }, h('aside', { class: 'cfg-list', 'aria-label': 'presets' }, pre.list), el)
+  let scene = null, draft = null, sent = '', drawn = '', records = null, memory = null, want = null, at = null, r = null, side = null, moved = false, later = 0, over = null, W = null, H = null
   // at: where the view was left (null: the middle) · side: where the settings were (null: just left of the view)
   const whole = () => ({ w: el.clientWidth, h: el.clientHeight }), room = () => { const a = whole(); return side ? a : { ...a, x: panel.offsetWidth + GAP } }
 
@@ -77,12 +78,11 @@ export function configure({ frame, onSet }) {
     const set = ownConfig(scene, draft.config), key = JSON.stringify([scene.id, records, set, draft.title, draft.bar, draft.live])
     if (key === drawn) return
     drawn = key
-    const f = frame(scene.title, `view.html?${new URLSearchParams({ m: scene.id, ...set })}&embed&widget${records ? '&sample' : ''}`)
-    f.memory = memory; f.noLive = !draft.live
-    if (draft.bar === 'none') return view.replaceChildren(f)
-    const bar = titlebar(null, { title: draft.title.trim() || scene.title, clock: draft.live ? 'now' : null, gear: () => panel.querySelector('input, button')?.focus() })
-    f.titlebar = bar; seat(f, bar, draft.bar); f.addEventListener('load', () => bar.fresh())
-    view.replaceChildren(f, bar.el)
+    const bar = draft.bar === 'none' ? null : titlebar(null, { title: draft.title.trim() || scene.title, clock: draft.live ? 'now' : null, gear: () => panel.querySelector('input, button')?.focus() })
+    over?.dispose(); over = bar
+    const f = seat(scene, set, { sample: records, memory, live: draft.live, bar })
+    if (bar) under(f, bar, draft.bar)
+    view.replaceChildren(f, ...(bar ? [bar.el] : []))
   }
 
   // ── its settings ──

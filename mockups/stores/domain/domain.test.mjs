@@ -50,6 +50,13 @@ test('followed only while it is wanted', async () => {
   assert.deepEqual(says(), []); on = true; a.look(); a.look(); on = false; a.look(); a.dispose()
   assert.deepEqual(says(), ['on', 'off'])
 })
+test('a record nobody is told changes of is not kept: read again after a while, and not while it is followed', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: 1e12 })
+  const { asked } = monitor({ '/api/view/work': { units: [] } }), { feeds } = mine()
+  await feeds.read('work'); t.mock.timers.tick(4000); await feeds.read('work'); assert.equal(asked.length, 1)
+  t.mock.timers.tick(2000); await feeds.read('work'); assert.equal(asked.length, 2)
+  const a = feeds.open('work'); t.mock.timers.tick(9000); await feeds.read('work'); assert.equal(asked.length, 2); a.dispose()
+})
 test('a project that has changed is read again, and only what shows it', async () => {
   const { asked, sockets } = monitor({ '/api/view/fleet': { a: 1 }, '/api/vizzes': [] }), { feeds } = mine(), fleet = (project) => feeds.json(`/api/view/fleet?project=${project}`)
   feeds.on('work', () => {}); sockets[0].open()

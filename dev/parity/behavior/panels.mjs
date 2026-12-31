@@ -82,5 +82,13 @@ export default [
       await w.page.keyboard.press('Escape'); await w.pass(800); await w.look(`${viz} picked`); await w.page.reload(); await w.settle(); w.say(`${viz} after a reload`, await w.read(w.a.bar(w.page, 1)))
     }
   } },
+  { name: 'what is under the pointer is told, in every view', covers: 'C18', async run(w) {
+    const id = await w.board(1), panel = Object.keys((await w.get(`/api/dashboards/${id}`)).panels)[0]
+    for (const v of SCENES.filter((x) => x.approved)) {
+      await w.send('PATCH', `/api/panels/${panel}`, { viz: v.id, config: {}, picks: null }); if (w.page) { await w.page.goto(w.url(`/d/${id}`)); await w.settle() } else await w.go({ board: 1 })
+      const b = await w.panels().nth(0).boundingBox()
+      for (const [i, [x, y]] of [[0.12, 0.3], [0.5, 0.5], [0.82, 0.72]].entries()) { await w.page.mouse.move(b.x + b.width * x, b.y + b.height * y, { steps: 3 }); await w.pass(1000); await w.shot(`${v.id} ${i}`) }
+    }
+  } },
   ...options,
 ]

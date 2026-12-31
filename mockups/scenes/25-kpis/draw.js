@@ -10,6 +10,7 @@
 // (lib/kpi-sample.js) and is marked as a sample. Open waits opens what is waiting (25-kpis/waits.js). Which tiles:
 // ?set=overview|usage|quality|
 // compare|compact, or ?kpis=<id>[:hero|compact],… ; ?layout=grid|row|stack ; ?period=1|7|30|90 (days).
+import { scaleOf } from '../../ui/el.js'
 import { drawn } from '../../ui/chart/sparkline/sparkline.js'
 import { CATALOG, byId, SETS, GROUPS } from '../../lib/kpi-sample.js'
 import { fmt, change, status, alerted, fit } from '../../lib/kpi.js'
@@ -429,14 +430,15 @@ export async function mount(panel) {
       drag.was = own.slice()
       closeOpen?.()
       const el = at(drag.i),
-        r = el.getBoundingClientRect()
+        r = el.getBoundingClientRect(),
+        by = scaleOf(el)
       drag.ghost = el.cloneNode(true)
       drag.ghost.classList.add('ghost')
       drag.ghost.removeAttribute('data-i')
       drag.ghost.querySelector('.x')?.remove()
-      Object.assign(drag.ghost.style, { width: `${r.width}px`, height: `${r.height}px` })
-      drag.dx = drag.x - r.left
-      drag.dy = drag.y - r.top
+      Object.assign(drag.ghost.style, { width: `${r.width / by}px`, height: `${r.height / by}px` })
+      drag.dx = (drag.x - r.left) / by
+      drag.dy = (drag.y - r.top) / by
       app.append(drag.ghost)
       ghosted()
     }
@@ -527,7 +529,10 @@ export async function mount(panel) {
     if (!plot || !t || !sp.dataset.facts) return unpoint()
     const d = JSON.parse(sp.dataset.facts),
       r = plot.getBoundingClientRect(),
-      box = host.parentElement.getBoundingClientRect(),
+      by = scaleOf(host.parentElement),
+      // the chart's corner, and its size, in the panel's own pixels
+      at0 = panel.point({ clientX: r.left, clientY: r.top }, host.parentElement),
+      size = { w: r.width / by, h: r.height / by },
       k = t.k,
       moving = sp.classList.contains('moving')
     const show = (v) => (k.plain ? (+v).toFixed(v < 10 ? 2 : 1) : fmt(k.unit, v)),
@@ -556,15 +561,15 @@ export async function mount(panel) {
           : d.hi === d.lo
             ? 0.5
             : (H - PAD - ((v - d.lo) / (d.hi - d.lo)) * (H - 2 * PAD)) / H
-    const x = r.left - box.left + fx * r.width,
+    const x = at0.x + fx * size.w,
       v = d.v[i]
-    Object.assign(cline.style, { left: `${x}px`, top: `${r.top - box.top}px`, height: `${r.height}px` })
+    Object.assign(cline.style, { left: `${x}px`, top: `${at0.y}px`, height: `${size.h}px` })
     Object.assign(cdot.style, {
       left: `${x}px`,
-      top: `${r.top - box.top + py(v) * r.height}px`,
+      top: `${at0.y + py(v) * size.h}px`,
       background: getComputedStyle(sp).color,
     })
-    if (d.base) Object.assign(cbase.style, { left: `${x}px`, top: `${r.top - box.top + py(d.base[1]) * r.height}px` })
+    if (d.base) Object.assign(cbase.style, { left: `${x}px`, top: `${at0.y + py(d.base[1]) * size.h}px` })
     cline.hidden = cdot.hidden = false
     cbase.hidden = !d.base
     // when: the bucket, by name; a moving chart counts back from now

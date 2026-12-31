@@ -15,6 +15,7 @@ import { Resource } from './resource.js'
 import { Server } from './server.js'
 
 const EVERY = { work: 5000, project: 2000 } // how often a listener is told, at most: a fleet at work changes all the time
+const OLD = 5000 // ms: what nobody on the page is told changes of is kept no longer than this
 const query = (o) => { const q = Object.entries(o).filter(([, v]) => v != null).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&'); return q ? `?${q}` : '' }
 const known = (feed) => { if (!FEED[feed]) throw new Error(`no feed called ${feed}`); return FEED[feed] }
 const by = (path, ...keys) => (params) => path + query(Object.fromEntries(keys.map((k) => [k, params[k]])))
@@ -60,6 +61,7 @@ class Opened {
 
 export class Feeds {
   #kept = new Map() // path → Resource
+  #read = new Map() // path → when what nobody follows was last read from the monitor
   #asked = new Map() // path → when fresh() last asked for it
   #sent = new Map() // topic → { path, res, fns, first, there, timer }
   #subs = new Map() // topic → Set of listeners
@@ -84,7 +86,13 @@ export class Feeds {
   follow(feed, fn) { const f = known(feed); return this.watch(f.sent, f.path({}), fn) }
 
   #at(path) { if (!this.#kept.has(path)) this.#kept.set(path, new Resource(() => this.server.get(path))); return this.#kept.get(path) }
-  async json(path) { const d = await this.#at(path).load(); return d && structuredClone(d) }
+  async json(path) {
+    const at = this.#at(path), age = Date.now() - (this.#read.get(path) ?? 0)
+    if (!this.sample && age > OLD && !this.#followed(path)) { at.stale(); this.#read.set(path, Date.now()) }
+    const d = await at.load(); return d && structuredClone(d)
+  }
+  /** would this page be told if it changed? */
+  #followed(path) { for (const [t] of this.#subs) if (t === 'work' || (t.startsWith('project:') && path.includes(t.slice(8)))) return true; return false }
   fresh(path) {
     if (!(Date.now() - (this.#asked.get(path) ?? 0) < 1000)) { this.#asked.set(path, Date.now()); this.#at(path).stale() }
     return this.json(path)

@@ -5,8 +5,7 @@
 //   · anything else (what a view is, lib/, a page, a stylesheet): the page loads again
 // When the monitor itself starts again with newer code (a change under monitor/), the page loads again once it is back;
 // a monitor that only started again — the same code — is met with no reload.
-// Only the outermost page listens; the views in its panels are its to reload.
-if (window.top === window) {
+if (top === window) {
   let boot = null
   const es = new EventSource('/dev/changes')
   es.addEventListener('boot', (e) => { if (boot != null && e.data !== boot) location.reload(); boot = e.data }) // it went away and came back with other code
@@ -16,10 +15,8 @@ if (window.top === window) {
     const view = /^scenes\/(\d[\w-]*)\/(?!view\.js).+\.(?:js|css)$/.exec(path)?.[1]
     if (!view) return location.reload()
     const inside = { '16-run': '23-run', '22-session': '23-run' } // a view another view loads: the panels showing that one load again too
-    const shows = (w) => { try { const m = new URLSearchParams(w.location.search).get('m'); return m === view || m === inside[view] } catch { return false } }
-    if (shows(window) && /view\.html$/.test(location.pathname)) return location.reload() // the view on its own page
-    const again = (doc) => { for (const f of doc.querySelectorAll('iframe')) { try { if (shows(f.contentWindow)) f.contentWindow.location.reload(); else again(f.contentDocument) } catch { /* a frame from elsewhere */ } } }
-    again(document)
-    dispatchEvent(new CustomEvent('builder:saved', { detail: { ids: [view, ...Object.keys(inside).filter((m) => inside[m] === view)], at: Date.now() } })) // those drawn in the page (lib/gridview.js)
+    const m = new URLSearchParams(location.search).get('m')
+    if ((m === view || m === inside[view]) && /view\.html$/.test(location.pathname)) return location.reload() // the view on its own page
+    dispatchEvent(new CustomEvent('builder:saved', { detail: { ids: [view, ...Object.keys(inside).filter((m) => inside[m] === view)], at: Date.now() } })) // lib/seat.js
   }
 }

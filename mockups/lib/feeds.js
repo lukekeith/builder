@@ -14,7 +14,7 @@ const MADE = f('exported', 'text', 'when the answer was made, as a date')
 
 export const FEEDS = {
   work: {
-    path: '/api/view/work', code: 'await data.work()',
+    path: '/api/view/work', code: "await panel.data.read('work')",
     about: 'Every stretch of agent work on this machine over the last 35 days, and every fleet run, in all projects.',
     fields: [
       MADE, f('days', 'number', 'how many days back it goes'), f('bin', 'number', 'how long each of a unit\'s bins is, in ms'),
@@ -31,7 +31,7 @@ export const FEEDS = {
     ],
   },
   fleet: {
-    path: '/api/view/fleet', code: 'await data.fleet()',
+    path: '/api/view/fleet', code: "await panel.data.read('fleet')",
     about: 'One project\'s fleet runs: every feature in each, its runs, and the agents each run sent out.',
     fields: [
       f('project', 'text', 'the project\'s name'), f('id', 'text', 'the project\'s id'), MADE, f('default', 'number', 'which fleet run to open on: a place in sessions'),
@@ -55,7 +55,7 @@ export const FEEDS = {
     ],
   },
   activity: {
-    path: '/api/view/activity', code: 'await data.activity()',
+    path: '/api/view/activity', code: "await panel.data.read('activity')",
     about: 'What every agent of a project\'s fleet runs was doing, call by call, and each time a feature stopped for a person.',
     fields: [
       f('project', 'text', 'the project\'s name'), MADE, f('bands[]', 'text', 'the kinds of work a call can be, in order'),
@@ -69,7 +69,7 @@ export const FEEDS = {
     ],
   },
   spend: {
-    path: '/api/view/spend', code: 'await data.spend()',
+    path: '/api/view/spend', code: "await panel.data.read('spend')",
     about: 'What a project\'s fleet agents cost, in ten-minute steps, by job and model.',
     fields: [
       f('project', 'text', 'the project\'s name'), MADE, f('roles[]', 'text', 'the jobs money went to'), f('models[]', 'text', 'the models'),
@@ -79,7 +79,7 @@ export const FEEDS = {
     ],
   },
   session: {
-    path: '/api/view/session', of: 'session', code: "await records.json(`/api/view/session?ids=${encodeURIComponent(id)}`)",
+    path: '/api/view/session', of: 'session', code: "await panel.data.read('session', { ids: id })",
     about: 'One session or agent run: what it did, what it was asked, and the agents it sent out. Times inside it are minutes from its start.',
     fields: [
       f('kind', 'one of', 'a session of yours, or a run', { values: ['session', 'run'] }), f('project', 'text', 'its project'), f('title', 'text', 'its title', nul),
@@ -93,7 +93,7 @@ export const FEEDS = {
     ],
   },
   detail: {
-    path: '/api/view/detail', of: 'session', code: "await records.json(`/api/view/detail?ids=${encodeURIComponent(id)}`)",
+    path: '/api/view/detail', of: 'session', code: "await panel.data.read('detail', { ids: id })",
     about: 'What a run did, step by step, read from its transcript: files, commands, agents, commits. What was done, never the text of a file.',
     fields: [
       f('kind', 'text', 'session, run or fleet'), f('project', 'text', 'its project'), f('title', 'text', 'its title', nul), f('a', 'time', 'when it began'), f('b', 'time', 'when it ended'),
@@ -105,12 +105,12 @@ export const FEEDS = {
     ],
   },
   sessions: {
-    path: '/api/sessions', code: 'await data.sessions()',
+    path: '/api/sessions', code: "await panel.data.read('sessions')",
     about: 'The Claude sessions open on this machine now, and which are at work. There are none in the sample records.',
     fields: [f('sessions{}.busy', 'flag', 'it is at work now'), f('sessions{}.since', 'time', 'since when')],
   },
   projects: {
-    path: '/api/projects', code: 'await data.projects()',
+    path: '/api/projects', code: "await panel.data.read('projects')",
     about: 'The projects on this machine.',
     fields: [
       f('[].id', 'text', 'the project'), f('[].name', 'text', 'its name'), f('[].fleet_runs', 'number', 'how many fleet runs it has had'), f('[].running', 'flag', 'a fleet is running in it now'),
@@ -118,7 +118,7 @@ export const FEEDS = {
     ],
   },
   kpis: {
-    path: '/api/kpis', code: "records.watch('kpis', '/api/kpis', (d) => …)", live: true,
+    path: '/api/kpis', code: "panel.data.watch('kpis', (d) => …)", live: true,
     about: 'Every KPI\'s figure for 24 hours, 7, 30 and 90 days, sent again as it changes. In sample data the figures are made up on the page.',
     fields: [
       f('now', 'time', 'when it was worked out'), f('buckets{}.by', 'text', 'what a bar is, for the period: hour, day or week'), f('buckets{}.at[]', 'time', 'where each bar starts'),
@@ -127,7 +127,7 @@ export const FEEDS = {
     ],
   },
   focus: {
-    path: '/api/kpis/focus', code: "records.watch('kpis:focus', '/api/kpis/focus', (d) => …)",
+    path: '/api/kpis/focus', code: "panel.data.watch('focus', (d) => …)",
     about: 'Where the time, spend, tokens and commits of 24 hours, 7, 30 and 90 days went: a row for each project, feature, kind of work and model that had some, to be put together any way (lib/treemap.js pivot).',
     fields: [
       f('now', 'time', 'when it was worked out'), f('7.had.time', 'flag', 'is the period before on record?'), f('7.rows[].project', 'text', 'the project'), f('7.rows[].feature', 'text', 'the feature', nul),
@@ -136,7 +136,7 @@ export const FEEDS = {
     ],
   },
   agents: {
-    path: '/api/kpis/agents', code: "records.watch('kpis:agents', '/api/kpis/agents', (d) => …)",
+    path: '/api/kpis/agents', code: "panel.data.watch('agents', (d) => …)",
     about: 'The agents and sessions at work now, sent again every five seconds.',
     fields: [
       f('now', 'time', 'when it was worked out'), f('agents[].id', 'text', 'the agent'), f('agents[].name', 'text', 'what it is at'), f('agents[].project', 'text', 'its project'), f('agents[].feature', 'text', 'its feature', nul),
@@ -144,7 +144,7 @@ export const FEEDS = {
     ],
   },
   tokens: {
-    path: '/api/tokens', code: "records.watch('tokens', '/api/tokens', (d) => …)",
+    path: '/api/tokens', code: "panel.data.watch('tokens', (d) => …)",
     about: 'Output tokens over time: the last hour by the minute, 24 hours, 7, 30 and 90 days in bars, each by project, kind of work and model; and every hour of 91 days.',
     fields: [
       f('now', 'time', 'when it was worked out'), f('since', 'time', 'the first there is on record', nul), f('todo', 'number', 'transcripts not read for their tokens yet'), f('periods{}.by', 'text', 'what a bar is: minute, hour, day or week'), f('periods{}.at[]', 'time', 'where each bar starts'),
@@ -153,7 +153,7 @@ export const FEEDS = {
     ],
   },
   tokensNow: {
-    path: '/api/tokens/now', code: "records.watch('tokens:now', '/api/tokens/now', (d) => …)",
+    path: '/api/tokens/now', code: "panel.data.watch('tokensNow', (d) => …)",
     about: 'Tokens a second over the minute before, for the last six minutes, sent again every two seconds.',
     fields: [
       f('now', 'time', 'when it was worked out'), f('step', 'number', 'ms between two values'), f('end', 'time', 'the moment of the last'), f('landed', 'number', 'tokens that landed in the last five minutes'),
@@ -161,7 +161,7 @@ export const FEEDS = {
     ],
   },
   waits: {
-    path: '/api/waits', code: 'await waits.load()',
+    path: '/api/waits', code: "await panel.data.read('waits')",
     about: 'What is waiting on a person: open now, put aside, and over.',
     fields: [
       f('now', 'time', 'when it was read'), f('open[].id', 'text', 'the wait'), f('open[].project', 'text', 'its project'), f('open[].feature', 'text', 'the feature that stopped'),

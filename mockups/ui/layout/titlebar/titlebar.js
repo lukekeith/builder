@@ -5,7 +5,7 @@
 // a dropdown with only the chosen value on show (ui/primitive/select), then its figures, then the settings button. A view that offers
 // nothing gets the cell's tags there instead: the few words that say what state it is in.
 //
-//   const bar = titlebar({ title, tags, gear })   bar.el goes in the cell; the cell's frame is given bar (frame.titlebar);
+//   const bar = titlebar({ title, tags, gear })   bar.el goes in the cell; the view in it is given bar;
 //                                            gear: what the settings button does (without it there is no button)
 //                                            clock: the shared clock (stores/session/clock.js) — at its left end the bar says whether the
 //                                            panel is live (lit) or not — its tooltip how far behind — and a press goes back. 'now': a view

@@ -37,7 +37,8 @@ async function play(b, side, s) {
     /** until something is on the page: for what is reached by an animation or a page that loads, whose time is their own */
     async until(loc) { for (let i = 0; !(await loc.count().catch(() => 0)); i++) { if (i > 40) throw new Error(`never came: ${loc}`); await new Promise((yes) => setTimeout(yes, 100)); await w.p.pass(200) } await w.settle(1000) },
     async drag(from, to, { up = true, wait = 700 } = {}) { const m = w.page.mouse; await m.move(...from); await m.down(); for (let i = 1; i <= 8; i++) { await m.move(from[0] + ((to[0] - from[0]) * i) / 8, from[1] + ((to[1] - from[1]) * i) / 8); await w.p.page.clock.runFor(20) } if (up) await m.up(); if (wait) await w.pass(wait) },
-    read: async (loc) => plain(await loc.innerText({ timeout: 4000 })),
+    /** what is written there, but for what a picture of a view has in it: nobody can select it, find it or hear it read */
+    read: async (loc) => { const hide = (on) => loc.evaluate((el, on) => { for (const p of el.querySelectorAll('.preview-view, .list-rows > a > span')) p.style.visibility = on ? 'hidden' : '' }, on, { timeout: 4000 }); await hide(true); const text = await loc.innerText({ timeout: 4000 }); await hide(false); return plain(text) },
     panels: () => a.panels(w.page),
     text: async (n) => w.read(await a.view(w.page, n)),
     where: async () => { const u = new URL(w.page.url()); return named(u.pathname + u.search + u.hash) },

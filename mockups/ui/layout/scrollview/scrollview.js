@@ -14,6 +14,8 @@
 //                                view (a chart that is its own scroller): its native bar is hidden and the rail is laid
 //                                over its right edge, in its parent. Returns { refresh }.
 // Every place that scrolls uses one or the other, so there is one scrollbar to style: this one.
+import { scaleOf } from '../../el.js'
+
 const IDLE = 900 // ms the thumb stays after the last scroll
 const MIN = 24 // px: the shortest the thumb gets
 
@@ -45,7 +47,7 @@ function rig(viewport, rail, over, place) {
   thumb.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return
     e.preventDefault(); e.stopPropagation(); thumb.setPointerCapture(e.pointerId); rail.classList.add('held')
-    const y0 = e.clientY, top0 = viewport.scrollTop, room = rail.clientHeight - size, far = viewport.scrollHeight - viewport.clientHeight
+    const y0 = e.clientY, top0 = viewport.scrollTop, room = rail.clientHeight - size, far = (viewport.scrollHeight - viewport.clientHeight) / scaleOf(viewport)
     const move = (ev) => { viewport.scrollTop = top0 + ((ev.clientY - y0) / Math.max(1, room)) * far }
     const up = () => { rail.classList.remove('held'); thumb.removeEventListener('pointermove', move) }
     thumb.addEventListener('pointermove', move)

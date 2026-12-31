@@ -9,10 +9,11 @@
 //     dashboard's focus or is pinned to one project
 //   · sizes dragged to, choices made in a title bar, what a view asked to have kept: saved a moment after they change
 // Another page showing the same dashboard is told of each change over the monitor's socket and takes it.
+import * as mobx from '../../vendor/mobx.esm.js'
 import { providedBy } from '../../lib/context.js'
 import { GRIDS } from '../../lib/grids.js'
 import { gridView } from '../../lib/gridview.js'
-import { domain, session } from '../../lib/here.js'
+import { address, domain, session } from '../../lib/here.js'
 import { without } from '../../lib/layout.js'
 import { SCENES } from '../../lib/scenes.js'
 import { Dashboard, DRAFT } from '../../stores/ui/dashboard.js'
@@ -28,7 +29,7 @@ import { tabStrip } from './tabs.js'
 
 const ME = Math.random().toString(36).slice(2, 10) // this page, so it can tell its own changes from another's
 const CAME = 'builder.draft.from' // the dashboard a draft was asked for from
-const { dashboards } = domain, { mobx } = session
+const { dashboards } = domain
 const again = () => location.reload(), to = (id) => `/d/${id}`
 /** something said in this tab, or in this browser: gone where there is no storage */
 const say = (store, key, value) => { try { value == null ? store().removeItem(key) : store().setItem(key, value) } catch { /* not kept */ } }
@@ -40,7 +41,7 @@ export async function dashboard(root, top) {
   if (!list?.length) { root.innerHTML = '<p style="padding:24px;line-height:1.6;color:#8d97a8">The monitor is not answering. Start it with <b style="color:#e8ecf2">npm run dev:all</b>, then load this page again.</p>'; return }
   const want = /^\/d\/([\w-]+)/.exec(location.pathname)?.[1], id = want === DRAFT || list.some((d) => d.id === want) ? want : list[0].id
   if (want && want !== id) history.replaceState(null, '', '/')
-  const board = new Dashboard(mobx, dashboards, { by: ME, id, saved: id === DRAFT ? null : (await dashboards.get(id)).body, list, again }), { draft, blank } = board
+  const board = new Dashboard(dashboards, { by: ME, id, saved: id === DRAFT ? null : (await dashboards.get(id)).body, list, again }), { draft, blank } = board
   mobx.autorun(() => { document.title = `${board.title} · Builder` })
   matrix(root) // the points behind everything: seen through empty panels, and the drawing board's own
   const designing = !blank && new URLSearchParams(location.search).has('design') // ?design: this dashboard's layout back on the drawing board
@@ -53,8 +54,8 @@ export async function dashboard(root, top) {
 
   // ── the panels ──
   let vizzes = null, configuring = false
-  const settings = async (c) => { vizzes ??= (await dashboards.views()).body ?? []; panelSettings(c, { root, board, grid, vizzes, projects, refreshed: provide, again }) }
-  const grid = blank || designing ? null : gridView(root, board.tree, { changed: (what, node) => board.changed(what, node), settings })
+  const settings = async (c) => { vizzes ??= (await dashboards.views()).body ?? []; panelSettings(c, { session, domain, linked: address.all('run'), root, board, grid, vizzes, projects, refreshed: provide, again }) }
+  const grid = blank || designing ? null : gridView(root, board.tree, { session, domain, linked: address.all('run'), changed: (what, node) => board.changed(what, node), settings })
   const remove = async (c) => { const layout = without(board.tree, c); if (layout) { await board.relayout(layout); again() } }
   const cover = () => { if (!grid || configuring) return; configuring = true; configure(root, { board, grid, settings, remove, gone: () => { configuring = false } }) }
   if (grid && wasOn(id)) queueMicrotask(cover)
@@ -91,7 +92,7 @@ export async function dashboard(root, top) {
   const over = bar(top, { domain })
   if (draft) over.logo.addEventListener('click', (e) => { if (!e.metaKey && !e.ctrlKey && !e.shiftKey) { e.preventDefault(); abandon('/') } })
   strip = tabStrip(over.tabs, {
-    board, mobx, can: { design: !blank && !designing, configure: !!grid },
+    board, can: { design: !blank && !designing, configure: !!grid },
     go: (other) => (draft ? abandon(to(other)) : (location.href = to(other))),
     add: () => { say(tab, CAME, id); location.href = to(DRAFT) }, // it opens on the designer
     named: () => { const layout = drawing.drawn(); makeAndOpen({ title: board.title, ...(layout ? { layout } : null) }) },

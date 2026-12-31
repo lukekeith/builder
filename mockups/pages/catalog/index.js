@@ -16,7 +16,7 @@ const FIRST = 340, LEAST = 240 // px: the list's width to begin with, and the na
 
 /** the edge of the list: dragged, moved with the arrow keys, put back by a double-click; the width is kept */
 function edge(root) {
-  const width = kept('width', FIRST), el = h('div', { class: 'shell-edge', role: 'separator', tabindex: '0', 'aria-orientation': 'vertical', 'aria-label': 'width of the list', title: 'drag to resize · double-click to put it back' })
+  const width = kept('width', FIRST), el = h('div', { class: 'catalog-edge', role: 'separator', tabindex: '0', 'aria-orientation': 'vertical', 'aria-label': 'width of the list', title: 'drag to resize · double-click to put it back' })
   let want = width.get()
   const apply = () => { const most = Math.max(LEAST, Math.round(innerWidth / 2)), now = Math.round(Math.max(LEAST, Math.min(most, want))); root.style.setProperty('--list', now + 'px'); el.setAttribute('aria-valuenow', now); el.setAttribute('aria-valuemin', LEAST); el.setAttribute('aria-valuemax', most); return now }
   const set = (x) => { want = x; want = apply(); width.set(want) }
@@ -34,9 +34,9 @@ export function mount(root) {
   const change = (c) => { const to = write({ ...state, ...c }); if (to !== location.hash) location.hash = to }
   const list = catalogList({ sample: from().sample, onRecords: (on) => { whose.set(on ? 'sample' : 'mine'); show() } })
   const scene = stage({ onActions: (l) => bar.actions(l), onSize: (size) => change({ size }), onSet: change }), docs = docsPanel({ server: (sample) => domainOf(window, sample).server, onExample: (params) => change({ params, preset: null }) })
-  const bar = topBar({ approvals: domainOf(window).approvals, meter: meter(() => scene.frames()), onSet: change, onApprove: () => list.refresh() })
-  const shell = h('div', { class: 'shell' })
-  shell.append(h('div', { class: 'shell-list' }, list.el, edge(shell)), h('main', { class: 'shell-main' }, bar.el, scene.el, docs.el))
+  const bar = topBar({ approvals: domainOf(window).approvals, meter: meter(() => scene.shown()), onSet: change, onApprove: () => list.refresh() })
+  const shell = h('div', { class: 'catalog' })
+  shell.append(h('div', { class: 'catalog-list' }, list.el, edge(shell)), h('main', { class: 'catalog-main' }, bar.el, scene.el, docs.el))
   root.append(shell)
   const NONE = { answers: '', use: [], avoid: [], examples: [], data: [], notes: [] }
   let state = null

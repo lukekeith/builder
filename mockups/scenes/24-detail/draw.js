@@ -7,6 +7,7 @@
 // Which run: ?ids=<agent id>[,…] or ?fleet=<fleet run id>; on a dashboard, the one picked in the work list
 // (panel.context.run). With nothing picked — or nothing on record for it — the view is empty.
 import { scrollView } from '../../ui/layout/scrollview/scrollview.js'
+import { sizeOf } from '../../ui/el.js'
 import { painted } from '../../lib/panel.js'
 import { esc, clock, weekday } from '../../lib/text.js'
 
@@ -248,7 +249,7 @@ export async function mount(panel) {
         changed = false
       for (let k = 0, el = win.firstElementChild; el; el = el.nextElementSibling, k++) {
         const i = i0 + k,
-          h = el.getBoundingClientRect().height
+          h = sizeOf(el).h
         seen.set(hkey(ROWS[i]), h)
         if (Math.abs(h - H[i]) < 0.5) continue
         if (i < first) moved += h - H[i]

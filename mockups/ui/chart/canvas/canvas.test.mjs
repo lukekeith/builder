@@ -7,8 +7,9 @@ globalThis.devicePixelRatio = 3
 globalThis.ResizeObserver = class { constructor(fn) { this.fn = fn } observe(el) { watching.set(this, el) } disconnect() { watching.delete(this) } }
 const element = () => ({ className: '', style: {}, getContext() { return (this.g ??= { scaled: null, wiped: 0, setTransform(k) { this.scaled = k }, reset() { this.wiped++ } }) }, remove() { this.gone = true } })
 globalThis.document = { createElement: element }
+globalThis.getComputedStyle = (el) => ({ width: `${el.clientWidth + 0.4}px`, height: `${el.clientHeight}px` }) // parts of a pixel and all
 const box = (w, h) => ({
-  clientWidth: w, clientHeight: h, append(el) { el.parentElement = this }, getBoundingClientRect() { return { width: this.clientWidth + 0.4, height: this.clientHeight } },
+  clientWidth: w, clientHeight: h, append(el) { el.parentElement = this },
   resize(w, h) { this.clientWidth = w; this.clientHeight = h; for (const [o, el] of watching) if (el === this) o.fn() },
 })
 const { canvas } = await import('./canvas.js')

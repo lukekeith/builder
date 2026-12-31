@@ -548,8 +548,7 @@ export async function mount(panel) {
   // ── hover: what it was doing then ──
   let hoverX = null // DRAWN: the chart's rows as last drawn — what a moment is read from
   pg.tip = (e, own) => {
-    const r = pg.chart.getBoundingClientRect(),
-      px = e ? e.clientX - r.left : -1
+    const px = e ? panel.point(e, pg.chart).x : -1
     hoverX = px >= PADL && px <= W - PADR ? px : null
     const l = pg.chart.querySelector(`#${U}hover`)
     if (l) {

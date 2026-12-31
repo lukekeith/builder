@@ -1,6 +1,8 @@
 // What the dashboard's panels look at: one clock for every panel, the real one; and one thing looked at (selection.context) — what was
 // picked last, where a panel can pick: kept with the dashboard, or with none kept the project whose fleet is running now — else everything.
 //   looking({ domain, session, focus }) → { projects }     focus: what was kept · projects: those there are, more as they are heard of
+import * as mobx from '../../vendor/mobx.esm.js'
+
 export async function looking({ domain, session, focus = null }) {
   const { dashboards } = domain, { selection } = session
   session.clock.setTime(Date.now(), 1)
@@ -19,7 +21,7 @@ export async function looking({ domain, session, focus = null }) {
   const linkOf = (r) => (!r ? null : r.kind === 'fleet' ? `fleet:${r.id}` : `${r.kind}:${r.ids?.[0] ?? ''}:${r.at ?? ''}`)
   const address = (l) => { const u = new URL(location.href); u.searchParams.delete('run'); for (const r of l) u.searchParams.append('run', linkOf(r)); if (u.href !== location.href) history.replaceState(null, '', u) }
   if (!linked || !selection.provided.length) address(selection.context.runs)
-  session.mobx.reaction(() => selection.context.runs.map(linkOf).join(), () => address(selection.context.runs))
+  mobx.reaction(() => selection.context.runs.map(linkOf).join(), () => address(selection.context.runs))
   domain.feeds.on('work', async () => {
     const r = await dashboards.focus()
     if (r.ok && r.body?.running && !projects.some((p) => p.id === r.body.running.project)) projects.push(...((await dashboards.projects()).body ?? []).filter((p) => !projects.some((x) => x.id === p.id))) // a project first heard of with this run

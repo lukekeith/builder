@@ -1,7 +1,8 @@
 // A grid of views: a tree of splits drawn as resizable cells, each cell a view under the shared title bar.
 // The catalog's example grids (grid.html) and the dashboard (index.html) are both drawn by it.
 //
-//   const grid = gridView(root, layout, { changed, settings })
+//   const grid = gridView(root, layout, { session, domain, linked, changed, settings })
+//   grid.pause(on)       every view's frames stop, and go on where they were · grid.dispose()  it goes, and all its views with it
 //   grid.refresh(cell)   draw one cell again, after its view or its options were changed
 //   grid.box(cell)       how big the cell is drawn: { width, height }
 //
@@ -13,22 +14,18 @@
 // changed(what, node) is called after any of these is written: what is 'sizes', 'picks' or 'memory', node the split
 // or the cell it was written on. What else a cell gives its view: the project it is pinned to, if it is (`pin`: lib/api.js), and
 // its id, by which a timeline finds itself among the page's (session.timelines, told from the layout here).
+// session · domain: the clock, timelines and what is picked that its views share, and whose records they draw (stores/) · linked:
+// the runs the page was opened on.
 // settings(cell): what a cell's settings button does; without it the title bars have none.
 import { panelframe } from '../ui/layout/panelframe/panelframe.js'
 import { split } from '../ui/layout/split/split.js'
 import { BAR, titlebar } from '../ui/layout/titlebar/titlebar.js'
-import { cellHost, inTurn } from './cell.js'
-import { address, domain, session } from './here.js'
-import { loaded, makePanel } from './panel.js'
-import { VIEWS } from '../scenes/index.js'
+import { seatView } from './seat.js'
 import { SCENES } from './scenes.js'
 import { timelinesIn } from './timelines.js'
 
-/** the views drawn in the page itself; every other has a frame of its own */
-export const IN_PAGE = ['29-token-heatmap', '26-focus', '27-chart', '28-tokens', '24-detail', '21-worklist', '02-river', '10-radar', '19-agent-timeline', '06-ridges', '20-trends', '18-timeline', '22-session', '16-run', '23-run', '11-equalizer', '25-kpis', '17-tunnel']
-
-export function gridView(root, layout, { changed = () => {}, settings = null } = {}) {
-  const frames = new Map(), views = new Map() // cell → its panel frame · → the view in it: { id, again?(at), drop() }
+export function gridView(root, layout, { session, domain, linked = [], changed = () => {}, settings = null }) {
+  const frames = new Map(), views = new Map() // cell → its panel frame · → the view in it: { place(), pause(on), drop() }
   const leaves = (n) => (n.split ? n.parts.flatMap(leaves) : [n]), idOf = (c) => c.id ?? `cell-${leaves(layout).indexOf(c)}`
   const timelines = () => session.timelines.set(timelinesIn(leaves(layout).map((c) => ({ ...c, id: idOf(c) }))))
   timelines()
@@ -50,51 +47,28 @@ export function gridView(root, layout, { changed = () => {}, settings = null } =
       settings: bar ? null : choose(c) || null, // a view that has a row of controls of its own puts the settings button there (scenes/18-timeline/draw.js)
       memory: { data: c.memory ?? null, save(data) { c.memory = data; this.data = data; changed('memory', c) } },
     }
-    const made = (IN_PAGE.includes(c.m) ? inPage : inFrame)(s, set, given, c)
+    const made = seated(s, set, given, c)
     views.set(c, made)
     return made
   }
   // No title bar: no settings button either. So that a bar-less panel can still be changed (its bar brought back, for one),
   // a double-click on it opens its settings — nothing is drawn for it.
   const byDoubleClick = (on, c) => on.addEventListener('dblclick', (e) => { e.preventDefault(); settings(c) })
-  /** a view drawn in the page */
-  function inPage(s, set, given, c) {
+  function seated(s, set, given, c) {
     const box = document.createElement('div'), made = panelframe(null, { view: box, bar: given.bar, at: c.bar })
     box.className = 'panelframe-view'
     if (given.settings) byDoubleClick(box, c)
-    let panel = null, gone = false, snap = { left: 0, top: 0 }
-    const place = () => {
-      const r = (frames.get(c) ?? made.el).getBoundingClientRect(), top = r.top + (given.bar && c.bar !== 'bottom' ? BAR : 0), bottom = r.bottom - (given.bar && c.bar === 'bottom' ? BAR : 0), [x, y] = [r.left, top].map(Math.round)
-      snap = { left: r.left - x, top: top - y }
-      Object.assign(box.style, { left: `${x - r.left}px`, top: `${y - r.top}px`, width: `${Math.round(r.width)}px`, height: `${Math.round(bottom - top)}px` })
+    let snap = { left: 0, top: 0 }
+    const place = () => { // in the grid's own pixels, from its corner: it may be drawn scaled
+      const all = root.getBoundingClientRect(), k = all.width / (root.offsetWidth || all.width) || 1, r = (frames.get(c) ?? made.el).getBoundingClientRect(), own = (v) => Math.round((v / k) * 64) / 64
+      const left = own(r.left - all.left), top = own(r.top - all.top), from = top + (given.bar && c.bar !== 'bottom' ? BAR : 0), to = own(r.bottom - all.top) - (given.bar && c.bar === 'bottom' ? BAR : 0), [x, y] = [left, from].map(Math.round)
+      snap = { left: left - x, top: from - y }
+      Object.assign(box.style, { left: `${x - left}px`, top: `${y - top}px`, width: `${Math.round(own(r.width))}px`, height: `${Math.round(to - from)}px` })
     }
-    const draw = (again = '') => inTurn(async () => {
-      if (gone) return
-      try {
-        const view = await loaded(VIEWS[s.id], again)
-        if (gone) return
-        panel?.dispose()
-        panel = makePanel(view, cellHost(box, { ...given, domain, session, linked: session.shared ? address.all('run') : [], cell: made.el, snapped: () => snap, waiting: made.cover }), set)
-        panel.mount() // the next one's turn comes while this one waits for its records
-      } catch (e) { console.error(e); made.cover.done() }
-    })
-    draw()
-    return { ...made, id: s.id, place, again: (at) => { given.bar?.fresh(); draw(`?at=${at}`) }, drop() { gone = true; panel?.dispose(); given.bar?.dispose() } }
+    const view = seatView(box, { ...given, view: s.id, set, domain, session, linked, cell: made.el, snapped: () => snap, waiting: made.cover })
+    return { ...made, place, pause: view.pause, drop() { view.dispose(); given.bar?.dispose() } }
   }
-  /** a view drawn in a frame of its own (lib/frame.js reads what the frame is given) */
-  function inFrame(s, set, { bar, live, id, ...given }, c) {
-    const frame = document.createElement('iframe')
-    frame.title = s.title; frame.src = `view.html?${new URLSearchParams({ m: s.id, ...set })}&embed&widget`
-    Object.assign(frame, given, { panel: id, noLive: !live })
-    const made = panelframe(null, { view: frame, bar, at: c.bar })
-    frame.waiting = made.cover
-    if (bar) {
-      frame.titlebar = bar
-      frame.addEventListener('load', () => bar.fresh()) // a view that loads again starts from its own defaults: what was chosen is put back
-    } else if (given.settings) frame.addEventListener('load', () => { try { byDoubleClick(frame.contentWindow, c) } catch { /* a frame from elsewhere */ } })
-    return { ...made, id: s.id, drop: () => bar?.dispose() }
-  }
-  // A view drawn in the page sits on whole pixels, as a frame does: a cell may begin and end at a part of one, and what is
+  // A view sits on whole pixels: a cell may begin and end at a part of one, and what is
   // drawn in it would be smeared over two. All of them are placed when any is another size: the one beside it moved too.
   const sizes = new ResizeObserver(() => { for (const v of views.values()) v.place?.() })
   root.replaceChildren()
@@ -105,9 +79,7 @@ export function gridView(root, layout, { changed = () => {}, settings = null } =
     timelines(); views.get(c)?.drop(); views.delete(c)
     const { el } = cell(c); old.className = el.className; old.replaceChildren(...el.childNodes); views.get(c)?.place?.()
   }
-  // for development: a view was saved, and is drawn again where it is (lib/hot.js)
-  addEventListener('builder:saved', ({ detail: { ids, at } }) => { for (const v of views.values()) if (ids.includes(v.id)) v.again?.(at) })
   /** how big a cell is drawn, in px: { width, height } — null for one that is not on the page */
   const box = (c) => { const r = frames.get(c)?.getBoundingClientRect(); return r ? { width: r.width, height: r.height } : null }
-  return { refresh, box, el: (c) => frames.get(c) ?? null } // el: the cell's own element, for something laid over it (a dashboard's configure mode)
+  return { refresh, box, pause(on) { for (const v of views.values()) v.pause?.(on) }, dispose() { sizes.disconnect(); for (const v of views.values()) v.drop?.() }, el: (c) => frames.get(c) ?? null } // el: the cell's own element, for something laid over it (a dashboard's configure mode)
 }

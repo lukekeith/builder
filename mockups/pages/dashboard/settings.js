@@ -1,7 +1,8 @@
 // A panel's settings: which view it shows — searched, the ones that suit the panel's shape first — and then how that is set up: its
 // presets and its form beside a picture of it, its size, its title and what it looks at. Only one is open at a time.
 //
-//   panelSettings(c, { root, board, grid, vizzes, projects, refreshed, again })
+//   panelSettings(c, { session, domain, linked, root, board, grid, vizzes, projects, refreshed, again })
+//     session · domain · linked   what the page's panels share, and so a picture of one (lib/gridview.js)
 //     c           the panel, a cell of board.tree · vizzes: every view there is · projects: what a panel can be pinned to
 //     refreshed() the panel shows something else now, and was drawn again · again()   the whole page is to be: a size was changed
 import { choose, optionSections, panelSection, section } from '../settings/form.js'
@@ -19,7 +20,7 @@ import { field, textBox } from '../../ui/primitive/field/field.js'
 
 let shown = null // closes the one that is open
 
-export function panelSettings(c, { root, board, grid, vizzes, projects, refreshed, again: reload }) {
+export function panelSettings(c, { session, domain, linked, root, board, grid, vizzes, projects, refreshed, again: reload }) {
   shown?.(true)
   const draft = { viz: c.m, title: c.title ?? '', config: { ...(c.params ?? {}) }, pin: c.pin ?? null, bar: c.bar ?? 'top', live: c.live !== false, memory: c.memory ?? null, fresh: false, timelines: timelinesIn(board.cells.filter((x) => x !== c)) } // timelines: the others on this dashboard · bar: where the title bar is — 'top', 'bottom' or 'none' · fresh: set up from a preset or as another view, so what was picked on the panel goes
   const box = dialog(document.body, { label: 'panel settings', name: 'pm big', onClose: () => close() }), { el } = box
@@ -42,7 +43,7 @@ export function panelSettings(c, { root, board, grid, vizzes, projects, refreshe
   list.classList.add('list'); one('.vl').append(lsv.el)
   const find = one('.find input'), shot = one('.pv .shot'), cap = one('.pv .cap'), err = one('.err'), go = one('[data-do=apply]')
   const view = () => vizzes.find((x) => x.id === draft.viz)
-  const show = (box, viz, config, most, lazy, as = null) => drawView(box, { viz, config, w: as?.w ?? PW, h: as?.h ?? PH, most, lazy, bar: as?.bar ?? 'none', live: as?.live !== false, title: as?.title, memory: as?.memory ?? null, pin: draft.pin ?? null, panel: c.id })
+  const show = (box, viz, config, most, lazy, as = null) => drawView(box, { viz, config, w: as?.w ?? PW, h: as?.h ?? PH, most, lazy, bar: as?.bar ?? 'none', live: as?.live !== false, title: as?.title, memory: as?.memory ?? null, pin: draft.pin ?? null, panel: c.id, session, domain, linked })
   // the chosen view's presets and its form, in two tabs (../settings/presets.js)
   const setUp = () => ({ config: ownConfig(view(), draft.config), look: { bar: draft.bar, live: draft.live }, memory: draft.memory })
   const pre = presets({ read: setUp, shot: (box, p) => show(box, view(), p.config, 700, true, { memory: p.memory }), use: (p) => { draft.config = { ...p.config }; if (p.look) { draft.bar = p.look.bar ?? usualBar(view()); draft.live = p.look.live !== false } draft.memory = p.memory ?? null; draft.fresh = true; draw() } })

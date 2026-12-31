@@ -1,6 +1,6 @@
 // The dashboard that is open: its name, the others beside it, its panels as they are laid out, and what is done to it.
 //
-//   const board = new Dashboard(mobx, dashboards, { by, id, saved, list, again })
+//   const board = new Dashboard(dashboards, { by, id, saved, list, again })
 //     by      this page, so it can tell its own changes from another's · saved: the dashboard as the monitor has it, or null for a draft
 //     list    the dashboards there are · again()   the page is to be loaded again: it was changed elsewhere
 //   board.title · board.all      (observable) its name · every dashboard, { id, title }: a draft is the last of them while it is open
@@ -11,6 +11,7 @@
 //   board.keepFocus(selection) · board.rename(title) · board.relayout(layout)   written · board.kept(layout)   it is what is saved now
 //   board.take(message)          another page changed it: what can be taken as it stands is; otherwise again()
 //   board.refresh() · board.order(ids)   the others · board.leave()   the page is going
+import * as mobx from '../../vendor/mobx.esm.js'
 import { drawnOf, leaves, savedOf } from '../../lib/layout.js'
 
 export const DRAFT = 'new' // the address of a dashboard not made yet
@@ -20,7 +21,7 @@ const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
 
 export class Dashboard {
   #store; #edited; #known; #again; #by
-  constructor(mobx, dashboards, { by, id, saved = null, list, again }) {
+  constructor(dashboards, { by, id, saved = null, list, again }) {
     this.#store = dashboards; this.#again = again; this.#by = by
     this.id = id; this.draft = !saved
     const layout = saved?.layout ?? {}

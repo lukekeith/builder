@@ -1,22 +1,18 @@
-// The meter: how many frames a second the views on show manage. Each asks its own page for the next frame, as a view
-// does, and the slowest of them is what is said.
-//   meter(() => frames) → { el }
+// The meter: how many frames a second the page manages while a view is on show.
+//   meter(() => what is on show, or null) → { el }
 import { h } from '../../ui/el.js'
 
-export function meter(frames) {
+export function meter(shown) {
   const el = h('span', { class: 'fps', title: 'Frames a second of what is on show, over the last second. The previews in the list hold still, so they take little of it.' })
-  const on = new Map() // a frame's window → the frames it has drawn since the last look
-  const count = (w) => { const n = { n: 0 }; on.set(w, n); const beat = () => { if (on.get(w) !== n) return; n.n++; w.requestAnimationFrame(beat) }; w.requestAnimationFrame(beat) }
-  let at = performance.now()
+  let on = null, frames = 0, at = performance.now()
+  const beat = () => { if (!on) return; frames++; requestAnimationFrame(beat) }
   setInterval(() => {
-    const now = performance.now(), spent = (now - at) / 1000, here = frames().map((f) => { try { return f.contentDocument?.readyState === 'complete' ? f.contentWindow : null } catch { return null } }).filter(Boolean)
-    at = now
-    const seen = here.filter((w) => on.get(w)?.old).map((w) => Math.round(on.get(w).n / spent)), least = Math.min(...seen)
-    for (const w of [...on.keys()]) if (!here.includes(w)) on.delete(w)
-    for (const w of here) if (!on.has(w)) count(w); else { on.get(w).n = 0; on.get(w).old = true }
-    const known = !document.hidden && seen.length > 0, said = known ? `${least} fps` : '– fps'
+    const now = performance.now(), fps = Math.round(frames / ((now - at) / 1000)), was = on
+    at = now; frames = 0; on = shown()
+    if (on && !was) requestAnimationFrame(beat)
+    const known = !document.hidden && !!on && on === was, said = known ? `${fps} fps` : '– fps' // a second of the same thing
     if (el.textContent !== said) el.textContent = said
-    el.classList.toggle('slow', known && least >= 30 && least < 50); el.classList.toggle('bad', known && least < 30)
+    el.classList.toggle('slow', known && fps >= 30 && fps < 50); el.classList.toggle('bad', known && fps < 30)
   }, 1000)
   el.textContent = '– fps'
   return { el }

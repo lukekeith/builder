@@ -20,11 +20,12 @@
 //   latest    it shows the latest there is, whatever moment the dashboard's clock is on: its title bar says so
 //   provides  ['project', 'run']: what can be picked in it, for every other panel to show (panel.selection.set). A dashboard none
 //             of whose views provide anything shows all projects together (lib/context.js)
+//   sheets    stylesheets of its own beside view.css, by name: the looks of what it puts over the page (lib/style.js)
 //   load      () => import('./draw.js'): its mount(panel) draws it. Only a page asks (lib/panel.js)
 import { TYPES } from './options.js'
 
 const SCOPES = ['machine', 'project', 'fleet', 'feature']
-const KNOWN = new Set(['n', 'id', 'title', 'question', 'scope', 'options', 'addressing', 'upgrade', 'fit', 'bare', 'live', 'latest', 'provides', 'load'])
+const KNOWN = new Set(['n', 'id', 'title', 'question', 'scope', 'options', 'addressing', 'upgrade', 'fit', 'bare', 'live', 'latest', 'provides', 'sheets', 'load'])
 const freeze = (x) => { if (x && typeof x === 'object' && !(x instanceof RegExp)) for (const v of Object.values(Object.freeze(x))) freeze(v); return x }
 
 /** a view's definition, frozen — or an error that says what is wrong with it */

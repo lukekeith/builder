@@ -5,30 +5,11 @@
 //   openWaits(panel, anchor, { changed, closed })   → its close()
 //
 // The records are GET /api/waits (monitor/waits.mjs), kept in stores/domain/waits.js. A choice is run by the monitor,
-// in a
-// terminal window: the page sends which wait and which choice, never a command.
+// in a terminal window: the page sends which wait and which choice, never a command.
 import { h } from '../../ui/el.js'
 import { button } from '../../ui/primitive/button/button.js'
 import { open } from './over.js'
 
-const CSS = `
-.ke.waits { width: min(520px, calc(100vw - 24px)); max-height: min(680px, calc(100vh - 24px)); padding: 0; gap: 0; overflow: hidden; }
-.waits > header { flex: none; padding: 14px 16px 12px; border-bottom: 1px solid rgba(255, 255, 255, .1); } .waits > header h4 { font-size: 14px; }
-.waits .list { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
-.waits article { padding: 16px; border-bottom: 1px solid rgba(255, 255, 255, .08); } .waits article:last-child { border-bottom: 0; }
-.waits .top { display: flex; align-items: baseline; gap: 8px; } .waits .top b { font-size: 13px; font-weight: 600; overflow-wrap: anywhere; } .waits .top span { color: #8d97a8; } .waits .top em { margin-left: auto; font-style: normal; color: #8d97a8; white-space: nowrap; }
-.waits .top i { flex: none; align-self: center; width: 8px; height: 8px; border-radius: 2px; background: #d28e05; } .waits .failed .top i { background: #e5484d; }
-.waits article p { margin: 8px 0 0; color: #e8ecf2; overflow-wrap: anywhere; } .waits article p.dim { color: #8d97a8; } .waits article p u { text-decoration: none; color: #6d778a; }
-.waits details { margin-top: 8px; } .waits summary { color: #8d97a8; cursor: pointer; } .waits summary:hover { color: #fff; } .waits details p { white-space: pre-line; }
-.waits .do { display: grid; gap: 6px; margin-top: 12px; }
-.waits .do > div { display: flex; gap: 6px; } .waits .do > div .button { flex: none; } .waits .do > div > .button:first-child { flex: 1; min-width: 0; padding: 7px 10px; text-align: left; white-space: normal; }
-.waits .do .button-primary { border-color: #338ced; background: #338ced; color: #fff; font-weight: 600; } .waits .do .button-primary:hover { background: #4b9cf2; }
-.waits .do > .button { justify-self: start; border-color: transparent; padding-left: 0; background: none; color: #8d97a8; } .waits .do > .button:hover { color: #fff; }
-.waits input { flex: 1; min-width: 0; height: 32px; box-sizing: border-box; padding: 0 9px; border: 1px solid #454d5c; border-radius: 6px; background: #0b0e14; color: #e8ecf2; font: inherit; outline: none; } .waits input:focus { border-color: #338ced; }
-.waits .said { margin-top: 8px; color: #7fd18b; } .waits .said.no { color: #f2767a; }
-.waits .none { padding: 28px 16px; text-align: center; color: #8d97a8; }
-.waits .off { padding: 10px 16px; border-top: 1px solid rgba(255, 255, 255, .1); } .waits .off h5 { margin-bottom: 6px; } .waits .off div { display: flex; align-items: center; gap: 8px; padding: 3px 0; color: #8d97a8; } .waits .off div button { margin-left: auto; }
-`
 const ago = (ms) => {
   const m = Math.max(0, Math.round(ms / 6e4))
   return m < 60
@@ -41,7 +22,6 @@ const ago = (ms) => {
 export function openWaits(panel, anchor, { changed, closed } = {}) {
   const { doc } = panel.page,
     { sample, waits } = panel.data
-  if (!doc.getElementById('waits-css')) doc.head.insertAdjacentHTML('beforeend', `<style id="waits-css">${CSS}</style>`)
   const el = h('div', { class: 'ke waits', role: 'dialog', 'aria-label': 'What is waiting on you' }),
     said = new Map() // what became of a choice, by wait
   let asking = null,

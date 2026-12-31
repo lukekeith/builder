@@ -9,10 +9,11 @@
 //   p.panel             the panel as it is now: a new one after each restart
 //   p.pause(on)         its frames stop, and go on where they were
 //
-// host: what the panel is in (lib/frame.js):
+// host: what the panel is in (lib/cell.js, lib/pagehost.js):
 //   { named?(view), form, id, title, preview, pin, session, data(panel), element(), keys, bar, live, memory, waiting, settings, page, linked, actions(list), layer(panel), choose(key, value) }
-import * as own from '../vendor/mobx.esm.js'
+import * as mobx from '../vendor/mobx.esm.js'
 import { read } from '../schema/options.js'
+import { scaleOf } from '../ui/el.js'
 import { classOf, sheetOf } from './style.js'
 
 /** there is nothing on record for a view to draw: not a fault of the view's. `throw new Nothing('…what to do about it')` */
@@ -23,7 +24,7 @@ export const painted = () => new Promise((resolve) => { const t = setTimeout(res
 
 /** the pointer in an element's own pixels, however big the element is drawn (a preview is drawn scaled) */
 export function pointIn(el, e) {
-  const r = el.getBoundingClientRect(), k = el.offsetWidth ? r.width / el.offsetWidth : 1, by = Math.abs(k - 1) < 0.01 ? 1 : k
+  const r = el.getBoundingClientRect(), by = scaleOf(el)
   return { x: (e.clientX - r.left) / by, y: (e.clientY - r.top) / by }
 }
 
@@ -41,7 +42,7 @@ function one(view, host, values, { restart, choose }) {
     undo.add(off)
     return () => { if (undo.delete(off)) off() }
   }
-  const { session, bar } = host, mobx = session.mobx ?? own // the MobX the store was made with: another copy (a frame has one) would never hear of its changes
+  const { session, bar } = host
   const box = mobx.observable.box({ w: el.clientWidth, h: el.clientHeight }, { deep: false })
   const observe = (target, fn) => { if (gone) return () => {}; const o = new ResizeObserver(fn); for (const t of [target].flat()) o.observe(t); return keep(() => o.disconnect()) }
   let sized = false
@@ -126,7 +127,7 @@ function one(view, host, values, { restart, choose }) {
  */
 export async function loaded(view, again = '') {
   if (view.mount) return view
-  const [{ mount }] = await Promise.all([again ? import(`../scenes/${view.id}/draw.js${again}`) : view.load(), sheetOf(view.id, again)])
+  const [{ mount }] = await Promise.all([again ? import(`../scenes/${view.id}/draw.js${again}`) : view.load(), sheetOf(view.id, again), ...(view.sheets ?? []).map((file) => sheetOf(view.id, again, file))])
   return { ...view, mount }
 }
 

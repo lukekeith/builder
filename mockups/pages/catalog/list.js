@@ -3,6 +3,9 @@
 //   catalogList({ onRecords }) → { el, show(state, { sample }), step(by) → the id beside the one on show, refresh() }
 import { SCENES } from '../../lib/scenes.js'
 import { GRIDS } from '../../lib/grids.js'
+import { seatView } from '../../lib/seat.js'
+import { domainOf } from '../../stores/root.js'
+import { grid } from '../grid/index.js'
 import { scrollView } from '../../ui/layout/scrollview/scrollview.js'
 import { SHOWCASE } from '../../ui/showcase.js'
 import { addressOf, kept } from './state.js'
@@ -20,19 +23,16 @@ const TABS = [
   ['grids', 'Dashboards'],
   ['components', 'Components'],
 ]
-const row = (id, src, title, about, ok = false) => `<a href="#${id}" data-id="${id}">${src ? `<span data-src="${src}"></span>` : ''}<b>${esc(title)}${ok ? ' <em title="approved for dashboards">✓</em>' : ''}</b><i>${esc(about)}</i></a>`
+const row = (id, picture, title, about, ok = false) => `<a href="#${id}" data-id="${id}">${picture ? '<span></span>' : ''}<b>${esc(title)}${ok ? ' <em title="approved for dashboards">✓</em>' : ''}</b><i>${esc(about)}</i></a>`
 
 const DRAWS = 3000 // ms a preview draws for before it holds still
 /** a preview holds still once it has drawn, and moves while its row is pointed at: a dozen views drawing at once would
-    take the page's time from the one on the stage. Its frames are asked for as ever, and kept until it is let go. */
-function holding(f) {
-  let kept = null, real = null, timer = 0
-  const w = () => f.contentWindow
-  const hold = () => { try { if (real || !w()) return; real = w().requestAnimationFrame; kept = []; w().requestAnimationFrame = (fn) => kept.push(fn) } catch { /* it has gone */ } }
-  const go = () => { clearTimeout(timer); try { if (!real) return; w().requestAnimationFrame = real; real = null; for (const fn of kept.splice(0)) w().requestAnimationFrame(fn) } catch { /* it has gone */ } }
-  const later = (ms) => { clearTimeout(timer); timer = setTimeout(() => (f.closest('a')?.matches(':hover') ? later(500) : hold()), ms) }
-  f.addEventListener('load', () => { real = null; later(DRAWS) })
-  f.go = go; f.rest = () => later(150)
+    take the page's time from the one on the stage */
+function holding(box, view) {
+  let timer = 0
+  const later = (ms) => { clearTimeout(timer); timer = setTimeout(() => (box.closest('a')?.matches(':hover') ? later(500) : view.pause(true)), ms) }
+  view.drawn.then(() => later(DRAWS))
+  return { go() { clearTimeout(timer); view.pause(false) }, rest: () => later(150), dispose() { clearTimeout(timer); view.dispose() } }
 }
 
 export function catalogList({ onRecords, sample }) {
@@ -47,28 +47,33 @@ export function catalogList({ onRecords, sample }) {
   sv.content.append(h('div', { class: 'list-head' }, h('h1', {}, 'Builder viz catalog'), about, h('div', {}, tabs.el, whose.el)), h('div', { class: 'list-find' }, words, h('div', {}, states.el, forms.el)), rows, none)
 
   // a picture is loaded when it comes into sight and dropped when it leaves, so only a few views run at once
+  const drawn = new Map(), boxes = () => rows.querySelectorAll(':scope > a > span') // the box of a picture → the view in it
+  const drop = (box) => { drawn.get(box)?.dispose(); drawn.delete(box); box.replaceChildren() }
   const draw = (box, on) => {
-    if (!on) return box.replaceChildren()
-    if (box.firstChild) return
-    const f = h('iframe', { tabindex: '-1', 'aria-hidden': 'true', loading: 'lazy' })
-    f.inert = true; holding(f); f.src = box.dataset.src + (records ? '&sample' : ''); box.append(f)
+    if (!on) return drop(box)
+    if (drawn.has(box)) return
+    const el = h('div', { 'aria-hidden': 'true' }), id = box.parentElement.dataset.id, domain = domainOf(window, records), g = GRIDS.find((x) => addressOf('grids', x.id) === id)
+    el.inert = true; box.append(el)
+    drawn.set(box, holding(box, g ? grid(el, g, { domain }) : seatView(el, { view: id, form: 'embed', domain })))
   }
-  for (const [ev, what] of [['mouseover', 'go'], ['mouseout', 'rest']]) rows.addEventListener(ev, (e) => { const a = e.target.closest('a'); if (a && !a.contains(e.relatedTarget)) a.querySelector('iframe')?.[what]() })
+  for (const [ev, what] of [['mouseover', 'go'], ['mouseout', 'rest']]) rows.addEventListener(ev, (e) => { const a = e.target.closest('a'); if (a && !a.contains(e.relatedTarget)) drawn.get(a.querySelector(':scope > span'))?.[what]() })
   const seen = new Set(), sight = new IntersectionObserver((es) => { for (const e of es) { if (e.isIntersecting) seen.add(e.target); else seen.delete(e.target); draw(e.target, e.isIntersecting) } }, { rootMargin: '120px' })
   const fit = new ResizeObserver((es) => { for (const e of es) e.target.style.setProperty('--k', (e.contentRect.width / 960).toFixed(4)) })
   function pictures(again = false) {
-    if (again) for (const b of rows.querySelectorAll('span')) b.replaceChildren()
+    if (again) for (const b of [...drawn.keys()]) drop(b)
     sight.disconnect(); fit.disconnect(); seen.clear()
-    for (const b of rows.querySelectorAll('span')) { sight.observe(b); fit.observe(b) }
+    for (const b of boxes()) { sight.observe(b); fit.observe(b) }
   }
-  const shape = () => { rows.classList.toggle('cards', form.get() === 'cards'); pictures(true); rows.querySelector('.on')?.scrollIntoView({ block: 'nearest' }) }
+  const shape = () => { rows.classList.toggle('cards', form.get() === 'cards'); pictures(true); rows.querySelector(':scope > .on')?.scrollIntoView({ block: 'nearest' }) }
+  /** the words of a row, and none of its picture's */
+  const said = (x) => [...x.children].filter((c) => c.tagName !== 'SPAN').map((c) => c.textContent).join('')
   /** every word typed has to be in a row's name, question, number or group; and it is approved, or not */
   function filter() {
     const q = words.value.toLowerCase().split(/\s+/).filter(Boolean), n = { all: 0, yes: 0, no: 0 }, want = approved.get()
     let head = null, any = false
     for (const x of rows.children) {
       if (x.tagName === 'H2') { head = x; head.hidden = true; continue }
-      const s = SCENES.find((v) => v.id === x.dataset.id), text = `${s?.n ?? ''} ${x.textContent} ${head?.textContent ?? ''}`.toLowerCase(), hit = q.every((w) => text.includes(w)), is = s?.approved ? 'yes' : 'no'
+      const s = SCENES.find((v) => v.id === x.dataset.id), text = `${s?.n ?? ''} ${said(x)} ${head?.textContent ?? ''}`.toLowerCase(), hit = q.every((w) => text.includes(w)), is = s?.approved ? 'yes' : 'no'
       if (hit) { n.all++; n[is]++ }
       x.hidden = !hit || (!!s && want !== 'all' && want !== is) // a dashboard is neither: only the words count for it
       if (!x.hidden) { any = true; if (head) head.hidden = false }
@@ -78,12 +83,13 @@ export function catalogList({ onRecords, sample }) {
   words.addEventListener('input', filter)
   words.addEventListener('keydown', (e) => { if (e.key === 'Escape') { words.value = ''; filter() } })
   function fill() {
+    for (const b of [...drawn.keys()]) drop(b)
     rows.innerHTML = tab === 'components' ? Object.entries(PARTS).map(([group, name]) => `<h2>${name}</h2>` + Object.entries(SHOWCASE).filter(([, c]) => c.group === group).map(([id, c]) => row(addressOf(tab, id), null, id, c.about)).join('')).join('')
-      : tab === 'grids' ? '<h2>Ready-made</h2>' + GRIDS.map((g) => row('grid:' + g.id, `grid.html?g=${g.id}`, g.title, g.about)).join('')
-      : Object.entries(GROUPS).map(([scope, name]) => `<h2>${name}</h2>` + SCENES.filter((s) => s.scope === scope).map((s) => row(s.id, `view.html?m=${s.id}&embed`, s.title, s.question, s.approved)).join('')).join('')
+      : tab === 'grids' ? '<h2>Ready-made</h2>' + GRIDS.map((g) => row('grid:' + g.id, true, g.title, g.about)).join('')
+      : Object.entries(GROUPS).map(([scope, name]) => `<h2>${name}</h2>` + SCENES.filter((s) => s.scope === scope).map((s) => row(s.id, true, s.title, s.question, s.approved)).join('')).join('')
     about.innerHTML = ABOUT[tab]; rows.classList.toggle('words', tab === 'components'); rows.classList.toggle('cards', tab !== 'components' && form.get() === 'cards'); filter(); pictures()
   }
-  const mark = () => { const id = addressOf(state.tab, state.id); for (const a of rows.querySelectorAll('a')) { a.classList.toggle('on', a.dataset.id === id); if (a.dataset.id === id) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current') } }
+  const mark = () => { const id = addressOf(state.tab, state.id); for (const a of rows.querySelectorAll(':scope > a')) { a.classList.toggle('on', a.dataset.id === id); if (a.dataset.id === id) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current') } }
   return {
     el,
     show(s) {
@@ -91,11 +97,11 @@ export function catalogList({ onRecords, sample }) {
       state = s
       if (tab !== s.tab) { tab = s.tab; tabs.set({ value: tab }); fill() }
       mark()
-      if (first) rows.querySelector('.on')?.scrollIntoView({ block: 'nearest' })
+      if (first) rows.querySelector(':scope > .on')?.scrollIntoView({ block: 'nearest' })
     },
     /** the row before or after the one on show, among those that are not filtered out */
     step(by) {
-      const all = [...rows.querySelectorAll('a:not([hidden])')], i = all.findIndex((a) => a.classList.contains('on'))
+      const all = [...rows.querySelectorAll(':scope > a:not([hidden])')], i = all.findIndex((a) => a.classList.contains('on'))
       if (!all.length) return null
       const to = all[i < 0 ? (by > 0 ? 0 : all.length - 1) : (i + by + all.length) % all.length]
       to.scrollIntoView({ block: 'nearest' }); return to.dataset.id

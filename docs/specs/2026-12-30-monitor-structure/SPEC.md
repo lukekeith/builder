@@ -286,6 +286,8 @@ reset the timelines. Open the catalog, try a preset, and look through the Compon
 | F8 | Existing bug, kept: duplicating a dashboard gives its panels new ids while a timeline's hidden windows keep the old ones, so they show again in the copy. | Not fixed here; reported to the owner. |
 | F9 | CSS animation timing, socket timing and text drawing differ between runs or machines. | Both sides always run on one machine, and the script waits for a state, never a time. |
 | F10 | Commit and lasting-code figures are empty without git. | Compared through `&sample`, which has invented ones. |
+| F11 | A view on a page of its own puts the run chosen in its dropdown in the address in place of the last, where it used to add a step to the browser's history. | Kept: one page keeps one address. Reported to the owner. |
+| F12 | A tooltip that broke in the move off iframes showed that no comparison rested the pointer on a view. | A scenario now rests it in three places on every approved view. |
 
 ## Plan
 

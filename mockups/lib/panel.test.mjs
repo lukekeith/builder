@@ -80,13 +80,6 @@ test('a view drawn in another’s place has its own settings and name, and that 
   assert.deepEqual(names, ['one', 'none', 'one', 'two']); assert.deepEqual([...p.panel.el.names], ['v-two'])
   p.dispose(); assert.deepEqual(counts(), before)
 })
-test('it reacts with the MobX its store was made with: a frame has a copy of its own, which would hear nothing', async () => {
-  const used = [], theirs = { ...mobx, reaction: (...a) => { used.push('reaction'); return mobx.reaction(...a) }, autorun: (...a) => { used.push('autorun'); return mobx.autorun(...a) } }
-  const p = makePanel({ id: 'x', options: OPT, addressing: [], mount: all }, host({ session: { ...session, mobx: theirs } }))
-  await settle(p.mount()); p.dispose()
-  assert.deepEqual(used, ['autorun', 'reaction'])
-})
-
 // ── in the page itself (lib/cell.js) ──
 const { cellHost, inTurn } = await import('./cell.js')
 const press = (el, key) => { let on = true; for (let at = el; at && on; at = at.parent) { const e = Object.assign(new Event('keydown'), { key }); e.stopPropagation = () => { on = false }; at.dispatchEvent(e) } }

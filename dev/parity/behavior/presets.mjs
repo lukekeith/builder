@@ -11,6 +11,6 @@ export default [
     await pick('Mine', 'Rename'); await name.fill('Ours'); await k.press('Enter'); await mine('renamed')
     await pick('Ours', 'Rename'); await name.fill('No'); await k.press('Escape'); await mine('a rename taken back')
     await pick('Ours', 'Duplicate'); await k.press('Enter'); await mine('a copy'); await pick('Ours', 'Delete'); await w.shot('asked'); await d.getByRole('button', { name: 'Delete', exact: true }).click(); await mine('one deleted')
-    await d.locator('.prs-pick').first().click(); await w.pass(400); for (const key of ['ArrowRight', 'ArrowDown', 'ArrowLeft']) { await k.press(key); await w.pass(400); w.say(key, await d.locator('.prs-pick[aria-pressed=true]').allInnerTexts()) }
+    await d.locator('.prs-pick').first().click(); await w.pass(400); for (const key of ['ArrowRight', 'ArrowDown', 'ArrowLeft']) { await k.press(key); await w.pass(400); w.say(key, [await w.read(d.locator('.prs-pick[aria-pressed=true]').first())]) }
   } },
 ]

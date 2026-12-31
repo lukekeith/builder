@@ -37,5 +37,10 @@ test('a view’s styles reach only the panels that show it', () => {
       } else if (c === '}') depth--
     assert.deepEqual([depth, tops], [0, 1], `${id}: one rule holds all the others`)
   }
+  // what floats over the page is not in the panel: it is held by classes nothing else has
+  const over = readFileSync(join(HERE, '25-kpis/over.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+  for (const [, selectors] of over.matchAll(/([^{}]+)\{/g))
+    if (!/^\s*(@|from|to|\d)/.test(selectors))
+      for (const s of selectors.split(/,(?![^(]*\))/)) assert.match(s.trim(), /^\.(ke|waits)\b/, s)
   assert.equal(new Set(frames).size, frames.length, 'and what it animates is named as nothing else is')
 })
