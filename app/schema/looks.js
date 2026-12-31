@@ -35,6 +35,7 @@ const LOOKS = {
     {},
     { drawn: 'surface', legend: 'peaks' },
     { by: 'model', legend: 'peaks' },
+    { drawn: 'flow' },
     { drawn: 'surface', colors: 'blend' },
     { by: 'project' },
   ),

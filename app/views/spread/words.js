@@ -1,8 +1,8 @@
-// What Spread draws over its land: the scale along the front, the runs at work as dots, and a name and a figure over
-// each summit.
+// What Spread draws over its land: the scale along the side facing us, the runs at work as dots, and a name and a
+// figure over each summit.
 //
-//   words(g, { w, h, three, m, names, dots, late })
-//     names: [{ name, value, hue }] in the order of the peaks, or none
+//   words(g, { w, h, three, m, names, kept, dots, late }) → is something still on its way to its place?
+//     names: [{ name, value, hue }] in the order of the peaks, or none · kept: a Map of its own, for where they are
 //     dots: [{ x, y, slow, near, gone }], on the screen
 //   roomOf(w, h, labels)      { head, foot }: how much is left for words over and under the land
 import { INK, fade } from '../../lib/palette.js'
@@ -23,10 +23,14 @@ function scale(g, { w, h, three, m }) {
       half = g.measureText(name).width / 2,
       p = three.scale(place(m, t)),
       x = p.x,
-      y = p.y + 14
-    if (x - half < 4 || x + half > w - 4 || y > h - 6) continue
-    if (said.some((s) => Math.abs(s.x - x) < s.half + half + 12 && Math.abs(s.y - y) < 14)) continue
+      y = p.y + 14,
+      // it goes by degrees, at the sides of the panel and as the scale is turned away
+      k = p.k * Math.max(0, Math.min(1, (Math.min(x - half, w - x - half, h - 6 - y) - 2) / 24))
+    if (k <= 0) continue
+    // room for each of them, from whichever side: none comes and goes for its neighbor
+    if (said.some((s) => Math.hypot(s.x - x, (s.y - y) * 2) < (s.half + half) * 0.9)) continue
     said.push({ x, y, half })
+    g.globalAlpha = k
     g.fillStyle = INK.faint
     g.beginPath()
     g.arc(p.x, p.y, 1.5, 0, 7)
@@ -37,17 +41,23 @@ function scale(g, { w, h, three, m }) {
     g.fillStyle = INK.dim
     g.fillText(name, x, y)
   }
+  g.globalAlpha = 1
 }
 
-/** each name over its summit; where another is in the way, a little to the side or higher, whichever is nearer */
-function summits(g, { w, three, names }) {
+/**
+ * each name over its summit; where another is in the way, a little to the side or higher, whichever is nearer. As it
+ * turns, a name keeps the place it has beside its summit while it can, and glides to another → is one on its way?
+ */
+function summits(g, { w, three, names, kept }) {
   const taken = []
+  let moving = false
   const all = names.map((n, i) => ({ ...n, p: three.top(i) })).sort((a, b) => a.p.y - b.p.y)
   for (const { name, value, hue, p } of all) {
     g.font = `600 16px ${FONT}`
     const big = g.measureText(value).width
     g.font = `11px ${FONT}`
     const half = Math.max(big, g.measureText(name).width) / 2 + 5,
+      had = kept.get(name),
       free = []
     for (let up = 0; up < 5; up++)
       for (let off = -4; off <= 4; off++) {
@@ -55,12 +65,28 @@ function summits(g, { w, three, names }) {
           y = p.y - STEM - up * 18
         if (y - HIGH < 2 || taken.some((t) => Math.abs(t.x - x) < t.half + half && Math.abs(t.y - y) < HIGH + 2))
           continue
-        free.push({ x, y, half, far: Math.hypot(x - p.x, up * 18) })
+        const far = Math.hypot(x - p.x, up * 18) + (had ? Math.hypot(off - had.off, up - had.up) * 14 : 0)
+        free.push({ x, y, half, off, up, far })
       }
-    const at = free.sort((a, b) => a.far - b.far)[0]
-    if (!at) continue // no room for it: it is said when pointed at
-    taken.push(at)
-    const { x, y } = at
+    const to = free.sort((a, b) => a.far - b.far)[0]
+    if (to) taken.push(to)
+    const at = had ?? { dx: to ? to.x - p.x : 0, dy: to ? to.y - p.y : -STEM, k: to ? 1 : 0, off: 0, up: 0 }
+    kept.set(name, at)
+    // no room for it: it goes, and is said when pointed at
+    const k = to ? 1 : 0,
+      dx = to ? to.x - p.x : at.dx,
+      dy = to ? to.y - p.y : at.dy
+    if (to) Object.assign(at, { off: to.off, up: to.up })
+    if (Math.abs(dx - at.dx) + Math.abs(dy - at.dy) > 0.5 || Math.abs(k - at.k) > 0.02) {
+      moving = true
+      at.dx += (dx - at.dx) * 0.12
+      at.dy += (dy - at.dy) * 0.12
+      at.k += (k - at.k) * 0.12
+    } else Object.assign(at, { dx, dy, k })
+    if (!at.k) continue
+    const x = p.x + at.dx,
+      y = p.y + at.dy
+    g.globalAlpha = at.k
     g.strokeStyle = fade(hue, 0.7)
     g.lineWidth = 1
     g.beginPath()
@@ -78,6 +104,8 @@ function summits(g, { w, three, names }) {
     g.fillStyle = INK.text
     g.fillText(value, x, y - 8)
   }
+  g.globalAlpha = 1
+  return moving
 }
 function runs(g, dots, late) {
   for (const d of [...dots].sort((a, b) => Number(a.slow) - Number(b.slow))) {
@@ -97,5 +125,5 @@ export function words(g, at) {
   g.lineJoin = 'round'
   scale(g, at)
   runs(g, at.dots, at.late)
-  if (at.names.length && fits(at.w, at.h)) summits(g, at)
+  return at.names.length > 0 && fits(at.w, at.h) && summits(g, at)
 }

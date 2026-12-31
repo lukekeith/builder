@@ -1373,6 +1373,12 @@
     "title": "Drawn as",
     "values": [
      "particles",
+     "flow",
+     "surface"
+    ],
+    "names": [
+     "particles",
+     "flowing",
      "surface"
     ]
    },
@@ -1410,6 +1416,30 @@
      "largest"
     ]
    },
+   "pace": {
+    "title": "Flow",
+    "values": [
+     "1",
+     "2",
+     "3"
+    ],
+    "names": [
+     "slow",
+     "medium",
+     "fast"
+    ]
+   },
+   "tails": {
+    "title": "Tails",
+    "values": [
+     "on",
+     "off"
+    ],
+    "names": [
+     "on",
+     "off"
+    ]
+   },
    "legend": {
     "title": "Values",
     "values": [
@@ -1443,6 +1473,17 @@
     "names": [
      "shown",
      "hidden"
+    ]
+   },
+   "turning": {
+    "title": "Turns slowly",
+    "values": [
+     "on",
+     "off"
+    ],
+    "names": [
+     "on",
+     "off"
     ]
    },
    "colors": {

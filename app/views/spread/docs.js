@@ -11,6 +11,8 @@ export default {
   examples: [
     { name: 'By type of work', about: 'how long each kind takes', params: {} },
     { name: 'Values on the peaks', about: 'and no KPIs at the side', params: { legend: 'peaks' } },
+    { name: 'Flowing', about: 'streams of particles running over the peaks', params: { drawn: 'flow' } },
+    { name: 'Flowing sheet', about: 'the particles evenly spaced', params: { drawn: 'flow', tails: 'off' } },
     { name: 'A surface', about: 'smooth, in place of particles', params: { drawn: 'surface' } },
     { name: 'Models', about: 'a peak for each, the KPIs beside them', params: { by: 'model', side: 'right' } },
     { name: 'Projects', about: 'what their runs cost', params: { by: 'project', measure: 'spend' } },
@@ -43,10 +45,10 @@ export default {
     'Where a peak stands along the scale says what is usual, how broad it is how much that varies, and how high it is how many runs there were. Its figure is the middle run.',
     'The scale is by powers of ten: from 10 to 30 seconds is as far as from 10 to 30 minutes.',
     'A peak is a smooth shape around the figures it is told by, not a count of runs at each place. Point at it for those.',
-    'Drag to turn it; a double click turns it back.',
+    'It turns slowly, and stands still while something is pointed at. The button in its title bar stops it. Drag to turn it yourself; a double click turns it back.',
     'The line between the KPIs and the chart is dragged to give either more room; a double click puts it back.',
     'A slow run is past where 19 in 20 of its kind end. A kind of fewer than 40 runs has no such place.',
     'What has fewer than 12 runs, and those past the most shown, are left out.',
-    'It needs WebGL, which every current browser has. Three.js is loaded only when a page has this view.',
+    'It needs WebGL, which every current browser has. Three.js is loaded only when a page has this view. Without a graphics card it draws fewer particles, and stands still.',
   ],
 }

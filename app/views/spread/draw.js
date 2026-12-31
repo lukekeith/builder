@@ -5,12 +5,15 @@
 //
 //   · a dot    a run at work, on the peak of its kind. It climbs as it works, and goes down the far side. It changes
 //              color once it is past where 19 in 20 of them end
-//   · drag     turns it; a double click turns it back
+//   · turning  it goes round slowly, and stands still while something is pointed at. A button in the title bar stops
+//              it. Drag turns it too, and a double click turns it back. It is only ever turned: how it is framed is
+//              worked out for the whole way round, and stays
 //   · on a dashboard looking back it shows that moment: what was over by then, and what was at work
 //
 // Records: the work feed, the measure feed for anything but working time and tool calls, which agents are at work now
 // (the agents feed), and the focus feed, so that a project has the color it has in the Bar view.
 import { canvas } from '../../ui/chart/canvas/canvas.js'
+import { TURN } from '../../ui/icons.js'
 import { INK, colorOf } from '../../lib/palette.js'
 import { ALL } from '../../lib/context.js'
 import { huesOf, ranked } from '../../lib/bars.js'
@@ -19,12 +22,14 @@ import { count, esc } from '../../lib/text.js'
 import { measured, runsOf, split } from '../../lib/density.js'
 import { amount, place, spread, SPREADS } from '../../lib/spread.js'
 import { Nothing } from '../../lib/panel.js'
-import { scene, START } from './scene.js'
+import { scene } from './scene.js'
 import { roomOf, words } from './words.js'
 import { tiles } from './tiles.js'
 
 const RISE = 700, // ms the peaks take to stand up, the first time
-  OFF = 900 // ms a dot whose run is over takes to go
+  OFF = 900, // ms a dot whose run is over takes to go
+  ROUND = 90000, // ms once round takes
+  PACE = [0.05, 0.1, 0.2] // how far a stream runs in a ms: the scale is 1000 long
 const mix = (a, b, k) =>
   `#${[1, 3, 5]
     .map((i) => {
@@ -58,7 +63,9 @@ export async function mount(panel) {
     none = $('.sp-none'),
     [below, above] = map.querySelectorAll('canvas'),
     over = canvas(null, { el: above, look: 'over' }),
-    calm = matchMedia('(prefers-reduced-motion: reduce)')
+    calm = matchMedia('(prefers-reduced-motion: reduce)'),
+    /** nothing is to move by itself: it is asked for, or there is no graphics card to draw it with */
+    still = () => calm.matches || three.slow
   let three
   try {
     three = scene(below)
@@ -89,13 +96,19 @@ export async function mount(panel) {
     pointer = null,
     held = null, // where it was taken hold of, to turn it
     lit = -1, // the peak that is brighter
+    pointed = false, // at something: it stands still to be read
     tile = -1, // the tile pointed at
     since = null, // when the peaks began to stand up
     last = 0,
     dirty = true,
+    gliding = false, // something is on its way to its place: drawn again as time goes on
     told = '',
-    angle = START
-  const globs = new Map() // id → a dot
+    angle = null, // the side it is seen from
+    pace = 0, // how fast it turns, 0 to 1: it starts and stops gently
+    // what its button was last left at, until the setting is changed
+    turning = panel.memory.value?.was === set.turning ? panel.memory.value.turning : set.turning && !still()
+  const globs = new Map(), // id → a dot
+    kept = new Map() // where the names over the peaks are
 
   const often = (v) => `${v < 0.01 ? 'under 1' : Math.round(v * 100)}%`
   const back = () => (panel.clock.shared && panel.clock.live() - panel.clock.now() > 60000 ? panel.clock.now() : null)
@@ -146,10 +159,12 @@ export async function mount(panel) {
         drawn: set.drawn,
         density: +set.density,
         grain: +set.grain,
+        tails: set.tails,
         sheet: colorOf(set.sheet),
         ticks: m.ticks.map((t) => place(m, t)),
       },
     )
+    if (angle == null && drawn.list.length) three.turn((angle = three.start()))
     lit = -1
     none.hidden = drawn.list.length > 0
     none.textContent = reading
@@ -179,7 +194,7 @@ export async function mount(panel) {
       here.add(run.id)
       const d = globs.get(run.id) ?? { x: null, gone: 0 },
         to = place(m, v)
-      if (d.x == null || calm.matches || back() != null) d.x = to
+      if (d.x == null || still() || back() != null) d.x = to
       Object.assign(d, { run, v, s, to, g, slow: g.late != null && v > g.late, over: false, gone: 0 })
       globs.set(run.id, d)
     }
@@ -215,6 +230,11 @@ export async function mount(panel) {
       }),
     )
   }
+  function turn() {
+    turning = !turning
+    panel.memory.save({ ...panel.memory.value, turning, was: set.turning })
+    head()
+  }
   function head() {
     const live = [...globs.values()].filter((d) => !d.over),
       slow = live.filter((d) => d.slow).length,
@@ -230,7 +250,7 @@ export async function mount(panel) {
     if (!timed && set.running) stats[1][0] = 'past usual'
     legend()
     const w = map.clientWidth,
-      key = JSON.stringify([stats, w, state, drawn.list.map((g) => g.name), hues])
+      key = JSON.stringify([stats, w, state, turning, drawn.list.map((g) => g.name), hues])
     if (key === told) return
     told = key
     panel.bar.set({
@@ -239,7 +259,9 @@ export async function mount(panel) {
         { title: 'sized by', options: SIZE.names, on: SIZE.values.indexOf(state.size), pick: pick('size', SIZE) },
       ],
       stats,
+      tools: [{ icon: TURN, title: 'turn slowly', on: turning, run: turn }],
     })
+    panel.actions([{ name: 'Turn', title: 'turn slowly', on: turning, run: turn }])
     top.hidden = panel.el.clientHeight < 150
     top.innerHTML = panel.bar.present
       ? `<span>Runs by ${named}</span>`
@@ -301,18 +323,22 @@ export async function mount(panel) {
       keys.light(i)
     }
     three.draw()
-    if (drawn.list.length)
-      words(g, {
+    if (drawn.list.length) {
+      const moving = words(g, {
         w,
         h,
         three,
         m,
         names: labels ? drawn.list.map((g, i) => ({ name: g.name, value: figure(g), hue: hues[i] })) : [],
+        kept,
         dots: [...globs.values()]
           .filter((d) => drawn.list.includes(d.g))
           .map((d) => ({ ...d, ...spot(d), near: d === on.dot })),
         late,
       })
+      if (moving) gliding = true
+    }
+    pointed = !!on.dot || on.i != null
     say(on)
   }
 
@@ -329,8 +355,7 @@ export async function mount(panel) {
   panel.on(map, 'pointermove', (e) => {
     pointer = place_(e)
     if (held) {
-      angle = three.turn(held.from[0] - (pointer.x - held.x) * 0.006, held.from[1] + (pointer.y - held.y) * 0.005)
-      dirty = true
+      three.turn((angle = held.from - (pointer.x - held.x) * 0.006))
     }
     dirty = true
   })
@@ -345,7 +370,7 @@ export async function mount(panel) {
     dirty = true
   })
   panel.on(map, 'dblclick', () => {
-    angle = three.turn(...START)
+    three.turn((angle = three.start()))
     dirty = true
   })
   // the browser may take its drawing away, and give it back with nothing on it
@@ -375,7 +400,6 @@ export async function mount(panel) {
       if (first && state.by !== 'work') build()
     })
   await Promise.all([heard.first, shares.first])
-  three.turn(...angle)
   build()
   panel.observe($('.sp-body'), () => keys.layout())
   panel.observe(map, () => {
@@ -406,21 +430,30 @@ export async function mount(panel) {
     then = at
     if (since !== Infinity) {
       since ??= t
-      const k = calm.matches ? 1 : Math.min(1, (t - since) / RISE)
+      const k = still() ? 1 : Math.min(1, (t - since) / RISE)
       three.rise(1 - (1 - k) ** 3)
       if (k === 1) since = Infinity
-      dirty = true
+      gliding = true
     }
-    if (!dirty) return
-    dirty = false
+    pace += ((turning && !held && !pointed ? 1 : 0) - pace) * (1 - Math.exp(-dt * 0.004))
+    if (pace > 0.01 && angle != null) {
+      three.turn((angle = (angle + (dt / ROUND) * 2 * Math.PI * pace) % (2 * Math.PI)))
+      gliding = true
+    }
+    if (set.drawn === 'flow' && !still()) {
+      three.run(dt * PACE[+set.pace - 1])
+      gliding = true
+    }
+    if (!dirty && !(gliding && dt)) return
+    dirty = gliding = false
     for (const [id, d] of globs) {
       if (d.over) {
-        d.gone += calm.matches || at != null ? 1 : dt / OFF
+        d.gone += still() || at != null ? 1 : dt / OFF
         if (d.gone >= 1) globs.delete(id)
-        dirty = true
+        gliding = true
       } else if (Math.abs(d.to - d.x) > 0.0003) {
         d.x += (d.to - d.x) * (1 - Math.exp(-dt * 0.006))
-        dirty = true
+        gliding = true
       }
     }
     draw()

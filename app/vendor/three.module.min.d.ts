@@ -13,4 +13,5 @@ export const Points: any
 export const Scene: any
 export const ShaderMaterial: any
 export const Vector3: any
+export const Vector4: any
 export const WebGLRenderer: any

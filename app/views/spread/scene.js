@@ -2,31 +2,38 @@
 // running out into it again. It has no edge: it fades out on every side.
 //
 //   const s = scene(el)            el: the canvas it draws on. Throws where the browser has no WebGL
-//   s.show(peaks, { drawn, density, grain, sheet, ticks })   peaks: [{ x, left, right, tall, hue(x) }], from the back
+//   s.show(peaks, { drawn, density, grain, tails, sheet, ticks })
+//                                  peaks: [{ x, left, right, tall, hue(x) }], from the back
 //                                  x: where along the scale it stands, 0 to 1 · left, right: how far it goes either way
 //                                  tall: 1 for the tallest · hue: its color at a place along the scale
-//                                  drawn: 'particles' or 'surface' · sheet: the color of what they rise from
+//                                  drawn: 'particles', 'surface' or 'flow' · sheet: the color of what they rise from
+//                                  tails: 'flow' is in streams, not one even sheet
 //                                  density, grain: how many particles and how large, 1 to 5
 //                                  ticks: places along the scale with a line over the surface
-//   s.fit({ w, h, head, foot })    the size, and what is left for words over and under it. All of it is in view
-//   s.turn(yaw, pitch)             from where it is seen → [yaw, pitch], held to where it can be read
+//   s.fit({ w, h, head, foot })    the size, and what is left for words over and under it. It is framed so that every
+//                                  peak is in view from any side, and turning it changes nothing of that
+//   s.start()                      the side it is first seen from, in front: left or right, as spreads them more
+//   s.turn(yaw)                    the side it is seen from, in radians. It turns on the spot, and is never tilted
+//   s.slow                         there is no graphics card: it has fewer particles, and is best left still
 //   s.lit(i)                       the peak that is brighter, or -1
+//   s.run(ms)                      the streams run on by so much time
 //   s.rise(k)                      how much of their height they have: 0 to 1
 //   s.top(i) · s.on(i, x) · s.scale(x)   where a summit is on the screen, a place on the land by a peak, on the scale
+//                                  scale: { x, y, k } k: 1 on the side facing us, 0 for one that is behind or edge on
 //   s.pick(x, y)                   what is there on the screen: { i, x }: a peak, and where along the scale; or null
-//   s.draw() · s.dispose() · START the angle it is first seen from
+//   s.draw() · s.dispose()
 import * as THREE from '../../vendor/three.module.min.js'
 import { INK } from '../../lib/palette.js'
+import { flow } from './flow.js'
 
-export const START = [-0.34, 0.42]
-const W = 1000, // how wide the scale is, in the land's own units
+const TILT = 0.64, // how far down it is looked at: nearly as an isometric drawing is
+  SIDE = 0.72, // and from how far to a side, at first
+  W = 1000, // how wide the scale is, in the land's own units
   GAP = 165, // from one peak to the next, front to back
   STEP = 7, // from one place on the surface that is worked out to the next
   APART = [18, 12.5, 8.5, 6.8, 5.6], // and from one particle to the next, fewest first
   GRAIN = [1.5, 2, 2.7, 3.7, 5], // how large a particle is, in the land's units, smallest first
-  SIDE = 1250, // how far it goes from the middle before it has gone: to the sides, to the back and to the front
-  BACK = 1700,
-  FRONT = 950
+  FAR = 1500 // how far it goes from the middle before it has gone
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255),
   smooth = (v) => {
     const t = Math.min(1, Math.max(0, v))
@@ -78,19 +85,31 @@ const VERTEX = `
   }`,
   }
 
+/** is there no graphics card to draw with? Then the processor does it all, and there is little it can draw in time */
+function unaided() {
+  const gl = document.createElement('canvas').getContext('webgl2'),
+    info = gl?.getExtension('WEBGL_debug_renderer_info'),
+    name = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : ''
+  gl?.getExtension('WEBGL_lose_context')?.loseContext()
+  return /swiftshader|llvmpipe|softpipe|software|basic render/i.test(name)
+}
+
 export function scene(el) {
   // colors are drawn as they are named
   THREE.ColorManagement.enabled = false
-  const gl = new THREE.WebGLRenderer({ canvas: el, antialias: true, alpha: true })
+  const slow = unaided(),
+    gl = new THREE.WebGLRenderer({ canvas: el, antialias: !slow, alpha: true }),
+    ratio = () => (slow ? 1 : Math.min(devicePixelRatio || 1, 2))
   gl.outputColorSpace = THREE.LinearSRGBColorSpace
   gl.setClearAlpha(0)
   const world = new THREE.Scene(),
-    camera = new THREE.PerspectiveCamera(30, 1, 5, 20000),
+    camera = new THREE.PerspectiveCamera(20, 1, 50, 30000),
     vec = new THREE.Vector3(),
     uniforms = {
       grown: { value: 1 },
       px: { value: 1 },
       on: { value: -1 },
+      time: { value: 0 },
       ground: { value: new THREE.Vector3(...rgb(INK.bg)) },
       ink: { value: new THREE.Vector3(...rgb(INK.text)) },
       sheet: { value: new THREE.Vector3() },
@@ -98,12 +117,15 @@ export function scene(el) {
     }
   let peaks = [],
     drawn = 'particles',
+    trailing = true,
     apart = APART[2],
     grain = GRAIN[2],
     high = 300, // the tallest
     half = 0, // from the middle to the first peak and to the last
     size = { w: 1, h: 1, head: 0, foot: 0 },
-    [yaw, pitch] = START
+    yaw = SIDE,
+    mid = 0, // the middle of the peaks, along the scale: what it turns on
+    framed = null // how it is framed: { far, off }
 
   /** a peak at a place: a round summit whose sides run out level, so it has no foot to see */
   function part(p, x, z) {
@@ -115,10 +137,10 @@ export function scene(el) {
   const heightAt = (x, z) => peaks.reduce((n, p) => n + part(p, x, z) * p.up, 0) * high
 
   function geometry(step) {
-    const x0 = -SIDE,
-      z0 = -BACK,
-      nx = Math.ceil((2 * SIDE) / step) + 1,
-      nz = Math.ceil((BACK + FRONT) / step) + 1,
+    const x0 = mid - FAR,
+      z0 = -FAR,
+      nx = Math.ceil((2 * FAR) / step) + 1,
+      nz = nx,
       count = nx * nz,
       position = new Float32Array(count * 3),
       normal = new Float32Array(count * 3),
@@ -147,7 +169,7 @@ export function scene(el) {
           all += t
           if (v > most) [most, of] = [v, q]
         }
-        const near = Math.hypot(x / SIDE, z / (z < 0 ? BACK : FRONT))
+        const near = Math.hypot(x - mid, z) / FAR
         position.set([x, y * high, z], k * 3)
         if (y) {
           const sx = (heightAt(x + e, z) - heightAt(x - e, z)) / step,
@@ -184,25 +206,26 @@ export function scene(el) {
   }
   function make() {
     clear()
-    const shape = geometry(drawn === 'particles' ? apart : STEP)
-    if (drawn === 'particles') {
+    const shape = geometry(drawn === 'particles' ? apart : slow ? 14 : STEP)
+    if (drawn !== 'surface') {
       // the land itself is not seen, and hides the particles behind a peak
       const under = new THREE.ShaderMaterial({
-          uniforms,
-          vertexShader: VERTEX,
-          fragmentShader: 'void main() { gl_FragColor = vec4(0.0); }',
-          colorWrite: false,
-          polygonOffset: true,
-          polygonOffsetFactor: 3,
-          polygonOffsetUnits: 6,
-        }),
-        dots = shape.clone().setIndex(null)
+        uniforms,
+        vertexShader: VERTEX,
+        fragmentShader: 'void main() { gl_FragColor = vec4(0.0); }',
+        colorWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: 3,
+        polygonOffsetUnits: 6,
+      })
       world.add(new THREE.Mesh(shape, under))
       world.add(
-        new THREE.Points(
-          dots,
-          new THREE.ShaderMaterial({ uniforms, vertexShader: VERTEX, fragmentShader: FRAGMENT.particles }),
-        ),
+        drawn === 'flow'
+          ? flow({ peaks, high, mid, far: FAR, apart, tails: trailing, uniforms })
+          : new THREE.Points(
+              shape.clone().setIndex(null),
+              new THREE.ShaderMaterial({ uniforms, vertexShader: VERTEX, fragmentShader: FRAGMENT.particles }),
+            ),
       )
       world.children[1].renderOrder = 1
     } else
@@ -216,57 +239,88 @@ export function scene(el) {
     for (const o of world.children) o.frustumCulled = false
   }
 
-  const front = () => half + 150,
+  const edge = () => half + 210, // where the scale is, before them and behind
     seen = (x, y, z) => {
       vec.set(x, y, z).project(camera)
       return { x: ((vec.x + 1) / 2) * size.w, y: ((1 - vec.y) / 2) * size.h }
     }
-  /** back far enough that every peak and the scale are in view, and in the middle of the room there is */
-  function look() {
+  /** seen from one side, so far away */
+  function stand(at, far) {
+    camera.position.set(
+      mid + Math.sin(at) * Math.cos(TILT) * far,
+      high * 0.35 + Math.sin(TILT) * far,
+      Math.cos(at) * Math.cos(TILT) * far,
+    )
+    camera.lookAt(mid, high * 0.35, 0)
+    camera.updateMatrixWorld()
+  }
+  /**
+   * as near as it can be with every peak in view all the way round, and all that is seen of them, from the summits to
+   * where their sides run out, in the middle of the room there is
+   */
+  function frame() {
     const { w, h, head, foot } = size,
-      must = [
-        [-W / 2, 0, front()],
-        [W / 2, 0, front()],
-        ...peaks.flatMap((p) => [
-          [p.at, p.tall * high, p.z],
-          [p.at - p.l * 0.4, 0, p.z],
-          [p.at + p.r * 0.4, 0, p.z],
-        ]),
-      ],
-      dir = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)),
-      mid = new THREE.Vector3(0, high * 0.35, 0)
+      shape = peaks.flatMap((p) => [
+        [p.at, p.tall * high, p.z],
+        ...Array.from({ length: 8 }, (_, i) => {
+          const c = Math.cos((i * Math.PI) / 4),
+            s = Math.sin((i * Math.PI) / 4)
+          return [p.at + c * (c < 0 ? p.l : p.r) * 0.6, 0, p.z + s * p.deep * 0.6]
+        }),
+      ]),
+      room = { w: Math.max(20, w - 40), h: Math.max(20, h - head - foot) },
+      SIDES = 24
     camera.aspect = w / h
     camera.clearViewOffset()
-    const bounds = (far) => {
-      camera.position.copy(mid).addScaledVector(dir, far)
-      camera.lookAt(mid)
-      camera.updateProjectionMatrix()
-      camera.updateMatrixWorld()
-      const at = must.map((c) => seen(c[0], c[1], c[2])),
-        xs = at.map((p) => p.x),
-        ys = at.map((p) => p.y)
-      return [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]
+    camera.updateProjectionMatrix()
+    /** what they take up in a whole turn, and where the middle of them is, on the whole */
+    const taken = (far) => {
+      let out = 0,
+        up = Infinity,
+        down = -Infinity,
+        middle = 0
+      for (let i = 0; i < SIDES; i++) {
+        stand((i * 2 * Math.PI) / SIDES, far)
+        const at = shape.map((c) => seen(c[0], c[1], c[2])),
+          ys = at.map((p) => p.y),
+          top = Math.min(...ys),
+          low = Math.max(...ys)
+        out = Math.max(out, ...at.map((p) => Math.abs(p.x - w / 2)))
+        up = Math.min(up, top)
+        down = Math.max(down, low)
+        middle += (top + low) / 2 / SIDES
+      }
+      return { wide: out * 2, tall: 2 * Math.max(middle - up, down - middle), middle }
     }
-    const room = { w: Math.max(20, w - 56), h: Math.max(20, h - head - foot) }
-    let near = 900,
-      far = 9000
-    for (let i = 0; i < 24; i++) {
+    let near = 1200,
+      far = 16000
+    for (let i = 0; i < 14; i++) {
       const at = (near + far) / 2,
-        [a, b, c, d] = bounds(at)
-      if (b - a > room.w || d - c > room.h) near = at
+        { wide, tall } = taken(at)
+      if (wide > room.w || tall > room.h) near = at
       else far = at
     }
-    const [a, b, c, d] = bounds(far)
-    camera.setViewOffset(w, h, (a + b) / 2 - w / 2, (c + d) / 2 - (head + room.h / 2), w, h)
-    camera.updateMatrixWorld()
+    return { far, off: taken(far).middle - (head + room.h / 2) }
+  }
+  function look() {
+    stand(yaw, framed.far)
+  }
+  /** framed again: anew for another size; for other figures only where they no longer fit, or are lost in it */
+  function reframe(anew) {
+    const next = frame()
+    if (anew || !framed || next.far > framed.far * 1.02 || next.far < framed.far * 0.85) framed = next
+    camera.setViewOffset(size.w, size.h, 0, framed.off, size.w, size.h)
     // as large as they are far apart, in the screen's own pixels
-    uniforms.px.value = (grain * h * Math.min(devicePixelRatio || 1, 2)) / (2 * Math.tan((camera.fov * Math.PI) / 360))
+    uniforms.px.value = (grain * size.h * ratio()) / (2 * Math.tan((camera.fov * Math.PI) / 360))
+    look()
   }
 
   return {
-    show(list, { drawn: as, density, grain: size, sheet, ticks }) {
+    slow,
+    show(list, { drawn: as, density, grain: size, tails, sheet, ticks }) {
       drawn = as
-      apart = APART[density - 1]
+      trailing = tails
+      apart = Math.max(slow ? 14 : 0, APART[density - 1])
       grain = GRAIN[size - 1]
       half = ((list.length - 1) / 2) * GAP
       peaks = list.map((p, i) => {
@@ -290,28 +344,38 @@ export function scene(el) {
         for (const p of peaks) p.up = Math.max(p.tall * 0.12, p.up + (p.tall - heightAt(p.at, p.z) / high) * 0.7)
       uniforms.sheet.value.set(...rgb(sheet))
       uniforms.ticks.value = Array.from({ length: 12 }, (_, i) => ticks[i] ?? -9)
+      const ends = peaks.flatMap((p) => [p.at - p.l * 0.6, p.at + p.r * 0.6]),
+        to = ends.length ? (Math.min(...ends) + Math.max(...ends)) / 2 : 0,
+        moved = Math.abs(to - mid) > 25
+      if (moved) mid = to
       make()
-      look()
+      reframe(moved)
     },
     fit(to) {
       size = to
-      gl.setPixelRatio(Math.min(devicePixelRatio || 1, 2))
+      gl.setPixelRatio(ratio())
       gl.setSize(to.w, to.h, false)
       const tall = Math.max(170, Math.min(520, (W * (to.h - to.head - to.foot) * 0.95) / Math.max(60, to.w)))
       if (Math.abs(tall - high) > 8) {
         high = tall
         if (peaks.length) make()
       }
-      look()
+      reframe(true)
     },
-    turn(y, p) {
-      yaw = Math.max(-1.1, Math.min(1.1, y))
-      pitch = Math.max(0.12, Math.min(1.1, p))
+    start() {
+      let k = 0
+      for (const p of peaks) k += (p.at - mid) * p.z
+      return k > 0 ? -SIDE : SIDE
+    },
+    turn(to) {
+      yaw = to
       look()
-      return [yaw, pitch]
     },
     lit(i) {
       uniforms.on.value = i < 0 ? -9 : i
+    },
+    run(ms) {
+      uniforms.time.value += ms
     },
     rise(k) {
       uniforms.grown.value = Math.max(0.001, k)
@@ -321,7 +385,10 @@ export function scene(el) {
       const at = (x - 0.5) * W
       return seen(at, heightAt(at, peaks[i].z) * uniforms.grown.value, peaks[i].z)
     },
-    scale: (x) => seen((x - 0.5) * W, 0, front()),
+    scale(x) {
+      const k = Math.cos(yaw)
+      return { ...seen((x - 0.5) * W, 0, Math.sign(k) * edge()), k: smooth((Math.abs(k) - 0.25) / 0.35) }
+    },
     pick(x, y) {
       vec.set((x / size.w) * 2 - 1, 1 - (y / size.h) * 2, 0.5).unproject(camera)
       const from = camera.position,

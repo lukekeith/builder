@@ -38,7 +38,7 @@ let failed = 0,
   made = 0
 try {
   await up()
-  const b = await chromium.launch(),
+  const b = await chromium.launch({ args: ['--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=default'] }),
     todo = names.flatMap((name) => [
       { name, to: '', file: 'thumb' },
       ...(apart(name) ? eachOf(name) : []).map(({ shown: { config, look } }) => ({
@@ -53,9 +53,13 @@ try {
   made = todo.length
   await Promise.all(
     Array.from({ length: 4 }, async () => {
-      const whole = await b.newPage({ viewport: { width: 1060, height: 450 } }),
+      const whole = await b.newPage({ viewport: { width: 1060, height: 450 }, reducedMotion: 'reduce' }),
         // a view with one for each metric has them at half the size: a card shows them 240 px wide
-        small = await b.newPage({ viewport: { width: 1060, height: 450 }, deviceScaleFactor: 0.5 })
+        small = await b.newPage({
+          viewport: { width: 1060, height: 450 },
+          deviceScaleFactor: 0.5,
+          reducedMotion: 'reduce',
+        })
       for (let next = todo.shift(); next; next = todo.shift()) {
         const { name, to, file } = next,
           page = to ? small : whole
