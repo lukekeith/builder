@@ -1,5 +1,5 @@
 // The fleet run as drawn: a frame for each feature, its climb through its stages, what landed on main.
-import { C } from '../../lib/colors.js'
+import { C, INK } from '../../lib/palette.js'
 import { LANE, card } from '../../lib/fleet.js'
 import { esc, duration } from '../../lib/text.js'
 
@@ -34,7 +34,7 @@ export function picture(
     <linearGradient id="${U}fill" x1=0 y1=0 x2=0 y2=1><stop offset=0 stop-color="${LANE.build}" stop-opacity=.34 /><stop offset=1 stop-color="${LANE.build}" stop-opacity=.05 /></linearGradient>
     <linearGradient id="${U}fillDone" x1=0 y1=0 x2=0 y2=1><stop offset=0 stop-color="${C.st.done}" stop-opacity=.3 /><stop offset=1 stop-color="${C.st.done}" stop-opacity=.05 /></linearGradient></defs>`
     for (let m = first; m <= S.V0 + S.SPANM; m += step)
-      s += `<path d="M${S.x(m)} 6V${S.H - AXIS}" stroke="#3a4760" stroke-opacity=".35"/><text x="${S.x(m)}" y="${S.H - 8}" text-anchor="middle">${clock(m) === '00:00' ? date(m) : clock(m)}</text>`
+      s += `<path d="M${S.x(m)} 6V${S.H - AXIS}" stroke="${INK.grey30}" stroke-opacity=".35"/><text x="${S.x(m)}" y="${S.H - 8}" text-anchor="middle">${clock(m) === '00:00' ? date(m) : clock(m)}</text>`
     s += `<path d="M${PADL} ${S.mainY}H${S.W - 8}" stroke="${GREY}" stroke-opacity=".22" stroke-width="4"/><text class=b x="8" y="${S.mainY + 4}">main</text><g clip-path="url(#${U}plot)"><g clip-path="url(#${U}past)"><path d="M${PADL} ${S.mainY}H${S.W - 8}" stroke="${GREY}" stroke-width="4"/><g clip-path="url(#${U}above)"><g class=rows>`
     let labels = '',
       ticks = '',
@@ -151,10 +151,10 @@ export function picture(
             else goal = fit(Math.floor((below.x0 - 8 - x0) / 6.1))
           }
           yy = Math.min(yy, y.yb - 5)
-          labels += `<text class="task phase" data-a="${g.a}" x="${x0}" y="${yy}"><tspan fill="#e8ecf2">${esc(head)}</tspan>${esc(goal)}</text>`
+          labels += `<text class="task phase" data-a="${g.a}" x="${x0}" y="${yy}"><tspan fill="${INK.text}">${esc(head)}</tspan>${esc(goal)}</text>`
           below = { x0, y: yy }
           for (const t of mine)
-            ticks += `<path class=tick d="M${S.x(t.a)} ${y.at(t.p0) - 4}v8" stroke="#e8ecf2" stroke-opacity=".5" stroke-width="1"/>`
+            ticks += `<path class=tick d="M${S.x(t.a)} ${y.at(t.p0) - 4}v8" stroke="${INK.text}" stroke-opacity=".5" stroke-width="1"/>`
         }
         if (latest) {
           const x0 = Math.max(S.x(latest.a), PADL) + 5,
@@ -178,7 +178,7 @@ export function picture(
           else text = cut(text, nx.x0 - 8 - x0)
         }
         yy = Math.min(yy, y.yb - 5)
-        labels += `<text class=task data-a="${g.a}" data-k="${i}.${g.d.t}" x="${x0}" y="${yy}"><tspan fill="#e8ecf2">${num}</tspan>${esc(text.slice(num.length))}</text>`
+        labels += `<text class=task data-a="${g.a}" data-k="${i}.${g.d.t}" x="${x0}" y="${yy}"><tspan fill="${INK.text}">${num}</tspan>${esc(text.slice(num.length))}</text>`
         nx = { x0, y: yy }
       }
     })
@@ -203,12 +203,12 @@ export function picture(
       const y0 = 8,
         len = S.mainY - 22 - y0,
         th = Math.max(18, (len * Math.min(S.ROWS, FEATS.length)) / FEATS.length)
-      s += `<rect x="${S.W - 5}" y="${y0}" width="3" height="${len}" rx="1.5" fill="#fff" fill-opacity=".07"/><rect id="${U}vthumb" data-y0="${y0 + len - th}" data-run="${len - th}" x="${S.W - 5}" y="${y0 + len - th}" width="3" height="${th}" rx="1.5" fill="${GREY}" fill-opacity=".5"/>`
+      s += `<rect x="${S.W - 5}" y="${y0}" width="3" height="${len}" rx="1.5" fill="${INK.bright}" fill-opacity=".07"/><rect id="${U}vthumb" data-y0="${y0 + len - th}" data-run="${len - th}" x="${S.W - 5}" y="${y0 + len - th}" width="3" height="${th}" rx="1.5" fill="${GREY}" fill-opacity=".5"/>`
     }
     s +=
-      `<path id="${U}hover" d="M0 6V${S.H - AXIS}" stroke="#e8ecf2" stroke-opacity=".4" style="display:none;pointer-events:none"/><rect id="${U}dim" y="0" height="${S.H - AXIS}" width="0" fill="#06080c" fill-opacity=".72" style="pointer-events:none"/>${names}<g id="${U}playhead" style="pointer-events:none"><path d="M0 0V${S.H - AXIS + 4}" stroke="#e8ecf2" stroke-opacity=".9"/><rect x="-6" y="${S.H - AXIS - 12}" width="12" height="16" rx="3" fill="#e8ecf2"/><path d="M-2 ${S.H - AXIS - 7.5}v7M2 ${S.H - AXIS - 7.5}v7" stroke="#06080c" stroke-width="1.2" stroke-linecap="round"/></g>` +
+      `<path id="${U}hover" d="M0 6V${S.H - AXIS}" stroke="${INK.text}" stroke-opacity=".4" style="display:none;pointer-events:none"/><rect id="${U}dim" y="0" height="${S.H - AXIS}" width="0" fill="${INK.bg}" fill-opacity=".72" style="pointer-events:none"/>${names}<g id="${U}playhead" style="pointer-events:none"><path d="M0 0V${S.H - AXIS + 4}" stroke="${INK.text}" stroke-opacity=".9"/><rect x="-6" y="${S.H - AXIS - 12}" width="12" height="16" rx="3" fill="${INK.text}"/><path d="M-2 ${S.H - AXIS - 7.5}v7M2 ${S.H - AXIS - 7.5}v7" stroke="${INK.bg}" stroke-width="1.2" stroke-linecap="round"/></g>` +
       // where the playhead meets each feature, and what is going on there: over the dimmed future, not under it
-      `<g clip-path="url(#${U}above)" style="pointer-events:none"><g class=rows>${FEATS.map((f, i) => `<circle id="${U}head${i}" r="3.2" fill="#fff"/><text id="${U}who${i}" class=who></text>`).join('')}</g></g></g></svg>`
+      `<g clip-path="url(#${U}above)" style="pointer-events:none"><g class=rows>${FEATS.map((f, i) => `<circle id="${U}head${i}" r="3.2" fill="${INK.bright}"/><text id="${U}who${i}" class=who></text>`).join('')}</g></g></g></svg>`
     pg.chart.innerHTML = s
     S.taskEls = [...pg.chart.querySelectorAll('text.task, text.run, path.seg')].map((el) => ({
       el,

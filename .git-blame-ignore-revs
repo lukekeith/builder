@@ -1,2 +1,3 @@
 # Commits that only format, for git blame to look past: git config blame.ignoreRevsFile .git-blame-ignore-revs
 70d9608141fbcbcbbd35d6fc8211b15aef408d95 # the views
+570f927b3c735cc6c8126cbdd76ba0d71d3881b6 # the rest

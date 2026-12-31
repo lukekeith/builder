@@ -1,7 +1,7 @@
 // Swatch: a colour, chosen from the palette (lib/palette.js). The button is the colour; pressing it opens the palette.
 //   swatch(into, { value, title, look, onPick }) → { el, set({ value }), dispose() } value: a colour's name, as the
 //   palette has it: 'blue', 'amber-500'
-import { colorOf, palette, steer } from '../../../lib/palette.js'
+import { INK, colorOf, palette, steer } from '../../../lib/palette.js'
 import { names } from '../../el.js'
 
 export const LOOKS = { page: '', form: 'swatch-form' }
@@ -13,7 +13,7 @@ export function swatch(into, { value, title = '', look = 'page', onPick = () => 
   el.setAttribute('role', 'button')
   el.setAttribute('aria-label', title)
   const draw = () => {
-    el.style.setProperty('--c', colorOf(value) ?? '#8d97a8')
+    el.style.setProperty('--c', colorOf(value) ?? INK.dim)
     el.innerHTML = `<i></i>${value}`
   }
   const away = (e) => {
@@ -38,7 +38,7 @@ export function swatch(into, { value, title = '', look = 'page', onPick = () => 
   const open = () => {
     pop = document.createElement('div')
     pop.className = 'swatch-pop'
-    pop.innerHTML = `<header style="--c:${colorOf(value) ?? '#8d97a8'}"><i></i>${title || 'Color'}<span>${value}</span><button aria-label=close><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M2 2l8 8M10 2l-8 8"/></svg></button></header>${palette('sw', value)}`
+    pop.innerHTML = `<header style="--c:${colorOf(value) ?? INK.dim}"><i></i>${title || 'Color'}<span>${value}</span><button aria-label=close><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M2 2l8 8M10 2l-8 8"/></svg></button></header>${palette('sw', value)}`
     pop.querySelector('header button').addEventListener('click', () => {
       shut()
       el.focus()

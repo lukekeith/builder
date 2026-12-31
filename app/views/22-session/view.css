@@ -1,7 +1,7 @@
 :where(.v-22-session) {
   .sr text {
     font-size: 10px;
-    fill: #8d97a8;
+    fill: var(--dim);
     font-variant-numeric: tabular-nums;
   }
   .flat-tip dt .sw {
@@ -17,7 +17,7 @@
     pointer-events: none;
   }
   .sr .lab {
-    fill: #6d778a;
+    fill: var(--faint);
   }
   .sr .who {
     fill: var(--text);

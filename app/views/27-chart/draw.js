@@ -20,7 +20,7 @@ import { tag } from '../../ui/chart/tag.js'
 import { byId } from '../../schema/kpi.js'
 import { fmt, change, status } from '../../lib/kpi.js'
 import { realOf } from '../../lib/kpi-real.js'
-import { THEME } from '../../lib/palette.js'
+import { INK, THEME, fade } from '../../lib/palette.js'
 import { nameOf, rangeOf, usual as usualOf } from '../../lib/buckets.js'
 import { esc } from '../../lib/text.js'
 import { PERIODS as DAYS } from '../../schema/units.js'
@@ -160,12 +160,12 @@ export async function mount(panel) {
     if (full) {
       for (const v of sa.ticks) {
         const y = Math.round(Y(v, sa)) + 0.5
-        g.strokeStyle = 'rgba(255,255,255,.07)'
+        g.strokeStyle = fade(INK.bright, 0.07)
         g.beginPath()
         g.moveTo(box.l, y)
         g.lineTo(box.l + box.w, y)
         g.stroke()
-        g.fillStyle = '#8d97a8'
+        g.fillStyle = INK.dim
         g.textAlign = 'left'
         g.fillText(A.show(v), box.l + box.w + 8, y)
       }
@@ -179,13 +179,13 @@ export async function mount(panel) {
     if (state.sections === 'usual' && !A.total) {
       const y = Math.round(Y(usual, sa)) + 0.5
       g.setLineDash([2, 4])
-      g.strokeStyle = 'rgba(255,255,255,.3)'
+      g.strokeStyle = fade(INK.bright, 0.3)
       g.beginPath()
       g.moveTo(box.l, y)
       g.lineTo(box.l + box.w, y)
       g.stroke()
       g.setLineDash([])
-      g.fillStyle = '#6d778a'
+      g.fillStyle = INK.faint
       g.textAlign = 'left'
       g.textBaseline = 'bottom'
       g.fillText(`usual ${A.show(usual)}`, box.l + 2, y - 3)
@@ -194,7 +194,7 @@ export async function mount(panel) {
     // the marks of time: three when simple, as many as there is room for otherwise
     if (labels) {
       const n = full ? Math.max(3, Math.min(9, Math.floor(box.w / 96))) : 3
-      g.fillStyle = '#8d97a8'
+      g.fillStyle = INK.dim
       g.textBaseline = 'alphabetic'
       for (let j = 0; j < n; j++) {
         const i = Math.round((j / (n - 1)) * (A.xs.length - 1)),
@@ -202,7 +202,7 @@ export async function mount(panel) {
         g.textAlign = j === 0 ? 'left' : j === n - 1 ? 'right' : 'center'
         g.fillText(stamp(A, i), x, H - 6)
         if (full) {
-          g.strokeStyle = 'rgba(255,255,255,.14)'
+          g.strokeStyle = fade(INK.bright, 0.14)
           g.beginPath()
           g.moveTo(Math.round(x) + 0.5, box.t + box.h)
           g.lineTo(Math.round(x) + 0.5, box.t + box.h + 4)
@@ -241,7 +241,7 @@ export async function mount(panel) {
     g.lineCap = 'round'
     // what the line is measured against: the period before under it, its moving average, a straight fit
     if (want('before')) {
-      g.strokeStyle = 'rgba(170,179,194,.38)'
+      g.strokeStyle = fade(INK.silver, 0.38)
       g.lineWidth = 1
       path(A.was, sa)
       g.stroke()
@@ -264,7 +264,7 @@ export async function mount(panel) {
           return s / n
         })
       g.setLineDash([5, 4])
-      g.strokeStyle = '#e8ecf2'
+      g.strokeStyle = INK.text
       g.lineWidth = 1
       path(avg, sa)
       g.stroke()
@@ -282,7 +282,7 @@ export async function mount(panel) {
       })
       const m = num / den
       g.setLineDash([1, 4])
-      g.strokeStyle = '#e8ecf2'
+      g.strokeStyle = INK.text
       g.lineWidth = 1.5
       g.beginPath()
       g.moveTo(X(0), Y(my - m * mx, sa))
@@ -338,14 +338,14 @@ export async function mount(panel) {
     const i = Math.max(0, Math.min(A.xs.length - 1, Math.round(((px - box.l) / box.w) * (A.xs.length - 1)))),
       x = X(i)
     g.setLineDash([1, 3])
-    g.strokeStyle = 'rgba(255,255,255,.5)'
+    g.strokeStyle = fade(INK.bright, 0.5)
     g.beginPath()
     g.moveTo(Math.round(x) + 0.5, box.t)
     g.lineTo(Math.round(x) + 0.5, box.t + box.h)
     g.stroke()
     g.setLineDash([])
     const dot = (y, c) => {
-      g.fillStyle = '#06080c'
+      g.fillStyle = INK.bg
       g.beginPath()
       g.arc(x, y, 5.5, 0, 6.2832)
       g.fill()
@@ -364,8 +364,8 @@ export async function mount(panel) {
         if (y < box.t + 6 || y > box.t + box.h - 4) continue
         const t = A.show(v)
         tag(g, t, box.l + box.w - g.measureText(t).width - 8, y, {
-          color: '#8d97a8',
-          fill: 'rgba(6,8,12,.8)',
+          color: INK.dim,
+          fill: fade(INK.bg, 0.8),
           pad: [6, 2],
           drop: 0,
         })

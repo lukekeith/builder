@@ -1,3 +1,9 @@
+// Every color a script draws in. A stylesheet has the same ones, by the same names, in ui/tokens.css.
+//
+//   INK   a color by its name: INK.text · fade(INK.text, .3), that much of it let through
+//   C     the colors views are drawn in, by the job each does: cat tells things apart (always in this order), st is a
+//         state (kept for that), seq is how much of something (one hue, darker to lighter)
+//
 // The colours a person can pick from: the ones the charts here are drawn in (THEME), to match one to another, and
 // families, each from its lightest step to its darkest, as Tailwind CSS has them
 // (its default palette, MIT). A colour is kept by its name, 'blue-500', or 'green' for one of the theme's, so it can be
@@ -8,6 +14,78 @@
 //   button has data-pal=key, data-col
 //   steer(e)   on keydown: the arrows go about the picker, so it is one stop for Tab
 // name: [colour, where it is used]. As many as there are families, so the rows of the picker line up
+export const INK = {
+  bg: '#06080c',
+  bright: '#fff',
+  text: '#e8ecf2',
+  dim: '#8d97a8',
+  faint: '#6d778a',
+  edge: '#333945',
+  blue: '#338ced',
+  blueSoft: '#6aabf1',
+  running: '#5cc8ff',
+  sky: '#81c9fa',
+  green: '#3fb950',
+  greenLit: '#4cc75f',
+  teal: '#00a888',
+  amber: '#d28e05',
+  amberSoft: '#f2b24c',
+  orange: '#e76624',
+  pink: '#e24d8b',
+  purple: '#9887ef',
+  violet: '#b58cf2',
+  red: '#e5484d',
+  redHot: '#ff4d5a',
+  silver: '#aab3c2',
+  queued: '#566176',
+  plate: '#181e2b',
+  grey81: '#c3cbd8',
+  grey80: '#c3cad6',
+  grey77: '#b4c2d6',
+  grey76: '#aebcd6',
+  grey71: '#a9b2c1',
+  grey63: '#9a9ea6',
+  grey54: '#77819a',
+  grey52: '#6b7f9e',
+  grey34: '#4a5364',
+  grey30: '#3a4760',
+}
+const PARTS = new Map()
+/** a color (#rgb or #rrggbb), as much of it as said: 0…1 */
+export function fade(hex, a) {
+  let rgb = PARTS.get(hex)
+  if (!rgb) {
+    const h =
+      hex.length === 4 ? [...hex.slice(1)].map((c) => c + c) : [hex.slice(1, 3), hex.slice(3, 5), hex.slice(5, 7)]
+    PARTS.set(hex, (rgb = h.map((c) => parseInt(c, 16)).join()))
+  }
+  return `rgba(${rgb},${a})`
+}
+/** a color for a name: the same one every time, whatever else there is */
+export const hue = (name) => {
+  let h = 0
+  for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0
+  return `hsl(${h % 360} 45% 62%)`
+}
+
+export const C = {
+  bg: '#06080c',
+  text: '#e8ecf2',
+  dim: '#8d97a8',
+  faint: '#263043',
+  line: '#3a4760',
+  cat: ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23', '#9887ef', '#eb6263'],
+  st: {
+    running: '#5cc8ff',
+    queued: '#566176',
+    waiting: '#fbb315',
+    parked: '#f18a59',
+    failed: '#dc3c3d',
+    done: '#0aac23',
+  },
+  seq: ['#12305a', '#1757ac', '#257de0', '#6aabf1', '#cce3fd'],
+}
+
 export const THEME = {
   green: ['#3fb950', 'good'],
   done: ['#0aac23', 'fleet: done'],

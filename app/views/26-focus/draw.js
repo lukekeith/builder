@@ -15,6 +15,7 @@
 // ?map=time|now|money|rework|models|activity ; ?group= ; ?within= ; ?by=time|spend|tokens|commits ;
 // ?color=group|within|work|change ;
 // ?period=1|7|30|90 ; ?as=map|list ; ?labels=center|corner
+import { INK } from '../../lib/palette.js'
 import { fmt } from '../../lib/kpi.js'
 import { squarify, label, pivot, possible, agentsBy, steady, MAPS } from '../../lib/treemap.js'
 import { colorOf, WORK } from '../../lib/work.js'
@@ -136,10 +137,10 @@ export async function mount(panel) {
       if (color === 'change') {
         const c = change(x)
         return c == null || Math.abs(c) < 0.005
-          ? '#8d97a8'
+          ? INK.dim
           : c > 0 === (how.size === 'spend' || how.size === 'tokens')
-            ? '#e5484d'
-            : '#3fb950'
+            ? INK.red
+            : INK.green
       }
       return color === 'work'
         ? (WORK[x.work] ?? WORK.other)
@@ -167,7 +168,7 @@ export async function mount(panel) {
         ? colorOf(how.group, g.name, gi)
         : how.group === 'work' && color !== 'change'
           ? colorOf('work', g.name)
-          : '#8d97a8'
+          : INK.dim
     // a colour by what is inside is the same in every group: placed by its size over all of them
     const places = new Map()
     if (color === 'within') {

@@ -18,7 +18,7 @@
     system-ui,
     sans-serif;
   color: var(--text);
-  background: #06080c;
+  background: var(--bg);
   border-bottom: 1px solid var(--edge);
   white-space: nowrap;
   overflow: hidden;
@@ -66,13 +66,13 @@
   font-weight: 600;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
-  color: rgba(255, 255, 255, 0.55);
+  color: var(--bright-a55);
 }
 .titlebar .lv i {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.5);
+  background: var(--bright-a50);
 }
 .titlebar button.lv {
   cursor: pointer;
@@ -80,15 +80,15 @@
 .titlebar button.lv:hover,
 .titlebar button.lv:focus-visible {
   color: var(--text);
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--bright-a10);
 }
 /* live, as the master timeline's own button has it (views/18-timeline/draw.js) */
 .titlebar .lv.on.on {
-  color: #81c9fa;
-  background: rgba(129, 201, 250, 0.1);
+  color: var(--sky);
+  background: var(--sky-a10);
 }
 .titlebar .lv.on i {
-  background: #81c9fa;
+  background: var(--sky);
 }
 .titlebar .tc,
 .titlebar .ts,
@@ -145,7 +145,7 @@
 .titlebar .mo:hover,
 .titlebar .mo:focus-visible {
   color: var(--text);
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--bright-a10);
 }
 .titlebar-tip.rows {
   display: grid;
@@ -179,7 +179,7 @@
 .titlebar .tc > .select.select:hover,
 .titlebar .tc > .select.select.select-open,
 .titlebar .tc > label:has(.select.select-open) {
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--bright-a10);
 }
 .titlebar .tc .select {
   height: auto;
@@ -239,7 +239,7 @@
 }
 .titlebar .ts div[data-hint]:hover,
 .titlebar .ts div[data-hint]:focus-visible {
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--bright-a10);
 }
 .titlebar-tip {
   position: fixed;
@@ -256,7 +256,7 @@
     system-ui,
     sans-serif;
   color: var(--text);
-  background: #11151c;
+  background: var(--pop);
   pointer-events: none;
   white-space: normal;
 }
@@ -275,7 +275,7 @@
 .titlebar .ta button:hover,
 .titlebar .gear:hover {
   color: var(--text);
-  background: rgba(255, 255, 255, 0.06);
+  background: var(--bright-a06);
 }
 .titlebar .ta button:disabled {
   opacity: 0.3;
@@ -336,11 +336,11 @@
 }
 .titlebar .te button:hover {
   color: var(--text);
-  background: rgba(255, 255, 255, 0.06);
+  background: var(--bright-a06);
 }
 .titlebar .te button.on {
   color: var(--text);
-  background: rgba(255, 255, 255, 0.12);
+  background: var(--bright-a12);
 }
 .titlebar .te svg {
   display: block;
@@ -352,7 +352,7 @@
   font-variant-numeric: tabular-nums;
 }
 .titlebar .te button.lit {
-  color: #81c9fa;
+  color: var(--sky);
 }
 .titlebar .te button:disabled {
   cursor: default;

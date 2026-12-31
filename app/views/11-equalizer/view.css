@@ -18,7 +18,7 @@
     fill: transparent;
   }
   .chart .row:hover .hit {
-    fill: rgba(255, 255, 255, 0.05);
+    fill: var(--bright-a05);
   }
   .flat .chart.pans,
   .flat .chart.pans:active {
@@ -39,15 +39,15 @@
   }
   .chart.grad .cell:not(.row).done > text {
     opacity: 0.9;
-    fill: #e8ecf2;
+    fill: var(--text);
   } /* the title sits on the cell's colour */
   /* where an agent stands, as a dot before its name: muted = not started, white and breathing = working, green =
      done */
   .chart .dot {
-    fill: #2c3340;
+    fill: var(--grey-21b);
   }
   .chart .cell.on .dot {
-    fill: #fff;
+    fill: var(--bright);
     animation: equalizer-working 1.3s ease-in-out infinite;
   }
   .chart .cell.done .dot {
@@ -55,50 +55,50 @@
   }
   .chart .cell.parked .dot,
   .chart .slice.parked .dot {
-    fill: #dc3c3d;
+    fill: var(--failed);
   } /* parked or failed: it stopped and is waiting on someone */
   .chart .slice.parked text,
   .chart text.parked {
-    fill: #dc3c3d;
+    fill: var(--failed);
   }
 
   /* Cells touch, so neighbours draw the same edge twice. The borders are solid colours on whole pixels,
      never see-through, so an edge drawn twice looks exactly like an edge drawn once. */
   .chart .cell > rect.box {
-    fill: rgba(255, 255, 255, 0.02);
-    stroke: #1e2229;
+    fill: var(--bright-a02);
+    stroke: var(--grey-14b);
     stroke-width: 1;
     shape-rendering: crispEdges;
   }
   .chart:not(.grad) .cell.on > rect.box {
-    stroke: #5c6068;
+    stroke: var(--grey-38);
   } /* heatmap: the pulsing colour already says which cells are working */
   .chart .cell:hover > rect.box {
-    stroke: #9a9ea6;
+    stroke: var(--grey-63);
   }
   .chart .cell.on text.w {
-    fill: #e8ecf2;
+    fill: var(--text);
     font-weight: 600;
   }
   .chart .row.on text.w {
-    fill: #c3cbd8;
+    fill: var(--grey-81);
     font-weight: 400;
   } /* in rows only the feature's name is white */
   .chart .slice text {
-    fill: #fff;
+    fill: var(--bright);
   }
   .chart .slice.on .dot {
-    fill: #fff;
+    fill: var(--bright);
     animation: equalizer-working 1.3s ease-in-out infinite;
   } /* an agent is on it */
   .chart .slice.wait .dot {
-    fill: #8d97a8;
+    fill: var(--dim);
   } /* picked up, nobody on it this minute */
   .chart .slice.done .dot {
     fill: var(--good);
   }
   .chart .track {
-    fill: rgba(255, 255, 255, 0.05);
+    fill: var(--bright-a05);
   }
   .chart text.r {
     text-anchor: end;

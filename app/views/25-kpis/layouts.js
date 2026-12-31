@@ -1,4 +1,5 @@
 // The sizes a KPI's tile comes in, and the layouts each of them offers.
+import { INK } from '../../lib/palette.js'
 import { goodOf } from '../../schema/tiles.js'
 
 // The layouts a tile can be given: each is a whole way of drawing it — whether it has a chart and which kind, the
@@ -157,7 +158,7 @@ export const layoutOf = (k) => offered(k).find((l) => same(k, l.set))?.id ?? nul
 // the row]
 const ROW = '<rect x="8.5" y="14.5" width="47" height="19" fill="none" stroke="currentColor" opacity=".35"/>',
   MINE = (x, y, w, h) =>
-    `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="none" stroke="#fff" stroke-width="1.6"/>`,
+    `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="none" stroke="${INK.bright}" stroke-width="1.6"/>`,
   CUT = (x) => `<path d="M${x} 14.5v19" stroke="currentColor" opacity=".35"/>`
 export const SIZES = [
   ['compact', 'sm', 'minor: label, figure and change on one line — no chart, no details', ROW + MINE(8.5, 21, 23, 5)],

@@ -6,6 +6,7 @@
 // one step that opens onto its own steps. A fleet run is a part for each of its runs, in the order they began.
 // Which run: ?ids=<agent id>[,…] or ?fleet=<fleet run id>; on a dashboard, the one picked in the work list
 // (panel.context.run). With nothing picked — or nothing on record for it — the view is empty.
+import { INK } from '../../lib/palette.js'
 import { scrollView } from '../../ui/layout/scrollview/scrollview.js'
 import { sizeOf } from '../../ui/el.js'
 import { painted } from '../../lib/panel.js'
@@ -15,20 +16,20 @@ export async function mount(panel) {
   const set = panel.options,
     app = panel.el
   const KIND = {
-    ask: ['asked', '#e8ecf2'],
-    say: ['said', '#6d778a'],
-    edit: ['edited', '#00a888'],
-    read: ['read', '#338ced'],
-    search: ['searched', '#338ced'],
-    shell: ['ran', '#9887ef'],
-    tests: ['tests', '#d28e05'],
-    commit: ['committed', '#3fb950'],
-    agent: ['agent', '#e24d8b'],
-    plan: ['plan', '#8d97a8'],
-    skill: ['skill', '#8d97a8'],
-    web: ['web', '#8d97a8'],
-    tool: ['tool', '#8d97a8'],
-    question: ['asked you', '#81c9fa'],
+    ask: ['asked', INK.text],
+    say: ['said', INK.faint],
+    edit: ['edited', INK.teal],
+    read: ['read', INK.blue],
+    search: ['searched', INK.blue],
+    shell: ['ran', INK.purple],
+    tests: ['tests', INK.amber],
+    commit: ['committed', INK.green],
+    agent: ['agent', INK.pink],
+    plan: ['plan', INK.dim],
+    skill: ['skill', INK.dim],
+    web: ['web', INK.dim],
+    tool: ['tool', INK.dim],
+    question: ['asked you', INK.sky],
   }
   const took = (ms) =>
     ms >= 3600000
@@ -88,7 +89,7 @@ export async function mount(panel) {
 
   const open = new Set() // the steps that are opened out: an agent's own steps, a long reply in full
   function item(it, key, sub = false) {
-    const [word, c] = KIND[it.kind] ?? ['', '#8d97a8'],
+    const [word, c] = KIND[it.kind] ?? ['', INK.dim],
       dur = took(it.ms ?? 0),
       isOpen = open.has(key)
     let body = ''
@@ -342,11 +343,11 @@ export async function mount(panel) {
       ['s', N(t.steps), null, `${N(t.steps)} steps on record`],
       [
         'f',
-        `${N(t.files)} <span style="color:#3fb950">+${N(t.added)}</span> <span style="color:#e5484d">−${N(t.removed)}</span>`,
+        `${N(t.files)} <span style="color:${INK.green}">+${N(t.added)}</span> <span style="color:${INK.red}">−${N(t.removed)}</span>`,
         null,
         `${N(t.files)} files changed · ${N(t.added)} lines added · ${N(t.removed)} removed`,
       ],
-      ...(t.failed ? [['x', N(t.failed), '#e5484d', `${N(t.failed)} steps failed`]] : []),
+      ...(t.failed ? [['x', N(t.failed), INK.red, `${N(t.failed)} steps failed`]] : []),
       ['c', N(t.commits), null, `${N(t.commits)} commits`],
       ['t', N(t.tests), null, `${N(t.tests)} test runs`],
       ['a', N(t.agents), null, `${N(t.agents)} agents sent out`],

@@ -1,4 +1,6 @@
 // The matrix of points behind a dashboard and its drawing board.
+import { INK } from '../../lib/palette.js'
+
 const PITCH = 28 // px between the matrix's points, near enough: the page is divided into whole cells
 
 /** the matrix for a page this size: whole cells near PITCH across, counted in twelves each way so the page's half,
@@ -14,7 +16,7 @@ export const cells = (W, H) => {
  *  page to put up before this module has loaded (index.html). */
 export function matrix(host) {
   const dot = (w, h, d, o) =>
-    `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}'><rect x='${-d / 2}' y='${-d / 2}' width='${d}' height='${d}' fill='#fff' fill-opacity='${o}'/><rect x='${w - d / 2}' y='${-d / 2}' width='${d}' height='${d}' fill='#fff' fill-opacity='${o}'/><rect x='${-d / 2}' y='${h - d / 2}' width='${d}' height='${d}' fill='#fff' fill-opacity='${o}'/><rect x='${w - d / 2}' y='${h - d / 2}' width='${d}' height='${d}' fill='#fff' fill-opacity='${o}'/></svg>`)}")`
+    `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}'><rect x='${-d / 2}' y='${-d / 2}' width='${d}' height='${d}' fill='${INK.bright}' fill-opacity='${o}'/><rect x='${w - d / 2}' y='${-d / 2}' width='${d}' height='${d}' fill='${INK.bright}' fill-opacity='${o}'/><rect x='${-d / 2}' y='${h - d / 2}' width='${d}' height='${d}' fill='${INK.bright}' fill-opacity='${o}'/><rect x='${w - d / 2}' y='${h - d / 2}' width='${d}' height='${d}' fill='${INK.bright}' fill-opacity='${o}'/></svg>`)}")`
   const paint = () => {
     const W = host.clientWidth || 1,
       H = host.clientHeight || 1,

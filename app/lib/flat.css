@@ -83,7 +83,7 @@
   }
   .flat .views button.on {
     color: var(--text);
-    background: rgba(255, 255, 255, 0.09);
+    background: var(--bright-a09);
   }
   /* things to do, as icons — the look of the master timeline's transport: a view puts <div class=acts><button
      title=…><svg>…</button>…</div> in its bar */
@@ -104,7 +104,7 @@
   }
   .flat .acts button:hover {
     color: var(--text);
-    background: rgba(255, 255, 255, 0.07);
+    background: var(--bright-a07);
   }
   .flat .acts button:disabled {
     opacity: 0.3;
@@ -142,7 +142,7 @@
     cursor: grab;
     border: 1px solid var(--rule);
     border-radius: 10px;
-    background: rgba(255, 255, 255, 0.012);
+    background: var(--bright-a1-2);
   }
   .flat .chart:active {
     cursor: grabbing;
@@ -154,12 +154,12 @@
   }
   .flat .chart.onplay [id$='-playhead'] > path:first-child,
   .flat .chart.onplay [id$='-play'] {
-    stroke: #338ced;
+    stroke: var(--blue);
     stroke-opacity: 1;
   }
   .flat .chart.onplay [id$='-playhead'] rect,
   .flat .chart.onplay [id$='-playh'] rect {
-    fill: #338ced;
+    fill: var(--blue);
   }
   .flat .chart svg {
     width: 100%;
@@ -170,7 +170,7 @@
     flex: none;
     height: 10px;
     border-radius: 5px;
-    background: rgba(255, 255, 255, 0.08);
+    background: var(--bright-a08);
     cursor: pointer;
     touch-action: none;
   }
@@ -179,7 +179,7 @@
     top: 0;
     bottom: 0;
     border-radius: 5px;
-    background: rgba(174, 188, 214, 0.45);
+    background: var(--grey-76-a45);
     cursor: grab;
   }
   .flat .span .now {
@@ -188,7 +188,7 @@
     bottom: -3px;
     width: 2px;
     margin-left: -1px;
-    background: #e8ecf2;
+    background: var(--text);
     pointer-events: none;
   }
   .flat .chart svg {
@@ -229,7 +229,7 @@
   }
   .flat .spds button.on {
     color: var(--text);
-    background: rgba(255, 255, 255, 0.1);
+    background: var(--bright-a10);
   }
   /* small windows: the chart keeps the room, the explanatory text gives it up */
   @container panel (max-height: 760px) or (max-width: 900px) {
@@ -265,11 +265,11 @@
       11.5px ui-sans-serif,
       system-ui,
       sans-serif;
-    fill: #8d97a8;
+    fill: var(--dim);
     pointer-events: none;
   }
   .chart > :where(svg) text.b {
-    fill: #e8ecf2;
+    fill: var(--text);
     font-weight: 600;
     font-size: 12.5px;
   }
@@ -278,7 +278,7 @@
     width: max-content;
     padding: 12px 14px;
     line-height: 1.35;
-    background: #0b0f17;
+    background: var(--grey-07);
   }
   & > .flat-tip .tt {
     font-size: 13.5px;
@@ -327,7 +327,7 @@
   & > .flat-tip .own {
     margin-top: 11px;
     padding-top: 10px;
-    border-top: 1px solid rgba(255, 255, 255, 0.12);
+    border-top: 1px solid var(--bright-a12);
   }
   & > .flat-tip dl {
     display: grid;

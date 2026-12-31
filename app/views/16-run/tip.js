@@ -1,5 +1,5 @@
 // What is under the pointer on a fleet run, told in a card.
-import { C } from '../../lib/colors.js'
+import { C } from '../../lib/palette.js'
 import { KIND, LANE } from '../../lib/fleet.js'
 import { doing } from '../../lib/forecast.js'
 import { esc, duration } from '../../lib/text.js'

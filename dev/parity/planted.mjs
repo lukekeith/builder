@@ -8,7 +8,7 @@ import { join } from 'node:path'
 
 export const PLANTS = [
   { name: 'a color', from: '#fbb315', to: '#fb8a15', by: ['index.mjs', '02-river'] },
-  { name: 'a label', from: '>Duplicate<', to: '>Copy<', by: ['behavior/index.mjs', 'the menu'] },
+  { name: 'a label', from: "'Duplicate'", to: "'Copy'", by: ['behavior/index.mjs', 'the menu'] },
   { name: 'a drag', from: 'SNAP = 8', to: 'SNAP = 0', by: ['behavior/index.mjs', 'lines:'] },
 ]
 /**

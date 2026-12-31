@@ -20,7 +20,7 @@
 // transcripts that have grown every half minute; the scrubber looks back. Only times and counts are read, never text.
 import { canvas } from '../../ui/chart/canvas/canvas.js'
 import { plate } from '../../ui/chart/tag.js'
-import { C } from '../../lib/colors.js'
+import { C, INK, fade } from '../../lib/palette.js'
 import { page } from '../../lib/flat.js'
 import { Nothing } from '../../lib/panel.js'
 import { select } from '../../ui/primitive/select/select.js'
@@ -33,7 +33,7 @@ export async function mount(panel) {
   const set = panel.options,
     TAU = Math.PI * 2,
     BG = C.bg,
-    OTHERS = '#77819a'
+    OTHERS = INK.grey54
   const WORK = await panel.data.work()
   if (!WORK) throw new Nothing('The monitor has no work on record yet.\nIs it running? npm run dev:all')
 
@@ -60,7 +60,7 @@ export async function mount(panel) {
         : `${Math.max(1, Math.round(h * 60))} min`
 
   const KINDS = [
-    { id: 'session', name: 'your session', c: '#b4c2d6' },
+    { id: 'session', name: 'your session', c: INK.grey77 },
     { id: 'run', name: 'headless run', c: LANE.build },
     { id: 'audit', name: 'audit', c: KIND.audit },
     { id: 'implement', name: 'implement', c: KIND.implement },
@@ -285,7 +285,7 @@ export async function mount(panel) {
     if (BY === 'project' && GROUPS.length > 8)
       items.push({ c: OTHERS, label: `${GROUPS.length - 8} more`, shape: 'bar' })
     items.push({
-      c: '#aebcd6',
+      c: INK.grey76,
       label: 'longer arc = more tool calls a minute in that slice of time, for that line',
       shape: 'sq soft',
     })
@@ -470,7 +470,7 @@ export async function mount(panel) {
     MARKS = ticks.filter((k) => k.w >= 0.2).map((k) => k.t)
     ctx.lineWidth = 1
     for (const k of ticks) {
-      ctx.strokeStyle = `rgba(232,236,242,${(0.16 * k.w).toFixed(3)})`
+      ctx.strokeStyle = fade(INK.text, (0.16 * k.w).toFixed(3))
       ctx.beginPath()
       ctx.arc(CX, CY, k.r, 0, TAU)
       ctx.stroke()
@@ -500,7 +500,7 @@ export async function mount(panel) {
     if (HOV) {
       // the ring itself, from one circle to the next: filled flat — white, a twentieth strong — under its arcs
       ctx.globalAlpha = 1
-      ctx.fillStyle = 'rgba(255,255,255,.05)'
+      ctx.fillStyle = fade(INK.bright, 0.05)
       ctx.beginPath()
       ctx.arc(CX, CY, rad(HOV.a), 0, TAU)
       ctx.arc(CX, CY, Math.max(RC, rad(HOV.b)), 0, TAU, true)
@@ -508,7 +508,7 @@ export async function mount(panel) {
       // and within it, the one slice of time under the pointer: the same again, a little stronger
       const one = HOVS == null ? null : SLICES.find((sl) => sl.a === HOVS)
       if (one && one.d >= 1) {
-        ctx.fillStyle = 'rgba(255,255,255,.1)'
+        ctx.fillStyle = fade(INK.bright, 0.1)
         ctx.beginPath()
         ctx.arc(CX, CY, one.ro, 0, TAU)
         ctx.arc(CX, CY, one.ri, 0, TAU, true)
@@ -522,7 +522,7 @@ export async function mount(panel) {
         if (w <= 0 || sl.d < 0.4) continue
         ctx.globalAlpha = HOV ? (inRing(sl) ? 1 : 0.22) : 0.95
         const one = HOV && sl.a === HOVS // the slice under the pointer: every trend's arc in it is drawn white
-        ctx.strokeStyle = one ? '#ffffff' : G.c
+        ctx.strokeStyle = one ? INK.bright : G.c
         ctx.lineWidth = Math.max(1, Math.min(5, sl.d * 0.5)) + (one ? 1 : 0)
         ctx.beginPath()
         ctx.arc(CX, CY, sl.r, G.th - w - TAU / 4, G.th + w - TAU / 4)
@@ -547,8 +547,8 @@ export async function mount(panel) {
           x = CX + sx * f,
           y = CY + sy * f
         ctx.globalAlpha = 1
-        plate(ctx, x - bw / 2, y - bh / 2, bw, bh, { r: 7, fill: 'rgba(6,8,12,.86)' })
-        ctx.strokeStyle = lit === g ? G.c : 'rgba(232,236,242,.14)'
+        plate(ctx, x - bw / 2, y - bh / 2, bw, bh, { r: 7, fill: fade(INK.bg, 0.86) })
+        ctx.strokeStyle = lit === g ? G.c : fade(INK.text, 0.14)
         ctx.lineWidth = 1
         ctx.stroke()
         ctx.fillStyle = G.c
@@ -561,7 +561,7 @@ export async function mount(panel) {
 
     // the times of the circles, along a line to the right of the centre: the firmest circles are named first
     if (Math.min(W, H) >= 220) {
-      ctx.strokeStyle = 'rgba(232,236,242,.35)'
+      ctx.strokeStyle = fade(INK.text, 0.35)
       ctx.lineWidth = 1
       ctx.beginPath()
       ctx.moveTo(CX + RC + 4, CY)
@@ -579,7 +579,7 @@ export async function mount(panel) {
         if (x - half < CX + RC + 6 || took.some(([a, b]) => x + half > a && x - half < b)) continue
         took.push([x - half, x + half])
         ctx.globalAlpha = k.w
-        ctx.fillStyle = 'rgba(6,8,12,.75)'
+        ctx.fillStyle = fade(INK.bg, 0.75)
         ctx.fillRect(x - half + 1, CY - 16, half * 2 - 2, 12)
         text(name, x, CY - 9.5, midnight ? C.text : C.dim, font)
       }
@@ -590,7 +590,7 @@ export async function mount(panel) {
     ctx.beginPath()
     ctx.arc(CX, CY, RC, 0, TAU)
     ctx.fill()
-    ctx.strokeStyle = 'rgba(232,236,242,.55)'
+    ctx.strokeStyle = fade(INK.text, 0.55)
     ctx.lineWidth = 1.5
     ctx.beginPath()
     ctx.arc(CX, CY, RC, 0, TAU)
@@ -669,7 +669,7 @@ export async function mount(panel) {
       .filter((x) => x.c > 0 || x.w > 0 || x.g === near)
       .sort((p, n) => n.c - p.c || n.w - p.w)
       .map((x) => {
-        const b = x.g === near ? ['<span style="color:#fff;font-weight:600">', '</span>'] : ['', '']
+        const b = x.g === near ? [`<span style="color:${INK.bright};font-weight:600">`, '</span>'] : ['', '']
         return [
           `${sw(x.G.c)}${b[0]}${esc(x.G.name)}${b[1]}`,
           `${x.c > 0 ? `${Math.round(x.c).toLocaleString('en-US')}${all > 0 ? ` · ${Math.round((x.c / all) * 100)}%` : ''}` : x.w > 0 ? 'at work, no calls' : 'nothing'}`,
@@ -678,7 +678,7 @@ export async function mount(panel) {
     if (one) {
       // the slice under the pointer, set apart at the foot of the list
       const sum = one.calls.reduce((p, x) => p + x, 0),
-        dim = (t) => `<span style="color:#e8ecf2">${t}</span>`
+        dim = (t) => `<span style="color:${INK.text}">${t}</span>`
       rows.push([
         dim(`${clock(one.a)} → ${clock(one.b)}`),
         `${dur(one.b - one.a)} · ${sum > 0 ? `${Math.round(sum).toLocaleString('en-US')} tool calls` : 'nothing'}`,

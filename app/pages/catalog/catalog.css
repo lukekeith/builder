@@ -29,7 +29,7 @@ body {
   border: 1px solid var(--rule-strong);
   border-radius: 10px;
   background: var(--pop);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 8px 24px var(--black-a50);
 }
 
 /* the page: the list, its edge, and the rest */
@@ -150,7 +150,7 @@ body {
   outline: none;
 }
 .list-find input::placeholder {
-  color: #77819a;
+  color: var(--grey-54);
 }
 .list-find input:focus {
   border-color: var(--blue);
@@ -187,11 +187,11 @@ body {
   scroll-margin: 110px 0 8px;
 }
 .list-rows > a:hover {
-  background: rgba(255, 255, 255, 0.04);
+  background: var(--bright-a04);
 }
 .list-rows > a.on {
-  background: rgba(92, 200, 255, 0.08);
-  border-color: rgba(92, 200, 255, 0.35);
+  background: var(--running-a08);
+  border-color: var(--running-a35);
 }
 .list-rows > a > b {
   font-weight: 600;
@@ -214,7 +214,7 @@ body {
   height: 40px;
   margin-top: 2px;
   overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid var(--bright-a12);
   border-radius: 4px;
   background: var(--bg);
 }
@@ -301,9 +301,9 @@ body {
   flex: none;
 }
 .top-ok .button-on {
-  color: #4cc75f;
+  color: var(--green-lit);
   background: none;
-  border-color: rgba(10, 172, 35, 0.5);
+  border-color: var(--good-a50);
 }
 .top-ok .pop {
   right: 0;
@@ -383,7 +383,7 @@ body {
   color: var(--warn);
 }
 .fps.bad {
-  color: #ff6b6b;
+  color: var(--red-bright);
 }
 
 /* the stage: the view, or its sizes */
@@ -497,7 +497,7 @@ body {
   display: flex;
   width: 248px;
   border-right: 1px solid var(--rule);
-  background: #0b0e13;
+  background: var(--grey-06);
 }
 .cfg {
   position: relative;
@@ -505,7 +505,7 @@ body {
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  background: radial-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1px) 0 0 / 16px 16px;
+  background: radial-gradient(var(--bright-a07) 1px, transparent 1px) 0 0 / 16px 16px;
 }
 .cfg-box {
   position: absolute;
@@ -681,14 +681,14 @@ body {
   width: min(320px, 46%);
   border: 1px solid var(--rule-strong);
   border-radius: 12px;
-  background: #12161d;
-  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.5);
+  background: var(--grey-09);
+  box-shadow: 0 12px 36px var(--black-a50);
   overflow: hidden;
 }
 .cfg-panel header {
   flex: none;
   padding: 12px 16px;
-  border-bottom: 1px solid #2a303b;
+  border-bottom: 1px solid var(--grey-20);
 }
 .cfg-panel header b {
   flex: 1;
@@ -754,11 +754,11 @@ body {
   cursor: pointer;
 }
 .docs-ex button:hover {
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--bright-a05);
 }
 .docs-ex button.on {
-  border-color: rgba(92, 200, 255, 0.45);
-  background: rgba(92, 200, 255, 0.08);
+  border-color: var(--running-a45);
+  background: var(--running-a08);
 }
 .docs-ex b {
   display: block;
@@ -815,11 +815,11 @@ body {
   color: var(--dim);
 }
 .docs .met {
-  color: #4cc75f;
+  color: var(--green-lit);
 }
 .docs .missing,
 .docs .wrong {
-  color: #ff6b6b;
+  color: var(--red-bright);
 }
 .docs .none {
   color: var(--dim);

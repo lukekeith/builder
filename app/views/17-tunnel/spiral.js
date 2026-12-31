@@ -1,4 +1,5 @@
 // Where a moment is on the spiral, and how a stretch of time is drawn along it.
+import { INK, fade } from '../../lib/palette.js'
 import { canvas } from '../../ui/chart/canvas/canvas.js'
 import { TAU, lane } from '../../lib/tunnel.js'
 
@@ -83,8 +84,6 @@ export function spiral(S, { panel, BIN, rate, colorOf, shares, WOFF, pg }) {
     },
   })
 
-  const rgba = (hex, o) =>
-    `rgba(${parseInt(hex.slice(1, 3), 16)},${parseInt(hex.slice(3, 5), 16)},${parseInt(hex.slice(5, 7), 16)},${o})`
   const seen = (a, b) => (b + S.OFF) / S.cur.turn > S.cur.min - 1 && (a + S.OFF) / S.cur.turn < S.cur.max + 1
   // Time winds inward as one unbroken coil: a moment's distance from the centre keeps changing as its angle does,
   // so nothing — the hand, an arc being drawn — ever steps from one ring to the next at the top.
@@ -280,11 +279,11 @@ export function spiral(S, { panel, BIN, rate, colorOf, shares, WOFF, pg }) {
         a = (x - 1) * turn - S.OFF // the ring at this radius crosses one lap of time
       const all = q < 1 && b > a ? shares(a, b, SH) * ((b - a) / turn) : 0
       if (all < 0.004) {
-        if (on) g.addColorStop((i + 0.5) / n, 'rgba(232,236,242,0)')
+        if (on) g.addColorStop((i + 0.5) / n, fade(INK.text, 0))
         on = false
         continue
       }
-      if (!on && i) g.addColorStop((i - 0.5) / n, 'rgba(232,236,242,0)')
+      if (!on && i) g.addColorStop((i - 0.5) / n, fade(INK.text, 0))
       on = any = true
       let cr = 0,
         cg = 0,
@@ -359,5 +358,5 @@ export function spiral(S, { panel, BIN, rate, colorOf, shares, WOFF, pg }) {
     ctx.globalAlpha = alpha
   }
 
-  return { smooth, marksOf, lineOf, flown, cv, ctx, rgba, seen, turns, point, arc, flushArcs, soak, ribbon, SH, flood }
+  return { smooth, marksOf, lineOf, flown, cv, ctx, seen, turns, point, arc, flushArcs, soak, ribbon, SH, flood }
 }

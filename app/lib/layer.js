@@ -16,6 +16,8 @@
  * the styles of components, as text, from the stylesheets the page has linked: a page's own do not reach into a shadow
  * root
  */
+import { INK } from './palette.js'
+
 export const stylesOf = (doc, names) =>
   [...doc.styleSheets]
     .filter((s) => names.some((n) => s.href?.includes(`/${n}.css`)))
@@ -26,8 +28,7 @@ export function floatLayer({ page: { doc, rect, size }, cleanup }, css, uses = [
   const host = doc.createElement('div'),
     root = host.attachShadow({ mode: 'open' })
   host.className = 'float-layer'
-  host.style.cssText =
-    'position:fixed;inset:0;z-index:950;pointer-events:none;display:none;font:12px/1.3 ui-sans-serif,-apple-system,"SF Pro Text","Inter",system-ui,sans-serif;color:#e8ecf2'
+  host.style.cssText = `position:fixed;inset:0;z-index:950;pointer-events:none;display:none;font:12px/1.3 ui-sans-serif,-apple-system,"SF Pro Text","Inter",system-ui,sans-serif;color:${INK.text}`
   root.innerHTML = `<style>${stylesOf(doc, uses)}${css}</style>`
   doc.body.append(host)
   cleanup(() => host.remove())

@@ -1,4 +1,5 @@
 // The ridges as drawn: one for each kind of agent, its past, and what is likely to come.
+import { INK } from '../../lib/palette.js'
 import { card } from '../../lib/fleet.js'
 import { esc } from '../../lib/text.js'
 
@@ -69,13 +70,13 @@ export function picture(
     // nights, once a day is wide enough to tell one from the next
     if (S.PX * 24 >= 36)
       for (let d = Math.floor(S.V0 / 24) * 24; d < S.V0 + S.SPAN; d += 24)
-        s += `<rect x="${X(d)}" y="6" width="${(6 * S.PX).toFixed(1)}" height="${S.H - AXIS - 6}" fill="#fff" fill-opacity=".03"/>`
+        s += `<rect x="${X(d)}" y="6" width="${(6 * S.PX).toFixed(1)}" height="${S.H - AXIS - 6}" fill="${INK.bright}" fill-opacity=".03"/>`
     const step = [1 / 6, 0.25, 0.5, 1, 2, 3, 6, 12, 24, 48, 96, 168, 336].find((h) => h * S.PX >= 64) ?? 336
     let axis = ''
     for (let k = Math.ceil(S.V0 / step); k * step <= S.V0 + S.SPAN; k++) {
       const h = k * step,
         midnight = Math.abs(h / 24 - Math.round(h / 24)) < 1e-6
-      s += `<path d="M${X(h)} 6V${S.H - AXIS}" stroke="#3a4760" stroke-opacity="${midnight ? 0.4 : 0.2}"/>`
+      s += `<path d="M${X(h)} 6V${S.H - AXIS}" stroke="${INK.grey30}" stroke-opacity="${midnight ? 0.4 : 0.2}"/>`
       if (S.x(h) < S.W - PADR - 14)
         axis += `<text x="${X(h)}" y="${S.H - 8}" text-anchor="middle">${step >= 24 || midnight ? date(h) : clock(h)}</text>`
     }
@@ -133,17 +134,17 @@ export function picture(
             .map(([m, v]) => [m, usd(v)]),
         ]),
       )
-      s += `<path d="M${PADL} ${yb}H${S.W - PADR}" stroke="${r.c}" stroke-opacity=".22"/><path d="M${PADL} ${S.y(i, TICK).toFixed(1)}H${S.W - PADR}" stroke="#fff" stroke-opacity=".07" stroke-dasharray="2 5"/>`
+      s += `<path d="M${PADL} ${yb}H${S.W - PADR}" stroke="${r.c}" stroke-opacity=".22"/><path d="M${PADL} ${S.y(i, TICK).toFixed(1)}H${S.W - PADR}" stroke="${INK.bright}" stroke-opacity=".07" stroke-dasharray="2 5"/>`
       s += `<g id="${U}fc${i}"></g>` // what is expected, redrawn as now moves
       // a lower ridge stands in front of the one above it: a dark backing, then the colour
-      s += `<g clip-path="url(#${U}past)"><path d="${d}" fill="#06080c" fill-opacity=".85"/>${g ? `<path class=ridge data-tip="r${i}" d="${g}" fill="${r.c}" fill-opacity=".2" stroke="${r.c}" stroke-opacity=".6" stroke-width="1" stroke-dasharray="3 2"/>` : ''}<path class=ridge data-tip="r${i}" d="${rec}" fill="${r.c}" fill-opacity=".42" stroke="${r.c}" stroke-width="1.25" stroke-linejoin="round"/></g>`
+      s += `<g clip-path="url(#${U}past)"><path d="${d}" fill="${INK.bg}" fill-opacity=".85"/>${g ? `<path class=ridge data-tip="r${i}" d="${g}" fill="${r.c}" fill-opacity=".2" stroke="${r.c}" stroke-opacity=".6" stroke-width="1" stroke-dasharray="3 2"/>` : ''}<path class=ridge data-tip="r${i}" d="${rec}" fill="${r.c}" fill-opacity=".42" stroke="${r.c}" stroke-width="1.25" stroke-linejoin="round"/></g>`
       labels +=
         `<rect x="10" y="${S.base(i) - 25}" width="8" height="8" rx="2" fill="${r.c}"/><text class=b x="24" y="${S.base(i) - 17}">${esc(r.name)}</text><text id="${U}tot${i}" x="24" y="${S.base(i) - 3}"></text>` +
         `<text x="${S.W - PADR + 6}" y="${S.y(i, TICK) + 4}" fill-opacity="${i ? 0.45 : 1}">$${TICK}/h</text>`
     })
     const pk = S.SC.peak
     s += `</g></g></g>${axis}<g clip-path="url(#${U}rowsClip)"><g id="${U}labs" transform="translate(0 ${-S.scrolled.toFixed(1)})">${labels}<text id="${U}peak" class="b" text-anchor="middle" x="${Math.max(PADL + 60, Math.min(S.W - PADR - 60, S.x(pk.h + S.BIN / 2)))}" y="${Math.max(14, S.y(pk.ri, pk.v) - 7)}">${usd(pk.v)} an hour · ${S.ROWS[pk.ri].name}</text></g></g>`
-    s += `<path id="${U}hover" d="M0 6V${S.H - AXIS}" stroke="#e8ecf2" stroke-opacity=".4" style="display:none;pointer-events:none"/><path id="${U}playhead" d="M0 0V${S.H - AXIS + 4}" stroke="#e8ecf2" stroke-opacity=".9"/></svg>`
+    s += `<path id="${U}hover" d="M0 6V${S.H - AXIS}" stroke="${INK.text}" stroke-opacity=".4" style="display:none;pointer-events:none"/><path id="${U}playhead" d="M0 0V${S.H - AXIS + 4}" stroke="${INK.text}" stroke-opacity=".9"/></svg>`
     pg.chart.innerHTML = s
     const $ = (id) => pg.chart.querySelector('#' + U + id)
     S.els = {

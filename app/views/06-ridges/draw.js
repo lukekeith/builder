@@ -27,6 +27,7 @@
 //   · what it costs is what that stage usually cost an hour, per kind of agent, on features that landed earlier
 //   · so the forecast tightens as it goes: the plan pins the build, finished tasks shorten it, and the past replaces it
 // Flat SVG that always exactly fills its container, like 16 · Fleet run.
+import { INK } from '../../lib/palette.js'
 import { page } from '../../lib/flat.js'
 import { Nothing } from '../../lib/panel.js'
 import { scrollBar } from '../../ui/layout/scrollview/scrollview.js'
@@ -46,7 +47,7 @@ export async function mount(panel) {
   const DATA = SPEND_IN,
     FLEET = FLEET_IN
   if (!DATA.cells?.length) throw new Nothing('No fleet session of this project recorded what it cost.')
-  const GREY = '#aebcd6'
+  const GREY = INK.grey76
   const COLOR = {
     orchestrator: LANE.build,
     audit: KIND.audit,
@@ -54,7 +55,7 @@ export async function mount(panel) {
     review: KIND['task-review'],
     fix: KIND.fix,
     walk: KIND.walk,
-    other: '#8d97a8',
+    other: INK.dim,
   }
   const MEANS = {
     orchestrator: 'the run’s own session: reads the plan, sends the others out',
@@ -290,7 +291,7 @@ export async function mount(panel) {
         : []),
       { c: GREY, label: 'fleet session', shape: 'bar' },
       { c: GREY, label: 'still expected: height at now = dollars to come', shape: 'sq soft' },
-      { c: '#fff', label: '00:00–06:00', shape: 'sq soft' },
+      { c: INK.bright, label: '00:00–06:00', shape: 'sq soft' },
     ],
   })
   let follow = true // the window keeps to its view; a zoom or pan by hand lets go of it
@@ -623,7 +624,7 @@ export async function mount(panel) {
         S.els.fc[i].innerHTML =
           v < 0.05 || px > xr - 2
             ? ''
-            : `<path d="${d}" fill="#06080c" fill-opacity=".6"/><path d="${d}" fill="${r.c}" fill-opacity=".2" stroke="${r.c}" stroke-opacity=".6" stroke-linejoin="round"/>` +
+            : `<path d="${d}" fill="${INK.bg}" fill-opacity=".6"/><path d="${d}" fill="${r.c}" fill-opacity=".2" stroke="${r.c}" stroke-opacity=".6" stroke-linejoin="round"/>` +
               `<text x="${px < xr - 74 ? px + 7 : px - 7}" ${px < xr - 74 ? '' : 'text-anchor="end"'} y="${Math.max(yb - h - 5, 12).toFixed(1)}" fill="${r.c}">${about(v)} to come</text>`
       })
       // when the running session should be over: its bar carries on, faint, with a whisker for how far off that could

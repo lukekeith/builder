@@ -5,10 +5,10 @@
   box-sizing: border-box;
   width: 268px;
   padding: 10px 12px 12px;
-  border: 1px solid #454d5c;
+  border: 1px solid var(--edge-strong);
   border-radius: 8px;
-  background: #11151c;
-  color: #e8ecf2;
+  background: var(--pop);
+  color: var(--text);
   font:
     12px/1.4 system-ui,
     sans-serif;
@@ -23,7 +23,7 @@
 }
 .ke p {
   margin: 2px 0 0;
-  color: #8d97a8;
+  color: var(--dim);
 }
 .ke h5 {
   margin: 0 0 4px;
@@ -31,27 +31,27 @@
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: #6d778a;
+  color: var(--faint);
 }
 .ke-choice {
   font: inherit;
-  color: #c3cad6;
+  color: var(--grey-80);
   background: none;
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  border: 1px solid var(--bright-a14);
   border-radius: 6px;
   padding: 4px 9px;
   cursor: pointer;
   white-space: nowrap;
 }
 .ke-choice:hover {
-  color: #fff;
-  border-color: rgba(255, 255, 255, 0.3);
-  background: rgba(255, 255, 255, 0.06);
+  color: var(--bright);
+  border-color: var(--bright-a30);
+  background: var(--bright-a06);
 }
 .ke-choice.on {
-  color: #fff;
-  background: rgba(255, 255, 255, 0.12);
-  border-color: rgba(255, 255, 255, 0.34);
+  color: var(--bright);
+  background: var(--bright-a12);
+  border-color: var(--bright-a34);
 }
 .ke label {
   display: flex;
@@ -59,10 +59,10 @@
   gap: 6px;
   padding: 2px 0;
   cursor: pointer;
-  color: #c3cad6;
+  color: var(--grey-80);
 }
 .ke label:hover {
-  color: #fff;
+  color: var(--bright);
 }
 /* what is big in the card is its text: the parts set in it follow */
 .ke.card .button,
@@ -78,7 +78,7 @@
   align-items: center;
 }
 .ke .pal small {
-  color: #8d97a8;
+  color: var(--dim);
   font-size: 10px;
   line-height: 1;
   font-variant-numeric: tabular-nums;
@@ -99,12 +99,12 @@
 }
 .ke .pal button:hover {
   background: var(--c);
-  outline: 1px solid #c3cad6;
+  outline: 1px solid var(--grey-80);
   outline-offset: 1px;
 }
 .ke .pal button.on,
 .ke .pal button:focus-visible {
-  outline: 2px solid #fff;
+  outline: 2px solid var(--bright);
   outline-offset: 1px;
   z-index: 1;
 }
@@ -112,7 +112,7 @@
   display: flex;
   gap: 6px;
   padding-top: 9px;
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  border-top: 1px solid var(--bright-a10);
 }
 .ke .foot i {
   flex: 1;
@@ -129,16 +129,16 @@
   z-index: 8999;
   pointer-events: none;
   box-sizing: border-box;
-  border: 1px solid #c3cad6;
-  box-shadow: 0 0 0 200vmax rgba(2, 3, 6, 0.72);
+  border: 1px solid var(--grey-80);
+  box-shadow: 0 0 0 200vmax var(--ink-black-a72);
 }
 .ke-ring {
   position: fixed;
   z-index: 8990;
   pointer-events: none;
   box-sizing: border-box;
-  border: 2px solid #338ced;
-  box-shadow: 0 0 0 200vmax rgba(2, 3, 6, 0.6);
+  border: 2px solid var(--blue);
+  box-shadow: 0 0 0 200vmax var(--ink-black-a60);
   opacity: 0;
   transition: opacity 0.16s ease;
 }
@@ -161,8 +161,8 @@
   padding: 0 14px;
   border: 0;
   border-radius: 0 0 8px 8px;
-  background: #338ced;
-  color: #fff;
+  background: var(--blue);
+  color: var(--bright);
   font:
     600 12px/1 system-ui,
     sans-serif;
@@ -178,7 +178,7 @@
   opacity: 1;
 }
 .ke-add:hover {
-  background: #4b9cf2;
+  background: var(--blue-hover);
 }
 .ke .grab {
   cursor: grab;
@@ -196,11 +196,11 @@
   gap: 7px;
 }
 .ke .grab h4 svg {
-  color: #566074;
+  color: var(--grey-40b);
   flex: none;
 }
 .ke .grab:hover h4 svg {
-  color: #c3cad6;
+  color: var(--grey-80);
 }
 .ke .foot .button {
   height: 28px;
@@ -258,12 +258,12 @@
   padding: 4px 6px;
 }
 .ke .tgt .tabs-row small {
-  color: #8d97a8;
+  color: var(--dim);
   font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
 .ke .tgt .tabs-row [aria-pressed='true'] small {
-  color: #c3cad6;
+  color: var(--grey-80);
 }
 .ke .tgt .own {
   display: grid;
@@ -278,31 +278,31 @@
   width: 100%;
   height: 30px;
   padding: 0 8px;
-  border: 1px solid #454d5c;
+  border: 1px solid var(--edge-strong);
   border-radius: 6px;
-  background: #0b0e14;
-  color: #e8ecf2;
+  background: var(--panel);
+  color: var(--text);
   font: inherit;
   font-variant-numeric: tabular-nums;
   outline: none;
 }
 .ke .tgt .own input:focus {
-  border-color: #338ced;
+  border-color: var(--blue);
 }
 .ke .tgt .own input[aria-invalid='true'] {
-  border-color: #e5484d;
+  border-color: var(--red);
 }
 .ke .tgt .own span {
   grid-column: 2;
-  color: #8d97a8;
+  color: var(--dim);
   font-size: 11px;
 }
 .ke .tgt .own span.err {
-  color: #f2767a;
+  color: var(--red-soft);
 }
 .ke .tabs-line {
   margin: 0 -16px;
-  border-bottom-color: rgba(255, 255, 255, 0.1);
+  border-bottom-color: var(--bright-a10);
 }
 .ke.card .cust {
   margin: 0 -4px;
@@ -311,7 +311,7 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  scrollbar-color: #454d5c transparent;
+  scrollbar-color: var(--edge-strong) transparent;
 }
 .ke.card .cust .tabs-row button {
   height: 32px;
@@ -335,7 +335,7 @@
   padding: 14px 0;
 }
 .ke .row + .row {
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  border-top: 1px solid var(--bright-a08);
 }
 .ke .row .what h5 {
   margin: 0;
@@ -343,7 +343,7 @@
   line-height: 18px;
   letter-spacing: normal;
   text-transform: none;
-  color: #e8ecf2;
+  color: var(--text);
 }
 .ke .row .what p {
   margin: 2px 0 0;
@@ -372,14 +372,14 @@
   height: 46px;
   overflow: hidden;
   border-radius: 3px;
-  background: #06080c;
+  background: var(--bg);
 }
 .ke .pc i {
   display: block;
   width: 18px;
   height: 1px;
   margin: 23px auto 0;
-  background: #6d778a;
+  background: var(--faint);
 }
 @media (max-width: 560px) {
   .ke .row {
@@ -392,7 +392,7 @@
 .ke .lay .pv {
   display: block;
   border-radius: 3px;
-  background: #06080c;
+  background: var(--bg);
 }
 .ke .lay {
   display: grid;
@@ -405,7 +405,7 @@
   margin-right: -8px;
   padding-right: 8px;
   scrollbar-width: thin;
-  scrollbar-color: #454d5c transparent;
+  scrollbar-color: var(--edge-strong) transparent;
 }
 .ke .lay button {
   flex: none;
@@ -416,7 +416,7 @@
   align-items: stretch;
   gap: 3px;
   padding: 4px 4px 5px;
-  color: #8d97a8;
+  color: var(--dim);
   white-space: normal;
   text-align: center;
   font-size: 11px;
@@ -427,17 +427,17 @@
   width: 100%;
   height: auto;
   border-radius: 3px;
-  background: #0b0e14;
-  color: #c3cad6;
+  background: var(--panel);
+  color: var(--grey-80);
 }
 .ke .lay button.on {
-  color: #fff;
-  border-color: #338ced;
-  background: rgba(51, 140, 237, 0.14);
-  box-shadow: inset 0 0 0 1px #338ced;
+  color: var(--bright);
+  border-color: var(--blue);
+  background: var(--blue-a14);
+  box-shadow: inset 0 0 0 1px var(--blue);
 }
 .ke .lay button.on svg {
-  color: #fff;
+  color: var(--bright);
 }
 /* the layouts as one sheet: a line round it and between each, no gaps and no corners; the one chosen is ringed */
 .ke.card .lay {
@@ -449,21 +449,21 @@
   padding: 0;
   border: 0;
   border-radius: 0;
-  background: #06080c;
-  box-shadow: 0 0 0 1px #454d5c;
+  background: var(--bg);
+  box-shadow: 0 0 0 1px var(--edge-strong);
   position: relative;
 }
 .ke.card .lay button:hover {
-  background: #0b0e14;
+  background: var(--panel);
   z-index: 1;
-  box-shadow: 0 0 0 1px #8d97a8;
+  box-shadow: 0 0 0 1px var(--dim);
 }
 .ke.card .lay button.on {
   z-index: 2;
   box-shadow:
-    0 0 0 1px #338ced,
-    inset 0 0 0 1px #338ced;
-  background: #06080c;
+    0 0 0 1px var(--blue),
+    inset 0 0 0 1px var(--blue);
+  background: var(--bg);
 }
 .ke.card .lay .pv {
   border-radius: 0;
@@ -487,7 +487,7 @@
   gap: 3px;
   padding: 0 0 4px;
   overflow: hidden;
-  color: #6d778a;
+  color: var(--faint);
   text-transform: uppercase;
   letter-spacing: 0.06em;
   font-size: 10px;
@@ -498,13 +498,13 @@
   display: block;
   width: 100%;
   height: auto;
-  background: #1a1f29;
-  color: #c3cad6;
+  background: var(--grey-13);
+  color: var(--grey-80);
 }
 .ke .size button.on {
-  color: #fff;
-  border-color: #338ced;
-  box-shadow: inset 0 0 0 1px #338ced;
+  color: var(--bright);
+  border-color: var(--blue);
+  box-shadow: inset 0 0 0 1px var(--blue);
 }
 .ke .size button:not(.on) svg {
   opacity: 0.6;
@@ -552,10 +552,10 @@
   flex: none;
   padding: 0 12px;
   border: 0;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  border-bottom: 1px solid var(--bright-a10);
   outline: none;
   background: none;
-  color: #e8ecf2;
+  color: var(--text);
   font: inherit;
 }
 .ke.pick .opts {
@@ -594,7 +594,7 @@
   height: 38px;
   padding: 0 16px;
   font-size: 13px;
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  border-top: 1px solid var(--bright-a10);
 }
 .ke.pick.big .opts {
   padding: 4px 16px 16px;
@@ -607,7 +607,7 @@
   width: 1px;
   align-self: stretch;
   margin: 2px 4px;
-  background: rgba(255, 255, 255, 0.14);
+  background: var(--bright-a14);
 }
 .ke.pick.big .opt .about {
   grid-column: 2;
@@ -625,7 +625,7 @@
   flex-wrap: wrap;
   gap: 6px;
   padding: 10px 16px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  border-bottom: 1px solid var(--bright-a10);
   flex: none;
 }
 .ke.pick.big .tags button {
@@ -635,22 +635,22 @@
   height: 26px;
   padding: 0 12px;
   border-radius: 13px;
-  color: #c3cad6;
+  color: var(--grey-80);
 }
 .ke.pick.big .tags button .mo {
   display: inline-flex;
   align-items: center;
   margin: 0;
   background: none;
-  color: #7db8f7;
+  color: var(--blue-pale);
 }
 .ke.pick.big .tags button.on {
-  color: #0b0e14;
-  background: #e8ecf2;
-  border-color: #e8ecf2;
+  color: var(--panel);
+  background: var(--text);
+  border-color: var(--text);
 }
 .ke.pick.big .tags button.on .mo {
-  color: #0b0e14;
+  color: var(--panel);
 }
 .ke.pick.big .grp {
   display: flex;
@@ -665,14 +665,14 @@
   gap: 2px 16px;
   align-items: start;
   padding: 0;
-  background: #06080c;
-  box-shadow: 0 0 0 1px #454d5c;
+  background: var(--bg);
+  box-shadow: 0 0 0 1px var(--edge-strong);
   position: relative;
 }
 .ke.pick.big .opt:hover {
   z-index: 1;
-  box-shadow: 0 0 0 1px #8d97a8;
-  background: #0b0e14;
+  box-shadow: 0 0 0 1px var(--dim);
+  background: var(--panel);
 }
 .ke.pick.big .opt .pv {
   grid-column: 1;
@@ -680,7 +680,7 @@
   display: block;
   width: 280px;
   height: 128px;
-  border-right: 1px solid #262b35;
+  border-right: 1px solid var(--grey-18b);
 }
 .ke.pick.big .opt b {
   grid-column: 2;
@@ -709,7 +709,7 @@
   width: 48px;
   height: 48px;
   margin-right: 16px;
-  color: #fff;
+  color: var(--bright);
   opacity: 0.5;
   transition:
     opacity 0.16s ease,
@@ -748,11 +748,11 @@
 }
 .ke.pick .opt b {
   font-weight: 500;
-  color: #e8ecf2;
+  color: var(--text);
 }
 .ke.pick .opt small {
   grid-column: 1;
-  color: #8d97a8;
+  color: var(--dim);
   font-size: 11px;
 }
 .ke.pick .opt em {
@@ -760,15 +760,15 @@
   grid-column: 2;
   align-self: center;
   font-style: normal;
-  color: #6d778a;
+  color: var(--faint);
   font-size: 11px;
 }
 .ke.pick .opt.has b {
-  color: #8d97a8;
+  color: var(--dim);
 }
 .ke.pick .none {
   padding: 16px;
-  color: #6d778a;
+  color: var(--faint);
   text-align: center;
 }
 
@@ -783,7 +783,7 @@
 .waits > header {
   flex: none;
   padding: 14px 16px 12px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  border-bottom: 1px solid var(--bright-a10);
 }
 .waits > header h4 {
   font-size: 14px;
@@ -795,7 +795,7 @@
 }
 .waits article {
   padding: 16px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: 1px solid var(--bright-a08);
 }
 .waits article:last-child {
   border-bottom: 0;
@@ -811,12 +811,12 @@
   overflow-wrap: anywhere;
 }
 .waits .top span {
-  color: #8d97a8;
+  color: var(--dim);
 }
 .waits .top em {
   margin-left: auto;
   font-style: normal;
-  color: #8d97a8;
+  color: var(--dim);
   white-space: nowrap;
 }
 .waits .top i {
@@ -825,32 +825,32 @@
   width: 8px;
   height: 8px;
   border-radius: 2px;
-  background: #d28e05;
+  background: var(--amber);
 }
 .waits .failed .top i {
-  background: #e5484d;
+  background: var(--red);
 }
 .waits article p {
   margin: 8px 0 0;
-  color: #e8ecf2;
+  color: var(--text);
   overflow-wrap: anywhere;
 }
 .waits article p.dim {
-  color: #8d97a8;
+  color: var(--dim);
 }
 .waits article p u {
   text-decoration: none;
-  color: #6d778a;
+  color: var(--faint);
 }
 .waits details {
   margin-top: 8px;
 }
 .waits summary {
-  color: #8d97a8;
+  color: var(--dim);
   cursor: pointer;
 }
 .waits summary:hover {
-  color: #fff;
+  color: var(--bright);
 }
 .waits details p {
   white-space: pre-line;
@@ -875,23 +875,23 @@
   white-space: normal;
 }
 .waits .do .button-primary {
-  border-color: #338ced;
-  background: #338ced;
-  color: #fff;
+  border-color: var(--blue);
+  background: var(--blue);
+  color: var(--bright);
   font-weight: 600;
 }
 .waits .do .button-primary:hover {
-  background: #4b9cf2;
+  background: var(--blue-hover);
 }
 .waits .do > .button {
   justify-self: start;
   border-color: transparent;
   padding-left: 0;
   background: none;
-  color: #8d97a8;
+  color: var(--dim);
 }
 .waits .do > .button:hover {
-  color: #fff;
+  color: var(--bright);
 }
 .waits input {
   flex: 1;
@@ -899,31 +899,31 @@
   height: 32px;
   box-sizing: border-box;
   padding: 0 9px;
-  border: 1px solid #454d5c;
+  border: 1px solid var(--edge-strong);
   border-radius: 6px;
-  background: #0b0e14;
-  color: #e8ecf2;
+  background: var(--panel);
+  color: var(--text);
   font: inherit;
   outline: none;
 }
 .waits input:focus {
-  border-color: #338ced;
+  border-color: var(--blue);
 }
 .waits .said {
   margin-top: 8px;
-  color: #7fd18b;
+  color: var(--green-soft);
 }
 .waits .said.no {
-  color: #f2767a;
+  color: var(--red-soft);
 }
 .waits .none {
   padding: 28px 16px;
   text-align: center;
-  color: #8d97a8;
+  color: var(--dim);
 }
 .waits .off {
   padding: 10px 16px;
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  border-top: 1px solid var(--bright-a10);
 }
 .waits .off h5 {
   margin-bottom: 6px;
@@ -933,7 +933,7 @@
   align-items: center;
   gap: 8px;
   padding: 3px 0;
-  color: #8d97a8;
+  color: var(--dim);
 }
 .waits .off div button {
   margin-left: auto;

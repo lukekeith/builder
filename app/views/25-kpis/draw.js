@@ -16,7 +16,7 @@ import { KPIS, byId, SETS, GROUPS } from '../../schema/kpi.js'
 import { fmt, change, status, alerted, fit } from '../../lib/kpi.js'
 import { scrollView } from '../../ui/layout/scrollview/scrollview.js'
 import { hoverTip } from '../../ui/primitive/tip/tip.js'
-import { colorOf, THEME } from '../../lib/palette.js'
+import { INK, THEME, colorOf } from '../../lib/palette.js'
 import { rangeOf, usual, DAYS_IN } from '../../lib/buckets.js'
 import { openWaits } from './waits.js'
 import { realOf } from '../../lib/kpi-real.js'
@@ -244,7 +244,7 @@ export async function mount(panel) {
       stats: editing
         ? [['editing', 'click a KPI to change it · drag to reorder']]
         : hot.length
-          ? [['needs a look', hot.map((t) => t.k.title).join(', '), '#e5484d']]
+          ? [['needs a look', hot.map((t) => t.k.title).join(', '), INK.red]]
           : [],
       tools: [
         {

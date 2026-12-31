@@ -75,7 +75,7 @@
   }
   .tk-row {
     border-style: solid;
-    border-color: #333945;
+    border-color: var(--edge);
   }
   .tk-figs {
     flex: 1 1 0;
@@ -103,7 +103,7 @@
     content: '';
     position: absolute;
     inset: -1px 0;
-    background: #338ced;
+    background: var(--blue);
     opacity: 0;
     transition: opacity 0.12s;
     pointer-events: none;
@@ -127,18 +127,18 @@
   .tk-figs div {
     min-width: 0;
     padding: 9px 8px 8px 12px;
-    border-right: 1px solid #222731;
+    border-right: 1px solid var(--grey-16);
     display: flex;
     flex-direction: column;
   }
   .tk-figs .over {
-    border-bottom: 1px solid #222731;
+    border-bottom: 1px solid var(--grey-16);
   }
   .tk-figs .end {
     border-right: 0;
   }
   .tk.both .tk-figs .end {
-    border-right: 1px solid #222731;
+    border-right: 1px solid var(--grey-16);
   }
   .tk-figs.name div {
     padding: 6px 8px 5px 12px;
@@ -189,7 +189,7 @@
     height: 1px;
   }
   .rg i {
-    background: repeating-linear-gradient(90deg, #6d778a 0 3px, transparent 3px 6px);
+    background: repeating-linear-gradient(90deg, var(--faint) 0 3px, transparent 3px 6px);
   }
   .rg .hi {
     top: 0;
@@ -242,15 +242,15 @@
     min-height: 0;
   }
   .tk.stacked.both .tk-heat {
-    border-top: 1px solid #222731;
+    border-top: 1px solid var(--grey-16);
   }
   .tk-tip {
     position: fixed;
     z-index: 20;
     padding: 5px 9px;
-    border: 1px solid #333945;
+    border: 1px solid var(--edge);
     border-radius: 4px;
-    background: #11151c;
+    background: var(--pop);
     color: var(--dim);
     font-size: 11px;
     line-height: 16px;

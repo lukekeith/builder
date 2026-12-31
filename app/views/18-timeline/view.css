@@ -97,7 +97,7 @@
   }
   .tl .speeds button.on {
     color: var(--text);
-    background: rgba(255, 255, 255, 0.09);
+    background: var(--bright-a09);
   }
   .tl .end.right {
     justify-content: flex-end;
@@ -113,7 +113,7 @@
     border-radius: 6px;
   }
   .tl .mid > button:hover {
-    background: rgba(255, 255, 255, 0.07);
+    background: var(--bright-a07);
   }
   .tl .ctl svg.jump {
     width: 22px;
@@ -148,7 +148,7 @@
     gap: 8px;
     padding: 0 8px;
     font-weight: 600;
-    color: rgba(255, 255, 255, 0.55);
+    color: var(--bright-a55);
   }
   .tl .live[hidden] {
     display: none;
@@ -160,35 +160,35 @@
     width: 8px;
     height: 8px;
     border-radius: 50%;
-    background: rgba(255, 255, 255, 0.5);
+    background: var(--bright-a50);
   }
   .tl .live:hover {
-    color: rgba(129, 201, 250, 0.7);
-    background: rgba(129, 201, 250, 0.05);
+    color: var(--sky-a70);
+    background: var(--sky-a05);
   }
   .tl .live:hover i {
-    background: rgba(129, 201, 250, 0.7);
+    background: var(--sky-a70);
   }
   .tl .live.on,
   .tl .live.on:hover {
-    color: #81c9fa;
-    background: rgba(129, 201, 250, 0.1);
+    color: var(--sky);
+    background: var(--sky-a10);
   }
   .tl .live.on i,
   .tl .live.on:hover i {
-    background: #81c9fa;
+    background: var(--sky);
   }
   .tl .cog {
     flex: none;
     align-self: stretch;
     width: 32px;
     margin-left: 4px;
-    border-left: 1px solid #333945;
-    color: #8d97a8;
+    border-left: 1px solid var(--edge);
+    color: var(--dim);
   }
   .tl .cog:hover {
-    color: #e8ecf2;
-    background: rgba(255, 255, 255, 0.06);
+    color: var(--text);
+    background: var(--bright-a06);
   }
   .tl .cog + .cog {
     margin-left: -8px;
@@ -201,7 +201,7 @@
     pointer-events: none;
   }
   .tl .cog.len.zoomed {
-    color: #81c9fa;
+    color: var(--sky);
   }
   .tl .cog svg {
     width: 15px;
@@ -223,8 +223,8 @@
     display: flex;
     align-items: stretch;
     height: 18px;
-    background: rgba(6, 8, 12, 0.82);
-    color: #a9b2c1;
+    background: var(--bg-a82);
+    color: var(--grey-71);
     font-size: 10px;
     line-height: 18px;
     white-space: nowrap;
@@ -237,15 +237,15 @@
     color: inherit;
   }
   .tl .long button:hover {
-    color: #fff;
-    background: rgba(255, 255, 255, 0.1);
+    color: var(--bright);
+    background: var(--bright-a10);
   }
   .tl .long .len {
     pointer-events: none;
   }
   .tl .long.zoomed .len {
     pointer-events: auto;
-    color: #81c9fa;
+    color: var(--sky);
   }
   .tl .long .set,
   .tl .long .back {

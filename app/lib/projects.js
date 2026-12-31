@@ -3,13 +3,9 @@
 //
 // The busiest eight projects (by tool calls, over the work export) take the palette; the rest get a hue of their own
 // from their name, so a project is the same colour every time, whatever else is on record.
-import { C } from './colors.js'
+import { C, hue } from './palette.js'
+export { hue }
 
-export const hue = (name) => {
-  let h = 0
-  for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0
-  return `hsl(${h % 360} 45% 62%)`
-}
 /** a stretch of a transcript that is work: one opened and left is not */
 export const isWork = (u) => u.n > 0 || u.b - u.a >= 120000
 

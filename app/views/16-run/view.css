@@ -18,15 +18,15 @@
   }
   .chart text.task.on,
   .chart text.task.on tspan {
-    fill: #fff;
+    fill: var(--bright);
     font-weight: 600;
   }
   .chart text.task.now {
-    fill: #fff;
+    fill: var(--bright);
     font-weight: 600;
   }
   .chart path.seg.on {
-    stroke: #fff;
+    stroke: var(--bright);
     stroke-opacity: 1;
   }
   .chart .future * {
@@ -34,7 +34,7 @@
   }
   .chart text.who {
     paint-order: stroke;
-    stroke: #06080c;
+    stroke: var(--bg);
     stroke-width: 3px;
     stroke-linejoin: round;
   } /* read over the lines it crosses */
@@ -48,7 +48,7 @@
   }
   .rowsctl input {
     width: 90px;
-    accent-color: #aebcd6;
+    accent-color: var(--grey-76);
   }
   .rowsctl output {
     color: var(--text);

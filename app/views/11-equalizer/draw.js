@@ -20,7 +20,7 @@
 // order the fleet picked them up; inside a feature its agents sit side by side in the order they started. Reads each
 // agent's tool calls from the monitor (lib/api.js), which reads them
 // from the fleet worktrees' Claude transcripts.
-import { C } from '../../lib/colors.js'
+import { C, INK } from '../../lib/palette.js'
 import { page } from '../../lib/flat.js'
 import { Nothing } from '../../lib/panel.js'
 import { KIND, LANE } from '../../lib/fleet.js'
@@ -128,7 +128,7 @@ export async function mount(panel) {
       'thinking',
     ],
     QUIET = 120,
-    GREY = '#aebcd6'
+    GREY = INK.grey76
   const color = (a) =>
     a.role === 'orchestrator'
       ? (LANE[a.lane] ?? LANE.build)
@@ -280,7 +280,7 @@ export async function mount(panel) {
   let KEY = null
   // The heatmap look uses one colour for every agent, not a rainbow of roles. In the grid a
   // finished agent's cell keeps that colour, stronger the more calls it made (against the session's busiest agent).
-  const HEAT = '#338ced',
+  const HEAT = INK.blue,
     MOST = Math.max(1, ...CELLS.map((r) => r.a.ev.length / 3))
   const heat = (a) => 0.14 + 0.86 * Math.sqrt(a.ev.length / 3 / MOST)
   // One cell of the rows heatmap (one agent x one kind of work): the whole cell in the colour at strength `o` (0 =
@@ -628,7 +628,7 @@ export async function mount(panel) {
             : flat
               ? `quiet ${duration(gone / 60)}`
               : `${n}/min`
-        r.note.style.fill = flat ? C.st.waiting : '#e8ecf2'
+        r.note.style.fill = flat ? C.st.waiting : INK.text
       }
       if (S.G) {
         const c1 = counts(a.ev, t),

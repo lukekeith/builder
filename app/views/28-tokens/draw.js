@@ -30,7 +30,7 @@
 // ?chart=dots|line|bars ; ?base=average|target|none ; ?target=3M ; ?above=<colour> ; ?below=<colour>
 import { canvas, ratio } from '../../ui/chart/canvas/canvas.js'
 import { fmt } from '../../lib/kpi.js'
-import { colorOf as named } from '../../lib/palette.js'
+import { INK, colorOf as named } from '../../lib/palette.js'
 import { rangeOf } from '../../lib/buckets.js'
 import { colorOf } from '../../lib/work.js'
 import { arrange, held } from '../../lib/tiles.js'
@@ -57,8 +57,8 @@ export async function mount(panel) {
   const state = { ...set, above: named(set.above), below: named(set.below) }
   // what a point is of a work day of eight hours
   const SHARE = { live: 1 / 28800, minute: 1 / 480, hour: 1 / 8, day: 1, week: 5 }
-  const ONE = '#338ced',
-    REST = '#333945',
+  const ONE = INK.blue,
+    REST = INK.edge,
     TOP = 6,
     SPAN = 5 * 60000,
     BEHIND = 6000 // the chart is drawn this far behind, so its next point is known by the time it slides in

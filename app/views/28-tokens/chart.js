@@ -1,4 +1,5 @@
 // The chart of the token monitor: tokens over the time on show, against what they are held to.
+import { INK, fade } from '../../lib/palette.js'
 import { upTo } from '../../ui/chart/axis.js'
 import { tag } from '../../ui/chart/tag.js'
 import { nameOf } from '../../lib/buckets.js'
@@ -34,20 +35,20 @@ export function charted(
     const scale = upTo(S.high)
     for (const v of scale) {
       const y = Math.round(Y(v)) + 0.5
-      g.strokeStyle = 'rgba(255,255,255,.07)'
+      g.strokeStyle = fade(INK.bright, 0.07)
       g.beginPath()
       g.moveTo(box.x, y)
       g.lineTo(right, y)
       g.stroke()
     }
-    g.strokeStyle = '#333945'
+    g.strokeStyle = INK.edge
     g.beginPath()
     g.moveTo(box.x, foot + 0.5)
     g.lineTo(right, foot + 0.5)
     g.stroke()
     const mark = (text, x) => {
       const t = g.measureText(text).width / 2
-      g.fillStyle = '#8d97a8'
+      g.fillStyle = INK.dim
       g.textAlign = 'center'
       g.fillText(text, Math.max(box.x + t, Math.min(right - t, x)), h - 9)
     }
@@ -200,13 +201,13 @@ export function charted(
         text = `${B.name} ${L ? rate(B.v) : n(Math.round(B.v))}`,
         ty = y - 11 < box.y ? y + 11 : y - 11
       g.setLineDash([2, 4])
-      g.strokeStyle = 'rgba(255,255,255,.45)'
+      g.strokeStyle = fade(INK.bright, 0.45)
       g.beginPath()
       g.moveTo(box.x, y)
       g.lineTo(right, y)
       g.stroke()
       g.setLineDash([])
-      tag(g, text, box.x, ty, { color: '#c3cad6' })
+      tag(g, text, box.x, ty, { color: INK.grey80 })
       said = { y: ty, to: box.x + g.measureText(text).width + 8 }
     }
     for (const v of scale) {
@@ -215,16 +216,16 @@ export function charted(
         x = right - 10 - g.measureText(text).width - 8,
         y = Math.max(8, Math.round(Y(v)))
       if (said && x < said.to + 4 && Math.abs(y - said.y) < 16) continue // no room for both
-      tag(g, text, x, y, { color: '#a9b2c1' })
+      tag(g, text, x, y, { color: INK.grey71 })
     }
     const spot = (x, v, ring) => {
       if (ring) {
-        g.fillStyle = '#06080c'
+        g.fillStyle = INK.bg
         g.beginPath()
         g.arc(x, Y(v), 5.5, 0, 6.2832)
         g.fill()
       }
-      g.fillStyle = whole ? hue(v) : '#e8ecf2'
+      g.fillStyle = whole ? hue(v) : INK.text
       g.beginPath()
       g.arc(x, Y(v), 3.5, 0, 6.2832)
       g.fill()
@@ -245,7 +246,7 @@ export function charted(
       const k = i(S.pointer.x),
         x = Math.max(box.x, Math.min(right, X(k)))
       g.setLineDash([1, 3])
-      g.strokeStyle = 'rgba(255,255,255,.5)'
+      g.strokeStyle = fade(INK.bright, 0.5)
       g.beginPath()
       g.moveTo(Math.round(x) + 0.5, box.y)
       g.lineTo(Math.round(x) + 0.5, foot)

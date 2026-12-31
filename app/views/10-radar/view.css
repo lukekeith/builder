@@ -6,6 +6,6 @@
     display: none;
   }
   .views button[data-v='live'].on {
-    color: #5cc8ff;
+    color: var(--running);
   }
 }

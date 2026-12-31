@@ -19,7 +19,7 @@
 // min (?skip=), from task to task (?steps=), replay speeds (?speeds=), the playhead's time, now, and live. As a panel
 // it
 // fills the panel; on its own page it is shown at three heights at once, with a long one under them, all on one clock.
-import { C } from '../../lib/colors.js'
+import { C, INK } from '../../lib/palette.js'
 import { page } from '../../lib/flat.js'
 import { Nothing } from '../../lib/panel.js'
 import { projectColors } from '../../lib/projects.js'
@@ -133,9 +133,9 @@ export async function mount(panel) {
       label: (m) => `${monthDay(A + m * MIN)} · ${hhmm(A + m * MIN)}`,
     },
     legend: [
-      { c: '#6aabf1', label: 'an agent run, in its project’s colour', shape: 'bar' },
+      { c: INK.blueSoft, label: 'an agent run, in its project’s colour', shape: 'bar' },
       { c: C.st.done, label: 'merged', shape: 'bar' },
-      { c: '#e8ecf2', label: 'the moment on show', shape: 'bar' },
+      { c: INK.text, label: 'the moment on show', shape: 'bar' },
     ],
   })
 

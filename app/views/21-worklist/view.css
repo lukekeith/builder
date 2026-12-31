@@ -47,10 +47,10 @@
     transition: border-color 0.12s;
   }
   .wl-box:hover {
-    border-color: rgba(255, 255, 255, 0.22);
+    border-color: var(--bright-a22);
   }
   .wl-box:focus-within {
-    border-color: rgba(255, 255, 255, 0.5);
+    border-color: var(--bright-a50);
   }
   .wl-box input {
     flex: 1 1 0;
@@ -87,7 +87,7 @@
   }
   .wl-clear:hover {
     color: var(--text);
-    background: rgba(255, 255, 255, 0.08);
+    background: var(--bright-a08);
   }
   .wl-clear[hidden] {
     display: none;
@@ -106,12 +106,12 @@
   }
   .wl-fbtn:hover {
     color: var(--text);
-    border-color: rgba(255, 255, 255, 0.22);
+    border-color: var(--bright-a22);
   }
   .wl-fbtn.on,
   .wl-fbtn.open {
     color: var(--text);
-    background: rgba(255, 255, 255, 0.09);
+    background: var(--bright-a09);
   }
   .wl-fbtn b {
     position: absolute;
@@ -122,8 +122,8 @@
     padding: 0 3px;
     box-sizing: border-box;
     border-radius: 7px;
-    background: #e8ecf2;
-    color: #06080c;
+    background: var(--text);
+    color: var(--bg);
     font-size: 9.5px;
     font-weight: 700;
     line-height: 14px;
@@ -153,7 +153,7 @@
     box-sizing: border-box;
     border: 1px solid var(--rule);
     border-radius: 6px;
-    background: rgba(255, 255, 255, 0.05);
+    background: var(--bright-a05);
     white-space: nowrap;
   }
   .wl-tag span {
@@ -178,7 +178,7 @@
   }
   .wl-tag button:hover {
     color: var(--text);
-    background: rgba(255, 255, 255, 0.1);
+    background: var(--bright-a10);
   }
   .wl-tag svg {
     width: 10px;
@@ -193,7 +193,7 @@
   }
   .wl-link:hover {
     color: var(--text);
-    background: rgba(255, 255, 255, 0.07);
+    background: var(--bright-a07);
   }
   .wl-count {
     flex: none;
@@ -229,14 +229,14 @@
     column-gap: 10px;
     align-content: center;
     padding: 0 12px 0 12px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    border-bottom: 1px solid var(--bright-a05);
     cursor: pointer;
   }
   .wl-row:hover {
-    background: rgba(255, 255, 255, 0.045);
+    background: var(--bright-a4-5);
   }
   .wl-row.sel {
-    background: rgba(255, 255, 255, 0.1);
+    background: var(--bright-a10);
   }
   .wl-row.over b,
   .wl-row.over > i {
@@ -267,7 +267,7 @@
     font-weight: 600;
   }
   .wl-a .wl-up {
-    color: var(--ink, #e8ecf2);
+    color: var(--ink, var(--text));
     font-variant-numeric: tabular-nums;
   } /* still going: the time it has been, counting up */
   .wl-a span {

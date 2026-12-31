@@ -1,5 +1,5 @@
 // One frame of the spiral: its turns, what was done on them, the hours round it and what is to come.
-import { C } from '../../lib/colors.js'
+import { C, INK, fade } from '../../lib/palette.js'
 import { TAU, scale } from '../../lib/tunnel.js'
 
 export function painter(
@@ -16,7 +16,6 @@ export function painter(
     marksOf,
     lineOf,
     ctx,
-    rgba,
     seen,
     turns,
     point,
@@ -71,7 +70,7 @@ export function painter(
         ctx.lineTo(S.CX + Math.sin(x * TAU) * q, S.CY - Math.cos(x * TAU) * q)
       }
       const past = Math.max(0, Math.min(1, (sNow - s) * 8))
-      ctx.strokeStyle = `rgba(232,236,242,${(0.1 + 0.2 * past) * Math.max(0, Math.min(1, (r - S.RC) / (S.RC * 0.7))) * w})`
+      ctx.strokeStyle = fade(INK.text, (0.1 + 0.2 * past) * Math.max(0, Math.min(1, (r - S.RC) / (S.RC * 0.7))) * w)
       ctx.stroke()
     }
 
@@ -102,11 +101,11 @@ export function painter(
       for (let i = 0; i < n; i++) {
         const a = S.ACC[i * 4 + 3]
         if (a < 0.004) {
-          if (on) g.addColorStop((i + 0.5) / n, 'rgba(232,236,242,0)')
+          if (on) g.addColorStop((i + 0.5) / n, fade(INK.text, 0))
           on = false
           continue
         }
-        if (!on && i) g.addColorStop((i - 0.5) / n, 'rgba(232,236,242,0)')
+        if (!on && i) g.addColorStop((i - 0.5) / n, fade(INK.text, 0))
         on = true
         g.addColorStop(
           (i + 0.5) / n,
@@ -138,11 +137,11 @@ export function painter(
               a + (i + 1) * len - (i < n - 1 ? len * 0.06 : 0),
               S.FCL.j + fi,
               S.FCL.nl,
-              rgba(GREY, g.cur ? 0.42 : 0.3),
+              fade(GREY, g.cur ? 0.42 : 0.3),
               0.6,
             )
         }
-        if (p.after) arc(p.after[0], p.after[1], S.FCL.j + fi, S.FCL.nl, rgba(GREY, 0.16), 0.6)
+        if (p.after) arc(p.after[0], p.after[1], S.FCL.j + fi, S.FCL.nl, fade(GREY, 0.16), 0.6)
       })
     // merges, on the coil's outer line: the ones that happened, and the ones expected
     const dot = (t, fill) => {
@@ -178,9 +177,9 @@ export function painter(
       // one band behind the whole row, so the names read against whatever passes under them
       const x1 = S.CX - S.RC - 6,
         band = ctx.createLinearGradient(x1 - 28, 0, x1, 0)
-      band.addColorStop(0, rgba(BG, 0.5))
-      band.addColorStop(1, rgba(BG, 0)) // the page's own background at half strength; it lets go before the centre
-      ctx.fillStyle = rgba(BG, 0.5)
+      band.addColorStop(0, fade(BG, 0.5))
+      band.addColorStop(1, fade(BG, 0)) // the page's own background at half strength; it lets go before the centre
+      ctx.fillStyle = fade(BG, 0.5)
       ctx.fillRect(0, S.CY - 10, x1 - 28, 20)
       ctx.fillStyle = band
       ctx.fillRect(x1 - 28, S.CY - 10, 28, 20)
@@ -240,7 +239,7 @@ export function painter(
           Math.abs(sx) > 1e-9 ? S.W / 2 / Math.abs(sx) : Infinity,
           Math.abs(cy) > 1e-9 ? S.H / 2 / Math.abs(cy) : Infinity,
         ) // how far the edge is in this direction
-        ctx.strokeStyle = `rgba(232,236,242,${big ? 0.55 : 0.25})`
+        ctx.strokeStyle = fade(INK.text, big ? 0.55 : 0.25)
         ctx.lineWidth = 1
         ctx.beginPath()
         ctx.moveTo(S.CX + sx * d, S.CY + cy * d)

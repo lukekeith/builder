@@ -1,4 +1,5 @@
 // The shapes the equalizer takes: a heatmap, a grid of cells, the whole fleet as one, a row for each agent.
+import { INK } from '../../lib/palette.js'
 import { esc } from '../../lib/text.js'
 
 export function shapes(
@@ -97,7 +98,7 @@ export function shapes(
       hov = document.createElementNS('http://www.w3.org/2000/svg', 'rect')
       hov.id = U + 'hov'
       hov.setAttribute('fill', 'none')
-      hov.setAttribute('stroke', '#9a9ea6')
+      hov.setAttribute('stroke', INK.grey63)
       hov.setAttribute('shape-rendering', 'crispEdges')
       hov.style.pointerEvents = 'none'
     }
@@ -144,7 +145,7 @@ export function shapes(
       pitch = bh >= 120 ? 8 : bh >= 50 ? 5 : 4,
       gap = pitch >= 8 ? 2 : 1
     // bars are cut into steps, like a level meter: one mask, in each cell's own coordinates
-    let s = `<svg width=${S.W} height=${tall} viewBox="0 0 ${S.W} ${tall}" style="height:${tall}px"><defs><pattern id="${U}steps" width=8 height=${pitch} y=${bh % pitch} patternUnits=userSpaceOnUse><rect width=8 height=${pitch - gap} y=${gap} fill="#fff"/></pattern><mask id="${U}meter" maskUnits=userSpaceOnUse x=0 y=0 width=${cw} height=${bh}><rect width=${cw} height=${bh} fill="url(#${U}steps)"/></mask></defs>`
+    let s = `<svg width=${S.W} height=${tall} viewBox="0 0 ${S.W} ${tall}" style="height:${tall}px"><defs><pattern id="${U}steps" width=8 height=${pitch} y=${bh % pitch} patternUnits=userSpaceOnUse><rect width=8 height=${pitch - gap} y=${gap} fill="${INK.bright}"/></pattern><mask id="${U}meter" maskUnits=userSpaceOnUse x=0 y=0 width=${cw} height=${bh}><rect width=${cw} height=${bh} fill="url(#${U}steps)"/></mask></defs>`
     pg.tips.clear()
     // Above the grid, the whole fleet as one equalizer: the six kinds of work, added up over every agent
     // running now. It is also the key to the six columns inside each cell.
@@ -152,12 +153,12 @@ export function shapes(
       gl = Math.floor((gw - 14) / 5) * 5
     s = s.replace(
       '</defs>',
-      `<pattern id="${U}gsteps" x=${PAD} width=5 height=8 patternUnits=userSpaceOnUse><rect width=4 height=8 fill="#fff"/></pattern><mask id="${U}gmeter" maskUnits=userSpaceOnUse x=0 y=0 width=${S.W} height=${tall}><rect width=${S.W} height=${tall} fill="url(#${U}gsteps)"/></mask></defs>`,
+      `<pattern id="${U}gsteps" x=${PAD} width=5 height=8 patternUnits=userSpaceOnUse><rect width=4 height=8 fill="${INK.bright}"/></pattern><mask id="${U}gmeter" maskUnits=userSpaceOnUse x=0 y=0 width=${S.W} height=${tall}><rect width=${S.W} height=${tall} fill="url(#${U}gsteps)"/></mask></defs>`,
     )
     let all = ''
     for (let k = 0; k < 6 && !GRAD; k++) {
       const x = PAD + Math.round((k * gw) / 5) * 5
-      s += `<text x=${x} y=${PAD + 11}><tspan fill="#e8ecf2" font-weight=600>${gw >= 110 ? BANDS[k] : SHORT[k]}</tspan>${gw >= 340 ? `<tspan dx=8>${SHORT[k]} · ${MEANS[k]}</tspan>` : gw >= 110 ? `<tspan dx=8>${SHORT[k]}</tspan>` : ''}</text><text class=r id="${U}gv${k}" x=${x + gl} y=${PAD + 11}></text>`
+      s += `<text x=${x} y=${PAD + 11}><tspan fill="${INK.text}" font-weight=600>${gw >= 110 ? BANDS[k] : SHORT[k]}</tspan>${gw >= 340 ? `<tspan dx=8>${SHORT[k]} · ${MEANS[k]}</tspan>` : gw >= 110 ? `<tspan dx=8>${SHORT[k]}</tspan>` : ''}</text><text class=r id="${U}gv${k}" x=${x + gl} y=${PAD + 11}></text>`
       all += `<rect class=track x=${x} y=${PAD + 19} width=${gl} height=16 /><rect id="${U}gb${k}" x=${x} y=${PAD + 19} width=0 height=16 fill="${GREY}" />`
     }
     s += `<g mask="url(#${U}gmeter)">${all}</g>`
@@ -224,12 +225,12 @@ export function shapes(
       top = PAD + (SM ? 17 : 19),
       // ?size=sm: meters 4px high, for a strip that should take little room
       bh = SM ? 4 : Math.max(8, Math.min(40, S.H - top - PAD))
-    let s = `<svg width=${S.W} height=${S.H} viewBox="0 0 ${S.W} ${S.H}"><defs><pattern id="${U}gsteps" x=${PAD} width=5 height=8 patternUnits=userSpaceOnUse><rect width=4 height=8 fill="#fff"/></pattern><mask id="${U}gmeter" maskUnits=userSpaceOnUse x=0 y=0 width=${S.W} height=${S.H}><rect width=${S.W} height=${S.H} fill="url(#${U}gsteps)"/></mask></defs>`,
+    let s = `<svg width=${S.W} height=${S.H} viewBox="0 0 ${S.W} ${S.H}"><defs><pattern id="${U}gsteps" x=${PAD} width=5 height=8 patternUnits=userSpaceOnUse><rect width=4 height=8 fill="${INK.bright}"/></pattern><mask id="${U}gmeter" maskUnits=userSpaceOnUse x=0 y=0 width=${S.W} height=${S.H}><rect width=${S.W} height=${S.H} fill="url(#${U}gsteps)"/></mask></defs>`,
       all = ''
     pg.tips.clear()
     for (let k = 0; k < 6; k++) {
       const x = PAD + Math.round((k * gw) / 5) * 5
-      s += `<text x=${x} y=${PAD + 11}><tspan fill="#e8ecf2" font-weight=600>${gw >= 110 ? BANDS[k] : SHORT[k]}</tspan>${gw >= 340 ? `<tspan dx=8>${SHORT[k]} · ${MEANS[k]}</tspan>` : gw >= 110 ? `<tspan dx=8>${SHORT[k]}</tspan>` : ''}</text><text class=r id="${U}gv${k}" x=${x + gl} y=${PAD + 11}></text>`
+      s += `<text x=${x} y=${PAD + 11}><tspan fill="${INK.text}" font-weight=600>${gw >= 110 ? BANDS[k] : SHORT[k]}</tspan>${gw >= 340 ? `<tspan dx=8>${SHORT[k]} · ${MEANS[k]}</tspan>` : gw >= 110 ? `<tspan dx=8>${SHORT[k]}</tspan>` : ''}</text><text class=r id="${U}gv${k}" x=${x + gl} y=${PAD + 11}></text>`
       all += `<rect class=track x=${x} y=${top} width=${gl} height=${bh} /><rect id="${U}gb${k}" x=${x} y=${top} width=0 height=${bh} fill="${GREY}" />`
     }
     S.G = { len: gl, wide: gw >= 170 }
@@ -274,7 +275,7 @@ export function shapes(
       tall = n * rh + PAD
     // bars are cut into steps, like a level meter: one mask, used by each column in its own coordinates, so every
     // column starts on a whole step
-    const s = `<svg width=${S.W} height=${S.H} viewBox="0 0 ${S.W} ${S.H}"><defs><pattern id="${U}steps" width=${STEP} height=8 patternUnits=userSpaceOnUse><rect width=${STEP - 1} height=8 fill="#fff"/></pattern><mask id="${U}meter" maskUnits=userSpaceOnUse x=0 y=0 width=${mw} height=${tall}><rect width=${mw} height=${tall} fill="url(#${U}steps)"/></mask><clipPath id="${U}under"><rect x=0 y=${HEAD} width=${S.W} height=${S.H - HEAD} /></clipPath></defs>`
+    const s = `<svg width=${S.W} height=${S.H} viewBox="0 0 ${S.W} ${S.H}"><defs><pattern id="${U}steps" width=${STEP} height=8 patternUnits=userSpaceOnUse><rect width=${STEP - 1} height=8 fill="${INK.bright}"/></pattern><mask id="${U}meter" maskUnits=userSpaceOnUse x=0 y=0 width=${mw} height=${tall}><rect width=${mw} height=${tall} fill="url(#${U}steps)"/></mask><clipPath id="${U}under"><rect x=0 y=${HEAD} width=${S.W} height=${S.H - HEAD} /></clipPath></defs>`
     let body = ''
     const meters = ['', '', '', '', '', '']
     pg.tips.clear()
@@ -311,7 +312,7 @@ export function shapes(
     let heads = ''
     // each column's head: its name on the left, and on the right the time the whole session has put into it so far
     for (let k = 0; k < 6; k++)
-      heads += `<text x=${mx + k * bw} y=15 fill="#e8ecf2" style="font-size:10.5px">${bw >= 90 ? BANDS[k] : SHORT[k]}</text><text class=r id="${U}ht${k}" x=${mx + k * bw + mw} y=15 style="font-size:10.5px"></text>`
+      heads += `<text x=${mx + k * bw} y=15 fill="${INK.text}" style="font-size:10.5px">${bw >= 90 ? BANDS[k] : SHORT[k]}</text><text class=r id="${U}ht${k}" x=${mx + k * bw + mw} y=15 style="font-size:10.5px"></text>`
     pg.chart.innerHTML =
       s +
       (n

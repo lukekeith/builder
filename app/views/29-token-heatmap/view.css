@@ -49,9 +49,9 @@
     position: fixed;
     z-index: 20;
     padding: 5px 9px;
-    border: 1px solid #333945;
+    border: 1px solid var(--edge);
     border-radius: 4px;
-    background: #11151c;
+    background: var(--pop);
     color: var(--dim);
     font-size: 11px;
     line-height: 16px;

@@ -26,7 +26,7 @@
 // stand on the time axis and stack upward, the fleet band above them; top hangs them from the top edge instead)
 import { timeMarks } from '../../ui/chart/axis.js'
 import { canvas } from '../../ui/chart/canvas/canvas.js'
-import { C } from '../../lib/colors.js'
+import { C, INK, fade } from '../../lib/palette.js'
 import { page } from '../../lib/flat.js'
 import { Nothing } from '../../lib/panel.js'
 import { projectColors, isWork } from '../../lib/projects.js'
@@ -40,14 +40,14 @@ export async function mount(panel) {
   if (!WORK) throw new Nothing('The monitor has no work on record yet.\nIs it running? npm run dev:all')
   const FLEETC = C.st.running
   const KINDS = [
-    { id: 'session', name: 'your session', c: '#e8ecf2' },
+    { id: 'session', name: 'your session', c: INK.text },
     { id: 'run', name: 'headless run', c: LANE.build },
     { id: 'audit', name: 'audit', c: KIND.audit },
     { id: 'implement', name: 'implement', c: KIND.implement },
     { id: 'review', name: 'review', c: KIND['task-review'] },
     { id: 'fix', name: 'fix round', c: KIND.fix },
     { id: 'walk', name: 'walk', c: KIND.walk },
-    { id: 'other', name: 'other agent', c: '#77819a' },
+    { id: 'other', name: 'other agent', c: INK.grey54 },
   ]
   // One colour per project, and everything of that project wears it — its agent runs and its fleet runs alike
   // (lib/projects.js, which every view reads its project colours from).
@@ -158,7 +158,7 @@ export async function mount(panel) {
       items = live
         .slice(0, 8)
         .map((i) => ({ c: PCOLOR[i], label: PROJECTS[i] }))
-        .concat(live.length > 8 ? [{ c: '#77819a', label: `${live.length - 8} more, each its own colour` }] : [])
+        .concat(live.length > 8 ? [{ c: INK.grey54, label: `${live.length - 8} more, each its own colour` }] : [])
     pg.legend(items.map((i) => ({ ...i, shape: 'bar' })))
   }
   // To the fleet run before, to the one after, and to now — the master timeline's kind of button. On a grid they move
@@ -245,17 +245,17 @@ export async function mount(panel) {
     ctx.textBaseline = 'alphabetic'
     for (const [t, name, major] of timeMarks(t0, t1, W)) {
       const px = Math.round(x(t)) + 0.5
-      ctx.strokeStyle = `rgba(232,236,242,${major ? 0.16 : 0.07})`
+      ctx.strokeStyle = fade(INK.text, major ? 0.16 : 0.07)
       ctx.beginPath()
       ctx.moveTo(px, 0)
       ctx.lineTo(px, H - AXIS + 3)
       ctx.stroke()
       if (px + 4 + ctx.measureText(name).width < W) {
-        ctx.fillStyle = major ? '#c3cbd8' : '#8d97a8'
+        ctx.fillStyle = major ? INK.grey81 : INK.dim
         ctx.fillText(name, px + 4, H - 3)
       }
     }
-    ctx.strokeStyle = 'rgba(232,236,242,.14)'
+    ctx.strokeStyle = fade(INK.text, 0.14)
     ctx.beginPath()
     ctx.moveTo(0, H - AXIS + 0.5)
     ctx.lineTo(W, H - AXIS + 0.5)
@@ -285,7 +285,7 @@ export async function mount(panel) {
           y = up ? at - (row[i] + 1) * rh : at + row[i] * rh
         if (up ? y < at - room - 0.5 : y + rh > at + room + 0.5) continue
         ctx.globalAlpha = hover === u ? 1 : crowded ? 0.6 : u.fleet ? 0.9 : 0.85
-        ctx.fillStyle = hover === u ? '#fff' : colorOf(u)
+        ctx.fillStyle = hover === u ? INK.bright : colorOf(u)
         ctx.fillRect(xa, y, w, Math.max(1, rh - gap)) // the run under the pointer is white; the rest stay as they are
         HIT.push(xa - 1, xa + w + 1, y, y + rh, u)
       }
@@ -309,16 +309,16 @@ export async function mount(panel) {
     if (agents && SINCE > t0 && SINCE < t1) {
       const px = Math.round(x(SINCE)) + 0.5,
         name = 'no agent runs on record before this'
-      ctx.fillStyle = 'rgba(232,236,242,.04)'
+      ctx.fillStyle = fade(INK.text, 0.04)
       ctx.fillRect(0, 0, px, H - AXIS)
-      ctx.strokeStyle = 'rgba(232,236,242,.3)'
+      ctx.strokeStyle = fade(INK.text, 0.3)
       ctx.setLineDash([3, 3])
       ctx.beginPath()
       ctx.moveTo(px, 0)
       ctx.lineTo(px, H - AXIS)
       ctx.stroke()
       ctx.setLineDash([])
-      ctx.fillStyle = '#8d97a8'
+      ctx.fillStyle = INK.dim
       if (px - 6 - ctx.measureText(name).width > 0) {
         ctx.textAlign = 'right'
         ctx.fillText(name, px - 6, H - AXIS - 5)
@@ -333,7 +333,7 @@ export async function mount(panel) {
         ww = Math.max(3, x(wb) - xa),
         wx = Math.min(xa, x(wb) - ww)
       if (wx < W && wx + ww > 0) {
-        ctx.fillStyle = 'rgba(232,236,242,.18)'
+        ctx.fillStyle = fade(INK.text, 0.18)
         ctx.fillRect(wx, 0, ww, H - AXIS) // filled and see-through, with no outline: a mark, not a handle
       }
     }
@@ -341,7 +341,7 @@ export async function mount(panel) {
       // the playhead: the moment the grid is showing, with a head to take hold of
       const px = Math.min(W - 1, Math.round(x(panel.clock.now())))
       if (px >= 0 && px <= W) {
-        ctx.fillStyle = '#e8ecf2'
+        ctx.fillStyle = INK.text
         ctx.fillRect(px - 1, 0, 2, H - AXIS + 3)
         ctx.beginPath()
         ctx.moveTo(px - 5, 0)
@@ -357,11 +357,11 @@ export async function mount(panel) {
     acts.off(!ar.prev, !ar.next, atNow())
     if (LIMIT && LOW > t0) {
       const px = Math.round(x(LOW))
-      ctx.fillStyle = 'rgba(6,8,12,.55)'
+      ctx.fillStyle = fade(INK.bg, 0.55)
       ctx.fillRect(0, 0, px, H - AXIS)
     } // pulled past the far end: nothing there
     if (T > t1) {
-      ctx.fillStyle = '#8d97a8'
+      ctx.fillStyle = INK.dim
       ctx.textAlign = 'right'
       ctx.fillText('now →', W - 4, 10)
       ctx.textAlign = 'left'
@@ -369,15 +369,15 @@ export async function mount(panel) {
     else if (END != null) {
       // now is on screen with room after it: a line where time stops, and nothing beyond
       const px = Math.round(x(T)) + 0.5
-      ctx.fillStyle = 'rgba(6,8,12,.55)'
+      ctx.fillStyle = fade(INK.bg, 0.55)
       ctx.fillRect(px, 0, W - px, H - AXIS)
-      ctx.strokeStyle = 'rgba(232,236,242,.6)'
+      ctx.strokeStyle = fade(INK.text, 0.6)
       ctx.beginPath()
       ctx.moveTo(px, 0)
       ctx.lineTo(px, H - AXIS + 3)
       ctx.stroke()
       if (px + 26 < W) {
-        ctx.fillStyle = '#e8ecf2'
+        ctx.fillStyle = INK.text
         ctx.fillText('now', px + 4, 10)
       }
     }

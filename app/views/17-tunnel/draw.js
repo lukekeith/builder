@@ -41,7 +41,7 @@
 // Flat canvas that always exactly fills its container: the outer edge of the tunnel is at the container's corners,
 // so the coil runs off its sides and the clock face sits along its edge.
 import { plate } from '../../ui/chart/tag.js'
-import { C } from '../../lib/colors.js'
+import { C, INK, fade } from '../../lib/palette.js'
 import { page } from '../../lib/flat.js'
 import { Nothing } from '../../lib/panel.js'
 import { select } from '../../ui/primitive/select/select.js'
@@ -57,7 +57,7 @@ import { spiral } from './spiral.js'
 export async function mount(panel) {
   const S = {} // what changes while it is on show, and more than one of its files reads
   const set = panel.options,
-    GREY = '#aebcd6',
+    GREY = INK.grey76,
     BG = C.bg
   const [FLEET, WORK] = await Promise.all([panel.data.fleet({ besides: true }), panel.data.work()])
   if (!WORK) throw new Nothing('The monitor has no work on record yet.\nIs it running? npm run dev:all')
@@ -99,14 +99,14 @@ export async function mount(panel) {
   const BIN = WORK.bin / HOUR,
     REST = 3 / 60 // BIN: tool calls are counted per half minute · REST: how long a band stays free before it is reused
   const KINDS = [
-    { id: 'session', name: 'your session', c: '#b4c2d6' },
+    { id: 'session', name: 'your session', c: INK.grey77 },
     { id: 'run', name: 'headless run', c: LANE.build },
     { id: 'audit', name: 'audit', c: KIND.audit },
     { id: 'implement', name: 'implement', c: KIND.implement },
     { id: 'review', name: 'review', c: KIND['task-review'] },
     { id: 'fix', name: 'fix round', c: KIND.fix },
     { id: 'walk', name: 'walk', c: KIND.walk },
-    { id: 'other', name: 'other agent', c: '#77819a' },
+    { id: 'other', name: 'other agent', c: INK.grey54 },
   ]
   const kindOf = (u) => (u.k === 'agent' ? (KINDS.some((k) => k.id === u.role) ? u.role : 'other') : u.k)
   S.UNITS = []
@@ -165,7 +165,7 @@ export async function mount(panel) {
     const calls = S.PROJECTS.map(() => 0)
     for (const u of S.UNITS) calls[u.p] += u.n
     const rank = calls.map((n, i) => i).sort((p, n) => calls[n] - calls[p])
-    PCOLOR = S.PROJECTS.map((_, i) => C.cat[rank.indexOf(i)] ?? '#77819a')
+    PCOLOR = S.PROJECTS.map((_, i) => C.cat[rank.indexOf(i)] ?? INK.grey54)
     PRANK = rank.filter((i) => calls[i] > 0)
     tally()
     // the stretches in which anything at all was working, joined up — what lies between two of them is a gap
@@ -219,7 +219,7 @@ export async function mount(panel) {
   S.SHADES = []
 
   let CUM = new Float64Array(0)
-  const OTHERS = '#77819a'
+  const OTHERS = INK.grey54
   function tally() {
     const proj = COLOR === 'project',
       top = PRANK.slice(0, 8)
@@ -484,7 +484,7 @@ export async function mount(panel) {
       COLOR === 'project'
         ? PRANK.slice(0, 8)
             .map((i) => ({ c: PCOLOR[i], label: S.PROJECTS[i], shape: 'bar' }))
-            .concat(PRANK.length > 8 ? [{ c: '#77819a', label: `${PRANK.length - 8} more`, shape: 'bar' }] : [])
+            .concat(PRANK.length > 8 ? [{ c: INK.grey54, label: `${PRANK.length - 8} more`, shape: 'bar' }] : [])
         : KINDS.map((k) => ({ c: k.c, label: k.name, shape: 'bar' }))
     items.push(
       {
@@ -524,7 +524,7 @@ export async function mount(panel) {
   mark()
   markLap()
   legend()
-  const { smooth, marksOf, lineOf, flown, cv, ctx, rgba, seen, turns, point, arc, flushArcs, soak, ribbon, SH, flood } =
+  const { smooth, marksOf, lineOf, flown, cv, ctx, seen, turns, point, arc, flushArcs, soak, ribbon, SH, flood } =
     spiral(S, { panel, BIN, rate, colorOf, shares, WOFF, pg })
   const text = (s, x, y, color, font = '11px ui-sans-serif, system-ui, sans-serif') => {
     ctx.font = font
@@ -536,7 +536,7 @@ export async function mount(panel) {
   const pill = (s, x, y, color) => {
     ctx.font = '11px ui-sans-serif, system-ui, sans-serif'
     const w = ctx.measureText(s).width
-    plate(ctx, x - w / 2 - PLATE, y - 8.5, w + PLATE * 2, 17, { r: 6, fill: 'rgba(24,30,43,.92)' })
+    plate(ctx, x - w / 2 - PLATE, y - 8.5, w + PLATE * 2, 17, { r: 6, fill: fade(INK.plate, 0.92) })
     ctx.fillStyle = color
     ctx.fillText(s, x, y + 0.5)
   }
@@ -603,11 +603,11 @@ export async function mount(panel) {
     // the edge
     const TRAIL = 0.42,
       h0 = th - TAU / 4,
-      fade = ctx.createConicGradient(h0 - TRAIL, S.CX, S.CY)
-    fade.addColorStop(0, 'rgba(232,236,242,0)')
-    fade.addColorStop(TRAIL / TAU, 'rgba(232,236,242,.2)')
-    fade.addColorStop(Math.min(1, TRAIL / TAU + 1e-4), 'rgba(232,236,242,0)')
-    ctx.fillStyle = fade
+      trail = ctx.createConicGradient(h0 - TRAIL, S.CX, S.CY)
+    trail.addColorStop(0, fade(INK.text, 0))
+    trail.addColorStop(TRAIL / TAU, fade(INK.text, 0.2))
+    trail.addColorStop(Math.min(1, TRAIL / TAU + 1e-4), fade(INK.text, 0))
+    ctx.fillStyle = trail
     // its edges are the coil's own lines — the one the hand's end is drawing, and the turn inside it — not circles
     const back = (i) => (TRAIL * (24 - i)) / 24
     ctx.beginPath()
@@ -623,19 +623,19 @@ export async function mount(panel) {
     }
     ctx.closePath()
     ctx.fill()
-    ctx.strokeStyle = 'rgba(232,236,242,.22)'
+    ctx.strokeStyle = fade(INK.text, 0.22)
     ctx.lineWidth = 1
     ctx.beginPath()
     ctx.moveTo(S.CX + hx * S.RC, S.CY + hy * S.RC)
     ctx.lineTo(S.CX + hx * r1, S.CY + hy * r1)
     ctx.stroke()
-    ctx.strokeStyle = '#e8ecf2'
+    ctx.strokeStyle = INK.text
     ctx.lineWidth = 2
     ctx.beginPath()
     ctx.moveTo(S.CX + hx * r1, S.CY + hy * r1)
     ctx.lineTo(S.CX + hx * r2, S.CY + hy * r2)
     ctx.stroke()
-    ctx.fillStyle = '#e8ecf2'
+    ctx.fillStyle = INK.text
     ctx.beginPath()
     ctx.arc(S.CX + hx * r2, S.CY + hy * r2, 3.5, 0, TAU)
     ctx.fill() // the hand's outer end
@@ -652,7 +652,6 @@ export async function mount(panel) {
     marksOf,
     lineOf,
     ctx,
-    rgba,
     seen,
     turns,
     point,

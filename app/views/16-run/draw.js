@@ -13,7 +13,7 @@
 //   · fix rounds, repeat walks and parks cannot be known ahead, so none are drawn
 // Flat SVG that always exactly fills its container: nothing scrolls. Zooming and panning change which
 // stretch of time is on screen (time only — heights stay put); a bar under the chart shows that window.
-import { C } from '../../lib/colors.js'
+import { C, INK } from '../../lib/palette.js'
 import { page } from '../../lib/flat.js'
 import { Nothing } from '../../lib/panel.js'
 import { projectColors } from '../../lib/projects.js'
@@ -51,7 +51,7 @@ export async function mount(panel) {
   const SES = DATA.sessions[set.s ?? START] ?? DATA.sessions[DATA.default],
     FEATS = SES.features,
     SI = DATA.sessions.indexOf(SES)
-  const GREY = '#aebcd6'
+  const GREY = INK.grey76
   // the project these fleet records are of, in its colour — the one it has on the fleet timeline and in the work list
   const PCOL = projectColors(await panel.data.work()).of(DATA.project)
 
@@ -117,7 +117,7 @@ export async function mount(panel) {
               : 0
             : (share * (v - u)) / (r.b - r.a)
         seg(u, v, rise, {
-          c: d ? (KIND[d.k] ?? '#8d97a8') : side ? KIND.audit : (LANE[r.lane] ?? LANE.build),
+          c: d ? (KIND[d.k] ?? INK.dim) : side ? KIND.audit : (LANE[r.lane] ?? LANE.build),
           soft: !d && !side,
           j,
           n,
@@ -210,7 +210,7 @@ export async function mount(panel) {
           b: v,
           p0: levR(u),
           p1: levR(v),
-          c: off(u, v) || !r ? null : d ? (KIND[d.k] ?? '#8d97a8') : side ? KIND.audit : (LANE[r.lane] ?? LANE.build),
+          c: off(u, v) || !r ? null : d ? (KIND[d.k] ?? INK.dim) : side ? KIND.audit : (LANE[r.lane] ?? LANE.build),
           soft: !d && !side,
           j,
           n,
@@ -702,7 +702,7 @@ export async function mount(panel) {
           s += `<path d="M${fx} ${S.mainY}V${y.yb}" stroke="${GREY}" stroke-opacity=".28" stroke-width="2" stroke-linecap="butt"/>`
         u.g.innerHTML = s
         u.g.setAttribute('opacity', queued ? 0.55 : 1)
-        u.mark.innerHTML = `<circle cx="${xe}" cy="${S.mainY}" r="4.5" fill="#06080c" stroke="${C.st.done}" stroke-opacity="${queued ? 0.4 : 0.8}" stroke-width="1.5"/>`
+        u.mark.innerHTML = `<circle cx="${xe}" cy="${S.mainY}" r="4.5" fill="${INK.bg}" stroke="${C.st.done}" stroke-opacity="${queued ? 0.4 : 0.8}" stroke-width="1.5"/>`
       })
     }
     // the last minute is cut short by the stop: count the final merge too

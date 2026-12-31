@@ -66,9 +66,9 @@
   flex: 1;
   margin-left: -1px;
   padding: 4px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  border: 1px solid var(--bright-a14);
   border-radius: 0;
-  color: #c3cad6;
+  color: var(--grey-80);
   font-weight: 400;
   text-align: center;
 }
@@ -80,13 +80,13 @@
   border-radius: 0 6px 6px 0;
 }
 .tabs-row button:hover {
-  border-color: rgba(255, 255, 255, 0.3);
-  background: rgba(255, 255, 255, 0.06);
+  border-color: var(--bright-a30);
+  background: var(--bright-a06);
   color: var(--bright);
 }
 .tabs-row button.tabs-on {
-  border-color: rgba(255, 255, 255, 0.34);
-  background: rgba(255, 255, 255, 0.12);
+  border-color: var(--bright-a34);
+  background: var(--bright-a12);
   color: var(--bright);
 }
 
@@ -94,7 +94,7 @@
   gap: 4px;
   padding: 8px 12px;
   border: 0;
-  border-bottom: 1px solid #2a303b;
+  border-bottom: 1px solid var(--grey-20);
   border-radius: 0;
 }
 .tabs-pill button {
@@ -107,6 +107,6 @@
   display: none;
 }
 .tabs-pill button.tabs-on {
-  background: #262c37;
+  background: var(--grey-18);
   color: var(--bright);
 }

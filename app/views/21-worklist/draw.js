@@ -25,6 +25,7 @@
 // Records: every project's work, from the monitor (lib/api.js) — read again when it says they have changed. On a grid
 // the list ends at
 // the grid's now. Options: ?limit=30d (no further back than that, as the fleet timeline beside it).
+import { INK, fade } from '../../lib/palette.js'
 import { projectColors, isWork } from '../../lib/projects.js'
 import { Nothing } from '../../lib/panel.js'
 import { button } from '../../ui/primitive/button/button.js'
@@ -503,47 +504,47 @@ export async function mount(panel) {
   button { all: unset; cursor: pointer; box-sizing: border-box; }
   svg { width: 14px; height: 14px; display: block; flex: none; }
   .fm { transform-origin: 0 0; /* it settles down from just under the button */ overflow: hidden; user-select: none; -webkit-user-select: none; }
-  .bar { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; align-items: center; padding: 14px; border-bottom: 1px solid rgba(255, 255, 255, .1); }
-  .box { min-width: 0; display: flex; align-items: center; gap: 7px; height: 30px; padding: 0 8px; border: 1px solid rgba(255, 255, 255, .14); border-radius: 8px; color: #8d97a8; cursor: text; transition: border-color .12s; }
-  .box:hover { border-color: rgba(255, 255, 255, .26); }
-  .box:focus-within { border-color: rgba(255, 255, 255, .55); }
-  .box input { flex: 1 1 0; min-width: 0; height: 100%; padding: 0; border: 0; outline: none; background: transparent; color: #e8ecf2; font: inherit; }
-  .box input::placeholder { color: #8d97a8; opacity: .75; }
+  .bar { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; align-items: center; padding: 14px; border-bottom: 1px solid ${fade(INK.bright, 0.1)}; }
+  .box { min-width: 0; display: flex; align-items: center; gap: 7px; height: 30px; padding: 0 8px; border: 1px solid ${fade(INK.bright, 0.14)}; border-radius: 8px; color: ${INK.dim}; cursor: text; transition: border-color .12s; }
+  .box:hover { border-color: ${fade(INK.bright, 0.26)}; }
+  .box:focus-within { border-color: ${fade(INK.bright, 0.55)}; }
+  .box input { flex: 1 1 0; min-width: 0; height: 100%; padding: 0; border: 0; outline: none; background: transparent; color: ${INK.text}; font: inherit; }
+  .box input::placeholder { color: ${INK.dim}; opacity: .75; }
   .box input::-webkit-search-cancel-button { appearance: none; }
   section { transition: background-color .12s; }
-  section:hover { background: rgba(255, 255, 255, .025); }
-  section + section { border-top: 1px solid rgba(255, 255, 255, .1); }
+  section:hover { background: ${fade(INK.bright, 0.025)}; }
+  section + section { border-top: 1px solid ${fade(INK.bright, 0.1)}; }
   section[hidden] { display: none; }
-  .fold { display: flex; align-items: center; gap: 8px; width: 100%; padding: 14px; color: #c3cbd8; font-size: 14px; font-weight: 600; line-height: 20px; }
-  .fold[aria-expanded=true], section:hover .fold { color: #fff; }
-  .fold em { font-style: normal; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: rgba(255, 255, 255, .12); color: #e8ecf2; font-size: 10.5px; font-weight: 600; line-height: 16px; text-align: center; }
+  .fold { display: flex; align-items: center; gap: 8px; width: 100%; padding: 14px; color: ${INK.grey81}; font-size: 14px; font-weight: 600; line-height: 20px; }
+  .fold[aria-expanded=true], section:hover .fold { color: ${INK.bright}; }
+  .fold em { font-style: normal; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: ${fade(INK.bright, 0.12)}; color: ${INK.text}; font-size: 10.5px; font-weight: 600; line-height: 16px; text-align: center; }
   .fold em:empty { display: none; }
-  .fold svg { margin-left: auto; color: #6d778a; transition: transform .15s; }
+  .fold svg { margin-left: auto; color: ${INK.faint}; transition: transform .15s; }
   .fold[aria-expanded=true] svg { transform: rotate(180deg); }
   .content { padding: 0 14px 14px; }
   .fold[aria-expanded=false] + .content { display: none; }
   .chips, .kinds { display: flex; flex-wrap: wrap; gap: 6px; }
-  .chip { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 9px; border: 1px solid rgba(255, 255, 255, .14); border-radius: 8px; color: #aab3c2; white-space: nowrap; }
-  .chip:hover { color: #fff; border-color: rgba(255, 255, 255, .3); }
-  .chip.on { color: #fff; background: rgba(255, 255, 255, .12); border-color: rgba(255, 255, 255, .45); }
+  .chip { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 9px; border: 1px solid ${fade(INK.bright, 0.14)}; border-radius: 8px; color: ${INK.silver}; white-space: nowrap; }
+  .chip:hover { color: ${INK.bright}; border-color: ${fade(INK.bright, 0.3)}; }
+  .chip.on { color: ${INK.bright}; background: ${fade(INK.bright, 0.12)}; border-color: ${fade(INK.bright, 0.45)}; }
   .chip em { font-style: normal; font-size: 11px; opacity: .7; font-variant-numeric: tabular-nums; }
   .kinds { margin-bottom: 8px; }
   .content > .box { margin-bottom: 6px; }
   .plist { display: flex; flex-direction: column; }
   .proj { display: grid; grid-template-columns: 26px minmax(0, 1fr) 16px; column-gap: 10px; align-items: center; width: 100%; height: 44px; padding: 0 10px 0 2px; border-radius: 6px; }
-  .proj:hover { background: rgba(255, 255, 255, .05); }
-  .proj > i { display: grid; place-content: center; width: 26px; height: 26px; border-radius: 6px; color: #06080c; font-style: normal; font-size: 10px; font-weight: 700; letter-spacing: .02em; }
+  .proj:hover { background: ${fade(INK.bright, 0.05)}; }
+  .proj > i { display: grid; place-content: center; width: 26px; height: 26px; border-radius: 6px; color: ${INK.bg}; font-style: normal; font-size: 10px; font-weight: 700; letter-spacing: .02em; }
   .proj b { display: block; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .proj small { display: block; margin-top: 2px; color: #8d97a8; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .proj u { display: grid; place-content: center; width: 16px; height: 16px; border: 1px solid rgba(255, 255, 255, .3); border-radius: 4px; text-decoration: none; }
-  .proj u svg { width: 11px; height: 11px; opacity: 0; color: #06080c; }
-  .proj.on u { border-color: #e8ecf2; background: #e8ecf2; }
+  .proj small { display: block; margin-top: 2px; color: ${INK.dim}; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .proj u { display: grid; place-content: center; width: 16px; height: 16px; border: 1px solid ${fade(INK.bright, 0.3)}; border-radius: 4px; text-decoration: none; }
+  .proj u svg { width: 11px; height: 11px; opacity: 0; color: ${INK.bg}; }
+  .proj.on u { border-color: ${INK.text}; background: ${INK.text}; }
   .proj.on u svg { opacity: 1; }
-  .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; padding: 2px; border: 1px solid rgba(255, 255, 255, .14); border-radius: 8px; }
-  .seg button { height: 26px; border-radius: 6px; color: #aab3c2; text-align: center; white-space: nowrap; }
-  .seg button:hover { color: #fff; }
-  .seg button.on { background: #e8ecf2; color: #06080c; font-weight: 600; }
-  .none { padding: 14px; color: #8d97a8; }
+  .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; padding: 2px; border: 1px solid ${fade(INK.bright, 0.14)}; border-radius: 8px; }
+  .seg button { height: 26px; border-radius: 6px; color: ${INK.silver}; text-align: center; white-space: nowrap; }
+  .seg button:hover { color: ${INK.bright}; }
+  .seg button.on { background: ${INK.text}; color: ${INK.bg}; font-weight: 600; }
+  .none { padding: 14px; color: ${INK.dim}; }
 `
   const CHEVRON =
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9.5l6 6 6-6"/></svg>'

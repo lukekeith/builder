@@ -15,7 +15,7 @@
 // ?color=<colour> ; ?base=none|average|target ; ?target=3M ; ?above=<colour> ; ?below=<colour>
 import { canvas, ratio } from '../../ui/chart/canvas/canvas.js'
 import { fmt } from '../../lib/kpi.js'
-import { colorOf } from '../../lib/palette.js'
+import { INK, colorOf, fade } from '../../lib/palette.js'
 import { dayAs, hourAs } from '../../lib/when.js'
 import { heldTo, linesOf, shade, STEPS } from '../../lib/heat.js'
 import { esc } from '../../lib/text.js'
@@ -28,7 +28,7 @@ export async function mount(panel) {
   // no days: a week by its weekdays, more by their dates
   const state = { ...set, days: set.days || null, above: colorOf(set.above), below: colorOf(set.below) }
   const HUE = colorOf(set.color),
-    DIM = '#8d97a8'
+    DIM = INK.dim
 
   app.innerHTML = `<div class=th style="--hue:${HUE}"><div class=th-top hidden></div><div class=th-map><canvas></canvas><div class=th-none hidden></div></div><div class=th-tip role=tooltip hidden></div></div>`
   const $ = (s) => app.querySelector(s),
@@ -103,7 +103,7 @@ export async function mount(panel) {
       const x = X(c.line),
         y = Y(c.slot),
         s = shade(c.v, L.top)
-      g.fillStyle = s ? sideOf(c.v, B?.cell) : '#fff'
+      g.fillStyle = s ? sideOf(c.v, B?.cell) : INK.bright
       g.globalAlpha = STEPS[s] * (c.later && s ? 0.22 : 1)
       g.fillRect(x, y, wideOf(c.line), highOf(c.slot))
     }
@@ -115,7 +115,7 @@ export async function mount(panel) {
     }
     if (until != null) {
       const c = L.cells.findLast((c) => c.t <= until)
-      if (c && until < c.t + L.len) ring(c, '#e8ecf2')
+      if (c && until < c.t + L.len) ring(c, INK.text)
     }
 
     // the names: every line there is room for; days too close together, the Mondays alone
@@ -184,7 +184,7 @@ export async function mount(panel) {
       if (B) {
         const x = Math.round(x0 + long(B.slot)) + 0.5,
           y = Math.round(up - 8 - tall(B.line)) + 0.5
-        g.strokeStyle = '#aab3c2'
+        g.strokeStyle = INK.silver
         g.lineWidth = 1
         g.setLineDash([3, 3])
         g.beginPath()
@@ -223,7 +223,7 @@ export async function mount(panel) {
       return null
     }
     const on = pointer && H(pointer.x, pointer.y)
-    if (on?.cell) ring(on.cell, 'rgba(255,255,255,.7)')
+    if (on?.cell) ring(on.cell, fade(INK.bright, 0.7))
   }
 
   function draw() {

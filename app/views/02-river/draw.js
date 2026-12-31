@@ -17,7 +17,7 @@
 // repeat walks — is "after walk", because the records cannot tell those apart.
 //
 // Flat SVG that always exactly fills its container. `?recent=<hours>` sets how long a shipped feature stays listed.
-import { C } from '../../lib/colors.js'
+import { C, INK } from '../../lib/palette.js'
 import { page } from '../../lib/flat.js'
 import { Nothing } from '../../lib/panel.js'
 import { LANE, card } from '../../lib/fleet.js'
@@ -33,7 +33,7 @@ export async function mount(panel) {
     throw new Nothing('No fleet has run in this project yet — or the monitor is not running (npm run dev:all).')
   const RECENT = set.recent,
     ROWS = +set.rows || Infinity // rows=4: no more than this many features, however much room there is
-  const GREY = '#aebcd6',
+  const GREY = INK.grey76,
     AMBER = C.st.waiting
   const STAGES = [
     ['queued', 'queued'],
@@ -223,14 +223,14 @@ export async function mount(panel) {
         n =
           live.filter((r) => r.here?.st === st).length + (st.id === 'queued' ? rows.filter((r) => r.queued).length : 0),
         usual = (live[0] ?? rows[0])?.f.ses.usual[st.id]
-      if (n) s += `<rect x="${x}" y="0" width="${cw}" height="${H}" fill="#fff" fill-opacity=".025"/>`
+      if (n) s += `<rect x="${x}" y="0" width="${cw}" height="${H}" fill="${INK.bright}" fill-opacity=".025"/>`
       s +=
-        `<path d="M${x} 0V${H}" stroke="#3a4760" stroke-opacity=".35"/><text class="${n ? 'b' : ''}" x="${x + 9}" y="18">${cw > 96 || !st.name.includes(' ') ? st.name : st.name.split(' ').at(-1)}</text>` +
+        `<path d="M${x} 0V${H}" stroke="${INK.grey30}" stroke-opacity=".35"/><text class="${n ? 'b' : ''}" x="${x + 9}" y="18">${cw > 96 || !st.name.includes(' ') ? st.name : st.name.split(' ').at(-1)}</text>` +
         // how many are in it now, at the column's right edge
         (n ? `<text class=b x="${x + cw - 9}" y="18" text-anchor="end">${n}</text>` : '')
       if (usual && cw > 70) s += `<text class=dim x="${x + 9}" y="34">usual ${dur(usual)}</text>`
     })
-    s += `<path d="M${W - PADR} 0V${H}" stroke="#3a4760" stroke-opacity=".35"/><text x="${W - PADR + 10}" y="18">merge</text><path d="M0 ${HEAD}H${W}" stroke="#3a4760" stroke-opacity=".5"/>`
+    s += `<path d="M${W - PADR} 0V${H}" stroke="${INK.grey30}" stroke-opacity=".35"/><text x="${W - PADR + 10}" y="18">merge</text><path d="M0 ${HEAD}H${W}" stroke="${INK.grey30}" stroke-opacity=".5"/>`
     if (!rows.length)
       s += `<text x="${W / 2}" y="${(H + HEAD) / 2}" text-anchor="middle">no fleet is running, and nothing shipped in the last ${RECENT} h</text>`
     list.forEach((r, i) => {
@@ -269,7 +269,7 @@ export async function mount(panel) {
           r.shipped ? '' : 'Stages still to come are estimates from features that landed earlier.',
         ),
       )
-      s += `<g class=row data-tip="f${i}"><rect class=bg x="0" y="${y0}" width="${W}" height="${rh}" fill="#fff" fill-opacity="0"/><path d="M0 ${y0 + rh}H${W}" stroke="#3a4760" stroke-opacity=".22"/>`
+      s += `<g class=row data-tip="f${i}"><rect class=bg x="0" y="${y0}" width="${W}" height="${rh}" fill="${INK.bright}" fill-opacity="0"/><path d="M0 ${y0 + rh}H${W}" stroke="${INK.grey30}" stroke-opacity=".22"/>`
       s += `<text class="b${r.queued ? ' dim' : ''}" x="12" y="${yc - 2}">${esc(cut(f.name, PADL - 20))}</text><text class="${r.over > 1 ? 'warn' : 'dim'}" x="12" y="${yc + 13}">${esc(cut(r.over > 1 ? `${what} · ${r.over.toFixed(1)}× the usual` : what, PADL - 20))}</text>`
       r.cells.forEach((c, k) => {
         const x0 = PADL + k * cw + 9,
@@ -308,7 +308,7 @@ export async function mount(panel) {
           s +=
             `<rect x="${x0 + X(c.usual)}" y="${by}" width="${Math.max(X(c.spent) - X(c.usual), 1)}" height="6" fill="${AMBER}" fill-opacity="${c.cur ? 1 : 0.6}"/>` +
             (c.spent > full ? `<path d="M${x0 + bw + 2} ${by - 1}l4 4l-4 4" fill="none" stroke="${AMBER}"/>` : '')
-        if (c.cur) s += `<circle cx="${x0 + X(c.spent)}" cy="${by + 3}" r="4" fill="${c.working ? '#e8ecf2' : col}"/>`
+        if (c.cur) s += `<circle cx="${x0 + X(c.spent)}" cy="${by + 3}" r="4" fill="${c.working ? INK.text : col}"/>`
         s += say(dur(c.spent), c.cur ? (late ? 'warn' : 'b') : 'dim')
       })
       const xm = W - PADR + 16

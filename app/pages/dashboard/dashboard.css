@@ -9,7 +9,7 @@
   gap: 8px;
   padding: 0 12px 0 0;
   border-bottom: 1px solid var(--rule);
-  background: #080b11;
+  background: var(--grey-05);
   user-select: none;
   -webkit-user-select: none;
 }
@@ -71,9 +71,9 @@
   z-index: 50;
   box-sizing: border-box;
   pointer-events: none;
-  background: #1a1f29;
+  background: var(--grey-13);
   color: var(--text);
-  border: 1px solid #454d5c;
+  border: 1px solid var(--edge-strong);
   cursor: grabbing;
   opacity: 0.9;
 }
@@ -84,7 +84,7 @@
   position: fixed;
   z-index: 51;
   width: 2px;
-  background: #338ced;
+  background: var(--blue);
   pointer-events: none;
 }
 #top .tabmark[hidden] {
@@ -92,11 +92,11 @@
 }
 #top .tab:hover {
   color: var(--text);
-  background: rgba(255, 255, 255, 0.04);
+  background: var(--bright-a04);
 }
 #top .tab.on {
   color: var(--text);
-  background: var(--bg, #0a0d13);
+  background: var(--bg, var(--grey-06b));
   cursor: default;
 }
 #top .tab.on::after {
@@ -104,7 +104,7 @@
   position: absolute;
   inset: auto 0 -1px 0;
   height: 2px;
-  background: #e8ecf2;
+  background: var(--text);
 }
 #top .tab .more {
   display: grid;
@@ -128,7 +128,7 @@
 #top .tab .more:hover,
 #top .tab .more.open {
   opacity: 1;
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--bright-a10);
 }
 #top .tab.add {
   padding: 0 13px;
@@ -159,7 +159,7 @@
   height: 24px;
   padding: 0 8px;
   border-radius: 5px;
-  color: #f0b63e;
+  color: var(--amber-lit);
   font-weight: 600;
 }
 #top .trouble[hidden] {
@@ -169,14 +169,14 @@
   width: 6px;
   height: 6px;
   border-radius: 2px;
-  background: #d28e05;
+  background: var(--amber);
 }
 #top .trouble:hover,
 #top .trouble.open {
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--bright-a08);
 }
 #top .trouble:focus-visible {
-  outline: 1px solid #338ced;
+  outline: 1px solid var(--blue);
 }
 .troubles {
   position: fixed;
@@ -197,16 +197,16 @@
 .troubles p {
   margin: 0;
   padding: 12px;
-  color: #e8ecf2;
+  color: var(--text);
   line-height: 18px;
 }
 .troubles p + p {
-  border-top: 1px solid #333945;
+  border-top: 1px solid var(--edge);
 }
 .troubles small {
   display: block;
   margin-top: 4px;
-  color: #8d97a8;
+  color: var(--dim);
   font-size: 11.5px;
   line-height: 16px;
   overflow-wrap: anywhere;
@@ -223,13 +223,13 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #5a6475;
+  background: var(--grey-41);
 }
 #top .link.live i {
-  background: #00a888;
+  background: var(--teal);
 }
 #top .link.polling i {
-  background: #d28e05;
+  background: var(--amber);
 }
 /* configure mode: every panel under a dark cover, with its name and a row of tools — cells as a title bar's are */
 .cfgo {
@@ -244,8 +244,8 @@
   padding: 4px 12px;
   box-sizing: border-box;
   overflow: hidden;
-  background: rgba(6, 8, 12, 0.8);
-  color: #e8ecf2;
+  background: var(--bg-a80);
+  color: var(--text);
   font-size: 12px;
   line-height: 16px;
   user-select: none;
@@ -259,7 +259,7 @@
   max-width: 100%;
 }
 .cfgo span {
-  color: #8d97a8;
+  color: var(--dim);
   white-space: nowrap;
   margin-top: -12px;
 }
@@ -273,8 +273,8 @@
 .cfgt {
   flex: none;
   display: flex;
-  border: 1px solid #333945;
-  background: #06080c;
+  border: 1px solid var(--edge);
+  background: var(--bg);
 }
 .pm .vc {
   all: unset;
@@ -286,7 +286,7 @@
   align-items: center;
   gap: 8px;
   padding: 14px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  border-bottom: 1px solid var(--bright-a10);
 }
 .pm.big .bar:where(:not(.panel *)) {
   cursor: grab;
@@ -298,10 +298,10 @@
 }
 .pm.big .grip {
   display: flex;
-  color: #6d778a;
+  color: var(--faint);
 }
 .pm.big .bar:hover .grip {
-  color: #e8ecf2;
+  color: var(--text);
 }
 .pm .bar > b:where(:not(.panel *)) {
   flex: 1;
@@ -309,7 +309,7 @@
 }
 .pm .q {
   margin: 2px 0 0;
-  color: #8d97a8;
+  color: var(--dim);
   line-height: 1.4;
 }
 .pm input[type='text'],
@@ -318,24 +318,24 @@
   width: 100%;
   height: 28px;
   padding: 0 8px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  border: 1px solid var(--bright-a14);
   border-radius: 8px;
   outline: none;
   background: transparent;
-  color: #e8ecf2;
+  color: var(--text);
   font: inherit;
 }
 .pm input:hover:where(:not(.panel *)) {
-  border-color: rgba(255, 255, 255, 0.26);
+  border-color: var(--bright-a26);
 }
 .pm input:focus:where(:not(.panel *)) {
-  border-color: rgba(255, 255, 255, 0.55);
+  border-color: var(--bright-a55);
 }
 .pm input[aria-invalid] {
-  border-color: #e5484d !important;
+  border-color: var(--red) !important;
 }
 .pm input:where(:not(.panel *))::placeholder {
-  color: #6d778a;
+  color: var(--faint);
 }
 /* panel settings: wide, and two screens — the views to choose from (searched, each drawn small in this panel's own
    shape, the ones that suit the shape first), then the one chosen: how it will look, beside its presets and options */
@@ -377,7 +377,7 @@
   max-width: 360px;
 }
 .pm .vl .find small {
-  color: #6d778a;
+  color: var(--faint);
 }
 .pm .vl .list {
   padding: 4px 16px 16px;
@@ -389,7 +389,7 @@
 .pm .vl .none {
   grid-column: 1 / -1;
   padding: 24px 0;
-  color: #6d778a;
+  color: var(--faint);
   text-align: center;
 }
 .pm .bar [data-do='back']:not([hidden]) {
@@ -404,22 +404,22 @@
   flex-direction: column;
   gap: 8px;
   padding: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--bright-a10);
   border-radius: 9px;
 }
 .pm .vc:hover {
-  border-color: rgba(255, 255, 255, 0.3);
+  border-color: var(--bright-a30);
 }
 .pm .vc.on {
-  border-color: #e8ecf2;
-  background: rgba(255, 255, 255, 0.05);
+  border-color: var(--text);
+  background: var(--bright-a05);
 }
 .pm .vc b:where(:not(.panel *)) {
   font-size: 13px;
 }
 .pm .vc p:where(:not(.panel *)) {
   margin: 0;
-  color: #8d97a8;
+  color: var(--dim);
   line-height: 1.35;
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -429,10 +429,10 @@
 .pm .vc .fit {
   font-size: 11px;
   font-weight: 600;
-  color: #6d778a;
+  color: var(--faint);
 }
 .pm .vc .fit.ok {
-  color: #4cc38a;
+  color: var(--mint);
 }
 /* a view drawn for show: at the panel's own size, scaled down to fit, and not to be used — nothing in it takes a
    press, a wheel or the keyboard */
@@ -442,14 +442,14 @@
   place-items: center;
   height: 132px;
   border-radius: 6px;
-  background: #06080c;
+  background: var(--bg);
   overflow: hidden;
 }
 .pm .shot > i {
   display: block;
   position: relative;
   overflow: hidden;
-  outline: 1px solid rgba(255, 255, 255, 0.12);
+  outline: 1px solid var(--bright-a12);
 }
 .pm .pv .see {
   display: flex;
@@ -469,21 +469,21 @@
   display: flex;
   gap: 16px;
   margin-top: 12px;
-  color: #6d778a;
+  color: var(--faint);
 }
 .pm .pv .cap p {
   flex: 1;
   margin: 0;
-  color: #8d97a8;
+  color: var(--dim);
   line-height: 1.4;
 }
 .pm .pv .set {
   display: flex;
   min-height: 0;
-  border-left: 1px solid #2a303b;
-  background: #12161d;
+  border-left: 1px solid var(--grey-20);
+  background: var(--grey-09);
 }
 .pm .err:where(:not(.panel *)) {
-  color: #ff8a94;
+  color: var(--red-rose);
   padding: 0 14px 12px;
 }

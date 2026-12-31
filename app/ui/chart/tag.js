@@ -1,6 +1,8 @@
 // Words over a drawing, on a ground of their own, so they read against whatever is under them.
 /** the ground: with round corners (r) it is a plate, without them a plain rectangle */
-export function plate(g, x, y, w, h, { r = 0, fill = 'rgba(6,8,12,.85)' } = {}) {
+import { INK, fade } from '../../lib/palette.js'
+
+export function plate(g, x, y, w, h, { r = 0, fill = fade(INK.bg, 0.85) } = {}) {
   g.fillStyle = fill
   if (r) {
     g.beginPath()

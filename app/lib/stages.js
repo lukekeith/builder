@@ -1,14 +1,16 @@
 // What a session did, step by step, told in few words: a row for each kind of work, and on it the steps that are close
 // together as one bar (views/22-session/draw.js).
 
+import { INK } from './palette.js'
+
 export const ACTS = {
   // its row's name · its colour · what is on it · what one of them is called
-  explore: ['explored', '#338ced', 'reading, searching, looking things up', 'look'],
-  edit: ['edited', '#00a888', 'changing files', 'edit'],
-  run: ['ran', '#9887ef', 'other commands', 'command'],
-  test: ['tested', '#d28e05', 'test runs', 'test run'],
-  browser: ['browser', '#81c9fa', 'using a browser', 'step'],
-  other: ['other', '#8d97a8', 'questions to you, skills, plans and other tools', 'step'],
+  explore: ['explored', INK.blue, 'reading, searching, looking things up', 'look'],
+  edit: ['edited', INK.teal, 'changing files', 'edit'],
+  run: ['ran', INK.purple, 'other commands', 'command'],
+  test: ['tested', INK.amber, 'test runs', 'test run'],
+  browser: ['browser', INK.sky, 'using a browser', 'step'],
+  other: ['other', INK.dim, 'questions to you, skills, plans and other tools', 'step'],
 }
 const LOOKS =
   /^(re-?read|re-?check|read|find|list|look|see|check|show|locate|inspect|compare|verify|view|search|print|get|count|measure|confirm|review|explore|load|examine|identify|trace|cat|sed|grep|rg|ls|head|tail|wc|find|jq|git (diff|log|show|status|grep|branch))\b/i

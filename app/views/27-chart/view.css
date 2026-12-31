@@ -53,7 +53,7 @@
     color: var(--st);
   }
   .kc-head .c span {
-    color: #6d778a;
+    color: var(--faint);
   }
   .kc-head .c svg {
     width: 0.8em;
@@ -71,7 +71,7 @@
   .kc-head .k2 i {
     width: 10px;
     height: 2px;
-    background: #338ced;
+    background: var(--blue);
   }
   .kc-head .k2 b {
     color: var(--text);
@@ -94,9 +94,9 @@
     position: absolute;
     top: 2px;
     padding: 3px 8px;
-    border: 1px solid #333945;
+    border: 1px solid var(--edge);
     border-radius: 4px;
-    background: #11151c;
+    background: var(--pop);
     color: var(--dim);
     font-size: 11px;
     line-height: 15px;
@@ -111,7 +111,7 @@
   }
   .kc-when u {
     text-decoration: none;
-    color: #338ced;
+    color: var(--blue);
   }
   .kc-when[hidden] {
     display: none;

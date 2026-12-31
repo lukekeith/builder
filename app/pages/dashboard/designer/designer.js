@@ -20,6 +20,7 @@
 // picture; preset(id) is told which was picked (the dashboard takes its panels and their views whole).
 // escape(): told of an Escape with nothing on the board to call off — from a board with lines on it, the first one goes
 // back to the choices. Returns { drawn() }: the layout on the board now, or null while nothing has been drawn.
+import { INK } from '../../../lib/palette.js'
 import { clamp } from '../../../lib/num.js'
 import { readSize } from '../../../lib/layout.js'
 import { esc } from '../../../lib/text.js'
@@ -191,7 +192,7 @@ export function designer(root, { done, start = null, cancel = null, presets = []
         const w = r.x1 - r.x0,
           h = r.y1 - r.y0,
           on = r.leaf === chosen
-        s += `<rect x="${r.x0 + 0.5}" y="${r.y0 + 0.5}" width="${Math.max(0, w - 1)}" height="${Math.max(0, h - 1)}" fill="#fff" fill-opacity="${hit.has(r.leaf) || on ? 0.045 : 0.012}" stroke="#fff" stroke-opacity="${on ? 0.9 : 0.3}"/>`
+        s += `<rect x="${r.x0 + 0.5}" y="${r.y0 + 0.5}" width="${Math.max(0, w - 1)}" height="${Math.max(0, h - 1)}" fill="${INK.bright}" fill-opacity="${hit.has(r.leaf) || on ? 0.045 : 0.012}" stroke="${INK.bright}" stroke-opacity="${on ? 0.9 : 0.3}"/>`
         if (w > 70 && h > 44 && !on)
           s += `<text x="${r.x0 + 14}" y="${r.y0 + 34}" fill-opacity=".9" style="font-size:24px;font-weight:700">${r.leaf.name ? esc(r.leaf.name) : i + 1}</text>`
       })
@@ -205,21 +206,21 @@ export function designer(root, { done, start = null, cancel = null, presets = []
           wb = white.at(-1)[a1],
           from = clamp(h ? down.x : down.y, wa, wb),
           to = clamp(h ? here.x : here.y, wa, wb)
-        s += `<path d="${seg(wa, wb)}" stroke="#fff" stroke-opacity=".34" stroke-width="1.5"/><path d="${seg(Math.min(from, to), Math.max(from, to))}" stroke="#fff" stroke-width="2"/>`
-        s += `<text x="${h ? Math.min(from, to) + 2 : pos + 8}" y="${h ? pos - 8 : Math.min(from, to) + 12}" fill="#e8ecf2">${h ? 'y ' + pct(pos, H) : 'x ' + pct(pos, W)}</text>`
+        s += `<path d="${seg(wa, wb)}" stroke="${INK.bright}" stroke-opacity=".34" stroke-width="1.5"/><path d="${seg(Math.min(from, to), Math.max(from, to))}" stroke="${INK.bright}" stroke-width="2"/>`
+        s += `<text x="${h ? Math.min(from, to) + 2 : pos + 8}" y="${h ? pos - 8 : Math.min(from, to) + 12}" fill="${INK.text}">${h ? 'y ' + pct(pos, H) : 'x ' + pct(pos, W)}</text>`
       } else if (mv || over) {
         // a line that can be taken hold of, or is being moved: the whole of it, white
         const d0 = mv ?? over,
           group = mv ? board.L.lines.filter((d) => mv.group.some((g) => g.n === d.n && g.k === d.k)) : over.group
-        for (const d of group) s += `<path d="${stroke(d, d.a0, d.a1)}" stroke="#fff" stroke-width="2"/>`
+        for (const d of group) s += `<path d="${stroke(d, d.a0, d.a1)}" stroke="${INK.bright}" stroke-width="2"/>`
         cursor = d0.hz ? 'ew-resize' : 'ns-resize'
         if (mv && group[0])
-          s += `<text x="${mv.hz ? group[0].pos + 8 : here.x + 12}" y="${mv.hz ? here.y - 10 : group[0].pos - 8}" fill="#e8ecf2">${mv.hz ? 'x ' + pct(group[0].pos, W) : 'y ' + pct(group[0].pos, H)}</text>`
+          s += `<text x="${mv.hz ? group[0].pos + 8 : here.x + 12}" y="${mv.hz ? here.y - 10 : group[0].pos - 8}" fill="${INK.text}">${mv.hz ? 'x ' + pct(group[0].pos, W) : 'y ' + pct(group[0].pos, H)}</text>`
       } else if (here && !down && !overH && !sl) {
         // where a line would start: the matrix point nearest the pointer
         const x = Math.round(here.x / cw) * cw,
           y = Math.round(here.y / ch) * ch
-        s += `<path d="M${x - 7} ${y}H${x + 7}M${x} ${y - 7}V${y + 7}" stroke="#fff" stroke-opacity=".8"/><text x="${x + 11}" y="${y - 9}">x ${pct(x, W)} · y ${pct(y, H)}</text>`
+        s += `<path d="M${x - 7} ${y}H${x + 7}M${x} ${y - 7}V${y + 7}" stroke="${INK.bright}" stroke-opacity=".8"/><text x="${x + 11}" y="${y - 9}">x ${pct(x, W)} · y ${pct(y, H)}</text>`
       }
       if (sel) {
         // the line picked out: white, a handle at each end; an end being dragged shows how far it could go
@@ -229,15 +230,15 @@ export function designer(root, { done, start = null, cancel = null, presets = []
         const ln = (u, w) => (sel.hz ? `M${sel.pos} ${u}V${w}` : `M${u} ${sel.pos}H${w}`),
           knob = (v) => {
             const [x, y] = sel.hz ? [sel.pos, v] : [v, sel.pos]
-            return `<rect x="${x - 4.5}" y="${y - 4.5}" width="9" height="9" fill="#06080c" stroke="#fff" stroke-width="1.5"/>`
+            return `<rect x="${x - 4.5}" y="${y - 4.5}" width="9" height="9" fill="${INK.bg}" stroke="${INK.bright}" stroke-width="1.5"/>`
           }
         if (ed) {
           const vs = [...ed.stops.map((x) => x.v), o]
-          s += `<path d="${ln(Math.min(...vs), Math.max(...vs))}" stroke="#fff" stroke-opacity=".3" stroke-width="1.5"/>`
+          s += `<path d="${ln(Math.min(...vs), Math.max(...vs))}" stroke="${INK.bright}" stroke-opacity=".3" stroke-width="1.5"/>`
         }
         if (!mv)
           s +=
-            (b - a > E ? `<path d="${ln(a, b)}" stroke="#fff" stroke-width="2"/>` : '') +
+            (b - a > E ? `<path d="${ln(a, b)}" stroke="${INK.bright}" stroke-width="2"/>` : '') +
             knob(a) +
             (b - a > E ? knob(b) : '')
         if (ed || overEnd >= 0) cursor = sel.hz ? 'ns-resize' : 'ew-resize'
@@ -248,12 +249,12 @@ export function designer(root, { done, start = null, cancel = null, presets = []
           if (r.x1 - r.x0 < 64 || r.y1 - r.y0 < 48) continue
           const m = board.measures(r)
           // the lines dashed, their end ticks whole
-          s += `<g stroke="#ff4d5a" stroke-opacity=".45" fill="none" pointer-events="none"><path d="M${r.x0} ${m.row.y}H${r.x1}M${m.col.x} ${r.y0}V${r.y1}" stroke-dasharray="4 4"/><path d="M${r.x0 + 0.5} ${m.row.y - 5}v10M${r.x1 - 0.5} ${m.row.y - 5}v10M${m.col.x - 5} ${r.y0 + 0.5}h10M${m.col.x - 5} ${r.y1 - 0.5}h10"/></g>`
+          s += `<g stroke="${INK.redHot}" stroke-opacity=".45" fill="none" pointer-events="none"><path d="M${r.x0} ${m.row.y}H${r.x1}M${m.col.x} ${r.y0}V${r.y1}" stroke-dasharray="4 4"/><path d="M${r.x0 + 0.5} ${m.row.y - 5}v10M${r.x1 - 0.5} ${m.row.y - 5}v10M${m.col.x - 5} ${r.y0 + 0.5}h10M${m.col.x - 5} ${r.y1 - 0.5}h10"/></g>`
         }
       for (const h of line ? [] : board.handles()) {
         // the handle a panel between two others is moved by
         const on = sl ? sl.leaf === h.leaf : overH === h.leaf
-        s += `<circle cx="${h.x}" cy="${h.y}" r="7.25" fill="#06080c" stroke="#fff" stroke-opacity="${on ? 1 : 0.7}" stroke-width="1.5"/>`
+        s += `<circle cx="${h.x}" cy="${h.y}" r="7.25" fill="${INK.bg}" stroke="${INK.bright}" stroke-opacity="${on ? 1 : 0.7}" stroke-width="1.5"/>`
         if (on) cursor = h.hz ? 'ew-resize' : 'ns-resize'
       }
       const n = all.length

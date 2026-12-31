@@ -76,14 +76,14 @@
   display: grid;
   gap: 9px;
   padding: 13px 13px 11px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  border: 1px solid var(--bright-a14);
   border-radius: 10px;
-  background: #0b0f17;
+  background: var(--grey-07);
 }
 .dz .card:hover,
 .dz .card:focus-visible {
-  border-color: rgba(255, 255, 255, 0.6);
-  background: #0e131c;
+  border-color: var(--bright-a60);
+  background: var(--grey-08b);
 }
 .dz .card svg {
   width: 100%;
@@ -91,23 +91,23 @@
   display: block;
 }
 .dz .card svg rect {
-  fill: rgba(255, 255, 255, 0.05);
-  stroke: rgba(255, 255, 255, 0.34);
+  fill: var(--bright-a05);
+  stroke: var(--bright-a34);
 }
 .dz .card:hover svg rect {
-  stroke: rgba(255, 255, 255, 0.7);
+  stroke: var(--bright-a70);
 }
 .dz .card svg .m {
-  stroke: rgba(255, 255, 255, 0.25);
+  stroke: var(--bright-a25);
   fill: none;
 }
 .dz .card svg .w {
-  stroke: #fff;
+  stroke: var(--bright);
   stroke-width: 1.5;
   fill: none;
 }
 .dz .card svg rect.n {
-  fill: #fff;
+  fill: var(--bright);
   stroke: none;
 }
 .dz .card b {
@@ -148,8 +148,8 @@
   height: 20px;
   padding: 0 7px;
   border-radius: 5px;
-  background: #e5484d;
-  color: #fff;
+  background: var(--red);
+  color: var(--bright);
   font:
     600 11px/20px ui-sans-serif,
     -apple-system,
@@ -160,12 +160,12 @@
   cursor: pointer;
 }
 .dz button.dv:not(.off):hover {
-  background: #f2555a;
+  background: var(--red-lit);
 }
 .dz .dv.off {
   background: var(--bg);
-  border: 1px solid rgba(255, 77, 90, 0.45);
-  color: rgba(255, 77, 90, 0.9);
+  border: 1px solid var(--red-hot-a45);
+  color: var(--red-hot-a90);
   line-height: 18px;
   cursor: default;
 }
@@ -175,5 +175,5 @@
   width: 72px;
   text-align: center;
   cursor: text;
-  outline: 1.5px solid #fff;
+  outline: 1.5px solid var(--bright);
 }

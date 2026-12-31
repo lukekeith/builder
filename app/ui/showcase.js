@@ -3,6 +3,7 @@
 //     name where a component has LOOKS, a state is named after the look it is in: '<look>', or '<look> · <what else>'
 //     high     it floats over a page, or fills one: its box is one · wide: it has a row to itself
 //     draw     puts it in its box and gives back what it made, to be disposed · panel: as much of one as a tip asks for
+import { INK } from '../lib/palette.js'
 import { h } from './el.js'
 import { GEAR, RESET } from './icons.js'
 import { canvas } from './chart/canvas/canvas.js'
@@ -66,7 +67,7 @@ const barred = (props, set) => (into) => {
   return b
 }
 const FIGURES = [
-  ['Now', '12.4k', '#5cc8ff', 'tokens a second, over the last minute', ['now', '12k']],
+  ['Now', '12.4k', INK.running, 'tokens a second, over the last minute', ['now', '12k']],
   ['Today', '3.1M', null, null, ['day', '3M']],
 ]
 const CHOICE = { title: 'period', options: ['Day', 'Week', 'Month'], on: 1, pick() {} }
@@ -75,12 +76,12 @@ const drawnOn = (look) => (into) => {
   const c = canvas(into, { look }),
     draw = () => {
       const { g, w, h: tall } = c.clear()
-      g.strokeStyle = '#5cc8ff'
+      g.strokeStyle = INK.running
       g.beginPath()
       WEEK.forEach((v, i) => g.lineTo((i / 6) * w, tall - (v / 10) * tall))
       g.stroke()
       g.font = '11px system-ui'
-      tag(g, 'a tag', 12, 20, { color: '#e8ecf2' })
+      tag(g, 'a tag', 12, 20, { color: INK.text })
     },
     seen = new ResizeObserver(draw)
   seen.observe(into)
@@ -477,7 +478,7 @@ export const SHOWCASE = {
         draw: (into) =>
           legend(into, {
             items: ['', 'sq', 'bar', 'ring', 'tri', 'dia', 'soft'].map((shape, i) => ({
-              c: ['#5cc8ff', '#4cc75f', '#f2b24c', '#e5484d', '#b58cf2', '#5cc8ff', '#4cc75f'][i],
+              c: [INK.running, INK.greenLit, INK.amberSoft, INK.red, INK.violet, INK.running, INK.greenLit][i],
               shape,
               label: shape || 'a dot',
             })),
@@ -494,7 +495,7 @@ export const SHOWCASE = {
       { name: 'against a line', draw: spark({ as: 'line', base: BASE }) },
       {
         name: 'its two sides in colors of their own',
-        draw: spark({ as: 'bars', base: BASE, sides: { above: '#4cc75f', below: '#e5484d' } }),
+        draw: spark({ as: 'bars', base: BASE, sides: { above: INK.greenLit, below: INK.red } }),
       },
       { name: 'when it is', draw: spark({ axis: 'time' }) },
       { name: 'when, and how much', draw: spark({ axis: 'both' }) },

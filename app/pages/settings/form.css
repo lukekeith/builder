@@ -1,7 +1,7 @@
 /* The settings form: sections with a line between them, in each a grid two fields wide, four where there is room. */
 .pform {
   container-type: inline-size;
-  color: #e8ecf2;
+  color: var(--text);
   font-size: 12px;
   line-height: 16px;
 }
@@ -9,7 +9,7 @@
   padding: 14px 16px 16px;
 }
 .ps + .ps {
-  border-top: 1px solid #2a303b;
+  border-top: 1px solid var(--grey-20);
 }
 .ps h4 {
   margin: 0 0 12px;

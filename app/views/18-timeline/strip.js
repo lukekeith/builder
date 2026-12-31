@@ -1,6 +1,6 @@
 // One strip of time: what ran along it, its playhead, how it is dragged and zoomed, and its row of controls.
 import { canvas } from '../../ui/chart/canvas/canvas.js'
-import { C } from '../../lib/colors.js'
+import { C, INK, fade } from '../../lib/palette.js'
 import { GEAR, RESET } from '../../ui/icons.js'
 import { shownOn, zoomed, ticks, nameOf } from '../../lib/timelines.js'
 import { clock as hhmm, clockSeconds, monthDay } from '../../lib/text.js'
@@ -446,7 +446,7 @@ export function strips(
       // a fast replay that catches up with now carries on at real time
       if (!SHOWN && atNow && panel.clock.pace !== 1) panel.clock.setPace(1)
       ctx.clearRect(0, 0, W, H)
-      ctx.fillStyle = 'rgba(255,255,255,.05)'
+      ctx.fillStyle = fade(INK.bright, 0.05)
       ctx.fillRect(0, 0, W, H)
       // Everything up to now. With room, every agent run is a rectangle in its project's colour, in rows that only keep
       // apart what ran at the same time and share the height there is — the Agent timeline's drawing (19), set to
@@ -498,12 +498,12 @@ export function strips(
           // visible
           const s = me.span > 2 * DAY ? Math.sqrt(n / peak) : n / peak
           if (tall) {
-            ctx.fillStyle = 'rgba(106,171,241,.75)'
+            ctx.fillStyle = fade(INK.blueSoft, 0.75)
             const h = Math.max(1.5, s * (H - 12))
             ctx.fillRect(i, H - h, 1, h)
           } // room to spare: a chart
           else {
-            ctx.fillStyle = `rgba(106,171,241,${(0.22 + 0.7 * s).toFixed(3)})`
+            ctx.fillStyle = fade(INK.blueSoft, (0.22 + 0.7 * s).toFixed(3))
             ctx.fillRect(i, 0, 1, H)
           } // a single line: shades
         }
@@ -515,14 +515,14 @@ export function strips(
       for (const k of ticks(t0, t1, W)) {
         const p = Math.round(x(k.t)) + 0.5,
           text = k.day ? monthDay(k.t) : hhmm(k.t)
-        ctx.strokeStyle = `rgba(232,236,242,${k.named ? 0.28 : 0.1})`
+        ctx.strokeStyle = fade(INK.text, k.named ? 0.28 : 0.1)
         ctx.lineWidth = 1
         ctx.beginPath()
         ctx.moveTo(p, tall && k.named ? 0 : H - 4)
         ctx.lineTo(p, H)
         ctx.stroke()
         if (tall && k.named && p + 4 + ctx.measureText(text).width < free) {
-          ctx.fillStyle = k.day ? '#c3cad6' : 'rgb(141,151,168)'
+          ctx.fillStyle = k.day ? INK.grey80 : INK.dim
           ctx.fillText(text, p + 3, 2)
         }
       }
@@ -537,15 +537,15 @@ export function strips(
         .filter((w) => !w.off)
       if (wins.length) {
         const w = wins[0]
-        ctx.fillStyle = 'rgba(6,8,12,.45)'
+        ctx.fillStyle = fade(INK.bg, 0.45)
         ctx.fillRect(0, 0, w.x0, H)
         ctx.fillRect(w.x0 + w.w, 0, W - w.x0 - w.w, H)
       }
       wins.forEach((w, i) => {
         const lit = panel.timelines.pointed === w.t.id
-        ctx.fillStyle = lit ? 'rgba(129,201,250,.18)' : 'rgba(232,236,242,.10)'
+        ctx.fillStyle = lit ? fade(INK.sky, 0.18) : fade(INK.text, 0.1)
         ctx.fillRect(w.x0, 0, w.w, H)
-        ctx.strokeStyle = lit ? '#81c9fa' : '#e8ecf2'
+        ctx.strokeStyle = lit ? INK.sky : INK.text
         ctx.lineWidth = 1
         ctx.strokeRect(w.x0 + 0.5, 0.5, Math.max(1, w.w - 1), H - 1)
         if (!tall) return
@@ -557,9 +557,9 @@ export function strips(
           inside = w.w > tw + 8,
           tx = inside ? w.x0 + 4 : w.x0 - tw - 3 >= 0 ? w.x0 - tw - 3 : w.x0 + w.w + 3
         if (y < 20) return
-        ctx.fillStyle = 'rgba(6,8,12,.85)'
+        ctx.fillStyle = fade(INK.bg, 0.85)
         ctx.fillRect(tx, y - 7, tw, 14)
-        ctx.fillStyle = lit ? '#81c9fa' : '#e8ecf2'
+        ctx.fillStyle = lit ? INK.sky : INK.text
         ctx.fillText(text, tx + 4, y + 0.5)
       })
       if (hover != null && !held && !near?.id && head !== 'hide') {
@@ -569,9 +569,9 @@ export function strips(
           text = atEnd ? 'now' : me.span > 2 * DAY ? `${monthDay(hv)} ${hhmm(hv)}` : hhmm(hv)
         ctx.font = '9px ui-sans-serif, system-ui, sans-serif'
         const w = ctx.measureText(text).width
-        ctx.fillStyle = 'rgba(232,236,242,.5)'
+        ctx.fillStyle = fade(INK.text, 0.5)
         ctx.fillRect(hx, 0, 1, H)
-        ctx.fillStyle = '#e8ecf2'
+        ctx.fillStyle = INK.text
         ctx.textBaseline = 'middle'
         ctx.fillText(text, hx + 5 + w > W ? hx - 5 - w : hx + 5, H / 2 + 0.5)
       }
@@ -579,7 +579,7 @@ export function strips(
         // the moment on show — if it is in this window
         const w = head === 'drag' ? 2 : 1,
           hx = Math.max(0, Math.min(W - w, Math.round(x(Math.min(at, t1))) - (w >> 1)))
-        ctx.fillStyle = '#e8ecf2'
+        ctx.fillStyle = INK.text
         ctx.fillRect(hx, 0, w, H)
         if (head === 'drag') {
           const c = cap(hx + w / 2)
@@ -592,7 +592,7 @@ export function strips(
         }
       }
       if (panel.timelines.pointed === id && !near && panel.timelines.list.length > 1) {
-        ctx.strokeStyle = '#81c9fa'
+        ctx.strokeStyle = INK.sky
         ctx.lineWidth = 1
         ctx.strokeRect(0.5, 0.5, W - 1, H - 1)
       } // its window is under the pointer, on a longer one

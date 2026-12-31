@@ -13,6 +13,7 @@
 // open edge. Flat SVG that fills its container; the wheel zooms time, a drag pans it.
 // Which one: ?ids=<agent id>[,…] (and ?at=<epoch ms>, the moment to open on); on a dashboard, the one picked in the
 // work list (panel.context.run); else the newest.
+import { INK } from '../../lib/palette.js'
 import { page } from '../../lib/flat.js'
 import { Nothing } from '../../lib/panel.js'
 import { KIND, card } from '../../lib/fleet.js'
@@ -31,9 +32,8 @@ export async function mount(panel) {
       fix: KIND.fix,
       walk: KIND.walk,
     },
-    GREY = '#aebcd6',
-    INK = '#e8ecf2',
-    GREEN = '#3fb950'
+    GREY = INK.grey76,
+    GREEN = INK.green
   const SIT = 20 // minutes: stretches of work closer together than this are one sitting
 
   const picked = () => {
@@ -366,7 +366,7 @@ export async function mount(panel) {
     for (let m = Math.ceil((m0 + off) / step) * step - off; m <= m1; m += step) {
       const d = date(m),
         X = x(m)
-      s += `<line x1="${X}" x2="${X}" y1="${TOP}" y2="${lineY + 6}" stroke="#fff" stroke-opacity=".05"/><text x="${X}" y="${H - 7}" text-anchor="middle">${step >= 1440 ? d : clock(m)}${step < 1440 && d !== day && day ? ` · ${d}` : ''}</text>`
+      s += `<line x1="${X}" x2="${X}" y1="${TOP}" y2="${lineY + 6}" stroke="${INK.bright}" stroke-opacity=".05"/><text x="${X}" y="${H - 7}" text-anchor="middle">${step >= 1440 ? d : clock(m)}${step < 1440 && d !== day && day ? ` · ${d}` : ''}</text>`
       day = d
     }
     let all = s
@@ -389,10 +389,10 @@ export async function mount(panel) {
     }
     // a rule under each row; and down through them all, where each request began
     for (const k in row)
-      all += `<line x1="${PADL}" x2="${W - PADR}" y1="${row[k].y + row[k].h}" y2="${row[k].y + row[k].h}" stroke="#fff" stroke-opacity=".06"/>`
+      all += `<line x1="${PADL}" x2="${W - PADR}" y1="${row[k].y + row[k].h}" y2="${row[k].y + row[k].h}" stroke="${INK.bright}" stroke-opacity=".06"/>`
     for (const q of ASKS)
       if (q.a >= m0 && q.a <= m1)
-        s += `<line x1="${x(q.a)}" x2="${x(q.a)}" y1="${TOP + 2}" y2="${lineY}" stroke="${INK}" stroke-opacity=".14"/>`
+        s += `<line x1="${x(q.a)}" x2="${x(q.a)}" y1="${TOP + 2}" y2="${lineY}" stroke="${INK.text}" stroke-opacity=".14"/>`
     for (const [i, a] of row.agents.items.entries()) {
       pg.tips.set(`a${i}`, () =>
         card(
@@ -450,7 +450,7 @@ export async function mount(panel) {
         .filter((d) => d.b >= m0 && d.a <= m1)
         .map((d) => ({ ...d, line: 0, x0: x(d.a), x1: Math.max(x(d.b), x(d.a) + 2) }))
       for (const d of fold(ticks))
-        s += `<rect x="${d.x0}" y="${y + h - foot}" width="${d.x1 - d.x0}" height="${foot}" fill="${d.how === 'failed' ? '#e5484d' : c}" style="pointer-events:none"/>`
+        s += `<rect x="${d.x0}" y="${y + h - foot}" width="${d.x1 - d.x0}" height="${foot}" fill="${d.how === 'failed' ? INK.red : c}" style="pointer-events:none"/>`
     }
     // what it committed: a bar for the commits close together, and in it a column for each, as high as the lines it
     // changed —
@@ -515,7 +515,7 @@ export async function mount(panel) {
               n ? 'changed since the commit before' : '',
             ),
           )
-          s += `<rect data-tip="c${i}.${k}" x="${X + dx}" y="${foot - H + out}" width="${COL}" height="${H - out}" fill="${c.how === 'failed' ? '#e5484d' : GREEN}"/>${out >= 0.5 ? `<rect data-tip="c${i}.${k}" x="${X + dx}" y="${foot - H}" width="${COL}" height="${out}" fill="#e5484d"/>` : ''}`
+          s += `<rect data-tip="c${i}.${k}" x="${X + dx}" y="${foot - H + out}" width="${COL}" height="${H - out}" fill="${c.how === 'failed' ? INK.red : GREEN}"/>${out >= 0.5 ? `<rect data-tip="c${i}.${k}" x="${X + dx}" y="${foot - H}" width="${COL}" height="${out}" fill="${INK.red}"/>` : ''}`
         }
         if (chars >= 3)
           s += `<text x="${tx}" y="${y + (head ? 12 : h / 2 + 4)}">${esc(g.text.length > chars ? g.text.slice(0, chars - 1) + '…' : g.text)}</text>`
@@ -525,23 +525,23 @@ export async function mount(panel) {
       }
     }
     // the session's own line: thin from start to the end of the record, solid where it worked
-    s += `<line x1="${x(0)}" x2="${x(E)}" y1="${lineY}" y2="${lineY}" stroke="${INK}" stroke-opacity=".22"/>`
+    s += `<line x1="${x(0)}" x2="${x(E)}" y1="${lineY}" y2="${lineY}" stroke="${INK.text}" stroke-opacity=".22"/>`
     for (const st of STRETCH)
       if (st.b >= m0 && st.a <= m1)
-        s += `<rect x="${x(st.a)}" y="${lineY - 1.5}" width="${Math.max(1.5, (st.b - st.a) * PX)}" height="3" fill="${INK}"/>`
+        s += `<rect x="${x(st.a)}" y="${lineY - 1.5}" width="${Math.max(1.5, (st.b - st.a) * PX)}" height="3" fill="${INK.text}"/>`
     // Left of the playhead is what has happened, in full colour; right of it the same marks are faint: not yet, at the
     // moment on show. A bar the playhead is passing through is cut there (the two clips are moved with it, each frame).
     s = `${all}<clipPath id="${U}past"><rect x="0" y="0" width="0" height="${H}"/></clipPath><clipPath id="${U}ahead"><rect x="0" y="0" width="${W}" height="${H}"/></clipPath><g clip-path="url(#${U}plot)"><g clip-path="url(#${U}past)">${s}</g><g clip-path="url(#${U}ahead)" opacity=".22" style="pointer-events:none">${s}</g>`
     s += going()
-      ? `<circle id="${U}open" cx="${x(E)}" cy="${lineY}" r="3.5" fill="#06080c" stroke="${INK}" stroke-width="1.5"/>`
-      : `<rect x="${x(E) - 1}" y="${lineY - 5}" width="2" height="10" fill="${INK}" fill-opacity=".6"/>`
+      ? `<circle id="${U}open" cx="${x(E)}" cy="${lineY}" r="3.5" fill="${INK.bg}" stroke="${INK.text}" stroke-width="1.5"/>`
+      : `<rect x="${x(E) - 1}" y="${lineY - 5}" width="2" height="10" fill="${INK.text}" fill-opacity=".6"/>`
     s += `</g>`
     // what the rows are, down the left
     for (const k in row)
       if (row[k].h >= 10)
         s += `<text class=lab x="6" y="${row[k].y + Math.min(row[k].h / 2 + 3.5, 15)}"${ACTS[k] ? ` style="fill:${ACTS[k][1]}"` : ''}>${ACTS[k]?.[0] ?? k}</text>`
     s += `<text class=lab x="6" y="${lineY + 3}">${D.kind === 'run' ? 'run' : 'session'}</text>`
-    s += `<g clip-path="url(#${U}plot)"><line id="${U}hover" y1="${TOP}" y2="${lineY + 6}" stroke="#fff" stroke-opacity=".3" style="display:none"/><line id="${U}play" y1="${TOP}" y2="${lineY + 6}" stroke="${INK}" stroke-width="1.5"/><g id="${U}playh" style="pointer-events:none"><rect x="-6" y="${lineY - 4}" width="12" height="16" rx="3" fill="#e8ecf2"/><path d="M-2 ${lineY + 0.5}v7M2 ${lineY + 0.5}v7" stroke="#06080c" stroke-width="1.2" stroke-linecap="round"/></g></g></svg>`
+    s += `<g clip-path="url(#${U}plot)"><line id="${U}hover" y1="${TOP}" y2="${lineY + 6}" stroke="${INK.bright}" stroke-opacity=".3" style="display:none"/><line id="${U}play" y1="${TOP}" y2="${lineY + 6}" stroke="${INK.text}" stroke-width="1.5"/><g id="${U}playh" style="pointer-events:none"><rect x="-6" y="${lineY - 4}" width="12" height="16" rx="3" fill="${INK.text}"/><path d="M-2 ${lineY + 0.5}v7M2 ${lineY + 0.5}v7" stroke="${INK.bg}" stroke-width="1.2" stroke-linecap="round"/></g></g></svg>`
     pg.chart.innerHTML = s
   }
 
@@ -605,8 +605,8 @@ export async function mount(panel) {
     const E = edge(),
       on = going()
     pg.stats([
-      [KINDNAME[D.kind] ?? 'session', esc(NAME === 'Session' ? D.project : NAME), INK],
-      ['', on ? 'running' : `ended ${date(E)} · ${clock(E)}`, on ? '#81c9fa' : null],
+      [KINDNAME[D.kind] ?? 'session', esc(NAME === 'Session' ? D.project : NAME), INK.text],
+      ['', on ? 'running' : `ended ${date(E)} · ${clock(E)}`, on ? INK.sky : null],
       ['length', durationDays(E)],
       ['working', durationDays(WORKED)],
       ['tool calls', D.parts.reduce((n, p) => n + p.calls, 0).toLocaleString('en-US')],

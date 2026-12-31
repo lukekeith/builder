@@ -7,10 +7,10 @@
   box-sizing: border-box;
   max-width: 300px;
   padding: 6px 9px;
-  border: 1px solid #454d5c;
+  border: 1px solid var(--edge-strong);
   border-radius: 5px;
-  background: #11151c;
-  color: #e8ecf2;
+  background: var(--pop);
+  color: var(--text);
   font:
     12px/16px system-ui,
     sans-serif;
@@ -29,7 +29,7 @@
 }
 .tip-hover span {
   display: block;
-  color: #8d97a8;
+  color: var(--dim);
 }
 /* a point of a chart: when it is, then a row for each thing known of it — a name and its figure */
 .tip-hover .tip-rows {
@@ -54,7 +54,7 @@
 }
 .tip-hover .tip-rows p em {
   font-style: normal;
-  color: #e8ecf2;
+  color: var(--text);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -66,7 +66,7 @@
 }
 .tip-hover .tip-rows p i.dot {
   box-sizing: border-box;
-  border: 1px solid rgba(255, 255, 255, 0.8);
+  border: 1px solid var(--bright-a80);
 }
 @media (prefers-reduced-motion: reduce) {
   .tip-hover,
@@ -81,10 +81,10 @@
   box-sizing: border-box;
   max-width: 240px;
   padding: 7px 10px;
-  border: 1px solid #333a47;
+  border: 1px solid var(--grey-24);
   border-radius: 8px;
-  background: #161a21;
-  color: #c3cad6;
+  background: var(--grey-11);
+  color: var(--grey-80);
   font:
     11px/15px ui-sans-serif,
     -apple-system,
@@ -99,13 +99,13 @@
   width: 12px;
   height: 12px;
   border-radius: 50%;
-  color: #5f6a7d;
+  color: var(--grey-43);
   cursor: help;
   outline: none;
 }
 .tip-i:hover,
 .tip-i:focus-visible {
-  color: #e8ecf2;
+  color: var(--text);
 }
 .tip-i svg {
   display: block;

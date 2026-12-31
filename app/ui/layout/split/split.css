@@ -22,7 +22,7 @@
 .split-line {
   flex: none;
   position: relative;
-  background: #454d5c;
+  background: var(--edge-strong);
   z-index: 3;
 } /* a pane's edge: a step brighter than the lines between a title bar's cells (--edge) */
 .split.row > .split-line {
@@ -45,13 +45,13 @@
 }
 .split-line:not(.still):hover,
 .split-line.drag {
-  background: rgba(92, 200, 255, 0.6);
+  background: var(--running-a60);
 }
 .split-line.still {
   cursor: default;
 }
 .split-line.snap {
-  background: rgba(92, 200, 255, 0.6);
+  background: var(--running-a60);
 } /* the edge a dragged line has come to rest on */
 .split-dragging .panelframe-view {
   pointer-events: none;

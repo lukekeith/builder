@@ -8,9 +8,9 @@
   gap: 4px;
   height: 40px;
   padding: 0 6px 0 0;
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  border: 1px solid var(--bright-a16);
   border-radius: 10px;
-  background: #0b0f17;
+  background: var(--grey-07);
   white-space: nowrap;
   font-size: 12px;
   user-select: none;
@@ -31,7 +31,7 @@
   width: 22px;
   align-self: stretch;
   cursor: grab;
-  color: rgba(255, 255, 255, 0.4);
+  color: var(--bright-a40);
 }
 .floatbar-grip:active {
   cursor: grabbing;
@@ -51,5 +51,5 @@
   width: 1px;
   height: 18px;
   margin: 0 4px;
-  background: rgba(255, 255, 255, 0.14);
+  background: var(--bright-a14);
 }

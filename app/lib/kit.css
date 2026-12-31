@@ -24,8 +24,8 @@ body {
 }
 /* measured by itself (@container panel), and what is fixed inside it is fixed to it, not to the page */
 .panel {
-  --panel: rgba(10, 14, 22, 0.72);
-  --rule: rgba(255, 255, 255, 0.1);
+  --panel: var(--ink-a72);
+  --rule: var(--bright-a10);
   position: absolute;
   inset: 0;
   container: panel / size;
@@ -69,7 +69,7 @@ body {
     gap: 2px;
   }
   .src code {
-    color: #b9c4d6;
+    color: var(--grey-78);
     font-size: 11px;
   }
   .lab {
@@ -81,8 +81,8 @@ body {
     color: var(--dim);
     margin: -7px 0 0 10px;
     text-shadow:
-      0 0 6px #000,
-      0 0 2px #000;
+      0 0 6px var(--black),
+      0 0 2px var(--black);
     will-change: transform;
   }
   .lab.b {
@@ -117,7 +117,7 @@ body {
     top: 0;
     max-width: 240px;
     padding: 9px 11px;
-    background: rgba(8, 11, 18, 0.94);
+    background: var(--ink-deep-a94);
     border: 1px solid var(--rule-strong);
     border-radius: 8px;
     font-size: 12px;
@@ -165,7 +165,7 @@ body {
     cursor: pointer;
     appearance: none;
     -webkit-appearance: none;
-    background: linear-gradient(to right, #6aabf1 var(--p, 0%), rgba(255, 255, 255, 0.14) var(--p, 0%));
+    background: linear-gradient(to right, var(--blue-soft) var(--p, 0%), var(--bright-a14) var(--p, 0%));
     outline: none;
   }
   .scrub input::-webkit-slider-thumb {

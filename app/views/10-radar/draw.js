@@ -19,7 +19,7 @@
 //
 // Options: ?p=7d (1d 7d 1mo all): how long a wait that is over stays on the radar
 import { canvas } from '../../ui/chart/canvas/canvas.js'
-import { C } from '../../lib/colors.js'
+import { C, INK, fade } from '../../lib/palette.js'
 import { page } from '../../lib/flat.js'
 import { Nothing } from '../../lib/panel.js'
 import { select } from '../../ui/primitive/select/select.js'
@@ -99,7 +99,7 @@ export async function mount(panel) {
       { c: KINDS.open.c, label: KINDS.open.name },
       { c: KINDS.parked.c, label: KINDS.parked.name, shape: 'ring' },
       { c: KINDS.failed.c, label: KINDS.failed.name, shape: 'ring' },
-      { c: '#8d97a8', label: 'further out = waited longer', shape: 'sq soft' },
+      { c: INK.dim, label: 'further out = waited longer', shape: 'sq soft' },
     ],
   })
   const flat = pg.chart.closest('.flat'),
@@ -230,7 +230,7 @@ export async function mount(panel) {
     }
     for (const { l, r } of rings) {
       const firm = l === DAY
-      ctx.strokeStyle = `rgba(232,236,242,${firm ? 0.2 : 0.09})`
+      ctx.strokeStyle = fade(INK.text, firm ? 0.2 : 0.09)
       ctx.beginPath()
       ctx.arc(CX, CY, r, 0, TAU)
       ctx.stroke()
@@ -314,7 +314,7 @@ export async function mount(panel) {
         const tw = ctx.measureText(name).width
         ctx.fillStyle = BG
         ctx.fillRect(CX - tw / 2 - 4, y - 6, tw + 8, 12)
-        text(name, CX, y + 0.5, l === DAY ? '#c3cbd8' : '#8d97a8', font)
+        text(name, CX, y + 0.5, l === DAY ? INK.grey81 : INK.dim, font)
       }
     }
     // you
@@ -322,14 +322,14 @@ export async function mount(panel) {
     ctx.beginPath()
     ctx.arc(CX, CY, R0, 0, TAU)
     ctx.fill()
-    ctx.strokeStyle = open.length ? KINDS.open.c : 'rgba(232,236,242,.55)'
+    ctx.strokeStyle = open.length ? KINDS.open.c : fade(INK.text, 0.55)
     ctx.lineWidth = 1.5
     ctx.beginPath()
     ctx.arc(CX, CY, R0, 0, TAU)
     ctx.stroke()
     text('you', CX, CY + 0.5, C.text, `600 10px ${FONT}`)
     if (!open.length && !over.length && W > 240)
-      text('Nothing has waited on you in this stretch.', CX, CY + R0 + 18, '#8d97a8', `12px ${FONT}`)
+      text('Nothing has waited on you in this stretch.', CX, CY + R0 + 18, INK.dim, `12px ${FONT}`)
 
     const oldest = open[0],
       lens = over.map((w) => w.b - w.a).sort((p, n) => p - n),

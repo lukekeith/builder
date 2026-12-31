@@ -1,4 +1,5 @@
 // The heatmap of the token monitor: a cell for each stretch of the day.
+import { INK } from '../../lib/palette.js'
 import { nameOf } from '../../lib/buckets.js'
 import { shade, STEPS } from '../../lib/heat.js'
 
@@ -82,12 +83,12 @@ export function heated(S, { state, ONE, onHeat, cleared }) {
       top = Math.max(1, ...cells.map((c) => c.v))
     for (const c of cells) {
       const s = shade(c.v, top)
-      g.fillStyle = s ? ONE : '#fff'
+      g.fillStyle = s ? ONE : INK.bright
       g.globalAlpha = STEPS[s]
       g.fillRect(x0 + c.c * cw, y0 + c.r * ch, cw - gap, ch - gap)
     }
     g.globalAlpha = 1
-    g.fillStyle = '#8d97a8'
+    g.fillStyle = INK.dim
     g.textBaseline = 'middle'
     g.font = '10px system-ui, sans-serif'
     if (ch >= 8 || days > 7 || (down && short))

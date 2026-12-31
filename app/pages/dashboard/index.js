@@ -12,6 +12,7 @@
 //     dashboard's focus or is pinned to one project
 //   · sizes dragged to, choices made in a title bar, what a view asked to have kept: saved a moment after they change
 // Another page showing the same dashboard is told of each change over the monitor's socket and takes it.
+import { INK } from '../../lib/palette.js'
 import * as mobx from '../../vendor/mobx.esm.js'
 import { providedBy } from '../../lib/context.js'
 import { GRIDS } from '../../lib/grids.js'
@@ -56,8 +57,7 @@ const tab = () => sessionStorage,
 export async function dashboard(root, top) {
   const list = (await dashboards.list()).body
   if (!list?.length) {
-    root.innerHTML =
-      '<p style="padding:24px;line-height:1.6;color:#8d97a8">The monitor is not answering. Start it with <b style="color:#e8ecf2">npm run dev:all</b>, then load this page again.</p>'
+    root.innerHTML = `<p style="padding:24px;line-height:1.6;color:${INK.dim}">The monitor is not answering. Start it with <b style="color:${INK.text}">npm run dev:all</b>, then load this page again.</p>`
     return
   }
   const want = /^\/d\/([\w-]+)/.exec(location.pathname)?.[1],
