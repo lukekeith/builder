@@ -1,9 +1,9 @@
 size: lg
 state: spec
 next: /builder:resume --path docs/specs/2026-12-30-monitor-structure
-head: f68b363
+head: 1e04d3b
 ticket: none
-branch: main
+branch: feature/structure
 pr: none
 apps: builder
 contract: none
@@ -14,3 +14,4 @@ verify: none
 ready: none
 auto: off
 blocked: none
+build: here
