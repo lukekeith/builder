@@ -1,6 +1,6 @@
-// A panel's settings: what it is to show — chosen by what one wants to know (choosing.js) — and then how that is set
-// up: its presets and its form beside a picture of it, its size, its title and what it looks at. Only one is open at a
-// time.
+// A panel's settings: which view it shows — found by metric or by the kind of chart (choosing.js) — and then how that
+// is set up: its presets and its form beside a picture of it, its size, its title and what it looks at. Only one is
+// open at a time.
 //
 //   panelSettings(c, { session, domain, linked, root, board, grid, vizzes, projects, refreshed, again })
 //     session · domain · linked   what the page's panels share, and so a picture of one (lib/gridview.js)
@@ -13,7 +13,7 @@ import { ALL } from '../../lib/context.js'
 import { readSize, resize, savedOf, sizesOf } from '../../lib/layout.js'
 import { presets } from '../settings/presets.js'
 import { preview as drawView } from '../settings/preview.js'
-import { asked, subjectOf } from '../../schema/subjects.js'
+import { metricOf, shownAs } from '../../schema/metrics.js'
 import { ownConfig, usualBar } from '../../lib/setup.js'
 import { esc } from '../../lib/text.js'
 import { timelinesIn } from '../../lib/timelines.js'
@@ -59,7 +59,6 @@ export function panelSettings(
     .sort((p, n) => Math.abs(p.off) - Math.abs(n.off) || p.i - n.i)
   const SZ = sizesOf(board.tree, c, root.clientWidth || 1, root.clientHeight || 1)
   draft.size = { row: SZ.row?.text ?? '', col: SZ.col?.text ?? '' }
-  const ratio = shape >= 1 ? `${+shape.toFixed(1)} : 1` : `1 : ${+(1 / shape).toFixed(1)}`
   const BACK =
     '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.5L5.5 8l4.5 4.5"/></svg>'
   el.innerHTML = `<div class=bar title="drag to move · double-click to put it back in the middle"><span class=grip><svg viewBox="0 0 10 16" width="8" height="13" fill="currentColor" aria-hidden="true"><circle cx="2.5" cy="3" r="1.3"/><circle cx="7.5" cy="3" r="1.3"/><circle cx="2.5" cy="8" r="1.3"/><circle cx="7.5" cy="8" r="1.3"/><circle cx="2.5" cy="13" r="1.3"/><circle cx="7.5" cy="13" r="1.3"/></svg></span><b></b></div>
@@ -70,16 +69,16 @@ export function panelSettings(
   const one = (q) => el.querySelector(q),
     choosing = chooser({
       views: ranked,
-      note: `This panel is ${Math.round(PW)} × ${Math.round(PH)} (${ratio}) · the views that suit that shape come first`,
-      pick: (v, ask, about) => choice(v.id, ask, about),
+      pick: (v, shown, of) => choice(v.id, shown, of),
     })
+  one('.bar b').after(choosing.find)
   one('.pv').before(choosing.el)
   const shot = one('.pv .shot'),
     cap = one('.pv .cap'),
     err = one('.err'),
     go = one('[data-do=apply]')
   const view = () => vizzes.find((x) => x.id === draft.viz)
-  let subject = view() ? subjectOf(view().name, draft.config) : null // what the panel is about
+  let metric = view() ? metricOf(view().name, draft.config) : null // what the panel shows
   const show = (box, viz, config, most, lazy, as = null) =>
     drawView(box, {
       viz,
@@ -148,20 +147,21 @@ export function panelSettings(
         })
     }, wait)
   }
-  /** what the panel is about, and the other ways to show that: over the presets and the form */
+  /** the metric the panel shows, and the other ways to show it: over the presets and the form */
   function about() {
     const box = one('.set .about'),
       v = view(),
-      now = asked(subject, v.name, draft.config),
-      others = subject?.asks.filter((a) => ranked.some((x) => x.v.name === a.view)) ?? []
-    box.hidden = !subject
-    if (!subject) return
-    box.innerHTML = `<div class=what><b>${esc(subject.title)}</b><button type=button data-do=back>Change</button></div>${
+      now = shownAs(metric, v.name, draft.config),
+      titled = (s) => esc(vizzes.find((x) => x.name === s.view).title),
+      others = metric?.shown.filter((s) => ranked.some((x) => x.v.name === s.view)) ?? []
+    box.hidden = !metric
+    if (!metric) return
+    box.innerHTML = `<div class=what><b>${esc(metric.title)}</b><button type=button data-do=back>Change</button></div>${
       others.length > 1
         ? `<div class=ways role=group aria-label="shown as">${others
             .map(
               (a, i) =>
-                `<button type=button data-way=${i} aria-pressed=${a === now} title="${esc(a.ask)}" aria-label="${esc(a.ask)}">${thumb(a.view)}</button>`,
+                `<button type=button data-way=${i} aria-pressed=${a === now} title="${titled(a)}" aria-label="${titled(a)}">${thumb(a.view)}</button>`,
             )
             .join('')}</div>`
         : ''
@@ -169,7 +169,7 @@ export function panelSettings(
     for (const b of box.querySelectorAll('[data-way]'))
       b.onclick = () => {
         const a = others[+b.dataset.way]
-        if (a !== now) choice(vizzes.find((x) => x.name === a.view).id, a, subject)
+        if (a !== now) choice(vizzes.find((x) => x.name === a.view).id, a, metric)
         box.querySelector(`[data-way="${b.dataset.way}"]`)?.focus()
       }
   }
@@ -180,17 +180,18 @@ export function panelSettings(
     one('.pv').hidden = views
     one('[data-do=back]').hidden = views
     go.hidden = views
+    choosing.find.hidden = !views
     err.hidden = true
     one('.bar b').textContent = views ? 'Choose a view' : view().title
     if (!views) return draw()
-    choosing.show(subject, draft.viz)
+    choosing.show(metric, draft.viz)
   }
   const opened = (tab) => {
     pre.tab(tab)
     pre.open(view(), { fresh: true, was: draft.viz === c.m ? setUp() : null })
   }
-  /** a view was chosen; ask: to answer that about a subject, which says how it is set up */
-  function choice(to, ask, about) {
+  /** a view was chosen; shown: to show a metric, which says how it is set up */
+  function choice(to, shown, of) {
     const other = to !== draft.viz,
       back = to === c.m // the view the panel has already is shown as the panel has it
     if (other)
@@ -207,9 +208,9 @@ export function panelSettings(
               ? 'top'
               : draft.bar,
       }) // a strip comes without a title bar
-    subject = about ?? subjectOf(view().name, draft.config)
-    const sets = Object.keys(ask?.config ?? {}).length > 0
-    if (sets) draft.config = { ...draft.config, ...ask.config }
+    metric = of ?? metricOf(view().name, draft.config)
+    const sets = Object.keys(shown?.config ?? {}).length > 0
+    if (sets) draft.config = { ...draft.config, ...shown.config }
     screen('one')
     // told what to show, there is nothing to pick a preset for: one could say something else
     if (other || sets) opened(back || sets ? 'configure' : 'presets')
@@ -219,7 +220,7 @@ export function panelSettings(
       body = pre.form
     body.replaceChildren()
     about()
-    cap.innerHTML = `<p>${esc(asked(subject, v.name, draft.config)?.ask ?? v.question ?? '')}</p><span>Preview · not interactive</span>`
+    cap.innerHTML = `<p>${esc(v.question ?? '')}</p><span>Preview · not interactive</span>`
     preview()
     const on = { change: preview, redraw: draw }
     const size = [

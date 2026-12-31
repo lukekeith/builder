@@ -1,0 +1,96 @@
+// The two ways to find a view: by the metric it is to show, and by the kind of chart it is.
+//
+//   METRICS    [{ id, title, about, group, shown: [{ view, config }] }]
+//              view: its name · config: the options that have it show this metric, {} where it shows nothing else
+//   GROUPS     the headings the metrics are under
+//   CHARTS     the kinds of chart, { id: its name } · chartOf[view]  which of them a view is
+//   metricOf(view, config)  → the metric a view set up so shows: the one it was told to, else the first that has it;
+//              null for a view that is about no metric (a list, a pipeline, one run)
+//   shownAs(metric, view, config)  → which of the metric's `shown` that is, or null
+//
+// The metrics are the KPIs (kpi.js): one added there is here at once, as a tile and as a chart. Another view that can
+// be told which metric to show is added to SPLIT or MORE. A new view is given its kind in chartOf (the test asks).
+import { GROUPS, KPIS } from './kpi.js'
+export { GROUPS }
+
+export const CHARTS = {
+  number: 'Number',
+  line: 'Line',
+  timeline: 'Timeline',
+  heatmap: 'Heatmap',
+  treemap: 'Treemap',
+  density: 'Density',
+  radial: 'Radial',
+  board: 'Board',
+  list: 'List',
+}
+export const chartOf = {
+  kpis: 'number',
+  chart: 'line',
+  tokens: 'line',
+  'agent-timeline': 'timeline',
+  'fleet-run': 'timeline',
+  ridges: 'timeline',
+  run: 'timeline',
+  session: 'timeline',
+  timeline: 'timeline',
+  equalizer: 'heatmap',
+  'token-heatmap': 'heatmap',
+  focus: 'treemap',
+  'run-density': 'density',
+  radar: 'radial',
+  trends: 'radial',
+  tunnel: 'radial',
+  river: 'board',
+  'test-runs': 'board',
+  detail: 'list',
+  worklist: 'list',
+}
+
+/** what the treemap calls a metric it can be sized by */
+const SPLIT = { 'active-time': 'time', spend: 'spend', commits: 'commits' }
+/** the views, beside those that take any metric, that show this one */
+const MORE = {
+  'tokens-rate': ['tokens'],
+  'agents-now': ['equalizer'],
+  'active-time': ['run-density', 'trends', 'tunnel'],
+  'fleet-runs': ['agent-timeline', 'fleet-run'],
+  'agent-runs': ['agent-timeline'],
+  'tool-calls': ['run-density'],
+  spend: ['ridges'],
+  'test-runs': ['test-runs'],
+  waiting: ['radar'],
+  'open-waits': ['radar'],
+}
+const as = (view, config = {}) => ({ view, config })
+const TOKENS = {
+  id: 'tokens',
+  title: 'Tokens written',
+  about: 'What agents and sessions wrote, in output tokens.',
+  group: 'usage',
+  shown: [as('tokens'), as('token-heatmap'), as('focus', { by: 'tokens' })],
+}
+const metric = ({ id, title, about, group }) => ({
+  id,
+  title,
+  about,
+  group,
+  shown: [
+    as('kpis', { kpis: id }),
+    as('chart', { kpi: id }),
+    ...(SPLIT[id] ? [as('focus', { by: SPLIT[id] })] : []),
+    ...(MORE[id] ?? []).map((view) => as(view)),
+  ],
+})
+
+export const METRICS = KPIS.map(metric)
+METRICS.splice(METRICS.findIndex((m) => m.id === 'tool-calls') + 1, 0, TOKENS)
+
+const set = (s) => Object.keys(s.config).length > 0
+const told = (s, view, config) =>
+  s.view === view && Object.entries(s.config).every(([k, v]) => String(config?.[k] ?? '') === v)
+export const shownAs = (m, view, config) => m?.shown.find((s) => told(s, view, config)) ?? null
+export const metricOf = (view, config) =>
+  METRICS.find((m) => m.shown.some((s) => set(s) && told(s, view, config))) ??
+  METRICS.find((m) => m.shown.some((s) => !set(s) && s.view === view)) ??
+  null

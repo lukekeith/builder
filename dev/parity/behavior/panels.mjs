@@ -77,7 +77,7 @@ export default [
     },
   },
   {
-    name: 'what one wants to know, picked: the views that say it, set up to, and another way to show it',
+    name: 'a metric picked, and a kind of chart: the views that show it, set up to, and another way to show it',
     covers: 'C9 C10',
     now: true,
     async run(w) {
@@ -92,11 +92,21 @@ export default [
       const d = w.a.dialog(w.page)
       await d.locator('[data-do=back]').first().click()
       await d.getByRole('textbox', { name: 'search views' }).fill('lines')
-      await d.getByRole('heading', { name: 'Lines added' }).waitFor()
+      const cards = d.locator('.vc'),
+        tag = (name) => d.getByRole('group', { name: 'chart type' }).getByRole('button', { name, exact: true })
+      must((await cards.count()) === 2, 'two views show lines added')
       must((await d.locator('.vl .panel').count()) === 0, 'a view was drawn, where a picture does')
-      await d.getByRole('button', { name: /^How much/ }).click()
+      must(await tag('Treemap').isDisabled(), 'a kind of chart it has no view of')
+      await tag('Line').click()
+      must((await cards.count()) === 1, 'the metric and the kind together')
+      await d.getByRole('textbox', { name: 'search views' }).fill('')
+      await tag('Board').click()
+      must((await cards.filter({ hasText: 'Pipeline' }).count()) === 1, 'the boards, with no metric picked')
+      await d.getByRole('button', { name: 'Lines added', exact: true }).click()
+      must((await cards.count()) === 2, 'a metric with no board shows what it has')
+      await cards.filter({ hasText: 'KPIs' }).click()
       await w.pass(800)
-      await d.getByRole('button', { name: /^How has it moved/ }).click()
+      await d.getByRole('button', { name: 'KPI chart' }).click()
       await w.pass(800)
       await d.getByRole('button', { name: 'Apply' }).click()
       await w.pass(2500)

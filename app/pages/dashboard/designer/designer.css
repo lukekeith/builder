@@ -136,11 +136,10 @@
   justify-items: center;
   gap: 22px;
   padding: 32px;
-  overflow: auto;
 }
 .nd .shut {
   position: absolute;
-  z-index: 1;
+  z-index: 2;
   top: 12px;
   right: 12px;
 }

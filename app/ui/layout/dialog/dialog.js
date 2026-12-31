@@ -68,7 +68,7 @@ function movable(el, bar) {
     if (at) at = { x: el.offsetLeft, y: el.offsetTop }
   }
   bar.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0 || e.target.closest('button')) return
+    if (e.button !== 0 || e.target.closest('button, input')) return
     from = { x: e.clientX, y: e.clientY, left: el.offsetLeft, top: el.offsetTop }
     bar.setPointerCapture(e.pointerId)
     el.classList.add('dialog-held')
@@ -81,7 +81,7 @@ function movable(el, bar) {
   bar.addEventListener('pointerup', drop)
   bar.addEventListener('lostpointercapture', drop)
   bar.addEventListener('dblclick', (e) => {
-    if (e.target.closest('button')) return
+    if (e.target.closest('button, input')) return
     at = null
     place()
   })

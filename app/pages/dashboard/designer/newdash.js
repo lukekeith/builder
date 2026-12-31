@@ -4,6 +4,7 @@
 //     make(body)   { layout } or { preset } → false if it could not be made · custom()  to the drawing board
 import { button } from '../../../ui/primitive/button/button.js'
 import { dialog, FADE } from '../../../ui/layout/dialog/dialog.js'
+import { scrollView } from '../../../ui/layout/scrollview/scrollview.js'
 import { h } from '../../../ui/el.js'
 import { choices, chosenIn } from './layouts.js'
 
@@ -44,7 +45,9 @@ export function newDashboard({ presets, make, custom }) {
   })
   const shut = button(null, { act: 'cancel', text: 'Cancel', look: 'dialog', onPress: close }).el
   shut.classList.add('shut')
-  box.el.append(shut, pick)
+  const scroll = scrollView()
+  scroll.content.append(pick)
+  box.el.append(shut, scroll.el)
   box.el.tabIndex = -1
   addEventListener('keydown', key, true)
   box.open()

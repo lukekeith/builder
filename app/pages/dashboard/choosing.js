@@ -1,136 +1,147 @@
-// Choosing a view by what one wants to know: the subjects down the side (schema/subjects.js), and the questions the
-// views can answer about the one picked, each with a picture of its view. The picture is a file (views/<name>/
-// thumb.jpg), not the view drawn: what it would show here is seen once it is picked.
+// Choosing a view: the metrics down the side, the kinds of chart as tags over the views (schema/metrics.js). Either is
+// enough, and both together narrow it. Each view has a picture of itself, a file (views/<name>/thumb.jpg), not the view
+// drawn: what it would show here is seen once it is picked.
 //
-//   const c = chooser({ views, note, pick })
-//     views   [{ v, off }] those that can be had, the ones that suit the panel's shape first · note  what the find box
-//             has beside it · pick(view, ask, subject)  one was chosen; ask and subject are null under All views
-//   c.el · c.show(subject, id)  opened, on a subject (or null, all of them), the view with that id marked
-//   thumb(name)  the picture, as HTML · fitSays(off)  how well a view suits the shape, in words
-import { GROUPS, SUBJECTS } from '../../schema/subjects.js'
+//   const c = chooser({ views, pick })
+//     views   [{ v, off }] those that can be had, the ones that suit the panel's shape first
+//     pick(view, shown, metric)  one was chosen; shown (how it is set up) and metric are null where none was picked
+//   c.el · c.find  the search box, for the dialog's bar
+//   c.show(metric, id)  opened, on a metric (or null, all of them), the view with that id marked
+//   thumb(name)  the picture, as HTML
+import { CHARTS, chartOf, GROUPS, METRICS } from '../../schema/metrics.js'
 import { esc } from '../../lib/text.js'
 import { h } from '../../ui/el.js'
 import { scrollView } from '../../ui/layout/scrollview/scrollview.js'
 
 export const thumb = (name) => `<img src="/views/${name}/thumb.jpg" alt="" loading="lazy" draggable="false">`
-export const fitSays = (o) =>
-  o === 0
-    ? 'Fits this panel'
-    : Math.abs(o) < 0.5
-      ? 'Close fit'
-      : o < 0
-        ? 'Better in a wider panel'
-        : 'Better in a taller panel'
+const ICONS = {
+  number: '<path d="M5.5 2 4 14M11 2 9.5 14M2 5.5h12M1.5 10.5h12"/>',
+  line: '<path d="m1.5 12 4-5 3 3 6-7"/>',
+  timeline: '<path d="M1.5 4h7M5 8h9M3 12h6"/>',
+  heatmap: '<path d="M2 2h5v5H2zM9 2h5v5H9zM2 9h5v5H2zM9 9h5v5H9z"/>',
+  treemap: '<path d="M2 2h12v12H2zM8.5 2v12M8.5 8H14"/>',
+  density: '<path d="M8 1.5 13.6 4.8v6.4L8 14.5l-5.6-3.3V4.8z"/>',
+  radial: '<circle cx="8" cy="8" r="6"/><circle cx="8" cy="8" r="2.5"/>',
+  board: '<path d="M2 2h3v12H2zM6.5 2h3v8h-3zM11 2h3v5h-3z"/>',
+  list: '<path d="M2 4h12M2 8h12M2 12h12"/>',
+}
+const icon = (kind) => `<svg viewBox="0 0 16 16" aria-hidden="true">${ICONS[kind]}</svg>`
+const fits = (off) => (Math.abs(off) < 0.5 ? '' : off < 0 ? 'Better in a wider panel' : 'Better in a taller panel')
 
-export function chooser({ views, note, pick }) {
+export function chooser({ views, pick }) {
   const byName = new Map(views.map((x, i) => [x.v.name, { ...x, i }])),
-    /** what can be asked of a subject with the views there are, the best suited to the panel first */
-    asks = (s) =>
-      s.asks
-        .filter((a) => byName.has(a.view))
-        .sort((p, n) => Math.abs(byName.get(p.view).off) - Math.abs(byName.get(n.view).off)),
-    subjects = SUBJECTS.filter((s) => asks(s).length)
-  let on = null, // the subject picked
-    open = 'things', // the group whose subjects are shown
+    /** the ways a metric can be shown with the views there are, the best suited to the panel first */
+    ways = (m) => m.shown.filter((s) => byName.has(s.view)).sort((p, n) => byName.get(p.view).i - byName.get(n.view).i),
+    kindsOf = (m) => new Set(ways(m).map((s) => chartOf[s.view])),
+    metrics = METRICS.filter((m) => ways(m).length)
+  let on = null, // the metric picked
+    kind = null, // the kind of chart picked
     marked = null // the view the panel has
   const find = h('input', {
       type: 'text',
-      placeholder: 'What do you want to know? Try lines, cost, waiting',
+      class: 'find',
+      placeholder: 'Search metrics and charts',
       'aria-label': 'search views',
       spellcheck: 'false',
       oninput: () => {
-        on = find.value.trim() ? (hits()[0] ?? null) : null
+        // a metric by its name first, then a view by its own, then what a metric is about
+        on = want() && (metrics.find((m) => has(m.title)) ?? (views.some(named) ? null : (hits()[0] ?? null)))
+        on ||= null
+        kind = null
         draw()
       },
     }),
     side = scrollView(),
     main = scrollView(),
     rail = side.content,
-    list = main.content
+    list = main.content,
+    tags = h('div', { class: 'tags', role: 'group', 'aria-label': 'chart type' })
   rail.classList.add('rail')
   rail.setAttribute('role', 'navigation')
-  rail.setAttribute('aria-label', 'what you want to know')
+  rail.setAttribute('aria-label', 'metrics')
   list.classList.add('list')
-  const el = h(
-    'div',
-    { class: 'vl' },
-    h('div', { class: 'find' }, find, h('small', {}, note)),
-    h('div', { class: 'two' }, side.el, main.el),
-  )
-  const words = (s) =>
-    `${s.title} ${s.about} ${GROUPS[s.group]} ${asks(s)
-      .map((a) => `${a.ask} ${byName.get(a.view).v.title}`)
-      .join(' ')}`.toLowerCase()
-  function hits() {
-    const want = find.value.trim().toLowerCase()
-    if (!want) return subjects
-    const named = (s) => (s.title.toLowerCase().includes(want) ? 0 : 1)
-    return subjects.filter((s) => words(s).includes(want)).sort((a, b) => named(a) - named(b))
+  const el = h('div', { class: 'vl' }, side.el, h('div', { class: 'views' }, tags, main.el))
+
+  const want = () => find.value.trim().toLowerCase(),
+    has = (text) => text.toLowerCase().includes(want()),
+    named = ({ v }) => has(v.title) || has(CHARTS[chartOf[v.name]] ?? ''),
+    hits = () => metrics.filter((m) => has(`${m.title} ${m.about} ${GROUPS[m.group]}`))
+  /** what is offered now: [{ x: a view, s: how it is set up, or null }] */
+  const offered = () => {
+    const all = on
+      ? ways(on).map((s) => ({ x: byName.get(s.view), s }))
+      : views.filter((x) => !want() || named(x)).map((x) => ({ x, s: null }))
+    return all.filter(({ x }) => !kind || chartOf[x.v.name] === kind)
   }
-  function drawRail() {
-    const all = hits(),
-      looking = !!find.value.trim(),
-      row = (cls, data, text, more = '') =>
-        `<button type=button class="${cls}" ${data}>${esc(text)}${more ? `<em>${more}</em>` : ''}</button>`
+  function draw() {
+    const found = hits(),
+      row = (cls, id, text) =>
+        `<button type=button class="${cls}" data-m="${id}"${cls === 'on' ? ' aria-current=true' : ''}>${esc(text)}</button>`
     rail.innerHTML =
-      (looking ? '' : row(on ? 'g' : 'g on', 'data-all', 'All views')) +
+      (want() ? '' : row(on ? '' : 'on', '', 'All')) +
       Object.entries(GROUPS)
         .map(([g, name]) => {
-          const mine = all.filter((s) => s.group === g),
-            is = looking || open === g
-          if (!mine.length) return ''
-          return (
-            row('g', `data-g="${g}" aria-expanded=${is}`, name, String(mine.length)) +
-            (is ? mine.map((s) => row(s === on ? 's on' : 's', `data-s="${s.id}"`, s.title)).join('') : '')
-          )
+          const mine = found.filter((m) => m.group === g)
+          return mine.length
+            ? `<h4>${esc(name)}</h4>${mine
+                .map((m) => row(m === on ? 'on' : kind && !kindsOf(m).has(kind) ? 'no' : '', m.id, m.title))
+                .join('')}`
+            : ''
         })
+        .join('') +
+      (found.length ? '' : '<p class=none>No metric matches</p>')
+    const can = on ? kindsOf(on) : new Set(views.map((x) => chartOf[x.v.name])),
+      tag = (id, text, off) =>
+        `<button type=button data-t="${id}" aria-pressed=${(kind ?? '') === id}${off ? ' disabled' : ''}>${text}</button>`
+    tags.innerHTML =
+      tag('', 'All types') +
+      Object.entries(CHARTS)
+        .map(([id, name]) => tag(id, icon(id) + name, !can.has(id)))
         .join('')
+    const now = offered()
+    main.viewport.scrollTop = 0
+    list.innerHTML = now.length
+      ? now
+          .map(({ x: { v, off } }, i) => {
+            const c = chartOf[v.name],
+              name = CHARTS[c] ?? ''
+            return `<button type=button class="vc${v.id === marked ? ' on' : ''}" data-at=${i} title="${fits(off)}">${thumb(v.name)}<span><b>${esc(v.title)}</b><em>${c ? icon(c) : ''}${name === v.title ? '' : name}</em></span></button>`
+          })
+          .join('')
+      : '<p class=none>Nothing matches that.</p>'
   }
-  const card = ({ v, off }, title, at) =>
-    `<button type=button class="vc${v.id === marked ? ' on' : ''}" data-at="${at}"><span class=shot>${thumb(v.name)}</span><b>${esc(title)}</b><span class=by><span>${esc(v.title)}</span><span class="fit${off === 0 ? ' ok' : ''}">${fitSays(off)}</span></span></button>`
-  function drawList() {
-    main.el.scrollTop = 0
-    if (on)
-      list.innerHTML = `<header><h2>${esc(on.title)}</h2><p>${esc(on.about)}</p></header>${asks(on)
-        .map((a, i) => card(byName.get(a.view), a.ask, i))
-        .join('')}`
-    else if (find.value.trim()) list.innerHTML = '<p class=none>Nothing matches that.</p>'
-    else
-      list.innerHTML = `<header><h2>All views</h2><p>Pick something at the left to see only the views that can show it.</p></header>${views
-        .map((x, i) => card(x, x.v.question, i))
-        .join('')}`
-  }
-  const draw = () => {
-    drawRail()
-    drawList()
-  }
+  const see = () => rail.querySelector('.on')?.scrollIntoView({ block: 'nearest' })
   rail.addEventListener('click', (e) => {
-    const b = e.target.closest('button'),
-      { g, s } = b?.dataset ?? {}
-    if (!b) return
-    if (g) {
-      open = open === g ? null : g
-      if (!find.value.trim()) drawRail()
-      return rail.querySelector(`[data-g="${g}"]`)?.focus()
-    }
-    on = s ? subjects.find((x) => x.id === s) : null
+    const id = e.target.closest('button')?.dataset.m
+    if (id == null) return
+    on = metrics.find((m) => m.id === id) ?? null
+    if (on && kind && !kindsOf(on).has(kind)) kind = null // it has no such chart: all it has are shown
     draw()
-    rail.querySelector('.on')?.focus()
+    rail.querySelector('.on')?.focus({ preventScroll: true })
+  })
+  tags.addEventListener('click', (e) => {
+    const id = e.target.closest('button')?.dataset.t
+    if (id == null) return
+    kind = id && id !== kind ? id : null
+    draw()
+    tags.querySelector(`[data-t="${id}"]`)?.focus()
   })
   list.addEventListener('click', (e) => {
     const at = e.target.closest('.vc')?.dataset.at
     if (at == null) return
-    const a = on && asks(on)[+at]
-    pick(a ? byName.get(a.view).v : views[+at].v, a || null, on)
+    const { x, s } = offered()[+at]
+    pick(x.v, s, on)
   })
   return {
     el,
-    show(subject, id) {
-      on = subjects.find((s) => s.id === subject?.id) ?? null
+    find,
+    show(metric, id) {
+      on = metrics.find((m) => m.id === metric?.id) ?? null
+      kind = null
       marked = id
       find.value = ''
-      if (on) open = on.group
       draw()
+      see()
       find.focus()
     },
   }
