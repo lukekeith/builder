@@ -2,7 +2,7 @@
 // the panel.
 //   chooser(panel, anchor, has, pick, closed, spot, { preview, css }) → close() has: the ids on the panel now ·
 //   pick(id): the one chosen
-import { CATALOG, GROUPS, TOPICS, topicsOf } from '../../lib/kpi-sample.js'
+import { GROUPS, KPIS, TOPICS } from '../../schema/kpi.js'
 import { blank as newKpi } from '../../schema/tiles.js'
 import { h } from '../../ui/el.js'
 import { badge } from '../../ui/primitive/badge/badge.js'
@@ -49,7 +49,7 @@ export function chooser(panel, anchor, has, pick, closed, spot = false, { previe
         t,
       ),
     ),
-    topics = Object.keys(TOPICS).map((t) =>
+    topics = TOPICS.map((t) =>
       tag(
         () => topic === t,
         () => {
@@ -72,9 +72,9 @@ export function chooser(panel, anchor, has, pick, closed, spot = false, { previe
     opts,
   )
   const wanted = (k, q) =>
-    (!topic || TOPICS[topic].includes(k.id)) &&
+    (!topic || k.topics.includes(topic)) &&
     (kind === 'all' || (kind === 'motion') === !!k.motion) &&
-    (!q || `${k.title} ${k.about} ${GROUPS[k.group]} ${topicsOf(k.id).join(' ')}`.toLowerCase().includes(q))
+    (!q || `${k.title} ${k.about} ${GROUPS[k.group]} ${k.topics.join(' ')}`.toLowerCase().includes(q))
   const option = (k) => {
     const on = has.has(k.id),
       note = on ? 'on the panel' : k.comparable && !preview ? 'comparable' : null
@@ -96,7 +96,7 @@ export function chooser(panel, anchor, has, pick, closed, spot = false, { previe
         ? h(
             'span',
             { class: 'about' },
-            ...[...topicsOf(k.id), ...(k.comparable ? ['Comparable'] : [])].map((text) => badge(null, { text }).el),
+            ...[...k.topics, ...(k.comparable ? ['Comparable'] : [])].map((text) => badge(null, { text }).el),
           )
         : null,
       preview && !on ? mark(PLUS_BIG) : null,
@@ -105,7 +105,7 @@ export function chooser(panel, anchor, has, pick, closed, spot = false, { previe
   function fill() {
     const q = inp.value.trim().toLowerCase(),
       found = Object.entries(GROUPS)
-        .map(([g, name]) => [name, CATALOG.filter((k) => k.group === g && wanted(k, q))])
+        .map(([g, name]) => [name, KPIS.filter((k) => k.group === g && wanted(k, q))])
         .filter(([, hits]) => hits.length)
     opts.replaceChildren(
       ...found.flatMap(([name, hits]) => [

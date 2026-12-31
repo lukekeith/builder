@@ -3,6 +3,7 @@
 //   figure(id, days)   what it is for a period (observed: it is drawn again when the monitor sends another)
 //   real(id) · made(id)   has it a figure of its own? · is what is shown made up? (never said of the sample records, where all is)
 //   take(d) · pace(d)   the monitor has sent them (lib/kpi-real.js)
+import { byId } from '../../schema/kpi.js'
 import * as mobx from '../../vendor/mobx.esm.js'
 import { MOTION, figure as sampled } from '../../lib/kpi-sample.js'
 
@@ -24,10 +25,10 @@ export class Kpis {
   constructor({ waits, sample }) { this.#waits = waits; this.#sample = sample; mobx.makeAutoObservable(this, { sent: mobx.observable.ref, now: mobx.observable.ref, figure: false, real: false, made: false }) }
   take(d) { this.sent = d }
   pace(d) { this.now = d }
-  real(id) { return id === 'open-waits' ? !!this.#waits.data : !!(this.now && id in this.now.values) || !!(this.sent && id in this.sent.kpis) }
+  real(id) { return byId[id].source === 'waits' ? !!this.#waits.data : !!(this.now && id in this.now.values) || !!(this.sent && id in this.sent.kpis) }
   made(id) { return !this.#sample && !this.real(id) }
   figure(id, days) {
-    if (id === 'open-waits' && this.#waits.data) return this.#waits.figure(days)
+    if (byId[id].source === 'waits' && this.#waits.data) return this.#waits.figure(days)
     if (this.now && id in this.now.values) return moving(this.now, id)
     if (!this.sent || !(id in this.sent.kpis)) return sampled(id, days)
     const d = this.sent, k = d.kpis[id], f = k?.[days] ?? NONE

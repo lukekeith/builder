@@ -17,7 +17,7 @@
 import { roundValues } from '../../ui/chart/axis.js'
 import { canvas } from '../../ui/chart/canvas/canvas.js'
 import { tag } from '../../ui/chart/tag.js'
-import { byId } from '../../lib/kpi-sample.js'
+import { byId } from '../../schema/kpi.js'
 import { fmt, change, status } from '../../lib/kpi.js'
 import { realOf } from '../../lib/kpi-real.js'
 import { THEME } from '../../lib/palette.js'

@@ -1,5 +1,5 @@
 import { defineView, asNumber } from '../../schema/view.js'
-import { byId } from '../../lib/kpi-sample.js'
+import { byId } from '../../schema/kpi.js'
 
 const DAYS = ['1', '7', '30', '90']
 const anyKpi = (t) => (Object.hasOwn(byId, t) ? t : undefined)

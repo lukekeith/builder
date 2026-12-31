@@ -5,6 +5,9 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { open } from './store.mjs'
+import { KPIS, GROUPS, SOURCES, TOPICS, UNITS } from '../mockups/schema/kpi.js'
+import { paceView } from './pace.mjs'
+import { waitsView } from './waits.mjs'
 import { counted, hours, figureOf, kpisView, commitsOf, commitsBy, focusOf, most } from './kpis.mjs'
 
 process.env.TZ = 'UTC' // the buckets are of this machine's days
@@ -124,4 +127,22 @@ test('forecasts: made from what had landed by then, the shorter time over the lo
 test('the most at once', () => {
   const at = most([[0, 10], [5, 15], [10, 20]])
   assert.deepEqual([at(0, 20), at(11, 14), at(16, 30), at(25, 30)], [2, 2, 1, 0])
+})
+
+test('every KPI has a figure from its source, and there is no figure without a KPI', () => {
+  const dir = mkdtempSync(join(homedir(), '.kpi-all-')), db = open(join(dir, 'm.db'))
+  try {
+    const from = { kpis: kpisView(db, { now: NOW, commits: [], lasting: [] }).kpis, now: paceView(db, NOW).values, waits: waitsView(db, NOW) }
+    for (const k of KPIS) if (k.source !== 'waits') assert.notEqual(from[k.source][k.id], undefined, k.id)
+    for (const s of ['kpis', 'now']) assert.deepEqual(Object.keys(from[s]).sort(), KPIS.filter((k) => k.source === s).map((k) => k.id).sort(), s)
+    assert.deepEqual(KPIS.filter((k) => k.source === 'waits').map((k) => k.id), ['open-waits']); assert.ok(from.waits)
+  } finally { db.close(); rmSync(dir, { recursive: true }) }
+})
+test('every KPI says all that is asked of it, in words that are known', () => {
+  assert.equal(new Set(KPIS.map((k) => k.id)).size, KPIS.length)
+  for (const k of KPIS) {
+    assert.ok(k.title && k.about && k.group in GROUPS && UNITS.includes(k.unit) && SOURCES.includes(k.source), k.id)
+    assert.ok(['up', 'down', 'none'].includes(k.good) && ['sum', 'rate', 'mid', 'max', 'days', 'last'].includes(k.how), k.id)
+    assert.ok(k.topics.length && k.topics.every((t) => TOPICS.includes(t)), k.id); assert.equal(!!k.motion, k.source === 'now', k.id)
+  }
 })

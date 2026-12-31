@@ -12,7 +12,7 @@
 // compare|compact, or ?kpis=<id>[:hero|compact],… ; ?layout=grid|row|stack ; ?period=1|7|30|90 (days).
 import { scaleOf } from '../../ui/el.js'
 import { drawn } from '../../ui/chart/sparkline/sparkline.js'
-import { CATALOG, byId, SETS, GROUPS } from '../../lib/kpi-sample.js'
+import { KPIS, byId, SETS, GROUPS } from '../../schema/kpi.js'
 import { fmt, change, status, alerted, fit } from '../../lib/kpi.js'
 import { scrollView } from '../../ui/layout/scrollview/scrollview.js'
 import { hoverTip } from '../../ui/primitive/tip/tip.js'
@@ -629,7 +629,7 @@ export async function mount(panel) {
   list.el?.addEventListener?.('scroll', unpoint, { passive: true })
   panel.observe(list.el, () => cut())
   await real.on(reread) // before anything is drawn: a sample figure is not to be seen in a real one's place
-  void CATALOG
+  void KPIS
   void GROUPS // the whole catalog and its groups: what a panel's settings will pick from
   draw()
 }

@@ -1,5 +1,5 @@
 import { defineView, asNumber } from '../../schema/view.js'
-import { SETS } from '../../lib/kpi-sample.js'
+import { SETS } from '../../schema/kpi.js'
 
 const DAYS = ['1', '7', '30', '90']
 

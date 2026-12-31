@@ -9,7 +9,7 @@
 //   a-<color>                         an accent
 //   g-up · g-down · g-none            a polarity other than the KPI's own
 // A color's name is the palette's (blue-500) or the theme's (green): lib/palette.js.
-import { byId, SETS } from '../lib/kpi-sample.js'
+import { byId, SETS } from './kpi.js'
 import { colorOf } from '../lib/palette.js'
 
 const AS = ['hero', 'compact', 'standard', 'full']

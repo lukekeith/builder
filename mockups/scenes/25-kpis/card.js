@@ -7,7 +7,7 @@
 //     closed(true) it was cancelled · preview(tile) → its HTML, and css() what it is drawn with ·
 //                    range(k) → the period's { lo, avg, hi }
 import { entered, ENTRY, fmt } from '../../lib/kpi.js'
-import { byId } from '../../lib/kpi-sample.js'
+import { byId } from '../../schema/kpi.js'
 import { FIRST, palette, steer } from '../../lib/palette.js'
 import { goodOf } from '../../schema/tiles.js'
 import { h } from '../../ui/el.js'
