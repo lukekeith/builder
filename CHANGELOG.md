@@ -4,6 +4,169 @@
 `claude plugin tag --push`, which refuses to tag unless `plugin.json` and the marketplace entry
 agree — see [RELEASING.md](RELEASING.md).
 
+## 6.6.0
+
+**The monitor is rebuilt: real figures in every KPI, timelines that work together, a workshop for its views, and test
+runs you can watch move through their steps.** Nothing to change in an existing `.claude/builder.md`.
+
+**Added:**
+- The catalog has a Components tab: every part the monitor's pages are made of, each shown in every state it can be in.
+- The catalog is a workshop for views: approve one from its top bar, see it at six sizes side by side (Grid) or alone (Full screen), pick its examples and options in one place, and read its docs — what it is for, code to copy, and the data it needs, checked against the records on show. A meter says how many frames a second it manages.
+- Configure, in the catalog: a view in a panel you can size by any edge, beside the same settings a dashboard panel has, so you can see how it will be set up before it is on a dashboard.
+- Presets for every view: set one up as you like it, title bar and all, and save it under a name. In the catalog's Configure they are listed down the left — click one to edit it, go through them with the arrow keys, and rename, duplicate or delete it from its three-dot menu. They are kept in the monitor's own database, on your machine.
+- Choosing what a panel shows is two screens: the views, with a search, then the one you picked, with a tab of presets and a tab to configure it. It opens in the middle of the screen and can be dragged by its top bar. A panel takes a copy of a preset, so changing the preset later leaves your dashboards as they are.
+- A panel's title bar is at the top, at the bottom, or not there. It has a strip of its own and no longer lies over the view; panels that had it over the view now have it at the top.
+- Panel settings, on a dashboard and in the catalog, are laid out like a design tool's side panel: options in sections, icons for choices that can be drawn, checkboxes for what is shown or hidden, and explanations behind a small "i".
+- The catalog's list can be shown as large previews, and made wider or narrower by dragging its edge.
+- A dashboard with nothing on it to pick from (no work list) now shows **every project together**,
+  where it used to show one it had settled on and did not say which. With a work list it shows what
+  is picked there, as before. Each panel's title bar says whose records it shows, and a panel can be
+  pinned to all projects as well as to one. Pipeline, Spend ridges, Agent activity, Needs-you radar
+  and Master timeline all follow it; Fleet run draws one run, so it shows the one going now, or the
+  last.
+- Edit layout has a bin in the top right corner of each panel: it takes the panel off, and those beside it take its
+  room. ⌘Z or Cancel brings it back.
+- Each panel of a monitor dashboard has a **Live button** setting: shown, or hidden.
+- The monitor reads every transcript in full once and keeps what it needs, so its figures and each
+  session's steps are still there after Claude Code deletes the transcript (30 days by default). The
+  first time takes a few minutes in the background, and the database grows.
+- Spend has only headless runs in it, as it says; some finished sessions at the keyboard were counted
+  too. Headless runs outside a fleet that had never been opened are now counted.
+- The database is kept small: the change log goes back two days, and tool calls older than 90 days are
+  kept as a count per minute (`node monitor/cli.mjs rollup` still does it on demand).
+- Editing a KPI has a **Cancel** button (and Esc): every choice still shows on the tile as you make
+  it, and Cancel puts the KPI back as it was. A KPI you swapped comes back, and one you had just
+  added goes. Done, or a click off the editor, keeps the changes.
+- A KPI's chart can be **Neutral** or any colour of your own (**Custom**), beside coloured by its
+  change or by its baseline. Its accent is a setting like the others now, Neutral or Custom. Custom
+  opens the theme's own colours — the greens, ambers, reds, greys and the rest the charts use, to match
+  one to another — and a palette of 18 families in 11 steps, 50 to 950. An accent already set stays.
+- The KPI editor's **Customize** tab is a list of settings: each one's name and what it does on the left,
+  its choices on the right. Chart styles are picked by a small picture of the KPI's own chart.
+- A KPI has a **Polarity** setting: None, Higher is better or Lower is better. KPIs that only count
+  how much was done (features landed, commits, tasks completed, active time, runs) have none now, so
+  they are no longer red for being lower than before.
+- The monitor has a **Lasting code** KPI: how much of the code you write is still there 14 days later,
+  from git alone, so it covers work done with or without builder. Each commit of 20 lines or more
+  counts the same. It takes the place of the sample Developer score and its Output, Quality and Flow
+  parts, which are gone from the catalog.
+- Every panel's title bar in the monitor has a **Live** button at its left end: lit while the panel
+  shows what is happening now, unlit when the dashboard is showing an earlier moment (its tooltip
+  says how far behind), and pressing it goes back to now. Master timeline's own Live button is there
+  only when the panel has no title bar.
+- Spend shows work **while it is still going**. Claude Code records what a session cost only when it
+  ends, so a fleet at work showed nothing until then. Now it is estimated from its tokens, at what
+  each model came to in sessions that did record theirs, and replaced by the recorded cost at the
+  end. Spend ridges draws the estimate lighter, marks its dollars with ≈, and moves on as records
+  come in; the spend KPIs include it.
+- A session's cost is shared out over its agents more fairly: a cache read counts for what it really
+  costs on each model, not a flat tenth of an input token. Sessions already read keep the old split;
+  no total changes.
+- The monitor's **Open waits** KPI is read from the fleet's records, and pressing it lists what is
+  waiting on you: why each feature stopped, its next step, and what was found. Each choice the fleet
+  offers runs from there, in a terminal window in the project; one that no longer matters can be
+  ignored, and counts again if the feature stops again.
+- Every KPI in the monitor shows your own figures, each against the period before where the records go
+  back that far (`GET /api/kpis`). Files, lines, test runs, failed steps and context switches are
+  counted from the transcripts on disk, once, in the first minutes after the update.
+- The real-time KPIs (agents working, tool calls a minute, tokens a second, spend rate, longest-running
+  step) follow the transcripts as they are written (`GET /api/kpis/now`). Spend rate is an estimate and
+  has sessions at the keyboard in it, which Spend does not.
+- The Focus view shows where your time, spend and commits went (`GET /api/kpis/focus`).
+- Figures reach the dashboard over the monitor's socket as they change; pages no longer ask for them.
+  The monitor reads only what was added to a transcript, not the whole file again, so long sessions
+  cost it far less.
+- Work list: ⌘-click (Ctrl-click) picks several at once: fleet runs, sessions and agent runs, of any project.
+- Agent activity, the heatmap included, shows the agents of what is picked, one or several, and what each has done keeps up as it works. Before, it showed the fleet run that had started last, whatever was picked.
+- Picking a fleet run in the Agent timeline picks it for the whole dashboard.
+- The monitor has a Test runs view: every project's test runs, live, each a dot in the column of the step it is at
+  (queued, preparing, checks, suites, judging, tracing, result). A run that moves on goes across to its next column
+  and pushes what is there out of the way; the ones it leaves move up. Point at one to see the way it came, what it is
+  running and why it waits. The dots can be in a grid or stacked, with names and times beside them or without, and a
+  legend says which color is which project.
+- The catalog has a slider for how many runs there are, to see Test runs with a few or a lot.
+- Every setting of a timeline is in its settings: how much time it shows, whether it can be zoomed, what its playhead
+  does, which controls it has and how it is drawn.
+- Timelines on one dashboard work together. A longer one can show the windows of the shorter ones, and you can drag a
+  window there to move that timeline, or its edge to zoom it. Each says how much time it shows, and the one under the
+  pointer lights up on the others.
+- Scroll over a timeline to zoom it, and sideways to move it. Dragging the strip moves it along too,
+  and it gives a little past either end and springs back. A click
+  takes the playhead to that moment or, on a strip whose playhead is only shown, brings the shorter timeline's window there.
+- A reset button beside a timeline's settings button takes it back to live at the zoom it is set to. **Live** goes back
+  to now and leaves the zoom as it is.
+- A playhead that can be moved has a handle on top to take hold of.
+- A timeline on a dashboard left open takes in new agent runs and merges as they come, with no reload.
+- Token heatmap: a view of when tokens are written, a cell for each hour of the last 7, 30 or 90 days, or each ten minutes of the last 24 hours, with what each day and each hour comes to. Time runs across, the hours of the day down the side, in a color you pick.
+- Token heatmap: measure it against its average or a target for a work day, with a color for above and one for below. The total bars can be hidden, the gap between the cells turned off, and the hours and days written as you like: 1 PM, 01p, 1300, 13 or 13:00; Dec 7, 7 Dec, 12/07, 07/12 or Mon 7.
+- Token monitor: a view of the tokens being written, live or over an hour, 24 hours, 7, 30 or 90 days, divided by project, type of work or model, with the average and a heatmap of when — under the chart, over it, or on either side.
+- Its chart is a dotted line, a line or bars, measured against its average or a target you set for a work day, in a color of your own above and another below.
+- The chart has the whole width of the view: the names of its scale are over it, each on a dark ground.
+- The KPIs and the heatmap share their side half and half, and each can be hidden.
+- Drag the line between the chart and the KPIs and heatmap to resize them. What they show follows the room they have.
+- A figure with room for it shows where it is between its min and max, in the above or below color.
+- The monitor keeps the tokens of every transcript. Those it has read before are read once more for them, a little at a time, after the update.
+- The test service writes down which step each running test is at (getting its folder ready, checks,
+  suites, judging a failure, tracing it to a commit), the command it is on and since when, in
+  `.builder/verify/running/<id>.json`, and keeps the steps with the finished request. The monitor's
+  Test runs view shows them.
+
+**Changed:**
+- Only the views approved for dashboards can be chosen for a monitor panel. A panel that already has another one keeps it.
+- A panel's title bar condenses as the panel narrows, in place of cutting its figures off at the edge:
+  shorter words first (Spend ridges), then Live as its dot, then the least important figures in a
+  **+3** cell that lists them on hover. The settings button always stays.
+- The catalog's Docs show how a view reads its records the way views do it now: `panel.data.read(…)` and `panel.data.watch(…)`.
+- Configure and Edit layout are marked as editing KPIs is: a blue line round the dashboard, the bar above it dark, in
+  place of their floating toolbars. In Configure, a press on a panel no longer leaves.
+- On the line are Cancel and Done, which is Save once something was changed. Save, Escape or a press on the dark keeps
+  the changes; Cancel leaves the dashboard as it was. Configure writes nothing until then, a deleted panel included.
+- The floating Layout / Hide toolbar over a dashboard with an empty panel is gone too: Edit layout is in the dashboard's
+  menu.
+- Editing KPIs has a Cancel too, beside Add a KPI: it puts all of the panel's KPIs back as they were. Escape leaves it
+  also after a KPI was dragged.
+- Focus is now Treemap, with six maps: where time goes, working now (live), where money goes, rework, model mix, and what time goes on. Each can be grouped, sized and colored another way.
+- The name and value of each block are in its middle, and as large as the block's value is beside the others. "Labels: corner" puts them in the corner.
+- KPI charts break their period down by the clock and the calendar: a day by the hour, 7 and 30 days
+  by the day, 90 days by the week. A point is what happened in that hour, day or week; hovering it
+  says exactly what time it covers, and that the last one is not over yet. An hour with nothing in it
+  no longer has a bar. Real-time KPIs are as they were.
+- A KPI's figure covers the same hours, days or weeks as its chart, so what is counted adds up to it:
+  7 days is today and the six before. It is compared with the period before up to the same time.
+- A target on a KPI that adds up is so much a day, says so, and is drawn at what that comes to in an
+  hour or a week.
+- A panel or a preset can no longer be saved with a setting its view does not take: the monitor says which one and why. A
+  setting that was already there stays, and does not stop any other change.
+- A dashboard is one page now, where each panel used to be a page of its own inside it. It looks and works as it did, in
+  about half the memory.
+- A view opened on a page of its own keeps one address: choosing another run in its dropdown changes the address, and
+  Back leaves the page, where it used to go to the run before.
+- The catalog lists 19 views, where it had 27. The nine that only ever drew made-up data, and could not be put on a dashboard,
+  are gone, and with them the 3D library they were drawn with. A link to one opens Pipeline.
+- A panel and a preset keep their view by an id of its own, not by the name of a folder: the numbers are gone from the views' folders and from the catalog's addresses (`/catalog#kpis`), and a view can be renamed without a dashboard noticing. Dashboards and presets already saved are brought over the first time the monitor starts; a catalog link with a number in it opens the first view.
+
+**Fixed:**
+- A dashboard added with "+" is a draft until you choose or draw a layout, or name it. Go to another tab first and
+  nothing is left behind; press Escape and you are back on the dashboard you were on.
+- A fleet run stays on the monitor's list of what is running while the fleet is between two runs, such as
+  getting a walk's environment ready. It used to disappear until the next run started. The work list says
+  **between runs** meanwhile.
+- Fleet run: the label and the dot on the now line are drawn over the dimmed future, not under it, and
+  a title is bright or dim as a whole, no longer cut in two where the dimmed part begins or ends.
+- Baseline **None** takes the line off a KPI's chart, also when the chart was coloured by its
+  baseline: it is then coloured by its change.
+- The *Add a KPI* and KPI editor dialogs no longer get stuck when dragged across a panel.
+- Monitor: a project's first fleet shows as soon as it starts. It was only found once one of its features had landed.
+- Monitor: the dashboard says so, at the top right, when fleet records or a transcript cannot be read, or when a fleet is running and its records were not found. Fleet records that cannot be read no longer drop the features in flight.
+- A dashboard left open no longer breaks when a new fleet starts. Some panels loaded a whole copy of the monitor
+  inside themselves, and the dashboard lost its project, gained timeline windows that were not its own, and stopped
+  showing what was picked in the work list until the page was loaded again.
+- Time tunnel follows the clock of the dashboard when you scrub. Before, it went back to live by itself and stayed there.
+- Fleet run and Pipeline say where each feature in flight stands in the fleet's own words, such as
+  **walking**, **held** or **awaiting ship**. A run longer than a few minutes used to turn into "waiting", and
+  so did a held feature. Both views draw again when only the status changes,
+  and the Pipeline's times keep counting while a run is under way.
+
 ## 6.5.1
 
 Nothing to change in an existing `.claude/builder.md`.
