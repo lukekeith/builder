@@ -16,7 +16,7 @@
 //   s.turn(yaw)                    the side it is seen from, in radians. It turns on the spot, and is never tilted
 //   s.slow                         there is no graphics card: it has fewer particles, and is best left still
 //   s.lit(i)                       the peak that is brighter, or -1
-//   s.run(ms)                      the streams run on by so much time
+//   s.run(by)                      what flows goes so far on, all of it at one speed
 //   s.rise(k)                      how much of their height they have: 0 to 1
 //   s.top(i) · s.on(i, x) · s.scale(x)   where a summit is on the screen, a place on the land by a peak, on the scale
 //                                  scale: { x, y, k } k: 1 on the side facing us, 0 for one that is behind or edge on
@@ -109,7 +109,6 @@ export function scene(el) {
       grown: { value: 1 },
       px: { value: 1 },
       on: { value: -1 },
-      time: { value: 0 },
       ground: { value: new THREE.Vector3(...rgb(INK.bg)) },
       ink: { value: new THREE.Vector3(...rgb(INK.text)) },
       sheet: { value: new THREE.Vector3() },
@@ -118,6 +117,8 @@ export function scene(el) {
   let peaks = [],
     drawn = 'particles',
     trailing = true,
+    stream = null, // what runs over it (flow.js)
+    been = null, // and how far it has
     apart = APART[2],
     grain = GRAIN[2],
     high = 300, // the tallest
@@ -206,6 +207,7 @@ export function scene(el) {
   }
   function make() {
     clear()
+    stream = null
     const shape = geometry(drawn === 'particles' ? apart : slow ? 14 : STEP)
     if (drawn !== 'surface') {
       // the land itself is not seen, and hides the particles behind a peak
@@ -218,10 +220,14 @@ export function scene(el) {
         polygonOffsetFactor: 3,
         polygonOffsetUnits: 6,
       })
+      if (drawn === 'flow') {
+        stream = flow({ peaks, high, mid, far: FAR, apart, tails: trailing, heightAt, been, uniforms })
+        been = stream.been
+      }
       world.add(new THREE.Mesh(shape, under))
       world.add(
-        drawn === 'flow'
-          ? flow({ peaks, high, mid, far: FAR, apart, tails: trailing, uniforms })
+        stream
+          ? stream.points
           : new THREE.Points(
               shape.clone().setIndex(null),
               new THREE.ShaderMaterial({ uniforms, vertexShader: VERTEX, fragmentShader: FRAGMENT.particles }),
@@ -374,8 +380,8 @@ export function scene(el) {
     lit(i) {
       uniforms.on.value = i < 0 ? -9 : i
     },
-    run(ms) {
-      uniforms.time.value += ms
+    run(by) {
+      stream?.run(by)
     },
     rise(k) {
       uniforms.grown.value = Math.max(0.001, k)

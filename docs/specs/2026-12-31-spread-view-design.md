@@ -15,7 +15,8 @@ is usual, how broad it is how much that varies (8 in 10 runs), and how high it i
   background on every side, each its own color, with no edges.
 - **Particles, flowing or a smooth surface,** and how many particles and how large (the owner). Particles is the default.
   Flowing is rows of them running along the scale and over the peaks. They have the surface's color, and take a peak's as they climb it:
-  in streams with tails, or as one even sheet.
+  in streams with tails, or as one even sheet. All go at one
+  speed over the surface itself, uphill and down, so none hurries over a peak.
 - **With no graphics card** it has fewer particles and stands still: the processor could not keep up with it.
 - **Values** (the owner): KPIs on one of the four sides, as the Token monitor has them; or a name and a figure over each
   peak; or both, or neither. They are KPIs across the top until set otherwise.

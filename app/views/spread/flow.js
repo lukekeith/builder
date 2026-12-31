@@ -2,25 +2,33 @@
 // is in their way: in streams, each with a head and a tail, or as one even sheet. They have the surface's color until
 // they are on a peak, and take its color as they climb. What is high and where is worked out on the graphics card for
 // each particle, from the peaks themselves, so nothing here is made again as they move.
+// They all go at one speed over the land itself, uphill and down: a row that goes over a peak is a longer way, so where
+// each part of the way is has been worked out for every row (ways).
 //
-//   const f = flow({ peaks, high, mid, far, apart, tails, uniforms })   → its Points
-//     peaks: [{ at, z, l, r, deep, tall, up, hue(x) }] as scene.js has them · apart: from one row to the next
-//     uniforms: scene.js's, `time` among them: how far the streams have run
+//   const f = flow({ peaks, high, mid, far, apart, tails, heightAt, been, uniforms })
+//     → { points, been, run(by) }   run: they all go so far on · been: how far each row has, for the next to go on from
+//     peaks: [{ at, z, l, r, deep, up, hue(x) }] as scene.js has them · apart: from one row to the next
 import * as THREE from '../../vendor/three.module.min.js'
 
 const MOST = 8, // peaks, at the most
   TRAIN = 480, // from the head of one stream to the head of the next behind it, on the whole
+  PARTS = 512, // that the way of a row is known in
   LONG = 0.92, // how much of that has particles in it
   EVEN = 0.7 // how bright one of an even sheet is, where the head of a stream is 1
 
 const VERTEX = `
-  attribute vec3 grain; // where along its row it began · how fast it runs · how near the head of its stream
-  uniform float grown, px, on, time, high, mid, far;
+  attribute vec4 grain; // where along its row it began · how near the head of its stream · its row · how long that is
+  uniform float grown, px, on, high, mid, far;
+  uniform highp sampler2D ways, been; // for each row: how far across each part of its way is · how far it has run
   uniform vec4 place[${MOST}], shape[${MOST}]; // at, z, tall as heaped · left, right, deep
   uniform vec3 from[${MOST}], to[${MOST}]; // the color of each peak at either end of the scale
   varying vec3 c; varying float up, left, lit, head;
   void main() {
-    float x = mid - far + mod(grain.x + time * grain.y, 2.0 * far), z = position.z, y = 0.0;
+    int row = int(grain.z + 0.5);
+    float part = fract((grain.x + texelFetch(been, ivec2(0, row), 0).r) / grain.w) * ${PARTS - 1}.0;
+    int i0 = min(int(part), ${PARTS - 2});
+    float x = mix(texelFetch(ways, ivec2(i0, row), 0).r, texelFetch(ways, ivec2(i0 + 1, row), 0).r, part - float(i0));
+    float z = position.z, y = 0.0;
     up = 0.0; lit = 0.0; c = vec3(0.0);
     float all = 1e-6, along = clamp((x - mid) / 1000.0 + 0.5, 0.0, 1.0);
     for (int i = 0; i < ${MOST}; i++) {
@@ -35,7 +43,7 @@ const VERTEX = `
       if (abs(float(i) - on) < 0.5) lit = v;
     }
     c /= all;
-    head = grain.z;
+    head = grain.y;
     left = 1.0 - smoothstep(0.4, 1.0, length(vec2(x - mid, z)) / far);
     vec4 p = modelViewMatrix * vec4(x, (y * high + 2.0) * grown, z, 1.0);
     gl_Position = projectionMatrix * p;
@@ -59,44 +67,80 @@ const chance = (n) => {
   return v - Math.floor(v)
 }
 
-export function flow({ peaks, high, mid, far, apart, tails, uniforms }) {
+/** the way of a row: how long it is, and where across the land each part of it is, all as long as each other */
+function wayOf(z, { mid, far, heightAt }, out, from) {
+  const xs = Array.from({ length: PARTS }, (_, i) => mid - far + (2 * far * i) / (PARTS - 1)),
+    ys = xs.map((x) => heightAt(x, z)),
+    gone = [0]
+  for (let i = 1; i < PARTS; i++) gone.push(gone[i - 1] + Math.hypot(xs[i] - xs[i - 1], ys[i] - ys[i - 1]))
+  const long = gone[PARTS - 1]
+  for (let i = 0, k = 1; i < PARTS; i++) {
+    const at = (long * i) / (PARTS - 1)
+    while (k < PARTS - 1 && gone[k] < at) k++
+    const t = Math.min(1, (at - gone[k - 1]) / (gone[k] - gone[k - 1]))
+    out[from + i] = xs[k - 1] + (xs[k] - xs[k - 1]) * t
+  }
+  return long
+}
+const table = (data, w, h) => {
+  const t = new THREE.DataTexture(data, w, h, THREE.RedFormat, THREE.FloatType)
+  t.needsUpdate = true
+  return t
+}
+
+export function flow({ peaks, high, mid, far, apart, tails, heightAt, been = null, uniforms }) {
   const z = [],
     grain = [],
-    // as an even sheet they are as far apart one way as the other, and go round without a gap
+    // as an even sheet they are as far apart one way as the other
     wide = tails ? apart * 1.2 : apart,
-    rows = Math.floor((2 * far) / wide),
-    step = tails ? apart * 0.85 : (2 * far) / Math.round((2 * far) / apart)
-  for (let j = 0; j <= rows; j++) {
+    rows = Math.floor((2 * far) / wide) + 1,
+    ways = new Float32Array(rows * PARTS),
+    longs = []
+  for (let j = 0; j < rows; j++) {
     const at = -far + j * wide,
-      pace = 0.75 + 0.5 * chance(j),
-      begun = chance(j * 7 + 3) * 2 * far,
-      trains = Math.max(1, Math.round((2 * far) / TRAIN)),
-      long = (2 * far) / trains,
-      add = (x, pace, head) => {
+      long = wayOf(at, { mid, far, heightAt }, ways, j * PARTS),
+      add = (x, head) => {
         z.push(0, 0, at)
-        grain.push(x, pace, head)
+        grain.push(x, head, j, long)
       }
+    longs.push(long)
     if (!tails) {
-      for (let i = 0; i < Math.round((2 * far) / step); i++) add((i + (j % 2) / 2) * step, 1, EVEN)
+      // they go round without a gap
+      const n = Math.round(long / apart)
+      for (let i = 0; i < n; i++) add(((i + (j % 2) / 2) * long) / n, EVEN)
       continue
     }
+    const begun = chance(j * 7 + 3) * long,
+      trains = Math.max(1, Math.round(long / TRAIN)),
+      each = long / trains
     for (let t = 0; t < trains; t++) {
-      const size = LONG * long * (0.55 + 0.45 * chance(j * 31 + t)),
-        head = begun + t * long + chance(j * 17 + t * 7) * (long - size) + size
-      for (let d = 0; d < size; d += step) add(head - d, pace, 1 - d / size)
+      const size = LONG * each * (0.55 + 0.45 * chance(j * 31 + t)),
+        head = begun + t * each + chance(j * 17 + t * 7) * (each - size) + size
+      for (let d = 0; d < size; d += apart * 0.85) add(head - d, 1 - d / size)
     }
   }
+  // kept here, not on the card: its numbers are too coarse for how far they have run in a day
+  const gone = been?.length === rows ? been : new Array(rows).fill(0),
+    shown = new Float32Array(gone),
+    run = table(shown, 1, rows),
+    way = table(ways, PARTS, rows)
   const g = new THREE.BufferGeometry(),
     tints = (x) => Array.from({ length: MOST }, (_, i) => new THREE.Vector3(...(peaks[i]?.hue(x) ?? [0, 0, 0]))),
     four = (of) =>
       Array.from({ length: MOST }, (_, i) => new THREE.Vector4(...(peaks[i] ? of(peaks[i]) : [0, 0, 0, 0])))
   g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(z), 3))
-  g.setAttribute('grain', new THREE.BufferAttribute(new Float32Array(grain), 3))
-  return new THREE.Points(
+  g.setAttribute('grain', new THREE.BufferAttribute(new Float32Array(grain), 4))
+  g.addEventListener('dispose', () => {
+    run.dispose()
+    way.dispose()
+  })
+  const points = new THREE.Points(
     g,
     new THREE.ShaderMaterial({
       uniforms: {
         ...uniforms,
+        ways: { value: way },
+        been: { value: run },
         high: { value: high },
         mid: { value: mid },
         far: { value: far },
@@ -109,4 +153,12 @@ export function flow({ peaks, high, mid, far, apart, tails, uniforms }) {
       fragmentShader: FRAGMENT,
     }),
   )
+  return {
+    points,
+    been: gone,
+    run(by) {
+      for (let j = 0; j < rows; j++) shown[j] = gone[j] = (gone[j] + by) % longs[j]
+      run.needsUpdate = true
+    },
+  }
 }
