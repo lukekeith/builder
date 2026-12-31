@@ -37,6 +37,17 @@ export const leaves = (n) => (n.split ? n.parts.flatMap(leaves) : [n])
 
 /** how many pixels a part is held to, or 0 */
 export const fixedOf = (p) => (p.fixed > 0 ? p.fixed : 0)
+/** px: the least a tie leaves the parts beside it (ui/layout/split has the same) */
+export const LEAST = 60
+/** the pixels each part is held to: its own, or what a tie gives it — as far as that leaves the others some room */
+function roomy(n, ties, len) {
+  const own = n.parts.map(fixedOf)
+  if (!ties?.some((t) => t != null)) return own
+  const held = sum(ties.map((t) => t ?? 0)),
+    others = sum(n.parts.map((_, k) => (ties[k] != null ? 0 : own[k] || LEAST))),
+    fit = held > 0 ? Math.min(1, Math.max(0, len - others) / held) : 1
+  return own.map((px, k) => (ties[k] != null ? Math.max(ties[k] * fit, 1e-6) : px))
+}
 /** Every node of a layout laid out in the rectangle r (px), as lib/gridview.js will: in a split, a part with a fixed
  *  size takes that many pixels and the rest share what is left by their sizes; a line tied to another is where that one
  *  is (lib/ties.js). visit(node, rect, parent, index). */
@@ -46,7 +57,7 @@ function place(n, r, visit, tied, parent, i) {
   if (!n.split) return
   const hz = n.split === 'row',
     len = hz ? r.x1 - r.x0 : r.y1 - r.y0
-  const fx = n.parts.map((p, k) => tied.get(n)?.[k] ?? fixedOf(p)),
+  const fx = roomy(n, tied.get(n), len),
     fsum = sum(fx),
     wsum = sum(n.sizes.filter((_, k) => !fx[k])) || 1
   const flex = Math.max(0, len - fsum),
@@ -174,8 +185,7 @@ export function sizesOf(tree, c, W, H) {
 export function resize({ node, par, i, of, board }, v) {
   // given a size, it lets go of the lines it was held to
   if (par.ties) par.ties = par.ties.map((t, k) => (k === i || k === i - 1 ? null : t))
-  const LEAST = 60,
-    flex = par.parts.map((_, k) => k).filter((k) => k !== i && !(par.parts[k].fixed > 0))
+  const flex = par.parts.map((_, k) => k).filter((k) => k !== i && !(par.parts[k].fixed > 0))
   const room = of - par.parts.reduce((a, x, k) => a + (k !== i && x.fixed > 0 ? x.fixed : 0), 0),
     px = Math.max(LEAST, Math.min(v.unit === 'px' ? v.value : (board * v.value) / 100, room - LEAST * flex.length))
   if (v.unit === 'px') {

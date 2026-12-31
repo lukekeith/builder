@@ -14,7 +14,7 @@
 import { fixedOf, lay } from '../../../lib/layout.js'
 import { clamp, sum } from '../../../lib/num.js'
 import { cells } from '../matrix.js'
-import { seam, settled } from './seams.js'
+import { seam, settle } from './seams.js'
 
 const MINC = 2 // cells: the least a panel can be, across or down
 export const E = 0.5 // px: nearer than this is the same place
@@ -76,13 +76,22 @@ export function drawingBoard() {
     cw = 1,
     ch = 1,
     tree = {},
-    sized = false,
     past = [],
     L = null
   const keep = () => past.push(structuredClone(tree))
-  const tied = (n) => !!n.split && (!!n.ties || n.parts.some(tied))
+  // The board at another size shows the same layout, and must not become another one: a panel squeezed in a small
+  // window is as large as it was once there is room. So what the lines were tied as is kept, for this layout and each
+  // that can be undone to, as long as it is as the board left it. Changed by hand, it is taken as it stands.
+  let kept = new Map()
+  const as = (t) => JSON.stringify(t),
+    whatIs = (t) => kept.get(as(t)) ?? seam(structuredClone(t), W, H)
+  function refit(change) {
+    const all = [tree, ...past].map((t) => [t, whatIs(t)])
+    change()
+    kept = new Map()
+    for (const [t, was] of all) kept.set(as(settle(t, was, W, H)), was)
+  }
   function relay() {
-    settled(tree, W, H) // while it is being changed its sizes say it all
     const rect = new Map(),
       parent = new Map(),
       leaves = [],
@@ -483,12 +492,11 @@ export function drawingBoard() {
   return {
     size(w, h) {
       if (w === W && h === H) return
-      // the page is another size: what was one line stays one, in what can be undone to as well
-      if (sized) for (const t of [tree, ...past]) if (!tied(t)) seam(t, W, H)
-      sized = true
-      W = w
-      H = h
-      ;({ cw, ch } = cells(W, H))
+      refit(() => {
+        W = w
+        H = h
+        ;({ cw, ch } = cells(W, H))
+      })
     },
     get W() {
       return W
@@ -517,6 +525,8 @@ export function drawingBoard() {
     start(t) {
       tree = t
       past = []
+      kept = new Map([[as(t), structuredClone(t)]]) // as it came: how big the board is may not be known yet
+      refit(() => {})
     },
     undo() {
       if (!past.length) return false
@@ -524,10 +534,7 @@ export function drawingBoard() {
       return true
     },
     keep,
-    handed() {
-      relay()
-      return tidy(seam(structuredClone(tree), W, H))
-    },
+    handed: () => tidy(whatIs(tree)),
     relay,
     lineAt,
     run,

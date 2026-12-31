@@ -6,6 +6,7 @@
 //               are kept: they are written on it when a line is let go · part(node) → the element of one
 //     changed(what, node)   after that: 'sizes' and the split, or 'fixed' and the part that has a size of its own
 //   set()       its sizes from the layout again
+import { LEAST } from '../../../lib/layout.js'
 import { tieSizes, tiedPart } from '../../../lib/ties.js'
 
 export function split(into, { layout, part, changed = /** @type {(what: string, node: any) => void} */ (() => {}) }) {
@@ -29,12 +30,14 @@ export function split(into, { layout, part, changed = /** @type {(what: string, 
         css = held.get(node) ?? []
       kids.forEach((k, i) => {
         const basis = css[i] ?? (node.parts[i].fixed ? `${node.parts[i].fixed}px` : null)
-        if (basis) k.style.flex = `0 0 ${basis}`
+        // a tied part gives way when there is no room for the others (LEAST)
+        if (basis) k.style.flex = `0 ${css[i] ? 1 : 0} ${basis}`
         else {
           k.style.flex = ''
           k.style.flexGrow = sizes[i]
         }
         k.classList.toggle('tied', !!css[i])
+        k.style[node.split === 'row' ? 'minWidth' : 'minHeight'] = !basis && css.some(Boolean) ? `${LEAST}px` : ''
       })
     }
   }

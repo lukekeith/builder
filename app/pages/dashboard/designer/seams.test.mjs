@@ -70,16 +70,55 @@ test('opened again on a page of another size, it is one line to take hold of, an
   const at = tops(again.handed(), 1000, 620)
   same(at.detail, at.timeline, 'handed over again')
 })
+/** as in a window made small and large again: the board in between, and where each panel is after */
+const heights = (b) => Object.fromEntries(b.relay().leaves.map((r) => [r.leaf.panel, Math.round(r.y1 - r.y0)]))
+const level = () => {
+  const b = board(beside()),
+    y = b.L.leaves.find((r) => r.leaf.panel === 'timeline').y0
+  b.tree.parts[0].sizes = [y, 1000 - y]
+  return b
+}
+test('a window made very small and large again leaves the layout as it was, and no panel is ever gone', () => {
+  const b = level(),
+    was = heights(b),
+    saved = b.handed()
+  for (let h = 990; h >= 150; h -= 7) {
+    b.size(1600, h)
+    if (h > 420) assert.ok(heights(b).table > 40, `the table is ${heights(b).table}px at ${h}`)
+  }
+  assert.deepEqual(b.handed(), saved) // saved while it is small, it is still that layout
+  for (let h = 150; h <= 1000; h += 10) b.size(1600, h)
+  assert.deepEqual(heights(b), was)
+  assert.deepEqual(b.handed(), saved)
+})
+test('what can be undone to survives a small window too', () => {
+  const b = level(),
+    was = heights(b)
+  b.past.push(structuredClone(b.tree)) // as the page does for a line that was dragged
+  b.tree.parts[0].sizes = [1, 1]
+  b.size(1600, 200)
+  b.size(1600, 1000)
+  b.undo()
+  assert.deepEqual(heights(b), was)
+})
+test('a layout already tied opens in a small window, and is handed over as it came', () => {
+  const saved = level().handed(),
+    b = board(structuredClone(saved), 1600, 260)
+  b.size(1600, 1000)
+  assert.deepEqual(b.handed(), saved)
+})
 test('a line above a part held to pixels keeps its place, and the other is tied to it', () => {
   const tree = {
     split: 'row',
     sizes: [50, 50],
     parts: [
-      { split: 'col', sizes: [50, 50], parts: [leaf('a'), leaf('b')] },
+      { split: 'col', sizes: [40, 60], parts: [leaf('a'), leaf('b')] },
       { split: 'col', sizes: [0, 100], parts: [leaf('c', 500), leaf('d')] },
     ],
   }
-  const made = board(tree).handed()
+  const b = board(tree)
+  b.tree.parts[0].sizes = [500, 500]
+  const made = b.handed()
   assert.deepEqual(made.parts[0].ties, ['1:1'])
   assert.equal(made.parts[1].ties, undefined)
   for (const [w, h] of PAGES) same(tops(made, w, h).b, 500, `${w} × ${h}`)
@@ -94,4 +133,13 @@ test('undone to after the page changed size, a line is still one line', () => {
   b.undo()
   b.relay()
   assert.equal(b.run(b.L.lines.find((l) => l.n === b.tree.parts[0])).length, 2)
+})
+test('opened before the size of the board is known, lines that do not meet are not tied', () => {
+  const b = drawingBoard()
+  b.start(beside())
+  b.size(1600, 1000)
+  assert.equal(JSON.stringify(b.handed()).includes('ties'), false)
+  assert.equal(heights(b).timeline, 124)
+  b.tree.parts[0].sizes = [1, 3] // changed: worked out from how it stands
+  assert.equal(JSON.stringify(b.handed()).includes('ties'), false)
 })
