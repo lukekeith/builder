@@ -46,6 +46,7 @@ export const chartOf = {
   bars: 'bar',
   focus: 'treemap',
   'run-density': 'density',
+  spread: 'density',
   'day-clock': 'radial',
   radar: 'radial',
   trends: 'radial',
@@ -81,7 +82,7 @@ const SPLIT = {
 }
 /** a treemap of a period, or of now */
 const map = (by) => as('focus', { map: 'time', by })
-/** what Run density can hold a run to, beside its working time */
+/** what Run density can hold a run to, beside its working time; Spread shows any of them, and that */
 const RUNS = ['tool-calls', 'tokens', 'spend', 'lines-added', 'files-changed', 'test-runs']
 /** what adds up over the hours, so the heatmap and the clock can show when it happens */
 const HOURS = [
@@ -106,6 +107,7 @@ export const USUAL = {
   'token-heatmap': { measure: 'tokens' },
   bars: { measure: 'tokens' },
   'day-clock': { measure: 'tokens' },
+  spread: { measure: 'active-time' },
 }
 /** the views that have a picture, and a card, for each metric they can show: the option that says which */
 const APART = {
@@ -116,6 +118,7 @@ const APART = {
   'token-heatmap': 'measure',
   bars: 'measure',
   'day-clock': 'measure',
+  spread: 'measure',
 }
 /** the views, beside those that take any metric, that show this one */
 const MORE = {
@@ -142,6 +145,7 @@ const TOKENS = {
     map('tokens'),
     as('day-clock', { measure: 'tokens' }),
     as('run-density', { measure: 'tokens' }),
+    as('spread', { measure: 'tokens' }),
   ],
 }
 const metric = ({ id, title, about, group }) => ({
@@ -157,6 +161,7 @@ const metric = ({ id, title, about, group }) => ({
     ...(HOURS.includes(id) ? [as('day-clock', { measure: id })] : []),
     ...(id === 'agents-now' ? [as('focus', { map: 'now' })] : []),
     ...(RUNS.includes(id) ? [as('run-density', { measure: id })] : []),
+    ...(RUNS.includes(id) || id === 'active-time' ? [as('spread', { measure: id })] : []),
     ...(MORE[id] ?? []).map((view) => as(view)),
   ],
 })

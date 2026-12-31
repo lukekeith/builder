@@ -158,5 +158,21 @@
   "above": [["blue",[null,"","0","1","2","2.6","4","7","07","30","90","-3","1e3"," 6 ","x","on","off","false","true","all","none","3h","25h","1.5d","2 days","1W","1w","1mo","12h","90m","0h","30d","0d","day","week","fleet","3M","800k","blue-555","constructor","a,b",",a,","lead-time","run","session","💥","undefined","null","blue"]],["blue-500",["blue-500"]],["green",["green"]],["done",["done"]],["amber",["amber"]],["waiting",["waiting"]],["red",["red"]],["failed",["failed"]],["orange",["orange"]],["parked",["parked"]],["grey",["grey"]],["silver",["silver"]],["queued",["queued"]],["white",["white"]],["sky",["sky"]],["running",["running"]],["teal",["teal"]],["purple",["purple"]],["pink",["pink"]]],
   "below": [["amber",[null,"","0","1","2","2.6","4","7","07","30","90","-3","1e3"," 6 ","x","on","off","false","true","all","none","3h","25h","1.5d","2 days","1W","1w","1mo","12h","90m","0h","30d","0d","day","week","fleet","3M","800k","blue-555","constructor","a,b",",a,","lead-time","run","session","💥","undefined","null","amber"]],["blue-500",["blue-500"]],["green",["green"]],["done",["done"]],["waiting",["waiting"]],["red",["red"]],["failed",["failed"]],["orange",["orange"]],["parked",["parked"]],["grey",["grey"]],["silver",["silver"]],["queued",["queued"]],["white",["white"]],["blue",["blue"]],["sky",["sky"]],["running",["running"]],["teal",["teal"]],["purple",["purple"]],["pink",["pink"]]],
   "color": [["blue",[null,"","0","1","2","2.6","4","7","07","30","90","-3","1e3"," 6 ","x","on","off","false","true","all","none","3h","25h","1.5d","2 days","1W","1w","1mo","12h","90m","0h","30d","0d","day","week","fleet","3M","800k","blue-555","constructor","a,b",",a,","lead-time","run","session","\ud83d\udca5","undefined","null","blue"]],["blue-500",["blue-500"]],["green",["green"]],["done",["done"]],["amber",["amber"]],["waiting",["waiting"]],["red",["red"]],["failed",["failed"]],["orange",["orange"]],["parked",["parked"]],["grey",["grey"]],["silver",["silver"]],["queued",["queued"]],["white",["white"]],["sky",["sky"]],["running",["running"]],["teal",["teal"]],["purple",["purple"]],["pink",["pink"]]]
+ },
+ "spread": {
+  "measure": [["active-time",[null,"","x","active-time"]],["tool-calls",["tool-calls"]],["tokens",["tokens"]],["spend",["spend"]],["lines-added",["lines-added"]],["files-changed",["files-changed"]],["test-runs",["test-runs"]]],
+  "by": [["work",[null,"","x","work"]],["project",["project"]],["model",["model"]]],
+  "size": [["runs",[null,"","x","runs"]],["alike",["alike"]]],
+  "most": [["6",[null,"","x","6"]],["3",["3"]],["4",["4"]],["5",["5"]],["8",["8"]]],
+  "period": [["30",[null,"","x","30"]],["7",["7"]]],
+  "drawn": [["glass",[null,"","x","glass"]],["solid",["solid"]],["lines",["lines"]]],
+  "depth": [["some",[null,"","x","some"]],["none",["none"]],["deep",["deep"]]],
+  "labels": [[true,[null,"","x","on"]],[false,["off"]]],
+  "running": [[true,[null,"","x","on"]],[false,["off"]]],
+  "colors": [["own",[null,"","x","own"]],["one",["one"]],["blend",["blend"]]],
+  "color": [["blue",[null,"","x","blue-555"]],["blue-500",["blue-500"]],["green",["green"]]],
+  "to": [["pink",[null,"","x","blue-555"]],["blue-500",["blue-500"]],["green",["green"]]],
+  "tail": [[true,[null,"","x","on"]],[false,["off"]]],
+  "late": [["red",[null,"","x","blue-555"]],["blue-500",["blue-500"]],["green",["green"]]]
  }
 }

@@ -1299,5 +1299,147 @@
     "title": "Color"
    }
   }
+ },
+ "spread": {
+  "title": "Spread",
+  "options": {
+   "measure": {
+    "title": "Along the bottom",
+    "values": [
+     "active-time",
+     "tool-calls",
+     "tokens",
+     "spend",
+     "lines-added",
+     "files-changed",
+     "test-runs"
+    ],
+    "names": [
+     "working time",
+     "tool calls",
+     "tokens written",
+     "spend",
+     "lines added",
+     "files changed",
+     "test runs"
+    ]
+   },
+   "by": {
+    "title": "A hump for each",
+    "values": [
+     "work",
+     "project",
+     "model"
+    ],
+    "names": [
+     "type of work",
+     "project",
+     "model"
+    ]
+   },
+   "size": {
+    "title": "Sized by",
+    "values": [
+     "runs",
+     "alike"
+    ],
+    "names": [
+     "how many runs",
+     "all the same"
+    ]
+   },
+   "most": {
+    "title": "Humps",
+    "values": [
+     "3",
+     "4",
+     "5",
+     "6",
+     "8"
+    ]
+   },
+   "period": {
+    "title": "Finished in",
+    "values": [
+     "7",
+     "30"
+    ],
+    "names": [
+     "the last 7 days",
+     "the last 30 days"
+    ]
+   },
+   "drawn": {
+    "title": "Drawn as",
+    "values": [
+     "glass",
+     "solid",
+     "lines"
+    ]
+   },
+   "depth": {
+    "title": "Depth",
+    "values": [
+     "none",
+     "some",
+     "deep"
+    ]
+   },
+   "labels": {
+    "title": "Names",
+    "values": [
+     "on",
+     "off"
+    ],
+    "names": [
+     "shown",
+     "hidden"
+    ]
+   },
+   "running": {
+    "title": "Runs at work",
+    "values": [
+     "on",
+     "off"
+    ],
+    "names": [
+     "shown",
+     "hidden"
+    ]
+   },
+   "colors": {
+    "title": "Colors",
+    "values": [
+     "own",
+     "one",
+     "blend"
+    ],
+    "names": [
+     "each its own",
+     "one color",
+     "left to right"
+    ]
+   },
+   "color": {
+    "title": "Color"
+   },
+   "to": {
+    "title": "To"
+   },
+   "tail": {
+    "title": "Slowest 1 in 20",
+    "values": [
+     "on",
+     "off"
+    ],
+    "names": [
+     "colored",
+     "not"
+    ]
+   },
+   "late": {
+    "title": "Its color"
+   }
+  }
  }
 }

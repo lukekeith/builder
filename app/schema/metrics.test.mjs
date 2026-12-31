@@ -54,6 +54,7 @@ test('a view set up some way shows a metric, or none', () => {
     ['chart', 'kpi'],
     ['bars', 'measure'],
     ['day-clock', 'measure'],
+    ['spread', 'measure'],
   ])
     assert.deepEqual(
       eachOf(name)

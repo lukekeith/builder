@@ -22,6 +22,7 @@ import testRuns from './test-runs/view.js'
 import runDensity from './run-density/view.js'
 import bars from './bars/view.js'
 import dayClock from './day-clock/view.js'
+import spread from './spread/view.js'
 
 export const VIEWS = Object.fromEntries(
   [
@@ -47,5 +48,6 @@ export const VIEWS = Object.fromEntries(
     runDensity,
     bars,
     dayClock,
+    spread,
   ].map((v) => [v.name, v]),
 )

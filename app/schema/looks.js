@@ -30,6 +30,13 @@ const LOOKS = {
     { as: 'total' },
     { trends: 'fit' },
   ),
+  spread: mixed(
+    { by: 'work', colors: 'own', size: 'runs' },
+    {},
+    { by: 'model', size: 'alike' },
+    { colors: 'blend' },
+    { by: 'project' },
+  ),
   bars: mixed(
     BAR,
     {},

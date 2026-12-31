@@ -156,6 +156,17 @@
   ]
  },
  "session": {},
+ "spread": {
+  "a hump for each": [
+   "Type of work",
+   "Project",
+   "Model"
+  ],
+  "sized by": [
+   "How many runs",
+   "All the same"
+  ]
+ },
  "test-runs": {},
  "timeline": {},
  "token-heatmap": {
