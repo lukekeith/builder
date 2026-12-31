@@ -36,7 +36,7 @@ const counting = () => {
       'frames asked for with nothing drawn': frames - from, 'on the page': document.body.querySelectorAll('*').length }
   }
 }
-const BLANK = '<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="/ui/tokens.css"><link rel="stylesheet" href="/lib/kit.css"><style>.box{position:fixed;top:0;height:600px;width:600px}</style><body></body>'
+const BLANK = '<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="/ui/tokens.css"><link rel="stylesheet" href="/lib/kit.css"><link rel="stylesheet" href="/lib/flat.css"><style>.box{position:fixed;top:0;height:600px;width:600px}</style><body></body>'
 
 async function check(id, form) {
   const context = await b.newContext({ viewport: { width: 1240, height: 640 } }), page = await context.newPage(), wrong = []
@@ -45,11 +45,11 @@ async function check(id, form) {
   await page.route('**/blank.html*', (r) => r.fulfill({ contentType: 'text/html', body: BLANK }))
   await page.goto(`${side.url}/blank.html?${form}`)
   wrong.push(...await page.evaluate(async ([id, form]) => {
-    const [{ frameHost }, { makePanel }, { mount }, { default: view }, { cellHost }, { domain, session }] = await Promise.all(['/lib/frame.js', '/lib/panel.js', `/scenes/${id}.js`, `/scenes/${id}/view.js`, '/lib/cell.js', '/lib/here.js'].map((p) => import(p)))
-    const out = [], rounds = []
+    const [{ frameHost }, { loaded, makePanel }, { VIEWS }, { cellHost }, { domain, session }] = await Promise.all(['/lib/frame.js', '/lib/panel.js', '/scenes/index.js', '/lib/cell.js', '/lib/here.js'].map((p) => import(p)))
+    const out = [], rounds = [], view = await loaded(VIEWS[id])
     for (let round = 0; round < 3; round++) {
       const boxes = [0, 610].map((left) => { const e = document.createElement('div'); e.className = 'box'; e.style.left = `${left}px`; document.body.append(e); return e })
-      const panels = boxes.map((box) => makePanel({ ...view, mount }, form ? cellHost(box, { domain, session }) : frameHost(box)))
+      const panels = boxes.map((box) => makePanel(view, form ? cellHost(box, { domain, session }) : frameHost(box)))
       await Promise.all(panels.map((p) => p.mount()))
       if (!round) {
         const ids = [...document.querySelectorAll('[id]')].map((e) => e.id), twice = ids.find((x, i) => ids.indexOf(x) !== i)

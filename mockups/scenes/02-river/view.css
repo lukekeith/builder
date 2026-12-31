@@ -1,0 +1,11 @@
+:where(.v-02-river) {
+  .chart text.dim {
+    fill-opacity: 0.55;
+  }
+  .chart text.warn {
+    fill: var(--warn);
+  }
+  .chart .row:hover .bg {
+    fill-opacity: 0.045;
+  }
+}

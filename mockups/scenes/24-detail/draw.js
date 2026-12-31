@@ -6,9 +6,9 @@
 // one step that opens onto its own steps. A fleet run is a part for each of its runs, in the order they began.
 // Which run: ?ids=<agent id>[,…] or ?fleet=<fleet run id>; on a dashboard, the one picked in the work list
 // (panel.context.run). With nothing picked — or nothing on record for it — the view is empty.
-import { scrollView } from '../ui/layout/scrollview/scrollview.js'
-import { painted } from '../lib/panel.js'
-import { esc, clock, weekday } from '../lib/text.js'
+import { scrollView } from '../../ui/layout/scrollview/scrollview.js'
+import { painted } from '../../lib/panel.js'
+import { esc, clock, weekday } from '../../lib/text.js'
 
 export async function mount(panel) {
   const set = panel.options, app = panel.el
@@ -21,51 +21,6 @@ const n = (k, one, many = one + 's') => `${k.toLocaleString('en-US')} ${k === 1 
 const delta = (e) => `${e.added ? `<b class=add>+${e.added}</b>` : ''}${e.removed ? `<b class=rem>−${e.removed}</b>` : ''}${e.created ? '<em>new</em>' : ''}`
 const sums = (t) => [t.files ? `${n(t.files, 'file')} <b class=add>+${t.added}</b><b class=rem>−${t.removed}</b>` : '', t.commits ? n(t.commits, 'commit') : '', t.tests ? n(t.tests, 'test run') : '', t.agents ? n(t.agents, 'agent') : '', n(t.steps, 'step'), t.failed ? `<b class=bad>${t.failed} failed</b>` : ''].filter(Boolean).join('<i>·</i>')
 
-panel.style(`
-  .dt { position: absolute; inset: 0; display: flex; flex-direction: column; min-width: 0; font-size: 12px; line-height: 1.45; color: var(--text); background: var(--bg); }
-  .dt-body { flex: 1 1 0; min-height: 0; position: relative; display: flex; flex-direction: column; }
-  .dt-none { padding: 28px 16px; color: var(--dim); text-align: center; }
-  .dt-win { position: absolute; left: 0; right: 0; top: 0; will-change: transform; }
-  .dt-pin { position: absolute; left: 0; right: 0; top: 0; z-index: 2; }
-  .dt-part > header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding: 8px 12px; background: #06080c; border-bottom: 1px solid #333945; }
-  .dt-part > header b { font-weight: 600; }
-  .dt-part > header span { color: var(--dim); font-size: 11px; }
-  .dt-part > header .tot { margin-left: auto; }
-  .dt .tot i, .dt .ag i { font-style: normal; margin: 0 6px; opacity: .5; }
-  .dt b.add { color: #3fb950; font-weight: 500; margin-left: 6px; font-variant-numeric: tabular-nums; } .dt b.rem { color: #e5484d; font-weight: 500; margin-left: 4px; font-variant-numeric: tabular-nums; } .dt b.bad { color: #e5484d; font-weight: 500; }
-  .dt em { font-style: normal; color: var(--dim); margin-left: 6px; font-size: 11px; }
-  .dt-day { padding: 10px 12px 4px 68px; color: var(--dim); font-size: 11px; letter-spacing: .04em; text-transform: uppercase; }
-  /* a step: when · a mark on the rail, in the colour of its kind · what */
-  .dt-it { display: grid; grid-template-columns: 44px 14px minmax(0, 1fr); column-gap: 5px; padding: 3px 12px 3px 8px; }
-  .dt-it > time { color: #6d778a; font-size: 11px; text-align: right; font-variant-numeric: tabular-nums; padding-top: 1px; cursor: pointer; }
-  .dt-it > time:hover { color: var(--text); }
-  /* whatever a click does something to says so under the pointer: a row that opens, the examples' buttons */
-  .dt-it.ask, .dt-it.say, .dt-it.agent, .dt-it.read { cursor: pointer; }
-  .dt-it.ask:hover, .dt-it.say:hover, .dt-it.agent:hover, .dt-it.read:hover { background: rgba(255, 255, 255, .06); }
-  .dt-it > i { position: relative; }
-  .dt-it > i::before { content: ''; position: absolute; left: 6px; top: -3px; bottom: -3px; width: 1px; background: #333945; }
-  .dt-it > i::after { content: ''; position: absolute; left: 3px; top: 6px; width: 7px; height: 7px; border-radius: 50%; background: var(--c); }
-  .dt-it > div { min-width: 0; overflow-wrap: anywhere; }
-  .dt-it .k { color: var(--dim); margin-right: 6px; }
-  .dt-it .f { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; }
-  .dt-it ul { margin: 2px 0 0; padding: 0; list-style: none; color: var(--dim); }
-  .dt-it li.done { text-decoration: line-through; opacity: .6; }
-  .dt-it.ask { padding-top: 18px; padding-bottom: 6px; background: linear-gradient(#333945, #333945) 0 9px / 100% 1px no-repeat; }
-  .dt-it.ask > div { font-weight: 500; white-space: pre-wrap; }
-  .dt-it.say > div { color: #aeb7c6; white-space: pre-wrap; }
-  .dt-it.ask > div, .dt-it.say > div { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; cursor: pointer; }
-  .dt-it.open > div { display: block; }
-  .dt-it.failed > i::after { background: #e5484d; }
-  /* running now: a white dot that breathes */
-  .dt-it.running > i::after { background: #fff; animation: dt-on 1.4s ease-in-out infinite; }
-  .dt-part > header b.on { display: inline-block; width: 7px; height: 7px; margin-right: 7px; border-radius: 50%; background: #fff; animation: dt-on 1.4s ease-in-out infinite; vertical-align: 1px; }
-  @keyframes dt-on { 50% { opacity: .25; } }
-  .dt-it .ag { cursor: pointer; }
-  .dt-it .ag::before { content: '▸'; display: inline-block; width: 12px; color: var(--dim); }
-  .dt-it.open .ag::before { content: '▾'; }
-  .dt-it.sub { margin-left: 56px; border-left: 1px solid #333945; grid-template-columns: 38px 14px minmax(0, 1fr); padding-left: 4px; }
-  .dt-cut { padding: 8px 12px 0 68px; color: var(--dim); font-size: 11px; }
-`)
 const BARRED = panel.bar.present // in a panel: its title bar is the one header there is
 app.innerHTML = `<div class=dt><div class=dt-body></div></div>`
 const list = scrollView()

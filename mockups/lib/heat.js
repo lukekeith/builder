@@ -1,6 +1,6 @@
 // The heatmap of when: tokens by the day and the hour, or over the last 24 hours by the hour and ten minutes. Lines of slots:
 // a line is a day of 24 hours, or an hour of six times ten minutes. The drawing puts a line in a column
-// (scenes/29-token-heatmap.js; the token monitor, 28, shades its own strip alike).
+// (scenes/29-token-heatmap/draw.js; the token monitor, 28, shades its own strip alike).
 //
 //   linesOf(d, days, until)   { lines: [start, …], slots, len, cells: [{ line, slot, t, v, later }], byLine, bySlot, sum, top, best, bestLine }
 //                             d: what /api/tokens answers · days: 1, 7, 30 or 90 · later: it starts after `until`, and is in no total

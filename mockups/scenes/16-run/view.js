@@ -10,4 +10,5 @@ export default defineView({
   addressing: [
     { key: 's', type: 'number', default: null, zero: true }, // which fleet run, by its place in the records
   ],
+  load: () => import('./draw.js'),
 })

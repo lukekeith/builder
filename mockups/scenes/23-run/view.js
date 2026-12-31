@@ -13,4 +13,5 @@ export default defineView({
     { key: 'ids', type: 'list', default: null }, // as Session run has them
     { key: 'at', type: 'number', default: null },
   ],
+  load: () => import('./draw.js'),
 })

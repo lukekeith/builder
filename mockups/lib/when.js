@@ -1,4 +1,4 @@
-// How the hour and the day are written, for a view that lets it be chosen (scenes/29-token-heatmap.js).
+// How the hour and the day are written, for a view that lets it be chosen (scenes/29-token-heatmap/draw.js).
 //   hourAs(how, t)   'ampm' 1 PM · 'short' 01p · 'military' 1300, from 000 · 'two' 13, from 01 to 24, which is midnight ·
 //                    'colon' 13:00. Past the hour the minutes are said too
 //   dayAs(how, t)    'month' Dec 7 · 'day' 7 Dec · 'slash' 12/07 · 'slash-day' 07/12 · 'week' Mon 7

@@ -8,4 +8,5 @@ export default defineView({
     { key: 'rows', title: 'Features shown', type: 'choice', values: ['', '4', '6', '8', '12'], names: ['as many as fit', 'up to 4', 'up to 6', 'up to 8', 'up to 12'], default: '', also: someNumber },
     { key: 'recent', title: 'Hours a landed feature stays listed', type: 'number', default: 24 },
   ],
+  load: () => import('./draw.js'),
 })

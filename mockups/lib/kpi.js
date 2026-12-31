@@ -1,4 +1,4 @@
-// The arithmetic of a KPI tile, apart from how it is drawn (scenes/25-kpis.js): how a figure is written for its unit,
+// The arithmetic of a KPI tile, apart from how it is drawn (scenes/25-kpis/draw.js): how a figure is written for its unit,
 // how it changed against the period before, and what that change says — good, neutral, warning or bad.
 //
 //   fmt(unit, v)                      the figure as it is shown: '1,204' · '41.2 h' · '$318' · '87%' · '3.4×' · '2 h 10 m'

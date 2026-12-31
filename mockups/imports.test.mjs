@@ -33,7 +33,7 @@ test('every name imported is one its module exports', () => {
 test('a view loads its own definition, not everybody’s: ten panels would load all of them ten times', () => {
   const walk = (f, seen = new Set()) => { if (seen.has(f)) return seen; seen.add(f); for (const m of readFileSync(f, 'utf8').matchAll(/^\s*(?:import|export)\b[^'"\n]*?['"](\.[^'"]+)['"]/gm)) walk(resolve(dirname(f), m[1]), seen); return seen }
   const at = join(import.meta.dirname, 'scenes')
-  for (const f of readdirSync(at).filter((n) => /^\d.*\.js$/.test(n))) { const all = [...walk(join(at, f))]; assert.ok(all.length > 3, f); assert.ok(!all.some((x) => x.endsWith('scenes/index.js')), f) }
+  for (const f of readdirSync(at).filter((n) => /^\d/.test(n))) { const all = [...walk(join(at, f, 'draw.js'))]; assert.ok(all.length > 3, f); assert.ok(!all.some((x) => x.endsWith('scenes/index.js')), f) }
 })
 test('only the domain stores speak to the monitor', () => {
   const pages = readdirSync(HERE).filter((f) => f.endsWith('.html')).map((f) => join(HERE, f)), speaks = /(?<![.\w])(?:fetch\(|new (?:WebSocket|EventSource)\b)|sendBeacon/

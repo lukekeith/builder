@@ -8,4 +8,5 @@ export default defineView({
   options: [
     { key: 'limit', title: 'No further back than', type: 'span', default: '', hint: 'such as 30d', pattern: /^(\d+)(d)$/, units: { d: DAY }, fallback: 0 },
   ],
+  load: () => import('./draw.js'),
 })

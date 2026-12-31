@@ -20,4 +20,5 @@ export default defineView({
     { key: 'merges', section: 'Drawing', title: 'Merges', type: 'flag', values: ['on', 'off'], default: 'on', hint: 'A green line where a feature merged.' },
   ],
   upgrade: settingsOf,
+  load: () => import('./draw.js'),
 })

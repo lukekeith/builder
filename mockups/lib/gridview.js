@@ -19,7 +19,8 @@ import { split } from '../ui/layout/split/split.js'
 import { BAR, titlebar } from '../ui/layout/titlebar/titlebar.js'
 import { cellHost, inTurn } from './cell.js'
 import { address, domain, session } from './here.js'
-import { makePanel } from './panel.js'
+import { loaded, makePanel } from './panel.js'
+import { VIEWS } from '../scenes/index.js'
 import { SCENES } from './scenes.js'
 import { timelinesIn } from './timelines.js'
 
@@ -46,7 +47,7 @@ export function gridView(root, layout, { changed = () => {}, settings = null } =
     })
     const given = {
       id: idOf(c), pin: c.pin ?? null, live: c.live !== false, bar, // live: false where the Live button is hidden in this panel's settings
-      settings: bar ? null : choose(c) || null, // a view that has a row of controls of its own puts the settings button there (scenes/18-timeline.js)
+      settings: bar ? null : choose(c) || null, // a view that has a row of controls of its own puts the settings button there (scenes/18-timeline/draw.js)
       memory: { data: c.memory ?? null, save(data) { c.memory = data; this.data = data; changed('memory', c) } },
     }
     const made = (IN_PAGE.includes(c.m) ? inPage : inFrame)(s, set, given, c)
@@ -58,22 +59,22 @@ export function gridView(root, layout, { changed = () => {}, settings = null } =
   const byDoubleClick = (on, c) => on.addEventListener('dblclick', (e) => { e.preventDefault(); settings(c) })
   /** a view drawn in the page */
   function inPage(s, set, given, c) {
-    const view = document.createElement('div'), made = panelframe(null, { view, bar: given.bar, at: c.bar })
-    view.className = 'panelframe-view'
-    if (given.settings) byDoubleClick(view, c)
+    const box = document.createElement('div'), made = panelframe(null, { view: box, bar: given.bar, at: c.bar })
+    box.className = 'panelframe-view'
+    if (given.settings) byDoubleClick(box, c)
     let panel = null, gone = false, snap = { left: 0, top: 0 }
     const place = () => {
       const r = (frames.get(c) ?? made.el).getBoundingClientRect(), top = r.top + (given.bar && c.bar !== 'bottom' ? BAR : 0), bottom = r.bottom - (given.bar && c.bar === 'bottom' ? BAR : 0), [x, y] = [r.left, top].map(Math.round)
       snap = { left: r.left - x, top: top - y }
-      Object.assign(view.style, { left: `${x - r.left}px`, top: `${y - r.top}px`, width: `${Math.round(r.width)}px`, height: `${Math.round(bottom - top)}px` })
+      Object.assign(box.style, { left: `${x - r.left}px`, top: `${y - r.top}px`, width: `${Math.round(r.width)}px`, height: `${Math.round(bottom - top)}px` })
     }
     const draw = (again = '') => inTurn(async () => {
       if (gone) return
       try {
-        const [{ mount }, { default: def }] = await Promise.all([import(`../scenes/${s.id}.js${again}`), import(`../scenes/${s.id}/view.js`)])
+        const view = await loaded(VIEWS[s.id], again)
         if (gone) return
         panel?.dispose()
-        panel = makePanel({ ...def, mount }, cellHost(view, { ...given, domain, session, linked: session.shared ? address.all('run') : [], cell: made.el, snapped: () => snap, waiting: made.cover }), set)
+        panel = makePanel(view, cellHost(box, { ...given, domain, session, linked: session.shared ? address.all('run') : [], cell: made.el, snapped: () => snap, waiting: made.cover }), set)
         panel.mount() // the next one's turn comes while this one waits for its records
       } catch (e) { console.error(e); made.cover.done() }
     })

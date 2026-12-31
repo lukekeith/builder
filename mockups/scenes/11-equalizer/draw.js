@@ -17,13 +17,13 @@
 // Same session, colours, hover card and transport as 16 · Fleet run. Features are stacked in the
 // order the fleet picked them up; inside a feature its agents sit side by side in the order they started. Reads each agent's tool calls from the monitor (lib/api.js), which reads them
 // from the fleet worktrees' Claude transcripts.
-import { C } from '../lib/colors.js'
-import { page } from '../lib/flat.js'
-import { Nothing } from '../lib/panel.js'
-import { KIND, LANE, card } from '../lib/fleet.js'
-import { levels, rate, quiet, counts, inCall, spent } from '../lib/eq.js'
-import { scrollBar } from '../ui/layout/scrollview/scrollview.js'
-import { esc, clock as hhmm, duration, monthDay } from '../lib/text.js'
+import { C } from '../../lib/colors.js'
+import { page } from '../../lib/flat.js'
+import { Nothing } from '../../lib/panel.js'
+import { KIND, LANE, card } from '../../lib/fleet.js'
+import { levels, rate, quiet, counts, inCall, spent } from '../../lib/eq.js'
+import { scrollBar } from '../../ui/layout/scrollview/scrollview.js'
+import { esc, clock as hhmm, duration, monthDay } from '../../lib/text.js'
 
 export async function mount(panel) {
   const U = panel.uid(''), set = panel.options
@@ -91,39 +91,6 @@ let LOOK = set.look // the heatmap unless the equalizer is asked for
 const looks = pg.choice({ title: 'how a working agent is drawn', options: [['equalizer', 'Equalizer'], ['heatmap', 'Heatmap']], value: LOOK, pick(v) { if (v === LOOK) return; LOOK = v; dirty = true; looks.set({ value: v }); panel.choose('look', v) } })
 if (panel.form !== 'widget') pg.put(pick, views, looks) // on a grid every view shows the same fleet run, laid out as its panel is set: there is nothing to choose
 pg.span.style.display = 'none' // the whole session is always in view: there is no window to show
-panel.style(`
-  .flat .chart, .flat .chart:active { cursor: default; }
-  .flat, .tip { user-select: none; -webkit-user-select: none; } /* a drag pans the rows; it should never select text, here or in the page around the chart */
-  .chart .row .hit { fill: transparent; }
-  .chart .row:hover .hit { fill: rgba(255, 255, 255, .05); }
-  .flat .chart.pans, .flat .chart.pans:active { cursor: grab; }
-  .chart .cell > :not(.box):not(.dot):not(.wash) { opacity: .3; transition: opacity .25s; }
-  .chart .cell.done > :not(.box):not(.dot):not(.wash) { opacity: .5; }
-  .chart .cell.on > :not(.box):not(.dot):not(.wash) { opacity: 1; }
-  .chart .wash { pointer-events: none; }
-  .chart.grad .cell:not(.row).done > text { opacity: .9; fill: #e8ecf2; } /* the title sits on the cell's colour */
-  /* where an agent stands, as a dot before its name: muted = not started, white and breathing = working, green = done */
-  .chart .dot { fill: #2c3340; }
-  .chart .cell.on .dot { fill: #fff; animation: equalizer-working 1.3s ease-in-out infinite; }
-  .chart .cell.done .dot { fill: ${C.st.done}; }
-  .chart .cell.parked .dot, .chart .slice.parked .dot { fill: ${C.st.failed}; } /* parked or failed: it stopped and is waiting on someone */
-  .chart .slice.parked text, .chart text.parked { fill: ${C.st.failed}; }
-  @keyframes equalizer-working { 50% { fill-opacity: .35; } }
-  /* Cells touch, so neighbours draw the same edge twice. The borders are solid colours on whole pixels,
-     never see-through, so an edge drawn twice looks exactly like an edge drawn once. */
-  .chart .cell > rect.box { fill: rgba(255, 255, 255, .02); stroke: #1e2229; stroke-width: 1; shape-rendering: crispEdges; }
-  .chart:not(.grad) .cell.on > rect.box { stroke: #5c6068; } /* heatmap: the pulsing colour already says which cells are working */
-  .chart .cell:hover > rect.box { stroke: #9a9ea6; }
-  .chart .cell.on text.w { fill: #e8ecf2; font-weight: 600; }
-  .chart .row.on text.w { fill: #c3cbd8; font-weight: 400; } /* in rows only the feature's name is white */
-  .chart .slice text { fill: #fff; }
-  .chart .slice.on .dot { fill: #fff; animation: equalizer-working 1.3s ease-in-out infinite; } /* an agent is on it */
-  .chart .slice.wait .dot { fill: #8d97a8; } /* picked up, nobody on it this minute */
-  .chart .slice.done .dot { fill: ${C.st.done}; }
-  .chart .track { fill: rgba(255, 255, 255, .05); }
-  .chart text.r { text-anchor: end; font-variant-numeric: tabular-nums; }
-  .chart text.m { text-anchor: middle; }
-`)
 
 // Layout: the SVG is exactly the size of its container and holds the whole wall, cut once per size.
 // Features are bands, one above the other; every cell is the same size, as large as lets them all fit.

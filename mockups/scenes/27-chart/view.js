@@ -17,4 +17,5 @@ export default defineView({
     { key: 'as', section: 'Data', title: 'Counted as', type: 'choice', values: ['level', 'total'], names: ['level', 'running total'], default: 'level' },
     { key: 'period', section: 'Data', title: 'Period', type: 'choice', values: DAYS, names: ['today', '7 days', '30 days', '90 days'], default: '30', also: asNumber(DAYS) },
   ],
+  load: () => import('./draw.js'),
 })

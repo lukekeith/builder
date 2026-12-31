@@ -22,15 +22,15 @@
 //
 // Options: ?p=7d (1d 7d 1mo 3mo 1y all — those the records are long enough for) · ?show=both|fleets|agents · ?limit=30d (no further back than that) · ?align=bottom|top (bottom unless asked: the rows
 // stand on the time axis and stack upward, the fleet band above them; top hangs them from the top edge instead)
-import { timeMarks } from '../ui/chart/axis.js'
-import { canvas } from '../ui/chart/canvas/canvas.js'
-import { C } from '../lib/colors.js'
-import { page } from '../lib/flat.js'
-import { Nothing } from '../lib/panel.js'
-import { projectColors, isWork } from '../lib/projects.js'
-import { KIND, LANE, card } from '../lib/fleet.js'
-import { clock, durationMinutes, monthDay } from '../lib/text.js'
-import { DAY, HOUR } from '../schema/units.js'
+import { timeMarks } from '../../ui/chart/axis.js'
+import { canvas } from '../../ui/chart/canvas/canvas.js'
+import { C } from '../../lib/colors.js'
+import { page } from '../../lib/flat.js'
+import { Nothing } from '../../lib/panel.js'
+import { projectColors, isWork } from '../../lib/projects.js'
+import { KIND, LANE, card } from '../../lib/fleet.js'
+import { clock, durationMinutes, monthDay } from '../../lib/text.js'
+import { DAY, HOUR } from '../../schema/units.js'
 
 export async function mount(panel) {
   const set = panel.options
@@ -72,10 +72,6 @@ const pg = page(panel, {
   time: { end: 1, rate: 0, ms: () => 0 },
   legend: [],
 })
-panel.style(`
-  .flat > .scrub, .flat > .span { display: none; } /* it follows the clock; there is nothing of its own to play */
-  .flat .chart, .flat .chart:active { cursor: grab; }
-`)
 pg.chart.style.position = 'relative'
 
 // ── what is on show ───────────────────────────────────────────────────────────────────────────────────────────────

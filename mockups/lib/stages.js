@@ -1,4 +1,4 @@
-// What a session did, step by step, told in few words: a row for each kind of work, and on it the steps that are close together as one bar (scenes/22-session.js).
+// What a session did, step by step, told in few words: a row for each kind of work, and on it the steps that are close together as one bar (scenes/22-session/draw.js).
 
 export const ACTS = { // its row's name · its colour · what is on it · what one of them is called
   explore: ['explored', '#338ced', 'reading, searching, looking things up', 'look'], edit: ['edited', '#00a888', 'changing files', 'edit'], run: ['ran', '#9887ef', 'other commands', 'command'],

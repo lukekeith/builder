@@ -22,9 +22,9 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
   .lab.warn { color: var(--warn); }
   .lab.bad { color: var(--parked); }
   .lab em { font-style: normal; color: var(--dim); font-weight: 400; }
-  .tip { position: absolute; left: 0; top: 0; max-width: 240px; padding: 9px 11px; background: rgba(8, 11, 18, .94); border: 1px solid var(--rule-strong); border-radius: 8px; font-size: 12px; pointer-events: none; opacity: 0; transition: opacity .12s; z-index: 5; }
-  .tip b { display: block; font-size: 13px; margin-bottom: 2px; }
-  .tip span { color: var(--dim); }
+  .flat-tip { position: absolute; left: 0; top: 0; max-width: 240px; padding: 9px 11px; background: rgba(8, 11, 18, .94); border: 1px solid var(--rule-strong); border-radius: 8px; font-size: 12px; pointer-events: none; opacity: 0; transition: opacity .12s; z-index: 5; }
+  .flat-tip b { display: block; font-size: 13px; margin-bottom: 2px; }
+  .flat-tip span { color: var(--dim); }
   .scrub { position: absolute; left: 24px; right: 24px; bottom: 14px; display: flex; align-items: center; gap: 12px; padding: 7px 12px; pointer-events: auto; background: var(--panel); border: 1px solid var(--rule); border-radius: 10px; backdrop-filter: blur(10px); }
   .scrub button { all: unset; cursor: pointer; width: 20px; text-align: center; font-size: 11px; color: var(--text); }
   .scrub input { flex: 1; margin: 0; height: 4px; border-radius: 2px; cursor: pointer; appearance: none; -webkit-appearance: none; background: linear-gradient(to right, #6aabf1 var(--p, 0%), rgba(255, 255, 255, .14) var(--p, 0%)); outline: none; }

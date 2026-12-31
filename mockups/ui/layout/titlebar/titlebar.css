@@ -9,7 +9,7 @@
 .titlebar .lv i { width: 8px; height: 8px; border-radius: 50%; background: rgba(255, 255, 255, .5); }
 .titlebar button.lv { cursor: pointer; }
 .titlebar button.lv:hover, .titlebar button.lv:focus-visible { color: var(--text); background: rgba(255, 255, 255, .1); }
-/* live, as the master timeline's own button has it (scenes/18-timeline.js) */
+/* live, as the master timeline's own button has it (scenes/18-timeline/draw.js) */
 .titlebar .lv.on.on { color: #81c9fa; background: rgba(129, 201, 250, .1); }
 .titlebar .lv.on i { background: #81c9fa; }
 .titlebar .tc, .titlebar .ts, .titlebar .ta { display: flex; align-items: stretch; gap: 0; }

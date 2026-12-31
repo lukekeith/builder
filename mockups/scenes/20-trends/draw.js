@@ -16,16 +16,16 @@
 // The range says how much time is on show, and so what a circle is: today / this week / this month / all reach back
 // exactly that far from now. The wheel does not change it: it flies through time at that scale (?p=week, or a length: ?p=25h). Live it follows the clock and re-reads the
 // transcripts that have grown every half minute; the scrubber looks back. Only times and counts are read, never text.
-import { canvas } from '../ui/chart/canvas/canvas.js'
-import { plate } from '../ui/chart/tag.js'
-import { C } from '../lib/colors.js'
-import { page } from '../lib/flat.js'
-import { Nothing } from '../lib/panel.js'
-import { select } from '../ui/primitive/select/select.js'
-import { KIND, LANE, card } from '../lib/fleet.js'
-import { scale } from '../lib/tunnel.js'
-import { esc, clock as hhmm, monthDay } from '../lib/text.js'
-import { HOUR } from '../schema/units.js'
+import { canvas } from '../../ui/chart/canvas/canvas.js'
+import { plate } from '../../ui/chart/tag.js'
+import { C } from '../../lib/colors.js'
+import { page } from '../../lib/flat.js'
+import { Nothing } from '../../lib/panel.js'
+import { select } from '../../ui/primitive/select/select.js'
+import { KIND, LANE, card } from '../../lib/fleet.js'
+import { scale } from '../../lib/tunnel.js'
+import { esc, clock as hhmm, monthDay } from '../../lib/text.js'
+import { HOUR } from '../../schema/units.js'
 
 export async function mount(panel) {
   const set = panel.options, TAU = Math.PI * 2, BG = C.bg, OTHERS = '#77819a'
@@ -114,11 +114,6 @@ const pg = page(panel, {
   },
   legend: [],
 })
-panel.style(`
-  .chart { cursor: default !important; }
-  .flat .span { display: none; }
-  .views button[data-v=live].on { color: ${C.st.running}; }
-`)
 const flat = pg.chart.closest('.flat'), playBtn = flat.querySelector('.scrub button')
 
 // Live: the outer circle is the clock on the wall. Anything that moves time by hand — the scrubber, play, a speed —

@@ -37,17 +37,17 @@
 // only as fresh as their last export.
 // Flat canvas that always exactly fills its container: the outer edge of the tunnel is at the container's corners,
 // so the coil runs off its sides and the clock face sits along its edge.
-import { canvas } from '../ui/chart/canvas/canvas.js'
-import { plate } from '../ui/chart/tag.js'
-import { C } from '../lib/colors.js'
-import { page } from '../lib/flat.js'
-import { Nothing } from '../lib/panel.js'
-import { select } from '../ui/primitive/select/select.js'
-import { KIND, LANE, card } from '../lib/fleet.js'
-import { label, estimates, place, predict } from '../lib/forecast.js'
-import { TAU, scale, under, lane, bands } from '../lib/tunnel.js'
-import { esc, clock as hhmm, duration, monthDay } from '../lib/text.js'
-import { HOUR } from '../schema/units.js'
+import { canvas } from '../../ui/chart/canvas/canvas.js'
+import { plate } from '../../ui/chart/tag.js'
+import { C } from '../../lib/colors.js'
+import { page } from '../../lib/flat.js'
+import { Nothing } from '../../lib/panel.js'
+import { select } from '../../ui/primitive/select/select.js'
+import { KIND, LANE, card } from '../../lib/fleet.js'
+import { label, estimates, place, predict } from '../../lib/forecast.js'
+import { TAU, scale, under, lane, bands } from '../../lib/tunnel.js'
+import { esc, clock as hhmm, duration, monthDay } from '../../lib/text.js'
+import { HOUR } from '../../schema/units.js'
 
 export async function mount(panel) {
   const set = panel.options, GREY = '#aebcd6', BG = C.bg
@@ -231,11 +231,6 @@ const pg = page(panel, {
   },
   legend: [],
 })
-panel.style(`
-  .chart { cursor: default !important; }
-  .flat .span { display: none; }
-  .views button[data-v=live].on { color: ${C.st.running}; }
-`)
 // every choice is a Select (ui/primitive/select): a row of buttons here, a dropdown in a grid cell's title bar
 const group = (title, items, on, label = '') => select(null, { title, label, options: items.map((v) => ({ id: v.id, name: v.name })), onPick: on })
 // The range: the shortcuts, and — when the range is one the wheel set — its length, so it always says what is on screen.

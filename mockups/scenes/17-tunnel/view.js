@@ -10,4 +10,5 @@ export default defineView({
     { key: 'c', title: 'Coloured by', type: 'choice', values: ['kind', 'project'], default: 'kind' },
     { key: 'lap', title: 'One lap is', type: 'span', default: '', hint: 'follows the range unless set, such as 1h', pattern: LENGTH, units: HOURS, only: [1, 3, 6, 12, 24, 168], fallback: 'auto' },
   ],
+  load: () => import('./draw.js'),
 })

@@ -100,7 +100,7 @@ export function card(panel, anchor, k, { change, swap, remove, cancel, closed, p
 
   // ── the pictures: each is the KPI's own tile, drawn at a readable size and shown small (zoom), in a shadow root, so the view's
   // styles for a tile come with it and nothing of the page's reaches it ──
-  const inside = (host, styles, html) => { host.attachShadow({ mode: 'open' }).innerHTML = `<style>${css()} ${styles}</style><div class=fit>${html}</div>` }
+  const inside = (host, styles, html) => { host.attachShadow({ mode: 'open' }).innerHTML = `<style>${css()} ${styles}</style><div class="fit v-25-kpis">${html}</div>` }
   /** a chart style's: that chart of the KPI's own figures, with nothing else of the tile */
   function charts() {
     for (const host of el.querySelectorAll('.pc[data-pc]')) {

@@ -9,13 +9,13 @@
 //
 // Output tokens, from the monitor (monitor/tokens.mjs), drawn again as they land. The cells: lib/heat.js.
 // ?period=1|7|30|90 ; ?totals=on|off ; ?gap=on|off ; ?hours= and ?days= how each is written (lib/when.js) ; ?color=<colour> ; ?base=none|average|target ; ?target=3M ; ?above=<colour> ; ?below=<colour>
-import { canvas, ratio } from '../ui/chart/canvas/canvas.js'
-import { fmt } from '../lib/kpi.js'
-import { colorOf } from '../lib/palette.js'
-import { dayAs, hourAs } from '../lib/when.js'
-import { heldTo, linesOf, shade, STEPS } from '../lib/heat.js'
-import { esc } from '../lib/text.js'
-import { PERIODS as LENGTHS } from '../schema/units.js'
+import { canvas, ratio } from '../../ui/chart/canvas/canvas.js'
+import { fmt } from '../../lib/kpi.js'
+import { colorOf } from '../../lib/palette.js'
+import { dayAs, hourAs } from '../../lib/when.js'
+import { heldTo, linesOf, shade, STEPS } from '../../lib/heat.js'
+import { esc } from '../../lib/text.js'
+import { PERIODS as LENGTHS } from '../../schema/units.js'
 
 export async function mount(panel) {
   const set = panel.options, app = panel.el
@@ -23,15 +23,6 @@ const PERIODS = LENGTHS.map(([days, name]) => [String(days), name])
 const state = { ...set, days: set.days || null, above: colorOf(set.above), below: colorOf(set.below) } // no days: a week by its weekdays, more by their dates
 const HUE = colorOf(set.color), DIM = '#8d97a8'
 
-panel.style(`
-  .th { position: absolute; inset: 0; display: flex; flex-direction: column; color: var(--text); background: var(--bg); font-size: 12px; line-height: 16px; }
-  .th-top { flex: none; display: flex; align-items: center; gap: 4px 18px; height: 34px; padding: 0 12px; color: var(--dim); white-space: nowrap; overflow: hidden; font-variant-numeric: tabular-nums; } .th-top b { color: var(--text); font-weight: 600; }
-  .th-top .key { margin-left: auto; display: flex; align-items: center; gap: 3px; font-size: 11px; } .th-top .key i { width: 11px; height: 11px; background: var(--hue); } .th-top .key span { margin: 0 4px; }
-  .th-map { position: relative; flex: 1 1 0; min-height: 0; }
-  .th-tip { position: fixed; z-index: 20; padding: 5px 9px; border: 1px solid #333945; border-radius: 4px; background: #11151c; color: var(--dim); font-size: 11px; line-height: 16px; pointer-events: none; white-space: nowrap; font-variant-numeric: tabular-nums; } .th-tip b { color: var(--text); font-weight: 600; }
-  .th-none { position: absolute; inset: 0; display: grid; place-items: center; color: var(--dim); padding: 0 20px; text-align: center; pointer-events: none; }
-  .th [hidden] { display: none; }
-`)
 app.innerHTML = `<div class=th style="--hue:${HUE}"><div class=th-top hidden></div><div class=th-map><canvas></canvas><div class=th-none hidden></div></div><div class=th-tip role=tooltip hidden></div></div>`
 const $ = (s) => app.querySelector(s), head = $('.th-top'), map = $('.th-map'), onMap = canvas(null, { el: $('canvas'), look: 'over' }), none = $('.th-none'), tip = $('.th-tip')
 

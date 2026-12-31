@@ -23,13 +23,13 @@
 // The modal is drawn over the whole grid, not inside this panel (lib/layer.js).
 // Records: every project's work, from the monitor (lib/api.js) — read again when it says they have changed. On a grid the list ends at
 // the grid's now. Options: ?limit=30d (no further back than that, as the fleet timeline beside it).
-import { projectColors, isWork } from '../lib/projects.js'
-import { Nothing } from '../lib/panel.js'
-import { dialog, FADE } from '../ui/layout/dialog/dialog.js'
-import { scrollView } from '../ui/layout/scrollview/scrollview.js'
-import { floatLayer } from '../lib/layer.js'
-import { esc, clock, count, durationMinutes, monthDay } from '../lib/text.js'
-import { DAY, HOUR } from '../schema/units.js'
+import { projectColors, isWork } from '../../lib/projects.js'
+import { Nothing } from '../../lib/panel.js'
+import { dialog, FADE } from '../../ui/layout/dialog/dialog.js'
+import { scrollView } from '../../ui/layout/scrollview/scrollview.js'
+import { floatLayer } from '../../lib/layer.js'
+import { esc, clock, count, durationMinutes, monthDay } from '../../lib/text.js'
+import { DAY, HOUR } from '../../schema/units.js'
 
 export async function mount(panel) {
   const app = panel.el
@@ -52,57 +52,6 @@ const ICON = {
   x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
   check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.500l4.500 4.500L19 7.500"/></svg>',
 }
-panel.style(`
-  .wl { position: absolute; inset: 0; display: flex; flex-direction: column; min-width: 0; font-size: 12px; line-height: 1.3; color: var(--text); background: var(--bg); user-select: none; -webkit-user-select: none; }
-  &:not(.widget) .wl { inset: 0 auto 0 0; width: 320px; border-right: 1px solid var(--rule); } /* on a page of its own: the panel, at the width it is made for */
-  .wl svg { width: 14px; height: 14px; display: block; flex: none; }
-  /* search and the filter button: one row, 8px apart */
-  .wl-top { flex: none; display: flex; gap: 8px; padding: 10px 10px 8px; }
-  .wl-box { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 7px; height: 30px; box-sizing: border-box; padding: 0 8px; border: 1px solid var(--rule); border-radius: 8px; background: var(--panel); color: var(--dim); cursor: text; transition: border-color .12s; }
-  .wl-box:hover { border-color: rgba(255, 255, 255, .22); }
-  .wl-box:focus-within { border-color: rgba(255, 255, 255, .5); }
-  .wl-box input { flex: 1 1 0; min-width: 0; height: 100%; padding: 0; border: 0; outline: none; background: transparent; color: var(--text); font: inherit; user-select: text; -webkit-user-select: text; }
-  .wl-box input::placeholder { color: var(--dim); opacity: .75; }
-  .wl-box input::-webkit-search-cancel-button { appearance: none; }
-  :where(.wl) button { all: unset; cursor: pointer; box-sizing: border-box; } /* :where — so each button's own class still decides its look */
-  .wl-clear { display: grid; place-content: center; width: 18px; height: 18px; border-radius: 5px; color: var(--dim); }
-  .wl-clear:hover { color: var(--text); background: rgba(255, 255, 255, .08); }
-  .wl-clear[hidden] { display: none; }
-  .wl-fbtn { position: relative; flex: none; display: grid; place-content: center; width: 30px; height: 30px; border: 1px solid var(--rule); border-radius: 8px; background: var(--panel); color: var(--dim); }
-  .wl-fbtn:hover { color: var(--text); border-color: rgba(255, 255, 255, .22); }
-  .wl-fbtn.on, .wl-fbtn.open { color: var(--text); background: rgba(255, 255, 255, .09); }
-  .wl-fbtn b { position: absolute; top: -5px; right: -5px; min-width: 14px; height: 14px; padding: 0 3px; box-sizing: border-box; border-radius: 7px; background: #e8ecf2; color: #06080c; font-size: 9.500px; font-weight: 700; line-height: 14px; text-align: center; }
-  .wl-fbtn b:empty { display: none; }
-  /* what is chosen: tags, each with a cross */
-  .wl-tags { flex: none; display: flex; flex-wrap: wrap; gap: 5px; padding: 0 10px 8px; }
-  .wl-tags:empty { display: none; }
-  .wl-tag { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; height: 22px; padding: 0 3px 0 7px; box-sizing: border-box; border: 1px solid var(--rule); border-radius: 6px; background: rgba(255, 255, 255, .05); white-space: nowrap; }
-  .wl-tag span { overflow: hidden; text-overflow: ellipsis; }
-  .wl-tag i, .wl-row i, .wl-proj i { flex: none; width: 8px; height: 8px; border-radius: 2px; }
-  .wl-tag button { display: grid; place-content: center; width: 16px; height: 16px; border-radius: 4px; color: var(--dim); }
-  .wl-tag button:hover { color: var(--text); background: rgba(255, 255, 255, .1); }
-  .wl-tag svg { width: 10px; height: 10px; }
-  .wl-link { height: 22px; padding: 0 6px; border-radius: 6px; color: var(--dim); line-height: 22px; }
-  .wl-link:hover { color: var(--text); background: rgba(255, 255, 255, .07); }
-  .wl-count { flex: none; display: flex; justify-content: space-between; gap: 8px; padding: 0 12px 6px; color: var(--dim); font-size: 11px; white-space: nowrap; border-bottom: 1px solid var(--rule); }
-  .wl-count span { overflow: hidden; text-overflow: ellipsis; }
-  .wl-body { position: relative; flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
-  /* the rows: placed by hand, only those on screen */
-  .wl-row { position: absolute; left: 0; right: 0; height: ${ROW}px; box-sizing: border-box; display: grid; grid-template-columns: 4px minmax(0, 1fr); column-gap: 10px; align-content: center; padding: 0 12px 0 12px; border-bottom: 1px solid rgba(255, 255, 255, .05); cursor: pointer; }
-  .wl-row:hover { background: rgba(255, 255, 255, .045); }
-  .wl-row.sel { background: rgba(255, 255, 255, .1); }
-  .wl-row.over b, .wl-row.over > i { opacity: .55; } /* picked while it ran, and now over: kept in the list, muted */
-  .wl-row i { width: 4px; height: 28px; border-radius: 2px; grid-row: span 2; align-self: center; } /* the project's colour: a thin bar down the row's two lines */
-  .wl-a { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
-  .wl-a b { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
-  .wl-row.fleet .wl-a b { font-weight: 600; }
-  .wl-a .wl-up { color: var(--ink, #e8ecf2); font-variant-numeric: tabular-nums; } /* still going: the time it has been, counting up */
-  .wl-a span { flex: none; color: var(--dim); font-size: 11px; font-variant-numeric: tabular-nums; }
-  .wl-b { grid-column: 2; display: flex; align-items: baseline; gap: 8px; min-width: 0; color: var(--dim); font-size: 11px; }
-  .wl-b em { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-style: normal; }
-  .wl-b span { flex: none; font-variant-numeric: tabular-nums; }
-  .wl-none { padding: 22px 14px; color: var(--dim); text-align: center; }
-`)
 app.innerHTML = `<div class=wl>
   <div class=wl-top>
     <label class=wl-box>${ICON.search}<input type=search placeholder="Search work…" spellcheck=false autocomplete=off aria-label="Search work"><button class=wl-clear tabindex=-1 title="clear the search" hidden>${ICON.x}</button></label>
@@ -260,7 +209,7 @@ function go(it, more = []) {
     panel.clock.seek(m)
   }
   // and the dashboard looks at that run's project: the views of one project's fleet load it (a project no fleet has run in has nothing for them to show)
-  // and what was picked, by kind: a panel that shows a run draws a fleet run or a session as that kind is drawn (scenes/23-run.js)
+  // and what was picked, by kind: a panel that shows a run draws a fleet run or a session as that kind is drawn (scenes/23-run/draw.js)
   const run = asRun(it), picks = { run, more: more.map(asRun) }
   if (FLEETS.has(it.p) && IDS[it.p]) panel.selection.set({ project: IDS[it.p], fleetRun: it.k === 'fleet' ? it.id ?? null : panel.selection.now?.fleetRun ?? null, ...picks })
   else panel.selection.set(picks)

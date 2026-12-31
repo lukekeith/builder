@@ -16,13 +16,14 @@ const CELLS = [...ALL, ...ALL].map((id, i) => ({ id, i, clip: { x: (i % ACROSS) 
 seed()
 const side = await start('next'), b = await browser()
 const styles = ['chart/canvas', 'chart/legend', 'chart/sparkline', 'layout/dialog', 'layout/panelframe', 'layout/scrollview', 'layout/titlebar', 'primitive/badge', 'primitive/button', 'primitive/field', 'primitive/menu', 'primitive/select', 'primitive/side', 'primitive/swatch', 'primitive/tabs', 'primitive/tip'].map((p) => `/ui/${p}/${p.split('/')[1]}.css`)
-writeFileSync(join(tree('next'), 'mockups', 'together.html'), `<!doctype html><meta charset="utf-8"><link rel="icon" href="/logo.svg">${['/ui/tokens.css', '/lib/kit.css', ...styles].map((h) => `<link rel="stylesheet" href="${h}">`).join('')}
+writeFileSync(join(tree('next'), 'mockups', 'together.html'), `<!doctype html><meta charset="utf-8"><link rel="icon" href="/logo.svg">${['/ui/tokens.css', '/lib/kit.css', '/lib/flat.css', ...styles].map((h) => `<link rel="stylesheet" href="${h}">`).join('')}
 <style>.box { position: fixed; width: ${W}px; height: ${H}px } #parts { position: fixed; left: ${size[0]}px; top: 0; width: 600px }</style><body><div id="parts"></div>
 <script type="module">
   import { cellHost } from '/lib/cell.js'
   import { domain } from '/lib/here.js'
   import { Session } from '/stores/session/index.js'
-  import { makePanel } from '/lib/panel.js'
+  import { loaded, makePanel } from '/lib/panel.js'
+  import { VIEWS } from '/scenes/index.js'
   import { states } from '/pages/catalog/components.js'
   import { SHOWCASE } from '/ui/showcase.js'
   const which = new URLSearchParams(location.search).get('cells').split(',').map(Number), CELLS = ${JSON.stringify(CELLS)}
@@ -30,8 +31,7 @@ writeFileSync(join(tree('next'), 'mockups', 'together.html'), `<!doctype html><m
   for (const { id, clip } of which.map((n) => CELLS[n])) {
     const box = Object.assign(document.createElement('div'), { className: 'box' })
     box.style.left = clip.x + 'px'; box.style.top = clip.y + 'px'; document.body.append(box)
-    const [{ mount }, { default: view }] = await Promise.all([import('/scenes/' + id + '.js'), import('/scenes/' + id + '/view.js')])
-    makePanel({ ...view, mount }, cellHost(box, { domain, session: new Session() })).mount()
+    makePanel(await loaded(VIEWS[id]), cellHost(box, { domain, session: new Session() })).mount()
   }
 </script></body>`)
 /** the pictures of some of the cells, drawn on one page */

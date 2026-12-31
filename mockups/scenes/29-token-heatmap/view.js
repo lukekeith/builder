@@ -16,4 +16,5 @@ export default defineView({
     { key: 'below', section: 'Color', title: 'Below', type: 'color', default: 'amber', when: { base: ['average', 'target'] } },
     { key: 'color', section: 'Color', title: 'Color', type: 'color', default: 'blue', when: { base: ['none'] } },
   ],
+  load: () => import('./draw.js'),
 })

@@ -16,4 +16,5 @@ export default defineView({
     { key: 'as', section: 'Look', title: 'Drawn as', type: 'choice', values: ['', 'map', 'list'], names: ['what fits', 'treemap', 'list'], default: '' },
     { key: 'labels', section: 'Look', title: 'Labels', type: 'choice', values: ['center', 'corner'], icons: ['center', 'corner'], default: 'center', hint: 'In the treemap: in the middle of each block and as large as its value, or small in its corner.' },
   ],
+  load: () => import('./draw.js'),
 })

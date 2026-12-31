@@ -11,4 +11,5 @@ export default defineView({
     { key: 'limit', title: 'No further back than', type: 'span', default: '', hint: 'such as 30d', pattern: /^(\d+)(d)$/, units: { d: DAY }, fallback: 0 },
     { key: 'align', title: 'Rows sit at the', type: 'choice', values: ['bottom', 'top'], icons: ['bottom', 'top'], default: 'bottom' },
   ],
+  load: () => import('./draw.js'),
 })

@@ -1,0 +1,8 @@
+:where(.v-06-ridges) {
+  .chart .ridge {
+    pointer-events: fill;
+  }
+  .views.off {
+    opacity: 0.4;
+  }
+}

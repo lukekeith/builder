@@ -1,4 +1,4 @@
-// What a session, an agent run or a fleet run did, step by step — for the detail view (mockups/scenes/24-detail.js).
+// What a session, an agent run or a fleet run did, step by step — for the detail view (mockups/scenes/24-detail/draw.js).
 // The transcript reader reads it out of a transcript (readDetail) and keeps it in the database (writeSteps: the step
 // table); the view is drawn from the database alone (detailView). A step
 // says what was done, never what was written: a file changed is its path and how many lines went in and out, a shell

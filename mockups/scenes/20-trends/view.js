@@ -9,4 +9,5 @@ export default defineView({
     { key: 'by', title: 'A line is', type: 'choice', values: ['kind', 'project'], names: ['a kind of work', 'a project'], default: 'kind' },
     { key: 'labels', title: 'Names', type: 'flag', values: ['', 'off'], names: ['shown', 'hidden'], default: '', also: ['0', 'false'] },
   ],
+  load: () => import('./draw.js'),
 })

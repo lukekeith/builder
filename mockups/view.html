@@ -6,6 +6,7 @@
 <link rel="icon" type="image/svg+xml" href="/logo.svg">
 <link rel="stylesheet" href="ui/tokens.css">
 <link rel="stylesheet" href="lib/kit.css">
+<link rel="stylesheet" href="lib/flat.css">
 <link rel="stylesheet" href="/ui/chart/canvas/canvas.css">
 <link rel="stylesheet" href="/ui/chart/legend/legend.css">
 <link rel="stylesheet" href="/ui/chart/sparkline/sparkline.css">
@@ -37,12 +38,11 @@
   if (!/^[\w-]+$/.test(m)) throw new Error('bad mockup id')
   /** why it could not be drawn, over the page */
   const failed = (e) => { console.error(e); app.insertAdjacentHTML('afterend', '<pre class=err></pre>'); document.querySelector('.err').textContent = e.stack || String(e) }
-  const scene = Promise.all([import(`./scenes/${m}.js`), import(`./scenes/${m}/view.js`)]) // asked for beside what it is drawn in, not after it
+  const scene = Promise.all([import(`./scenes/${m}/view.js`), import(`./scenes/${m}/draw.js`)]) // asked for beside what it is drawn in, not after it
   scene.catch(() => {}) // said below
-  const [{ frameHost, values }, { makePanel }] = await Promise.all([import('./lib/frame.js'), import('./lib/panel.js')]), host = frameHost(app)
+  const [{ frameHost, values }, { loaded, makePanel }] = await Promise.all([import('./lib/frame.js'), import('./lib/panel.js')]), host = frameHost(app)
   try {
-    const [draw, { default: view }] = await scene
-    const p = makePanel({ ...view, mount: draw.mount }, host, values)
+    const p = makePanel(await loaded((await scene)[0].default), host, values)
     addEventListener('pagehide', (e) => { if (!e.persisted) p.dispose() }) // what it hears of the page that holds the frame goes with the frame
     await p.mount()
   } catch (e) { failed(e); host.waiting?.done() }

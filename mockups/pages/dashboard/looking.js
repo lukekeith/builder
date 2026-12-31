@@ -12,7 +12,7 @@ export async function looking({ domain, session, focus = null }) {
   // time it hears of it (`seen` is the last one it moved to — so picking other work afterwards is not undone).
   const follow = (running) => { if (running?.id && running.id !== selection.now.seen && projects.some((p) => p.id === running.project)) selection.pick({ project: running.project, fleetRun: running.id, run: { kind: 'fleet', id: running.id }, seen: running.id }) }
   // What is picked in the work list is in the address — ?run=fleet:<fleet run> · session:<session>:<when> · run:<agent
-  // run>:<when>, once for each — so the address can be copied and opens on the same thing (the work list reads it: scenes/21-worklist.js).
+  // run>:<when>, once for each — so the address can be copied and opens on the same thing (the work list reads it: scenes/21-worklist/draw.js).
   const linked = new URLSearchParams(location.search).get('run')
   if (linked) selection.pick({ seen: at.running?.id ?? selection.now.seen }) // a link is to what it names: a fleet running now does not take its place
   else follow(at.running)

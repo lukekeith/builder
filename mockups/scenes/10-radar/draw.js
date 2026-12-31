@@ -18,14 +18,14 @@
 //   · hover says why it stopped and what the fleet said to do next
 //
 // Options: ?p=7d (1d 7d 1mo all): how long a wait that is over stays on the radar
-import { canvas } from '../ui/chart/canvas/canvas.js'
-import { C } from '../lib/colors.js'
-import { page } from '../lib/flat.js'
-import { Nothing } from '../lib/panel.js'
-import { select } from '../ui/primitive/select/select.js'
-import { card } from '../lib/fleet.js'
-import { clock, durationMinutes, monthDay } from '../lib/text.js'
-import { DAY, HOUR, MINUTE as MIN } from '../schema/units.js'
+import { canvas } from '../../ui/chart/canvas/canvas.js'
+import { C } from '../../lib/colors.js'
+import { page } from '../../lib/flat.js'
+import { Nothing } from '../../lib/panel.js'
+import { select } from '../../ui/primitive/select/select.js'
+import { card } from '../../lib/fleet.js'
+import { clock, durationMinutes, monthDay } from '../../lib/text.js'
+import { DAY, HOUR, MINUTE as MIN } from '../../schema/units.js'
 
 export async function mount(panel) {
 const [FLEET, ACT] = await Promise.all([panel.data.fleet(), panel.data.activity()])
@@ -58,11 +58,6 @@ const pg = page(panel, {
   },
   legend: [{ c: KINDS.open.c, label: KINDS.open.name }, { c: KINDS.parked.c, label: KINDS.parked.name, shape: 'ring' }, { c: KINDS.failed.c, label: KINDS.failed.name, shape: 'ring' }, { c: '#8d97a8', label: 'further out = waited longer', shape: 'sq soft' }],
 })
-panel.style(`
-  .chart { cursor: default !important; }
-  .flat .span { display: none; }
-  .views button[data-v=live].on { color: ${C.st.running}; }
-`)
 const flat = pg.chart.closest('.flat'), playBtn = flat.querySelector('.scrub button')
 
 // Live: the radar shows the clock on the wall. Anything that moves time by hand looks back; the live button, or

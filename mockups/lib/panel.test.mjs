@@ -1,7 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as mobx from '../vendor/mobx.esm.js'
-import { apart, scoped } from './style.js'
 
 // a page as far as a panel needs one: what is listening, timed, drawn each frame and measured is counted
 const live = { listeners: 0, timers: new Set(), frames: new Map(), observers: 0, els: 0 }
@@ -70,10 +69,6 @@ test('the pointer is in the element’s own pixels, however big it is drawn', ()
   const el = (k) => ({ offsetWidth: 200, getBoundingClientRect: () => ({ left: 10, top: 20, width: 200 * k }) })
   assert.deepEqual(pointIn(el(1), { clientX: 60, clientY: 40 }), { x: 50, y: 20 }); assert.deepEqual(pointIn(el(0.5), { clientX: 60, clientY: 40 }), { x: 100, y: 40 })
   assert.deepEqual(pointIn(el(1.002), { clientX: 60, clientY: 40 }), { x: 50, y: 20 }, 'a width that is not a whole number is not a scale')
-})
-test('styles are held to their own element; @keyframes stand apart', () => {
-  assert.deepEqual(apart('.a { b: c } @keyframes t { to { d: e } } .f { g: h }'), { rules: '.a { b: c }  .f { g: h }', frames: '@keyframes t { to { d: e } }\n' })
-  assert.equal(scoped('v-x', '.a { b: c }'), ':where(.v-x) {.a { b: c }}')
 })
 test('a view drawn in another’s place has its own settings and name, and that one’s panel', async () => {
   const names = [], base = host({ named: (v) => names.push(v.id) }), got = []

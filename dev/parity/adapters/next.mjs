@@ -13,6 +13,7 @@ export const adapter = {
   /** a panel's view is drawn in the page, or still in a frame of its own */
   async view(page, n) { const p = adapter.panels(page).nth(n), framed = p.locator('iframe'); return (await framed.count()) ? framed.contentFrame().locator('body') : p.locator('.panel') },
   bar: (page, n) => adapter.panels(page).nth(n).locator('.titlebar'),
+  files: { view: (id) => `mockups/scenes/${id}/draw.js`, shared: 'mockups/lib/flat.js' },
   gear: (page, n) => adapter.panels(page).nth(n).getByRole('button', { name: /^settings for/ }),
   looks: (page) => page.evaluate(() => { const { selection: { context }, timelines } = window.BUILDER.session; return { scope: context.scope, runs: context.runs.length, windows: timelines.list.map((t) => t.span) } }),
 }

@@ -13,4 +13,5 @@ export default defineView({
     { key: 'kind', type: 'text', default: '' }, // or the newest of a kind
     { key: 'repeat', type: 'number', default: 1 }, // the same steps so many times over, to try the view at size
   ],
+  load: () => import('./draw.js'),
 })

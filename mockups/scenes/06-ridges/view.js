@@ -10,4 +10,5 @@ export default defineView({
   addressing: [
     { key: 'ahead', type: 'choice', values: ['1', '6', '24'], default: '1', also: asNumber(['1', '6', '24']) }, // hours of what is to come that are drawn
   ],
+  load: () => import('./draw.js'),
 })

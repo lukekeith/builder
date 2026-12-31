@@ -1,6 +1,6 @@
 // Changes as they are saved, with no reload by hand. The monitor started for development (npm run dev:all) adds this to
 // every page and tells it of each file saved under mockups/ (monitor/serve.mjs, --dev):
-//   · a view (scenes/<id>.js, and the files beside its definition): only the panels showing that view are drawn again — the
+//   · a view (scenes/<id>/, its definition apart): only the panels showing that view are drawn again — the
 //     rest of the page stays as it is. Its definition (view.js) is the whole page's to know
 //   · anything else (what a view is, lib/, a page, a stylesheet): the page loads again
 // When the monitor itself starts again with newer code (a change under monitor/), the page loads again once it is back;
@@ -13,7 +13,7 @@ if (window.top === window) {
   es.onmessage = (e) => {
     let path = ''
     try { path = JSON.parse(e.data).path } catch { return }
-    const view = /^scenes\/(\d[\w-]*)(?:\.js|\/(?!view\.js).+\.js)$/.exec(path)?.[1]
+    const view = /^scenes\/(\d[\w-]*)\/(?!view\.js).+\.(?:js|css)$/.exec(path)?.[1]
     if (!view) return location.reload()
     const inside = { '16-run': '23-run', '22-session': '23-run' } // a view another view loads: the panels showing that one load again too
     const shows = (w) => { try { const m = new URLSearchParams(w.location.search).get('m'); return m === view || m === inside[view] } catch { return false } }

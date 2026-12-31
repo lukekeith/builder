@@ -16,4 +16,5 @@ export default defineView({
     { key: 'heatmap', section: 'KPIs and heatmap', title: 'Heatmap', type: 'flag', values: ['on', 'off'], names: ['shown', 'hidden'], default: 'on' },
     { key: 'side', section: 'KPIs and heatmap', title: 'Side of the chart', type: 'side', values: ['top', 'right', 'bottom', 'left'], default: 'bottom', hint: 'Which side of the chart they are on. A panel too narrow for them beside it has them underneath.' },
   ],
+  load: () => import('./draw.js'),
 })

@@ -8,4 +8,5 @@ export default defineView({
   addressing: [
     { key: 'p', type: 'choice', values: ['1d', '7d', '1mo', 'all'], default: '1mo' }, // how long a wait that is over stays
   ],
+  load: () => import('./draw.js'),
 })

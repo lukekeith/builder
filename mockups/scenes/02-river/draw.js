@@ -17,14 +17,14 @@
 // repeat walks — is "after walk", because the records cannot tell those apart.
 //
 // Flat SVG that always exactly fills its container. `?recent=<hours>` sets how long a shipped feature stays listed.
-import { C } from '../lib/colors.js'
-import { page } from '../lib/flat.js'
-import { Nothing } from '../lib/panel.js'
-import { LANE, card } from '../lib/fleet.js'
-import { label, estimates, place, goOn, doing, stamp, predict, walk1 } from '../lib/forecast.js'
-import { esc, clock as hhmm, duration, monthDay } from '../lib/text.js'
-import { median } from '../lib/num.js'
-import { HOUR } from '../schema/units.js'
+import { C } from '../../lib/colors.js'
+import { page } from '../../lib/flat.js'
+import { Nothing } from '../../lib/panel.js'
+import { LANE, card } from '../../lib/fleet.js'
+import { label, estimates, place, goOn, doing, stamp, predict, walk1 } from '../../lib/forecast.js'
+import { esc, clock as hhmm, duration, monthDay } from '../../lib/text.js'
+import { median } from '../../lib/num.js'
+import { HOUR } from '../../schema/units.js'
 
 export async function mount(panel) {
   const set = panel.options
@@ -108,11 +108,6 @@ const pg = page(panel, {
 })
 pg.span.style.display = 'none' // no time axis here: nothing to zoom or pan
 pg.chart.style.cursor = 'default'
-panel.style(`
-  .chart text.dim { fill-opacity: .55; }
-  .chart text.warn { fill: ${AMBER}; }
-  .chart .row:hover .bg { fill-opacity: .045; }
-`)
 
 let dirty = true, shown = -1
 panel.observe(pg.chart, () => (dirty = true))

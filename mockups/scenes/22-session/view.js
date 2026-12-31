@@ -10,4 +10,5 @@ export default defineView({
     { key: 'kind', type: 'choice', values: ['session', 'run'], default: 'session' }, // the newest of which, where none is picked
     { key: 'at', type: 'number', default: null }, // the moment it opens on (ms)
   ],
+  load: () => import('./draw.js'),
 })

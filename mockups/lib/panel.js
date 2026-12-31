@@ -13,7 +13,7 @@
 //   { named?(view), form, id, title, preview, pin, session, data(panel), element(), keys, bar, live, memory, waiting, settings, page, linked, actions(list), layer(panel), choose(key, value) }
 import * as own from '../vendor/mobx.esm.js'
 import { read } from '../schema/options.js'
-import { addStyle, classOf } from './style.js'
+import { classOf, sheetOf } from './style.js'
 
 /** there is nothing on record for a view to draw: not a fault of the view's. `throw new Nothing('…what to do about it')` */
 export class Nothing extends Error {}
@@ -72,7 +72,6 @@ function one(view, host, values, { restart, choose }) {
     restart(why) { if (!gone) restart(why) },
     /** a name for an id inside the view, this panel's own: two of a view may be on a page */
     uid: (name) => `${key}-${name}`,
-    style: (css) => addStyle(classOf(view.id), css),
     point: (e, of = el) => pointIn(of, e),
     focus: () => el.focus({ preventScroll: true }),
     on(target, type, fn, options) { if (gone) return () => {}; target.addEventListener(type, fn, options); return keep(() => target.removeEventListener(type, fn, options)) },
@@ -99,7 +98,8 @@ function one(view, host, values, { restart, choose }) {
       const name = classOf(other.id)
       el.classList.add(name); host.named?.(other)
       try {
-        return await other.mount(Object.create(panel, { view: { value: other }, options: { value: Object.freeze(read(other, values)) }, style: { value: (css) => addStyle(name, css) } }))
+        const { mount } = await loaded(other)
+        return await mount(Object.create(panel, { view: { value: other }, options: { value: Object.freeze(read(other, values)) } }))
       } catch (e) { el.classList.remove(name); host.named?.(view); throw e }
     },
     /** what a promise gives, for as long as the panel is there: a view that has gone never hears */
@@ -118,6 +118,16 @@ function one(view, host, values, { restart, choose }) {
       undo.clear(); frames.clear()
     },
   }
+}
+
+/**
+ * a view with what it takes to draw it: mount(panel), and its styles on the page. again: '?at=<n>' when it was just saved
+ * (lib/hot.js), and is to be read anew. One that has its mount is whole already.
+ */
+export async function loaded(view, again = '') {
+  if (view.mount) return view
+  const [{ mount }] = await Promise.all([again ? import(`../scenes/${view.id}/draw.js${again}`) : view.load(), sheetOf(view.id, again)])
+  return { ...view, mount }
 }
 
 export function makePanel(view, host, values = {}) {

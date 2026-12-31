@@ -12,13 +12,13 @@
 // Nothing is planned ahead in a session, so nothing is drawn right of the present: a session still going ends at an
 // open edge. Flat SVG that fills its container; the wheel zooms time, a drag pans it.
 // Which one: ?ids=<agent id>[,…] (and ?at=<epoch ms>, the moment to open on); on a dashboard, the one picked in the work list (panel.context.run); else the newest.
-import { page } from '../lib/flat.js'
-import { Nothing } from '../lib/panel.js'
-import { KIND, card } from '../lib/fleet.js'
-import { isRunning, mark } from '../lib/running.js'
-import { lanes, fold } from '../lib/lanes.js'
-import { ACTS, actOf, groups, named } from '../lib/stages.js'
-import { esc, clock as hhmm, durationDays, monthDay } from '../lib/text.js'
+import { page } from '../../lib/flat.js'
+import { Nothing } from '../../lib/panel.js'
+import { KIND, card } from '../../lib/fleet.js'
+import { isRunning, mark } from '../../lib/running.js'
+import { lanes, fold } from '../../lib/lanes.js'
+import { ACTS, actOf, groups, named } from '../../lib/stages.js'
+import { esc, clock as hhmm, durationDays, monthDay } from '../../lib/text.js'
 
 export async function mount(panel) {
   const U = panel.uid(''), set = panel.options
@@ -77,13 +77,6 @@ const pg = page(panel, {
   time: { start: END(), end: END() + 1440, rate: 1 / 60, speeds: [1, 60, 600], speed: 1, ms: (ms) => Math.max(0, MIN(ms)), label: (m) => `${date(m)} · ${clock(m)} · ${durationDays(Math.max(0, m))} in` },
   legend: [...Object.values(ACTS).map(([, c, label]) => ({ c, label, shape: 'bar' })), { c: GREY, label: 'an agent it sent out', shape: 'bar' }, { c: GREEN, label: 'a commit', shape: 'bar' }],
 })
-panel.style(`
-  .sr text { font-size: 10px; fill: #8d97a8; font-variant-numeric: tabular-nums; }
-  .tip dt .sw { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 8px; }
-  .sr .bar text { fill: ${INK}; font-size: 11px; pointer-events: none; }
-  .sr .lab { fill: #6d778a; }
-  .sr .who { fill: ${INK}; font-size: 12px; font-weight: 600; }
-`)
 
 // ── the window of time on screen ──
 const PADL = 54, PADR = 10, AXIS = 22, TOP = 10

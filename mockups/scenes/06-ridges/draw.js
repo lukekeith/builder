@@ -27,13 +27,13 @@
 //   · what it costs is what that stage usually cost an hour, per kind of agent, on features that landed earlier
 //   · so the forecast tightens as it goes: the plan pins the build, finished tasks shorten it, and the past replaces it
 // Flat SVG that always exactly fills its container, like 16 · Fleet run.
-import { page } from '../lib/flat.js'
-import { Nothing } from '../lib/panel.js'
-import { scrollBar } from '../ui/layout/scrollview/scrollview.js'
-import { KIND, LANE, card } from '../lib/fleet.js'
-import { label, estimates, place, predict, walk1 } from '../lib/forecast.js'
-import { esc, clock as hhmm, monthDay } from '../lib/text.js'
-import { HOUR } from '../schema/units.js'
+import { page } from '../../lib/flat.js'
+import { Nothing } from '../../lib/panel.js'
+import { scrollBar } from '../../ui/layout/scrollview/scrollview.js'
+import { KIND, LANE, card } from '../../lib/fleet.js'
+import { label, estimates, place, predict, walk1 } from '../../lib/forecast.js'
+import { esc, clock as hhmm, monthDay } from '../../lib/text.js'
+import { HOUR } from '../../schema/units.js'
 
 export async function mount(panel) {
   const U = panel.uid(''), set = panel.options
@@ -161,10 +161,6 @@ const pg = page(panel, {
   },
   legend: [...ROWS.map((r) => ({ c: r.c, label: r.name, shape: 'sq' })), ...(DATA.guessed ? [{ c: GREY, label: '≈ estimated: still running, no cost recorded yet', shape: 'sq soft' }] : []), { c: GREY, label: 'fleet session', shape: 'bar' }, { c: GREY, label: 'still expected: height at now = dollars to come', shape: 'sq soft' }, { c: '#fff', label: '00:00–06:00', shape: 'sq soft' }],
 })
-panel.style(`
-  .chart .ridge { pointer-events: fill; }
-  .views.off { opacity: .4; }
-`)
 let follow = true // the window keeps to its view; a zoom or pan by hand lets go of it
 const views = pg.choice({ title: 'how much time to watch', options: VIEWS.map((v) => [v.id, v.name]), value: '', pick(id) { VIEW = VIEWS.find((v) => v.id === id); follow = true; snap = true; mark() } })
 const aheads = pg.choice({ title: 'how far past now a period view shows', options: AHEADS.map((h) => [h, `+${h} h`]), value: AHEAD, pick(h) { AHEAD = h; follow = true; snap = true; mark() } })

@@ -1,4 +1,4 @@
-// Bars with words on them, laid out on a few lanes (scenes/22-session.js).
+// Bars with words on them, laid out on a few lanes (scenes/22-session/draw.js).
 
 /**
  * Give each bar a lane, and its words as much of it as they can have. A bar: { x0, x1 (px), want: px its words would like }, in

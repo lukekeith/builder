@@ -20,10 +20,11 @@
 //   latest    it shows the latest there is, whatever moment the dashboard's clock is on: its title bar says so
 //   provides  ['project', 'run']: what can be picked in it, for every other panel to show (panel.selection.set). A dashboard none
 //             of whose views provide anything shows all projects together (lib/context.js)
+//   load      () => import('./draw.js'): its mount(panel) draws it. Only a page asks (lib/panel.js)
 import { TYPES } from './options.js'
 
 const SCOPES = ['machine', 'project', 'fleet', 'feature']
-const KNOWN = new Set(['n', 'id', 'title', 'question', 'scope', 'options', 'addressing', 'upgrade', 'fit', 'bare', 'live', 'latest', 'provides'])
+const KNOWN = new Set(['n', 'id', 'title', 'question', 'scope', 'options', 'addressing', 'upgrade', 'fit', 'bare', 'live', 'latest', 'provides', 'load'])
 const freeze = (x) => { if (x && typeof x === 'object' && !(x instanceof RegExp)) for (const v of Object.values(Object.freeze(x))) freeze(v); return x }
 
 /** a view's definition, frozen — or an error that says what is wrong with it */
@@ -33,6 +34,7 @@ export function defineView(def) {
   for (const k of Object.keys(def)) if (!KNOWN.has(k)) wrong(`${k} is not part of a view`)
   if (!/^\d\d-[a-z][a-z-]*$/.test(def.id) || !def.id.startsWith(`${def.n}-`)) wrong('its id is its number and a name')
   if (!SCOPES.includes(def.scope)) wrong(`scope is one of ${SCOPES.join(', ')}`)
+  if (def.load !== undefined && typeof def.load !== 'function') wrong('load gives what draws it')
   const view = { addressing: [], ...def }, seen = new Set()
   if (!Array.isArray(view.options)) wrong('options is a list')
   for (const o of [...view.options, ...view.addressing]) {

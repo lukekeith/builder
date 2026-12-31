@@ -14,16 +14,16 @@
 // The controls sit in a row of their own, as on a film player (?controls=below|above|none): back 30 min, play/pause, forward 30
 // min (?skip=), from task to task (?steps=), replay speeds (?speeds=), the playhead's time, now, and live. As a panel it
 // fills the panel; on its own page it is shown at three heights at once, with a long one under them, all on one clock.
-import { canvas } from '../ui/chart/canvas/canvas.js'
-import { C } from '../lib/colors.js'
-import { page } from '../lib/flat.js'
-import { Nothing } from '../lib/panel.js'
-import { projectColors } from '../lib/projects.js'
-import { place } from '../lib/forecast.js'
-import { GEAR, RESET } from '../ui/icons.js'
-import { timelineOf, shownOn, zoomed, ticks, spanName, nameOf } from '../lib/timelines.js'
-import { clock as hhmm, clockSeconds, monthDay } from '../lib/text.js'
-import { DAY, MINUTE as MIN } from '../schema/units.js'
+import { canvas } from '../../ui/chart/canvas/canvas.js'
+import { C } from '../../lib/colors.js'
+import { page } from '../../lib/flat.js'
+import { Nothing } from '../../lib/panel.js'
+import { projectColors } from '../../lib/projects.js'
+import { place } from '../../lib/forecast.js'
+import { GEAR, RESET } from '../../ui/icons.js'
+import { timelineOf, shownOn, zoomed, ticks, spanName, nameOf } from '../../lib/timelines.js'
+import { clock as hhmm, clockSeconds, monthDay } from '../../lib/text.js'
+import { DAY, MINUTE as MIN } from '../../schema/units.js'
 
 export async function mount(panel) {
   const set = panel.options, SHOWN = panel.preview // a preview reads the page's state and changes none of it
@@ -80,59 +80,6 @@ const pg = page(panel, {
   time: { end: SPAN / MIN, rate: 1 / 60, ms: (ms) => (ms - A) / MIN, label: (m) => `${monthDay(A + m * MIN)} · ${hhmm(A + m * MIN)}` },
   legend: [{ c: '#6aabf1', label: 'an agent run, in its project’s colour', shape: 'bar' }, { c: C.st.done, label: 'merged', shape: 'bar' }, { c: '#e8ecf2', label: 'the moment on show', shape: 'bar' }],
 })
-panel.style(`
-  .flat > .scrub, .flat > .span { display: none; } /* this page is the scrubber */
-  .chart { cursor: default !important; display: flex; flex-direction: column; justify-content: center; gap: 26px; padding: 0 24px; }
-  &.widget .chart { padding: 0; gap: 0; justify-content: stretch; }
-  .tl-cap { font-size: 11px; color: var(--dim); margin: 0 0 6px; }
-  .tl { display: flex; flex-direction: column; font-size: 11px; line-height: 1; user-select: none; -webkit-user-select: none; }
-  .tl.above { flex-direction: column-reverse; } /* ?controls=above */
-  &.widget .tl { flex: 1 1 0; min-height: 0; }
-  /* the controls: a row of their own, as on a film player — transport, timecode, live */
-  .tl .ctl { flex: none; height: ${CTL}px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; padding: 0 var(--right, 0) 0 0; box-sizing: border-box; font-size: 12px; line-height: 16px; }
-  .tl button { all: unset; cursor: pointer; color: var(--dim); display: grid; place-content: center; white-space: nowrap; }
-  .tl button:hover { color: var(--text); }
-  .tl .mid { display: flex; align-items: center; gap: 6px; }
-  .tl .end { display: flex; align-items: center; align-self: stretch; gap: 8px; min-width: 0; overflow: hidden; white-space: nowrap; color: var(--dim); font-variant-numeric: tabular-nums; }
-  .tl .speeds { display: flex; margin-right: auto; height: 24px; box-sizing: border-box; border: 1px solid var(--rule); border-radius: 8px; background: var(--panel); overflow: hidden; }
-  .tl .speeds.off { visibility: hidden; }
-  .tl .speeds button { padding: 0 9px; }
-  .tl .speeds button + button { border-left: 1px solid var(--rule); }
-  .tl .speeds button.on { color: var(--text); background: rgba(255, 255, 255, .09); }
-  .tl .end.right { justify-content: flex-end; }
-  .tl .mid > button.prev, .tl .mid > button.next { width: 32px; height: 32px; }
-  .tl .mid > button { width: 28px; height: 28px; border-radius: 6px; }
-  .tl .mid > button:hover { background: rgba(255, 255, 255, .07); }
-  .tl .ctl svg.jump { width: 22px; height: 22px; }
-  .tl .ctl svg.step { width: 16px; height: 16px; }
-  .tl .ctl svg { width: 14px; height: 14px; fill: currentColor; display: block; }
-  .tl .play { color: var(--text); }
-  .tl .code b { font-weight: 500; color: var(--text); }
-  /* Live, as a title bar's cell is (Figma · Builder · "Live"): the full height of the row, flush with its left edge,
-     8px in, a dot and the word. Off: white, half there. Under the pointer: the live blue at 70% on a 5% wash. On — the
-     playhead is at now — the live blue on a 10% wash. */
-  .tl .live { flex: none; align-self: stretch; box-sizing: border-box; display: flex; align-items: center; gap: 8px; padding: 0 8px; font-weight: 600; color: rgba(255, 255, 255, .55); }
-  .tl .live[hidden] { display: none; }
-  .tl .live[hidden] + .code { padding-left: 8px; }
-  .tl .live i { width: 8px; height: 8px; border-radius: 50%; background: rgba(255, 255, 255, .5); }
-  .tl .live:hover { color: rgba(129, 201, 250, .7); background: rgba(129, 201, 250, .05); }
-  .tl .live:hover i { background: rgba(129, 201, 250, .7); }
-  .tl .live.on, .tl .live.on:hover { color: #81c9fa; background: rgba(129, 201, 250, .1); }
-  .tl .live.on i, .tl .live.on:hover i { background: #81c9fa; }
-  .tl .cog { flex: none; align-self: stretch; width: ${CTL}px; margin-left: 4px; border-left: 1px solid #333945; color: #8d97a8; }
-  .tl .cog:hover { color: #e8ecf2; background: rgba(255, 255, 255, .06); }
-  .tl .cog + .cog { margin-left: -8px; }
-  .tl .cog.len { width: auto; padding: 0 8px; } .tl .cog.len:disabled { pointer-events: none; } .tl .cog.len.zoomed { color: #81c9fa; }
-  .tl .cog svg { width: 15px; height: 15px; fill: none; }
-  .tl .track { flex: 1 1 0; min-height: 0; position: relative; cursor: ew-resize; touch-action: none; }
-  /* how long the strip is, said in its corner when it has neither a title bar nor controls to say it in */
-  .tl .long { position: absolute; top: 0; right: 0; display: flex; align-items: stretch; height: 18px; background: rgba(6, 8, 12, .82); color: #a9b2c1; font-size: 10px; line-height: 18px; white-space: nowrap; }
-  .tl .long[hidden] { display: none; }
-  .tl .long button { padding: 0 6px; color: inherit; } .tl .long button:hover { color: #fff; background: rgba(255, 255, 255, .1); }
-  .tl .long .len { pointer-events: none; } .tl .long.zoomed .len { pointer-events: auto; color: #81c9fa; }
-  .tl .long .set, .tl .long .back { display: none; } .tl .track:hover .long .set, .tl .track:hover .long .back { display: grid; place-content: center; } .tl .long svg { width: 12px; height: 12px; }
-  .flat .tl .track canvas { cursor: inherit; } /* the strip says what is under the pointer; the shared page gives every chart's canvas a cursor of its own */
-`)
 
 /** the skip icon streaming players use: an arrow turning back (or forward) round the number of minutes it jumps */
 const jump = (dir) => `<svg class=jump viewBox="0 0 24 24"><g${dir > 0 ? ' transform="translate(24 0) scale(-1 1)"' : ''}><path d="M4 13.5a8 8 0 1 0 8-8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M12.6 2v7L8 5.5z"/></g><text x="12" y="16.2" text-anchor="middle" font-size="7.5" font-weight="600">${SKIP}</text></svg>`

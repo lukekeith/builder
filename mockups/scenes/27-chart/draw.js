@@ -13,16 +13,16 @@
 //
 // The figures are the monitor's own where there are any (lib/kpi-real.js), else made up (lib/kpi-sample.js) and marked so. ?kpi=<id> ; ?vs=<id> ; ?axes=simple|full ;
 // ?sections=none|usual|spans ; ?trends=none|average|fit|before|all ; ?as=level|total ; ?period=1|7|30|90
-import { roundValues } from '../ui/chart/axis.js'
-import { canvas } from '../ui/chart/canvas/canvas.js'
-import { tag } from '../ui/chart/tag.js'
-import { byId } from '../lib/kpi-sample.js'
-import { fmt, change, status } from '../lib/kpi.js'
-import { realOf } from '../lib/kpi-real.js'
-import { THEME } from '../lib/palette.js'
-import { nameOf, rangeOf, usual as usualOf } from '../lib/buckets.js'
-import { esc } from '../lib/text.js'
-import { PERIODS as DAYS } from '../schema/units.js'
+import { roundValues } from '../../ui/chart/axis.js'
+import { canvas } from '../../ui/chart/canvas/canvas.js'
+import { tag } from '../../ui/chart/tag.js'
+import { byId } from '../../lib/kpi-sample.js'
+import { fmt, change, status } from '../../lib/kpi.js'
+import { realOf } from '../../lib/kpi-real.js'
+import { THEME } from '../../lib/palette.js'
+import { nameOf, rangeOf, usual as usualOf } from '../../lib/buckets.js'
+import { esc } from '../../lib/text.js'
+import { PERIODS as DAYS } from '../../schema/units.js'
 
 export async function mount(panel) {
   const set = panel.options, app = panel.el, real = realOf(panel), { made, figure } = real
@@ -30,23 +30,6 @@ const SHORT = { 1: '1D', 7: '1W', 30: '1M', 90: '3M' }, PERIODS = DAYS.map(([day
 const COLOR = { good: THEME.green[0], warn: THEME.amber[0], bad: THEME.red[0], neutral: THEME.silver[0] }, SECOND = THEME.blue[0], SPANS = ['blue', 'teal', 'purple', 'amber', 'pink', 'sky'].map((n) => THEME[n][0])
 const state = { kpi: set.kpi, vs: set.vs, axes: set.axes, sections: set.sections, trends: set.trends, as: set.as, days: +set.period }
 
-panel.style(`
-  .kc { position: absolute; inset: 0; display: flex; flex-direction: column; min-width: 0; color: var(--text); background: var(--bg); font-size: 12px; line-height: 16px; }
-  .kc-body { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; container-type: size; }
-  .kc-head { flex: none; display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 14px; padding: clamp(6px, 4cqh, 18px) clamp(10px, 2.4cqw, 28px) 0; min-width: 0; }
-  .kc-head .l { flex: 0 0 100%; color: var(--dim); font-size: clamp(11px, 3.4cqh, 13px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .kc-head .v { font-size: clamp(18px, min(13cqh, 7cqw), 56px); line-height: 1.15; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -.1em; padding-right: .1em; white-space: nowrap; }
-  .kc-head .c { display: flex; align-items: center; gap: .45em; font-size: clamp(11px, min(4.4cqh, 2.6cqw), 16px); font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--st); }
-  .kc-head .c span { color: #6d778a; }
-  .kc-head .c svg { width: .8em; height: .8em; flex: none; }
-  .kc-head .k2 { margin-left: auto; display: flex; align-items: center; gap: 6px; color: var(--dim); white-space: nowrap; }
-  .kc-head .k2 i { width: 10px; height: 2px; background: ${SECOND}; } .kc-head .k2 b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
-  @container (max-height: 150px) { .kc-head .l { flex: 0 1 auto; order: -1; } }
-  .kc-plot { position: relative; flex: 1 1 0; min-height: 0; cursor: crosshair; }
-  .kc-when { position: absolute; top: 2px; padding: 3px 8px; border: 1px solid #333945; border-radius: 4px; background: #11151c; color: var(--dim); font-size: 11px; line-height: 15px; white-space: nowrap; pointer-events: none; transform: translateX(-50%); }
-  .kc-when b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; } .kc-when u { text-decoration: none; color: ${SECOND}; }
-  .kc-when[hidden] { display: none; }
-`)
 
 app.innerHTML = `<div class=kc><div class=kc-body><div class=kc-head></div><div class=kc-plot><canvas class=base></canvas><canvas class=over></canvas><div class=kc-when hidden></div></div></div></div>`
 const head = app.querySelector('.kc-head'), plot = app.querySelector('.kc-plot'), under = canvas(null, { el: plot.querySelector('.base'), look: 'over' }), over = canvas(null, { el: plot.querySelector('.over'), look: 'over' }), when = plot.querySelector('.kc-when')

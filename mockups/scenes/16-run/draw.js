@@ -13,13 +13,13 @@
 //   · fix rounds, repeat walks and parks cannot be known ahead, so none are drawn
 // Flat SVG that always exactly fills its container: nothing scrolls. Zooming and panning change which
 // stretch of time is on screen (time only — heights stay put); a bar under the chart shows that window.
-import { C } from '../lib/colors.js'
-import { page } from '../lib/flat.js'
-import { Nothing } from '../lib/panel.js'
-import { projectColors } from '../lib/projects.js'
-import { KIND, LANE, card } from '../lib/fleet.js'
-import { label, estimates, place, goOn, doing, standing, stamp as drawnOf, predict as forecast } from '../lib/forecast.js'
-import { esc, clock as hhmm, duration, monthDay } from '../lib/text.js'
+import { C } from '../../lib/colors.js'
+import { page } from '../../lib/flat.js'
+import { Nothing } from '../../lib/panel.js'
+import { projectColors } from '../../lib/projects.js'
+import { KIND, LANE, card } from '../../lib/fleet.js'
+import { label, estimates, place, goOn, doing, standing, stamp as drawnOf, predict as forecast } from '../../lib/forecast.js'
+import { esc, clock as hhmm, duration, monthDay } from '../../lib/text.js'
 
 export async function mount(panel) {
   const U = panel.uid(''), set = panel.options
@@ -138,20 +138,6 @@ const rowsOn = FEATS.length > 1 && pg.choice({
   pick(v) { AUTO = v === 'auto'; if (!AUTO) ROWS = v; rowsOn.set({ value: v }); follow = true; dirty = true },
 })
 if (rowsOn && !(panel.form === 'widget' && set.rows === 'auto')) pg.put(rowsOn) // a widget set to auto has nothing to pick
-panel.style(`
-  .chart path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
-  .chart .hit { stroke: transparent; stroke-width: 12; pointer-events: stroke; }
-  .chart path.area { fill: var(--fill); pointer-events: fill; }
-  .chart path.area.done { fill: var(--fill-done); }
-  .chart text.task.on, .chart text.task.on tspan { fill: #fff; font-weight: 600; }
-  .chart text.task.now { fill: #fff; font-weight: 600; }
-  .chart path.seg.on { stroke: #fff; stroke-opacity: 1; }
-  .chart .future * { pointer-events: none; }
-  .chart text.who { paint-order: stroke; stroke: #06080c; stroke-width: 3px; stroke-linejoin: round; } /* read over the lines it crosses */
-  .rowsctl { display: flex; align-items: center; gap: 8px; color: var(--dim); font-size: 12px; white-space: nowrap; }
-  .rowsctl input { width: 90px; accent-color: #aebcd6; }
-  .rowsctl output { color: var(--text); font-variant-numeric: tabular-nums; min-width: 20px; }
-`)
 
 
 // Layout. The SVG is always exactly the size of its container: nothing scrolls. What changes is the

@@ -1,4 +1,4 @@
-// Made-up KPIs for the mockups (scenes/25-kpis.js, scenes/27-chart.js): the catalog as the design has it
+// Made-up KPIs for the mockups (scenes/25-kpis/draw.js, scenes/27-chart/draw.js): the catalog as the design has it
 // (docs/specs/2026-12-29-kpi-panels-design.md) and a figure for every day of the last half year, the same each time.
 // Nothing here is read from this machine: a KPI's real figure, where the monitor has one, takes its place (stores/domain/kpis.js).
 //

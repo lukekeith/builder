@@ -38,7 +38,7 @@ export function chooser(panel, anchor, has, pick, closed, spot = false, { previe
     for (const host of opts.querySelectorAll('.pv')) {
       const root = host.attachShadow({ mode: 'open' })
       root.adoptedStyleSheets = [sheet]
-      root.innerHTML = `<div class=fit style="zoom:${host.clientWidth / W}">${preview(newKpi(host.dataset.pv))}</div>`
+      root.innerHTML = `<div class="fit v-25-kpis" style="zoom:${host.clientWidth / W}">${preview(newKpi(host.dataset.pv))}</div>`
     }
   }
   light(); fill()
