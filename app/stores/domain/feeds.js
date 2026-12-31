@@ -64,6 +64,7 @@ export const FEED = {
   kpis: { path: () => '/api/kpis', sent: 'kpis' },
   pace: { path: () => '/api/kpis/now', sent: 'kpis:now' },
   focus: { path: () => '/api/kpis/focus', sent: 'kpis:focus' },
+  hours: { path: () => '/api/kpis/hours', sent: 'kpis:hours' },
   agents: { path: () => '/api/kpis/agents', sent: 'kpis:agents' },
   tokens: { path: () => '/api/tokens', sent: 'tokens' },
   tokensNow: { path: () => '/api/tokens/now', sent: 'tokens:now' },

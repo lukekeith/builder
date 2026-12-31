@@ -2,9 +2,10 @@
 // when, and whose. Over a period it comes to what its KPI says (kpis.mjs), but for the failed steps, whose KPI is a
 // share.
 //
-//   countsOf(db, { who, names, cuts, now, from })  → { events, whole, since, reading }
+//   countsOf(db, { who, names, cuts, now, from, fine })  → { events, whole, since, reading }
 //       who, names  the agents and the projects (tokens.mjs about, projectNames) · cuts: the stretches of time [a, b]
 //       events      [[key, t, whose, how many]] · whole: [[key, i, whose, how many]], for the i-th of cuts as a whole
+//       fine        each at its own moment, and nothing worked out for a stretch as a whole (hours.mjs)
 //       since       { key: from when it is on record } · from(t): what is known of before the first reading
 //       reading     those still being counted for the first time: none is said of them till then
 //
@@ -16,7 +17,7 @@ const TEN = 600000,
   TALLIED = { 'lines-added': 'added', 'test-runs': 'tests', 'failed-steps': 'failed' }
 const earliest = (list) => list.reduce((m, [, t]) => Math.min(m, t), Infinity)
 
-export function countsOf(db, { who, names, cuts, now, from }) {
+export function countsOf(db, { who, names, cuts, now, from, fine = false }) {
   const events = [],
     whole = [],
     since = {},
@@ -47,7 +48,8 @@ export function countsOf(db, { who, names, cuts, now, from }) {
         last = s.a + b[b.length - 2] * 30000
       if (last <= oldest) return []
       // all of it on one side of where every stretch of time begins and ends: it is one
-      if (!edges.some((e) => e >= s.a && e < last)) return [[s.id, last, b.reduce((n, v, i) => n + (i % 2 ? v : 0), 0)]]
+      if (!fine && !edges.some((e) => e >= s.a && e < last))
+        return [[s.id, last, b.reduce((n, v, i) => n + (i % 2 ? v : 0), 0)]]
       return Array.from({ length: b.length / 2 }, (_, i) => [s.id, s.a + b[i * 2] * 30000, b[i * 2 + 1]])
     }),
     from(began),
@@ -75,6 +77,7 @@ export function countsOf(db, { who, names, cuts, now, from }) {
       key,
       db.all(`select agent_id id, step, ${col} n from tally where ${col} > 0`).map((r) => [r.id, r.step * TEN, r.n]),
     )
+  if (fine) return { events, whole, since, reading }
   const files = db
     .all('select t.agent_id id, t.step, t.file, a.project_id p from touched t join agent a on a.id = t.agent_id')
     .map((r) => ({ id: r.id, t: r.step * TEN, k: `${r.p}|${r.file}` }))

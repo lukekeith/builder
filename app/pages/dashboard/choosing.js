@@ -9,9 +9,10 @@
 //   c.show(metric, id)  opened, on a metric (or null, all of them), the view with that id marked
 //   thumb(name, config)  the picture, as HTML
 //
-// Run density and the treemap have a picture for each metric they can show (thumb-<metric>.jpg), and with their kind of
-// chart picked they are offered once for each.
-import { apart, CHARTS, chartOf, eachOf, GROUPS, METRICS, pictureOf } from '../../schema/metrics.js'
+// A view that can be told what to show has a picture for each metric (thumb-<metric>.jpg), and with its kind of chart
+// picked it is offered once for each; the KPIs once more, for several at once. Many cards are put under the metrics'
+// headings.
+import { apart, CHARTS, chartOf, eachOf, GROUPS, METRICS, metricOf, pictureOf } from '../../schema/metrics.js'
 import { esc } from '../../lib/text.js'
 import { h } from '../../ui/el.js'
 import { scrollView } from '../../ui/layout/scrollview/scrollview.js'
@@ -30,6 +31,7 @@ const ICONS = {
   list: '<path d="M2 4h12M2 8h12M2 12h12"/>',
 }
 const icon = (kind) => `<svg viewBox="0 0 16 16" aria-hidden="true">${ICONS[kind]}</svg>`
+const MANY = 16 // more cards than this are put under headings
 const fits = (off) => (Math.abs(off) < 0.5 ? '' : off < 0 ? 'Better in a wider panel' : 'Better in a taller panel')
 
 export function chooser({ views, pick }) {
@@ -71,6 +73,12 @@ export function chooser({ views, pick }) {
     has = (text) => text.toLowerCase().includes(want()),
     named = ({ v }) => has(v.title) || has(CHARTS[chartOf[v.name]] ?? ''),
     hits = () => metrics.filter((m) => has(`${m.title} ${m.about} ${GROUPS[m.group]}`))
+  /** the heading a card is under, or none for one that shows many metrics */
+  const headOf = ({ x, m }) => (m ?? metricOf(x.v.name, {}))?.group ?? ''
+  const under = (cards) => {
+    const order = ['', ...Object.keys(GROUPS)]
+    return [...cards].sort((p, n) => order.indexOf(headOf(p)) - order.indexOf(headOf(n)))
+  }
   /** what is offered now: [{ x: a view, s: how it is set up, or null, m: the metric it is offered for, or null }] */
   const offered = () => {
     const all = on
@@ -79,10 +87,14 @@ export function chooser({ views, pick }) {
           .filter((x) => !want() || named(x))
           .flatMap((x) =>
             kind && apart(x.v.name)
-              ? eachOf(x.v.name).map((e) => ({ x, s: e.shown, m: e.metric }))
+              ? [
+                  ...(x.v.name === 'kpis' ? [{ x, s: null, m: null }] : []),
+                  ...eachOf(x.v.name).map((e) => ({ x, s: e.shown, m: e.metric })),
+                ]
               : [{ x, s: null, m: null }],
           )
-    return all.filter(({ x }) => !kind || chartOf[x.v.name] === kind)
+    const mine = all.filter(({ x }) => !kind || chartOf[x.v.name] === kind)
+    return kind && mine.length > MANY ? under(mine) : mine
   }
   function draw() {
     const found = hits(),
@@ -111,12 +123,15 @@ export function chooser({ views, pick }) {
         .join('')
     const now = offered()
     main.viewport.scrollTop = 0
+    const headed = now.length > MANY && !!kind
     list.innerHTML = now.length
       ? now
           .map(({ x: { v, off }, s, m }, i) => {
             const c = chartOf[v.name],
               name = CHARTS[c] ?? ''
-            return `<button type=button class="vc${v.id === marked && (!m || m === had) ? ' on' : ''}" data-at=${i} title="${fits(off)}">${thumb(v.name, s?.config)}<span><b>${esc(m?.title ?? v.title)}</b><em>${c ? icon(c) : ''}${name === (m?.title ?? v.title) ? '' : name}</em></span></button>`
+            const g = headOf(now[i]),
+              head = headed && g && (!i || headOf(now[i - 1]) !== g) ? `<h4>${esc(GROUPS[g])}</h4>` : ''
+            return `${head}<button type=button class="vc${v.id === marked && (m ? m === had : !had || !kind) ? ' on' : ''}" data-at=${i} title="${fits(off)}">${thumb(v.name, s?.config)}<span><b>${esc(m?.title ?? v.title)}</b><em>${c ? icon(c) : ''}${name === (m?.title ?? v.title) ? '' : name}</em></span></button>`
           })
           .join('')
       : '<p class=none>Nothing matches that.</p>'

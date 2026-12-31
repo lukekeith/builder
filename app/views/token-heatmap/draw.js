@@ -1,6 +1,5 @@
-// Token heatmap: when tokens are written — a column for each day, a cell for each hour down it, stronger the more there
-// were — with what each day and each hour of the day comes to along the edges. The heatmap of the token monitor,
-// on its own.
+// Heatmap: when something happens (tokens written, unless told otherwise) — a column for each day, a cell for each hour
+// down it, stronger the more there was — with what each day and each hour of the day comes to along the edges.
 //
 //   · time runs across, always, and the hours of the day down the side
 //   · 24 hours       a column for each hour, a cell for each ten minutes of it
@@ -10,7 +9,9 @@
 //   · the clock on a dashboard looking back, what came after that moment is faint and in no total, and its cell is
 //     ringed
 //
-// Output tokens, from the monitor (monitor/feeds/tokens.mjs), drawn again as they land. The cells: lib/heat.js.
+// Tokens are output tokens (monitor/feeds/tokens.mjs), the rest go by the names of their KPIs
+// (monitor/feeds/hours.mjs); drawn again as they land. The cells: lib/heat.js.
+// ?measure=tokens|active-time|spend|… ;
 // ?period=1|7|30|90 ; ?totals=on|off ; ?gap=on|off ; ?hours= and ?days= how each is written (lib/when.js) ;
 // ?color=<colour> ; ?base=none|average|target ; ?target=3M ; ?above=<colour> ; ?below=<colour>
 import { canvas, ratio } from '../../ui/chart/canvas/canvas.js'
@@ -44,7 +45,14 @@ export async function mount(panel) {
     L = null,
     H = null,
     pointer = null // what the monitor says · the lines of it · where things are as drawn
-  const n = (v) => fmt('count', Math.round(v)),
+  const of = set.measure,
+    by = panel.view.options.find((o) => o.key === 'measure'),
+    named = by.names[by.values.indexOf(of)],
+    unit = { spend: 'money', 'active-time': 'hours' }[of] ?? 'count',
+    // '1 commit', '3 commits' — an amount of money or time says what it is
+    what = (v) =>
+      unit === 'count' ? ` ${Math.round(v) === 1 ? named.replace(/s( added| completed| landed)?$/, '$1') : named}` : ''
+  const n = (v) => fmt(unit, unit === 'count' ? Math.round(v) : v),
     short = () => state.period === '1'
   const clock = (t) => hourAs(state.hours, t),
     date = (t) => dayAs(state.days ?? 'month', t),
@@ -234,13 +242,15 @@ export async function mount(panel) {
     B = heldTo(L, state.base, state.target, until ?? d?.now)
     const why = !L
       ? failed
-        ? 'The tokens could not be read.'
+        ? 'The records could not be read.'
         : 'Reading the records…'
       : L.top
         ? ''
-        : d.todo
-          ? `Reading ${d.todo.toLocaleString()} transcripts for their tokens…`
-          : 'No tokens on record in this period.'
+        : d.reading
+          ? 'Still being counted for the first time.'
+          : d.todo
+            ? `Reading ${d.todo.toLocaleString()} transcripts for their tokens…`
+            : `No ${named} on record in this period.`
     none.hidden = !why
     none.textContent = why
     const line = short() ? 'hour' : 'day',
@@ -249,7 +259,7 @@ export async function mount(panel) {
     const stats = !L?.sum
       ? []
       : [
-          ['tokens', n(L.sum)],
+          [named, n(L.sum)],
           [
             `busiest ${line}`,
             `${short() ? clock(L.lines[L.bestLine]) : date(L.lines[L.bestLine])} · ${n(L.byLine[L.bestLine])}`,
@@ -306,11 +316,11 @@ export async function mount(panel) {
       return ` · ${by ? `${Math.abs(by)}% ${by > 0 ? 'above' : 'below'}` : 'at'} ${B.name}`
     }
     const html = c
-      ? `${esc(dayOf(c.t))}, ${esc(clock(c.t))} – ${esc(clock(c.t + L.len))} · <b>${n(c.v)}</b> tokens${held(c.v, B?.cell)}${c.later ? ' · later than the moment shown' : ''}`
+      ? `${esc(dayOf(c.t))}, ${esc(clock(c.t))} – ${esc(clock(c.t + L.len))} · <b>${n(c.v)}</b>${what(c.v)}${held(c.v, B?.cell)}${c.later ? ' · later than the moment shown' : ''}`
       : at?.line != null
-        ? `${esc(lineName(at.line))} · <b>${n(L.byLine[at.line])}</b> tokens${held(L.byLine[at.line], B?.line)}${share(L.byLine[at.line])}`
+        ? `${esc(lineName(at.line))} · <b>${n(L.byLine[at.line])}</b>${what(L.byLine[at.line])}${held(L.byLine[at.line], B?.line)}${share(L.byLine[at.line])}`
         : at?.slot != null
-          ? `${esc(slotName(at.slot))}, every ${short() ? 'hour' : 'day'} · <b>${n(L.bySlot[at.slot])}</b> tokens${held(L.bySlot[at.slot], B?.slot)}${share(L.bySlot[at.slot])}`
+          ? `${esc(slotName(at.slot))}, every ${short() ? 'hour' : 'day'} · <b>${n(L.bySlot[at.slot])}</b>${what(L.bySlot[at.slot])}${held(L.bySlot[at.slot], B?.slot)}${share(L.bySlot[at.slot])}`
           : ''
     tip.hidden = !html
     if (!html) return
@@ -333,8 +343,17 @@ export async function mount(panel) {
 
   let ready = false,
     failed = false
-  const off = panel.data.watch('tokens', (got) => {
-    d = got
+  const off = panel.data.watch(of === 'tokens' ? 'tokens' : 'hours', (got) => {
+    // the one figure of all those the hours have, in the shape the tokens come in
+    d =
+      of === 'tokens'
+        ? got
+        : {
+            now: got.now,
+            reading: got.reading.includes(of),
+            tens: { at: got.tens.at, v: got.tens.v[of] },
+            hours: { at: got.hours.at, v: got.hours.v[of] },
+          }
     if (ready) draw()
   })
   await off.first

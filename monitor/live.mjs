@@ -8,7 +8,7 @@
 //                   { topic, state, part? } what a state is now (states.mjs): on subscribing, and when it moves;
 //                                                      part: only the entries of it that did
 // Topics: 'work' (every project), 'project:<id>', 'dashboard:<id>', and the states: 'kpis', 'kpis:now', 'kpis:focus',
-// 'kpis:agents', 'tokens', 'tokens:now', 'tests:now', 'waits', 'problems'.
+// 'kpis:hours', 'kpis:agents', 'tokens', 'tokens:now', 'tests:now', 'waits', 'problems'.
 import { createHash } from 'node:crypto'
 import { wants } from './store.mjs'
 

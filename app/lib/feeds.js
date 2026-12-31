@@ -272,6 +272,20 @@ export const FEEDS = {
       f('7.rows[].act[]', 'number', 'its hours by what they went on, as ACTS in lib/work.js', opt),
     ],
   },
+  hours: {
+    path: '/api/kpis/hours',
+    code: "panel.data.watch('hours', (d) => …)",
+    about:
+      'When things happen: 91 days by the hour and the last 24 hours by ten minutes, for active time, spend and all that can be counted, by the names of their KPIs.',
+    fields: [
+      f('now', 'time', 'when it was worked out'),
+      f('reading[]', 'text', 'what is still being counted for the first time', opt),
+      f('tens.at', 'time', 'where the last 24 hours start'),
+      f('tens.v{}[]', 'number', 'of a figure, by its id: how much there was in each ten minutes of them'),
+      f('hours.at[]', 'time', 'a day'),
+      f('hours.v{}[]', 'list', 'of a figure, by its id: the 24 hours of each day'),
+    ],
+  },
   agents: {
     path: '/api/kpis/agents',
     code: "panel.data.watch('agents', (d) => …)",

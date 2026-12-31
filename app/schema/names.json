@@ -791,8 +791,39 @@
   }
  },
  "token-heatmap": {
-  "title": "Token heatmap",
+  "title": "Heatmap",
   "options": {
+   "measure": {
+    "title": "Shows",
+    "values": [
+     "tokens",
+     "active-time",
+     "spend",
+     "commits",
+     "tool-calls",
+     "agent-runs",
+     "sessions",
+     "lines-added",
+     "test-runs",
+     "failed-steps",
+     "tasks-done",
+     "features-landed"
+    ],
+    "names": [
+     "tokens",
+     "active time",
+     "spend",
+     "commits",
+     "tool calls",
+     "agent runs",
+     "sessions",
+     "lines added",
+     "test runs",
+     "failed steps",
+     "tasks completed",
+     "features landed"
+    ]
+   },
    "period": {
     "title": "Period",
     "values": [

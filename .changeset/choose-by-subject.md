@@ -11,3 +11,7 @@ kind: changed
   steps, tasks completed or features landed, beside active time, spend, tokens and commits. Each has its own card under
   Treemap in Choose a view, and so has what is at work now.
 - The treemap's first map is called Projects and features, not Where time goes, for it can be sized by anything.
+- The Token heatmap is now the Heatmap: it can show active time, spend, commits, tool calls, agent runs, sessions, lines
+  added, test runs, failed steps, tasks completed or features landed by the hour, beside tokens. Saved panels still show
+  tokens.
+- Under Number, Line and Heatmap in Choose a view there is a card for each metric, with its own picture.

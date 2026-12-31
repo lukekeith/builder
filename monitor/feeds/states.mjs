@@ -10,6 +10,7 @@
 //       records
 //       change (at most every five seconds) and once a minute, for a period ends now, and now moves
 import { kpisView, commitsBy, focusOf } from './kpis.mjs'
+import { hoursOf } from './hours.mjs'
 import { lastingNow } from './lasting.mjs'
 import { paceView, STEP } from './pace.mjs'
 import { tokensView, tokensNow, agentsNow } from './tokens.mjs'
@@ -37,6 +38,14 @@ export const STATES = {
     keep: 20000,
     async make(db) {
       return focusOf(db, { commits: await commitsBy(db) })
+    },
+  },
+  'kpis:hours': {
+    path: '/api/kpis/hours',
+    about: 'when things happen: 91 days by the hour, for every figure that adds up over them',
+    keep: 20000,
+    async make(db) {
+      return hoursOf(db, { commits: await commitsBy(db) })
     },
   },
   'kpis:now': {

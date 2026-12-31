@@ -75,14 +75,30 @@ const SPLIT = {
 const map = (by) => as('focus', { map: 'time', by })
 /** what Run density can hold a run to, beside its working time */
 const RUNS = ['tool-calls', 'tokens', 'spend', 'lines-added', 'files-changed', 'test-runs', 'failed-steps']
+/** what adds up over the hours, so the heatmap can show when it happens */
+const HOURS = [
+  'tokens',
+  'active-time',
+  'spend',
+  'commits',
+  'tool-calls',
+  'agent-runs',
+  'sessions',
+  'lines-added',
+  'test-runs',
+  'failed-steps',
+  'tasks-done',
+  'features-landed',
+]
 /** what a view that takes a metric shows until it is told */
 export const USUAL = {
   chart: { kpi: 'spend' },
   'run-density': { measure: 'tool-calls' },
   focus: { map: 'time', by: 'time' },
+  'token-heatmap': { measure: 'tokens' },
 }
 /** the views that have a picture, and a card, for each metric they can show: the option that says which */
-const APART = { 'run-density': 'measure', focus: 'by' }
+const APART = { kpis: 'kpis', chart: 'kpi', 'run-density': 'measure', focus: 'by', 'token-heatmap': 'measure' }
 /** the views, beside those that take any metric, that show this one */
 const MORE = {
   'tokens-rate': ['tokens'],
@@ -101,7 +117,12 @@ const TOKENS = {
   title: 'Tokens written',
   about: 'What agents and sessions wrote, in output tokens.',
   group: 'usage',
-  shown: [as('tokens'), as('token-heatmap'), map('tokens'), as('run-density', { measure: 'tokens' })],
+  shown: [
+    as('tokens'),
+    as('token-heatmap', { measure: 'tokens' }),
+    map('tokens'),
+    as('run-density', { measure: 'tokens' }),
+  ],
 }
 const metric = ({ id, title, about, group }) => ({
   id,
@@ -111,6 +132,7 @@ const metric = ({ id, title, about, group }) => ({
   shown: [
     as('kpis', { kpis: id }),
     as('chart', { kpi: id }),
+    ...(HOURS.includes(id) ? [as('token-heatmap', { measure: id })] : []),
     ...(SPLIT[id] ? [map(SPLIT[id])] : []),
     ...(id === 'agents-now' ? [as('focus', { map: 'now' })] : []),
     ...(RUNS.includes(id) ? [as('run-density', { measure: id })] : []),

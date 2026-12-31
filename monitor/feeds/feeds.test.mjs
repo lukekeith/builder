@@ -8,6 +8,7 @@ import { kpisView, focusOf } from './kpis.mjs'
 import { tokensView, tokensNow, agentsNow } from './tokens.mjs'
 import { statesOf } from './states.mjs'
 import { testsView } from './tests.mjs'
+import { hoursOf } from './hours.mjs'
 import { MEASURES, measureView } from './measures.mjs'
 
 const bad = (id, data) => {
@@ -40,6 +41,7 @@ test('what the monitor sends is what its description says', async () => {
     ...bad('tokens', tokensView(db, now)),
     ...bad('tokensNow', tokensNow(db, now)),
     ...MEASURES.flatMap((of) => bad('measure', measureView(db, of, { now }))),
+    ...bad('hours', hoursOf(db, { now, commits: db.commits })),
     ...bad('agents', agentsNow(db, now)),
     ...bad('tests', testsView(db, now)),
   )

@@ -48,13 +48,17 @@ test('a view set up some way shows a metric, or none', () => {
       .values.filter(Boolean)
       .sort(),
   )
-  const { values } = VIEWS['run-density'].options.find((o) => o.key === 'measure')
-  assert.deepEqual(
-    eachOf('run-density')
-      .map((x) => x.shown.config.measure)
-      .sort(),
-    [...values].sort(),
-  )
+  for (const [name, key] of [
+    ['run-density', 'measure'],
+    ['token-heatmap', 'measure'],
+    ['chart', 'kpi'],
+  ])
+    assert.deepEqual(
+      eachOf(name)
+        .map((x) => x.shown.config[key])
+        .sort(),
+      [...VIEWS[name].options.find((o) => o.key === key).values].sort(),
+    )
   assert.equal(metricOf('kpis', {}), null) // many metrics: about no one of them
   const lines = METRICS.find((m) => m.id === 'lines-added')
   assert.equal(shownAs(lines, 'chart', { kpi: 'lines-added', vs: 'none' }).view, 'chart')

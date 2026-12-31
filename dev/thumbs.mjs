@@ -52,9 +52,12 @@ try {
   made = todo.length
   await Promise.all(
     Array.from({ length: 4 }, async () => {
-      const page = await b.newPage({ viewport: { width: 1060, height: 450 } })
+      const whole = await b.newPage({ viewport: { width: 1060, height: 450 } }),
+        // a view with one for each metric has them at half the size: a card shows them 240 px wide
+        small = await b.newPage({ viewport: { width: 1060, height: 450 }, deviceScaleFactor: 0.5 })
       for (let next = todo.shift(); next; next = todo.shift()) {
-        const { name, to, file } = next
+        const { name, to, file } = next,
+          page = to ? small : whole
         try {
           await page.goto('about:blank')
           await page.goto(`${at}/catalog#${name}${to}`)
