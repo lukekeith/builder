@@ -132,36 +132,6 @@
   border: 1px solid var(--grey-80);
   box-shadow: 0 0 0 200vmax var(--ink-black-a72);
 }
-.ke-add {
-  position: fixed;
-  z-index: 8995;
-  transform: translateX(-50%);
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  height: 28px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: 0 0 8px 8px;
-  background: var(--blue);
-  color: var(--bright);
-  font:
-    600 12px/1 system-ui,
-    sans-serif;
-  white-space: nowrap;
-  cursor: pointer;
-  opacity: 0;
-  transition: opacity 0.16s ease;
-}
-.ke-add.up {
-  border-radius: 8px 8px 0 0;
-}
-.ke-add.in {
-  opacity: 1;
-}
-.ke-add:hover {
-  background: var(--blue-hover);
-}
 .ke .grab {
   cursor: grab;
   margin: -10px -12px 0;

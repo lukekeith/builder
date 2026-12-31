@@ -137,30 +137,19 @@ export function open(panel, anchor, el, closed, spot = false, floats = false, es
  * page of its own (no panel round the view) there is nothing to mark.
  */
 export function marked(panel, done, add) {
-  const { doc, win, cell } = panel.page
+  const { doc, cell } = panel.page
   if (!cell) return null
-  // adding is a button hung on the outside of the blue line, over the dark: under the panel, or above it when the
-  // panel is at the foot of the page
-  const plus = Object.assign(doc.createElement('button'), {
-    className: 'ke-add',
-    title: 'add a KPI from the catalog',
-    innerHTML: `${PLUS}Add a KPI`,
+  const line = outline(doc.body, {
+    around: cell,
+    onLeave: done,
+    actions: [
+      {
+        text: 'Add a KPI',
+        icon: PLUS,
+        title: 'add a KPI from the catalog',
+        onPress: (e) => add(e.currentTarget),
+      },
+    ],
   })
-  plus.addEventListener('click', () => add(plus))
-  doc.body.append(plus)
-  const onPlace = (r) => {
-    const under = r.bottom + plus.offsetHeight + 4 <= win.innerHeight,
-      over = r.top - plus.offsetHeight >= 0
-    plus.classList.toggle('up', !under && over)
-    Object.assign(plus.style, {
-      left: `${r.left + r.width / 2}px`,
-      top: `${under ? r.bottom : over ? r.top - plus.offsetHeight : r.bottom - plus.offsetHeight - 2}px`,
-    })
-  }
-  const line = outline(doc.body, { around: cell, onLeave: done, onPlace })
-  plus.classList.add('in')
-  return panel.cleanup(() => {
-    line.dispose()
-    plus.remove()
-  })
+  return panel.cleanup(() => line.dispose())
 }

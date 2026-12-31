@@ -108,9 +108,9 @@ export default [
       await w.shot('asked')
       await w.page.getByRole('button', { name: 'Delete', exact: true }).click()
       await w.settle()
-      await w.look('one panel fewer')
       await w.page.keyboard.press('Escape')
-      await w.pass(300)
+      await w.pass(800)
+      await w.look('one panel fewer') // once it is left: only then is it written now
       w.say('left by Escape', await w.page.getByRole('button', { name: /^delete / }).count())
     },
   },

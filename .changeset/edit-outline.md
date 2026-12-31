@@ -2,7 +2,7 @@
 bump: patch
 kind: changed
 ---
-- Configure and Edit layout are marked as editing KPIs is: a blue line round the dashboard, the bar above it dark. Press
-  the dark, or Escape, to leave.
-- Their floating toolbars are gone. Leaving Edit layout keeps the changes; ⌘Z takes back the last one, and all of them
-  taken back leaves the layout as it was. In Configure, a press on a panel no longer leaves.
+- Configure and Edit layout are marked as editing KPIs is: a blue line round the dashboard, the bar above it dark, in
+  place of their floating toolbars. In Configure, a press on a panel no longer leaves.
+- On the line are Cancel and Done, which is Save once something was changed. Save, Escape or a press on the dark keeps
+  the changes; Cancel leaves the dashboard as it was. Configure writes nothing until then, a deleted panel included.

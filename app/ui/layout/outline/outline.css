@@ -22,3 +22,55 @@
 .outline-page-off {
   z-index: 65;
 }
+/* what can be done about it, hung on the line */
+.outline-hung {
+  position: fixed;
+  z-index: 8995;
+  transform: translateX(-50%);
+  display: flex;
+  overflow: hidden;
+  border-radius: 0 0 8px 8px;
+  opacity: 0;
+  transition: opacity 0.16s ease;
+}
+.outline-hung[hidden] {
+  display: none;
+}
+.outline-hung-up {
+  border-radius: 8px 8px 0 0;
+}
+.outline-hung.in {
+  opacity: 1;
+}
+.outline-page-hung {
+  z-index: 66;
+}
+.outline-act {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 14px;
+  border: 0;
+  background: var(--blue);
+  color: var(--bright);
+  font:
+    600 12px/1 system-ui,
+    sans-serif;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.outline-act:hover {
+  background: var(--blue-hover);
+}
+/* of two, both as wide: neither moves when its words change */
+.outline-act:not(:only-child) {
+  min-width: 76px;
+}
+.outline-act-quiet {
+  background: var(--blue-press);
+}
+.outline-act-quiet:hover {
+  background: var(--blue-deep);
+}

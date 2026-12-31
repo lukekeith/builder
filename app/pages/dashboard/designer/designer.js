@@ -18,7 +18,8 @@
 //
 // While a layout is on the board a blue line is round it (ui/layout/outline) and the page's bar is dark. A press on the
 // dark leaves, the changes kept; so does Escape on a layout that was there before, once nothing is picked out. ⌘Z takes
-// back the last change.
+// back the last change. On the line are Cancel, which leaves with nothing changed (a new one: back to the layouts), and
+// Done, which is Save once there is something to keep.
 //
 // presets: ready-made dashboards to offer above the bare layouts — [{ id, name, note, tree }], tree only for the
 // picture; preset(id) is told which was picked (the dashboard takes its panels and their views whole).
@@ -71,16 +72,32 @@ export function designer(root, { done, start = null, cancel = null, presets = []
     const b = el.getBoundingClientRect()
     return { x: clamp(e.clientX - b.left, 0, b.width), y: clamp(e.clientY - b.top, 0, b.height) }
   }
+  const unsaved = () => (start ? board.past.length > 0 : !!board.tree.split)
   /** away from the board: what was changed or drawn is kept, a size still being typed too */
   const away = () => {
     dim?.querySelector('input')?.blur()
-    if (start ? board.past.length : board.tree.split) save()
-    else if (!start) stage(false)
-    else if (!sent) {
-      sent = true
-      cancel?.()
-    }
+    if (unsaved()) save()
+    else drop()
   }
+  /** away from it with nothing kept */
+  const drop = () => {
+    if (sent) return
+    if (!start) return stage(false)
+    sent = true
+    cancel?.()
+  }
+  const actions = () => [
+    {
+      text: 'Cancel',
+      act: 'cancel',
+      quiet: true,
+      title: start ? 'leave the layout as it was' : 'back to the layouts',
+      onPress: drop,
+    },
+    unsaved()
+      ? { text: 'Save', act: 'save', title: start ? 'keep the changes' : 'make the dashboard', onPress: away }
+      : { text: 'Done', act: 'save', title: 'nothing was changed', onPress: away },
+  ]
   const save = () => {
     closeDim()
     board.relay()
@@ -250,8 +267,9 @@ export function designer(root, { done, start = null, cancel = null, presets = []
         ? '<b>Line picked</b> · drag an end to shorten it or run it on · drag the line to move it · delete removes it'
         : board.L.leaves.length < 2
           ? 'Press and drag to draw a line: <b>across</b> for a horizontal one, <b>up or down</b> for a vertical one'
-          : `Drag to draw a line · drag a line to move it · click a red value to type a width or height · ⌘Z takes back · ${start ? 'Esc or the dark bar leaves' : 'press the dark bar to make it'}`
+          : `Drag to draw a line · drag a line to move it · click a red value to type a width or height · ⌘Z takes back the last change`
     }
+    mark?.set({ actions: actions() })
     svg.style.cursor = cursor
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`)
     svg.innerHTML = s
@@ -267,7 +285,7 @@ export function designer(root, { done, start = null, cancel = null, presets = []
     // the card that was pressed lets go of the keys: Enter would press it again, and the board begin again
     if (to) pick.querySelector(':focus')?.blur()
     mark?.dispose()
-    mark = to ? outline(document.body, { around: root, look: 'page', onLeave: away }) : null
+    mark = to ? outline(document.body, { around: root, look: 'page', onLeave: away, actions: actions() }) : null
     hint.classList.toggle('off', !to)
     down = line = mv = over = sel = ed = sl = overH = null
     closeDim()

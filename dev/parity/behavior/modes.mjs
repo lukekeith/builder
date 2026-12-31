@@ -24,7 +24,132 @@ const tab = async (w, n) => {
   return [b.x + b.width / 2, b.y + b.height / 2]
 }
 
+/** what the line offers, and one of them pressed */
+const offers = (w) => w.page.locator('.outline-page-hung button').allInnerTexts()
+const press = (w, name) => w.page.locator('.outline-page-hung').getByRole('button', { name, exact: true }).click()
+const all = async (w) => (await w.saved()).dashboards[w.on]
+const gear = (w, n) =>
+  w.page
+    .locator('.cfgo')
+    .getByRole('button', { name: /^settings for/ })
+    .nth(n)
+    .click()
+
 export default [
+  {
+    name: 'configure: nothing is written before Save, Cancel has all of it back, over the reload of a delete too',
+    async run(w) {
+      await w.go({ board: 2 })
+      const before = await all(w),
+        covers = () => w.page.locator('.cfgo b').allInnerTexts()
+      await enter(w, 'Configure')
+      await w.pass(400)
+      const names = await covers()
+      is(await offers(w), ['Cancel', 'Done'], 'nothing changed')
+      const b = await w.page.locator('.outline-page-hung').boundingBox()
+      is([b.x + b.width / 2, b.y + b.height], [800, 36], 'in the middle of the top edge')
+      const change = async () => {
+        await gear(w, 0)
+        await w.pass(800)
+        const box = w.a.dialog(w.page)
+        await box.getByLabel('Title', { exact: true }).fill('Renamed')
+        await box.locator('[data-do=apply]').click()
+        await w.pass(800)
+        is(await offers(w), ['Cancel', 'Save'], 'one changed')
+        is((await covers())[0], 'Renamed', 'its new name')
+        await w.page
+          .locator('.cfgo')
+          .getByRole('button', { name: /^delete/ })
+          .nth(1)
+          .click()
+        await w.page.locator('.cfgo').getByRole('button', { name: 'Delete', exact: true }).click()
+        await w.pass(1500)
+        await w.until(line(w))
+        is([await covers(), await offers(w)], [['Renamed'], ['Cancel', 'Save']], 'and one deleted')
+        is(await all(w), before, 'nothing is written yet')
+      }
+      await change()
+      await press(w, 'Cancel')
+      await w.pass(1500)
+      is([await line(w).count(), await w.panels().count()], [0, 2], 'cancelled: both panels again')
+      is(await all(w), before, 'cancelled: as it was')
+      await enter(w, 'Configure')
+      await w.pass(400)
+      is([await covers(), await offers(w)], [names, ['Cancel', 'Done']], 'and nothing of it is left')
+      await change()
+      await w.shot('to be saved')
+      await press(w, 'Save')
+      await w.pass(800)
+      const now = await all(w)
+      is([await line(w).count(), JSON.stringify(now).includes('Renamed')], [0, true], 'saved')
+      if (JSON.stringify(now.layout) === JSON.stringify(before.layout)) throw new Error('the delete was not saved')
+      await w.page.reload()
+      await w.settle()
+      is([await line(w).count(), await w.panels().count()], [0, 1], 'after a reload')
+    },
+  },
+  {
+    name: 'configure: a size changed is held over the reload it brings, and Escape keeps it',
+    async run(w) {
+      await w.go({ board: 2 })
+      const before = await all(w)
+      const resize = async () => {
+        await enter(w, 'Configure')
+        await w.pass(400)
+        await gear(w, 0)
+        await w.pass(800)
+        await w.a
+          .dialog(w.page)
+          .getByRole('textbox', { name: /^Width/ })
+          .fill('420px')
+        await w.a.dialog(w.page).locator('[data-do=apply]').click()
+        await w.pass(1500)
+        await w.until(line(w))
+        is(await offers(w), ['Cancel', 'Save'], 'a size changed')
+        is((await w.panels().first().boundingBox()).width, 420, 'and on show')
+        is(await all(w), before, 'nothing is written yet')
+      }
+      await resize()
+      await press(w, 'Cancel')
+      await w.pass(1500)
+      is(await all(w), before, 'cancelled')
+      await resize()
+      await w.page.keyboard.press('Escape')
+      await w.pass(800)
+      is(await line(w).count(), 0, 'left')
+      await w.page.reload()
+      await w.settle()
+      is((await w.panels().first().boundingBox()).width, 420, 'kept')
+    },
+  },
+  {
+    name: 'edit layout: Cancel leaves it as it was, Done is Save once something is changed',
+    async run(w) {
+      await w.go({ board: 2 })
+      const before = await kept(w)
+      const edit = async () => {
+        await enter(w, 'Edit layout')
+        await w.until(line(w))
+        is(await offers(w), ['Cancel', 'Done'], 'nothing changed')
+      }
+      await edit()
+      await press(w, 'Done')
+      await w.until(w.panels())
+      await edit()
+      await size(w, '30%')
+      await w.page.keyboard.press('Enter')
+      await w.pass(300)
+      is(await offers(w), ['Cancel', 'Save'], 'one size changed')
+      await press(w, 'Cancel')
+      await w.until(w.panels())
+      is(await kept(w), before, 'cancelled')
+      await edit()
+      await size(w, '30%')
+      await w.page.locator('.outline-page-hung [data-do=save]').click()
+      await w.until(w.panels())
+      if (JSON.stringify(await kept(w)) === JSON.stringify(before)) throw new Error('Save lost the change')
+    },
+  },
   {
     name: 'configure: the line, a press on a cover stays, on the dark leaves and opens no tab',
     async run(w) {

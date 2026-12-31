@@ -371,7 +371,11 @@ export const SHOWCASE = {
       draw(into) {
         const around = h('div', { style: 'position:absolute;inset:36px 40px 40px' }, pad('being edited'))
         into.append(around)
-        return outline(into, { around, look })
+        const actions =
+          look === 'page'
+            ? [{ text: 'Cancel', quiet: true }, { text: 'Save' }]
+            : [{ text: 'Add a KPI', title: 'add a KPI from the catalog' }]
+        return outline(into, { around, look, actions })
       },
     })),
   },

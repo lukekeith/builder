@@ -22,7 +22,7 @@ import { LISTED } from '../../lib/views.js'
 import { Dashboard, DRAFT } from '../../stores/ui/dashboard.js'
 import { floatbar } from '../../ui/layout/floatbar/floatbar.js'
 import { bar } from './bar.js'
-import { configure, wasOn } from './configure.js'
+import { configure, keptOf, wasOn } from './configure.js'
 import { designer, LAYOUT_ICON } from './designer/designer.js'
 import { looking } from './looking.js'
 import { matrix } from './matrix.js'
@@ -68,6 +68,7 @@ export async function dashboard(root, top) {
       saved: id === DRAFT ? null : (await dashboards.get(id)).body,
       list,
       again,
+      held: new URLSearchParams(location.search).has('design') ? null : keptOf(id),
     }),
     { draft, blank } = board
   mobx.autorun(() => {
@@ -135,6 +136,7 @@ export async function dashboard(root, top) {
       grid,
       settings,
       remove,
+      again,
       gone: () => {
         configuring = false
       },

@@ -7,7 +7,7 @@
 //     whole(body) · panel(id, body)   what to write, for later(): of the dashboard itself, or of a panel of it
 //     later(key, make) make() is asked for what to write when the time comes; a later change under
 //                        the same key takes its place
-//     write(what)        now, after what is already on its way; settles when it is written
+//     write(what)        now, after what is already on its way; its answer
 //     leave()            the page is going: what is not yet written is sent on the way out
 //     rev the number of the dashboard's last change. One made elsewhere since is a 409: moved() is called
 export class Dashboards {
@@ -95,9 +95,9 @@ class Edited {
   write(w) {
     return (this.#chain = this.#chain.then(async () => {
       const r = await this.#server.send('PATCH', w.path, this.#numbered(w))
-      if (!w.whole) return
-      if (r.ok) this.rev = r.body.rev
-      else if (r.status === 409) this.#moved()
+      if (w.whole && r.ok) this.rev = r.body.rev
+      else if (w.whole && r.status === 409) this.#moved()
+      return r
     }))
   }
 }
