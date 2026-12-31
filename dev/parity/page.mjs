@@ -31,7 +31,9 @@ const still = () => {
 }
 
 export async function browser() {
-  const b = await chromium.launch()
+  // some Linux machines draw text with colored edges, and only where the page is one flat layer: the pin's frames and
+  // the page that has none are layered differently, so their letters would differ though nothing else does
+  const b = await chromium.launch({ args: ['--disable-lcd-text'] })
   return {
     close: () => b.close(),
     async open(side, path, { size = [1200, 700], tab = 1, context = null } = {}) {
