@@ -5,9 +5,10 @@
  * Writes are atomic (temp + rename); the service and the clients share them without locks.
  * Single-writer rule: known-failures.json and flakes.json are written only by the service; a
  * request file is written once by one client, then only by the service; results.jsonl is
- * appended by the service (readers skip a partial last line).
+ * appended by the service (readers skip a partial last line). running/<id>.json says which step a
+ * run is in, for whoever watches (the monitor): nothing here reads it back.
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync, renameSync, appendFileSync, readdirSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync, renameSync, appendFileSync, readdirSync, rmSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { randomBytes } from 'node:crypto'
 
@@ -44,6 +45,7 @@ export function openLedger(root) {
     known: join(dir, 'known-failures.json'),
     flakes: join(dir, 'flakes.json'),
     req: (id) => join(dir, 'requests', `${id}.json`),
+    running: (id) => join(dir, 'running', `${id}.json`),
     // v2: lines from the whole output (ec15caf). Sets cached before were built from a 20,000-character tail and are not trusted.
     lines: (sha, name) => join(dir, 'lines-v2', sha, `${name}.txt`),
   }
@@ -138,6 +140,23 @@ export function openLedger(root) {
       return req
     },
     saveRequest: (req) => writeJson(P.req(req.id), req),
+    /**
+     * What a run going now is doing: { id, slot, startedAt, limitMs, steps: [{ step, at, name?, app?, n?, of? }] }, the
+     * last step the present one. Only for watching: it may fail (a full disk) and the run never knows.
+     */
+    saveSteps(run) {
+      try {
+        mkdirSync(join(dir, 'running'), { recursive: true })
+        writeJson(P.running(run.id), run)
+      } catch {}
+    },
+    /** It is over (or, with no id, whatever a service that died left behind is). */
+    clearSteps(id = null) {
+      try {
+        if (id) rmSync(P.running(id), { force: true })
+        else for (const f of readdirSync(join(dir, 'running'))) rmSync(join(dir, 'running', f), { force: true })
+      } catch {}
+    },
     getRequest: (id) => readJson(P.req(id), null),
     requests,
     verdictFor(branch, sha = null) {
