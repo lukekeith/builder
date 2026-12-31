@@ -9,15 +9,14 @@
 // (Switched at the top, a line is a project instead.) Every data point on it is a slice of time, drawn as a piece of
 // the circle it sits on: an arc of that circle, centred on the line. The arc is as long as the work done in that
 // slice — tool calls a minute, against that line's own busiest slice in the record, where the arc takes the whole of
-// the
-// room between it and its neighbours. Being pieces of circles, the same share is a longer arc further out. A slice
+// the room between it and its neighbours. Being pieces of circles, the same share is a longer arc further out. A slice
 // with nothing in it is left to the hairline. The names (?labels=off hides them) are not tied to the work: each has a
 // fixed place at the edge of the page, where its line goes out of view.
 //
 // The range says how much time is on show, and so what a circle is: today / this week / this month / all reach back
 // exactly that far from now. The wheel does not change it: it flies through time at that scale (?p=week, or a length:
-// ?p=25h). Live it follows the clock and re-reads the
-// transcripts that have grown every half minute; the scrubber looks back. Only times and counts are read, never text.
+// ?p=25h). Live it follows the clock and re-reads the transcripts that have grown every half minute; the scrubber looks
+// back. Only times and counts are read, never text.
 import { canvas } from '../../ui/chart/canvas/canvas.js'
 import { plate } from '../../ui/chart/tag.js'
 import { C, INK, fade } from '../../lib/palette.js'
@@ -175,7 +174,7 @@ export async function mount(panel) {
         d.getMonth(),
         id === 'week' ? d.getDate() - ((d.getDay() + 6) % 7) : id === 'month' ? 1 : d.getDate(),
       )
-    return (day - A) / HOUR
+    return (+day - A) / HOUR
   }
   const spanOf = (id, T) => zoomed(T - startOf(id, T))
   const gearFor = (h) => (h <= 8 ? 2 : h <= 48 ? 3 : h <= 400 ? 4 : 5)
@@ -426,7 +425,7 @@ export async function mount(panel) {
       : sl.there[g] > 0
         ? Math.min(half(), 2 / sl.r)
         : 0
-  const text = (t, x, y, c, font, align = 'center') => {
+  const text = (t, x, y, c, font, align = /** @type {CanvasTextAlign} */ ('center')) => {
     ctx.font = font
     ctx.fillStyle = c
     ctx.textAlign = align
@@ -448,7 +447,7 @@ export async function mount(panel) {
     // follows in hours, so in and out move alike
     SPANNOW = Math.abs(SPAN - SPANNOW) < 1e-3 ? SPAN : SPANNOW + (SPAN - SPANNOW) * (1 - Math.exp(-real * 9))
     T0 = T - SPANNOW
-    sc = scale({ max: T, min: T0, k: widen(SPANNOW) }, RC, RM)
+    sc = scale({ max: T, min: T0, k: widen() }, RC, RM)
     ctx.clearRect(0, 0, W, H)
     ctx.textBaseline = 'middle'
     ctx.lineCap = 'butt'

@@ -47,7 +47,7 @@ export function timeMarks(t0, t1, W) {
   } else if (step >= DAY) {
     d.setHours(0, 0, 0, 0)
     const n = step / DAY,
-      day0 = Math.floor((+d - new Date(d.getFullYear(), 0, 1)) / DAY)
+      day0 = Math.floor((+d - +new Date(d.getFullYear(), 0, 1)) / DAY)
     d.setDate(d.getDate() - (day0 % n))
     for (; +d <= t1; d.setDate(d.getDate() + n)) if (+d >= t0) out.push([+d, monthDay(+d), d.getDate() === 1])
   } else {

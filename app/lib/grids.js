@@ -8,9 +8,8 @@
 // `moment: 'mid-run'` opens every cell at the same moment, picked at random from the middle of the latest fleet run,
 // and runs them all from there at the clock's own pace — so the grid looks as a live one would, part-way through.
 // `fixed` gives a cell that many pixels and no more (dragging a line beside it resizes the cells either side of it),
-// and `bar` says where its
-// title bar is: 'top' unless it says 'bottom' or 'none' — a fixed cell with none is a thin strip such as the master
-// timeline.
+// and `bar` says where its title bar is: 'top' unless it says 'bottom' or 'none' — a fixed cell with none is a thin
+// strip such as the master timeline.
 export const GRIDS = [
   {
     id: 'fleet-watch',

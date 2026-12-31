@@ -1,8 +1,7 @@
 // Read-only: what each fleet agent was doing, moment by moment, from the Claude transcripts of a
 // project's fleet worktrees. Only times, tool names and classifications are kept — never message text,
 // tool inputs or results. (readStops, at the end, reads something else: the fleet's own log of parks.) The one string
-// taken from a transcript's side file is the agent's short
-// description, which the fleet archive already records.
+// taken from a transcript's side file is the agent's short description, which the fleet archive already records.
 import { readFileSync, readdirSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 

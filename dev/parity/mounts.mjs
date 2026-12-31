@@ -3,10 +3,8 @@
 // component, in all of its states at once, as the catalog shows it.
 //   node dev/parity/mounts.mjs [--only <text>]
 // What it leaves is counted after each round: timers, frames asked for, listeners on the page, observers, and what it
-// put
-// on the page. What the first round sets up for good (the page's one connection to the records) is there after it;
-// every
-// round after that has to leave exactly as much as it found.
+// put on the page. What the first round sets up for good (the page's one connection to the records) is there after it;
+// every round after that has to leave exactly as much as it found.
 import { chromium } from 'playwright'
 import { start, seed } from './serve.mjs'
 import { make } from './trees.mjs'

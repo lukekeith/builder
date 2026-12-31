@@ -7,8 +7,7 @@
 //     in the end
 // A session and the agents it sent out are read together, and only when one of their files has changed size or time.
 // One read in detail is then followed: what it says is kept in memory for as long as it keeps being written to, only
-// the lines
-// added since are read, each parsed once, and only the rows they change are written.
+// the lines added since are read, each parsed once, and only the rows they change are written.
 // Nothing here is ever removed because a file is gone: the database is the copy that lasts.
 import { readFileSync, readdirSync, statSync, existsSync, openSync, readSync, closeSync } from 'node:fs'
 import { join, sep } from 'node:path'
@@ -51,8 +50,8 @@ export function readTranscripts(db, configDir, { since = 0, now = Date.now() } =
   let read = 0
   if (!existsSync(root)) return { read, roots }
   // steps read by an earlier way of reading them (summaries taken for requests, a pasted one left out, commits by the
-  // wrong line): read again when next looked at
-  // — where there is still a transcript to read: the steps of one that is gone stay as they are
+  // wrong line): read again when next looked at — where there is still a transcript to read: the steps of one that is
+  // gone stay as they are
   if (db.meta('steps') !== '5') {
     const tops = new Map(
       db.all('select path from source_pos').map((r) => [r.path.slice(r.path.lastIndexOf(sep) + 1, -6), r.path]),

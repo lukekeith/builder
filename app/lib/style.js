@@ -14,9 +14,9 @@ export function sheetOf(id, again = '', file = 'view', doc = document) {
   if (old && !again) return old.ready
   const el = doc.createElement('link')
   el.rel = 'stylesheet'
-  el.href = new URL(`../views/${key}.css${again}`, import.meta.url)
+  el.href = new URL(`../views/${key}.css${again}`, import.meta.url).href
   // one that is not to be had is said in the console, and the view is drawn without it
-  const ready = new Promise((resolve) => {
+  const ready = new Promise((/** @type {(v?: any) => void} */ resolve) => {
     el.onload = el.onerror = () => {
       old?.el.remove()
       resolve()

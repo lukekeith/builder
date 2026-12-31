@@ -14,7 +14,7 @@ import { BARS } from '../../ui/layout/titlebar/titlebar.js'
 const FIRST = '02-river'
 
 /** a title bar can only be where one can be: anything else is the view's usual */
-const panelIn = ({ bar, ...rest }) => ({ ...rest, ...(BARS.includes(bar) ? { bar } : null) })
+const panelIn = (/** @type {any} */ { bar, ...rest }) => ({ ...rest, ...(BARS.includes(bar) ? { bar } : null) })
 export function read(hash) {
   const text = hash.replace(/^#/, ''),
     cut = text.indexOf('?'),

@@ -17,7 +17,7 @@ const KINDS = [
   ['static', 'Static'],
 ] // every KPI, those made to be watched moving, or the rest
 
-export function chooser(panel, anchor, has, pick, closed, spot = false, { preview, css } = {}) {
+export function chooser(panel, anchor, has, pick, closed, spot = false, /** @type {any} */ { preview, css } = {}) {
   let topic = null,
     kind = 'all' // what it is about, when one of those tags is picked · which of KINDS
   const inp = h('input', { placeholder: 'Search the KPIs…', 'aria-label': 'search the KPIs', oninput: () => fill() }),
@@ -105,7 +105,7 @@ export function chooser(panel, anchor, has, pick, closed, spot = false, { previe
   function fill() {
     const q = inp.value.trim().toLowerCase(),
       found = Object.entries(GROUPS)
-        .map(([g, name]) => [name, KPIS.filter((k) => k.group === g && wanted(k, q))])
+        .map(([g, name]) => /** @type {[string, any[]]} */ ([name, KPIS.filter((k) => k.group === g && wanted(k, q))]))
         .filter(([, hits]) => hits.length)
     opts.replaceChildren(
       ...found.flatMap(([name, hits]) => [

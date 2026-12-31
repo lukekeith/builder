@@ -213,7 +213,9 @@ export function openTerminal({ root, line }) {
     `#!/bin/zsh -l\nrm -f -- "$0"\ncd ${quoted(root)} || exit 1\necho ${quoted(`builder › ${line}`)}\n${line}\n`,
     { mode: 0o700 },
   )
-  return new Promise((done, fail) => execFile('open', [file], (e) => (e ? fail(e) : done())))
+  return new Promise((/** @type {(v?: any) => void} */ done, fail) =>
+    execFile('open', [file], (e) => (e ? fail(e) : done())),
+  )
 }
 
 /** did a page of this monitor send this, and not another site through the browser? */

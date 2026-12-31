@@ -145,7 +145,7 @@ const DEV = args.includes('--dev'),
 const BOOT = DEV
   ? String(
       Math.max(
-        ...readdirSync(import.meta.dirname, { recursive: true })
+        .../** @type {string[]} */ (readdirSync(import.meta.dirname, { recursive: true }))
           .filter((f) => f.endsWith('.mjs'))
           .map((f) => statSync(join(import.meta.dirname, f)).mtimeMs),
       ),
@@ -317,7 +317,7 @@ for (const host of ['127.0.0.1', '::1']) {
     if (new URL(req.url, 'http://x').pathname === '/api/live') sockets.upgrade(req, socket)
     else socket.end('HTTP/1.1 404 Not Found\r\n\r\n')
   })
-  server.on('error', (e) => {
+  server.on('error', (/** @type {NodeJS.ErrnoException} */ e) => {
     if (e.code !== 'EADDRNOTAVAIL' && e.code !== 'EADDRINUSE') throw e
   }) // a machine without IPv6 still serves on the other
   server.listen(port, host, () => {

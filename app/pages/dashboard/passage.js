@@ -1,8 +1,6 @@
 // Going into and out of the layout editor, which is another load of the page: what is on it goes out and what comes
-// next comes in,
-// round the floating toolbar, which stays where it is and grows or shrinks into the next one. The page puts the toolbar
-// that was
-// there back up before this has loaded (index.html).
+// next comes in, round the floating toolbar, which stays where it is and grows or shrinks into the next one. The page
+// puts the toolbar that was there back up before this has loaded (index.html).
 //   leave(host, go) · arrive(host, bar)
 const MORPH = 'builder.morph'
 /** a part that is put away: it neither goes out nor comes in */

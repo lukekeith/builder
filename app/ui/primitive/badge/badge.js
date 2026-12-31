@@ -4,6 +4,7 @@
 import { h, names } from '../../el.js'
 
 export const LOOKS = { topic: '', live: 'badge-live' }
+/** @param {any} into @param {{ text?: string, look?: string, icon?: string, title?: string }} [props] */
 export function badge(into, props = {}) {
   let p = { text: '', look: 'topic', ...props }
   const el = h('span'),

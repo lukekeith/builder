@@ -203,7 +203,7 @@ export async function mount(panel) {
   ]
   const ZMIN = 0.9,
     ZMAX = 8 // never so far out that the rings stop short of the page's edges
-  const text = (t, x, y, c, font, align = 'center') => {
+  const text = (t, x, y, c, font, align = /** @type {CanvasTextAlign} */ ('center')) => {
     ctx.font = font
     ctx.fillStyle = c
     ctx.textAlign = align

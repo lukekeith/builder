@@ -2,34 +2,25 @@
 //
 // A view is its chart and nothing else (?widget). What it has to say for a title bar it hands to the bar of the cell
 // it sits in — set({ controls, stats }) — and the bar draws it: Live, the cell's title, then each choice the view
-// offers as
-// a dropdown with only the chosen value on show (ui/primitive/select), then its figures, then the settings button. A
-// view that offers
-// nothing gets the cell's tags there instead: the few words that say what state it is in.
+// offers as a dropdown with only the chosen value on show (ui/primitive/select), then its figures, then the settings
+// button. A view that offers nothing gets the cell's tags there instead: the few words that say what state it is in.
 //
-//   const bar = titlebar({ title, tags, gear })   bar.el goes in the cell; the view in it is given bar;
-//                                            gear: what the settings button does (without it there is no button)
-//                                            clock: the shared clock (stores/session/clock.js) — at its left end the
-//                                            bar says whether the
-//                                            panel is live (lit) or not — its tooltip how far behind — and a press goes
-//                                            back. 'now': a view
-//                                            that shows the latest whatever the clock says, so there is nothing to
-//                                            press
-//   bar.scope(name) whose records the view shows — a project, or all projects — said after the title
-//   bar.set({ controls, actions, stats })    controls: [{ label?, title, options: [name…], on: index or -1, pick(i) }]
-//                                            tools: [{ icon, title, on?, run() }…] — icon buttons at the far right,
-//                                            left of settings (on: pressed)
-//                                            { text, title, lit?, off?, run() } — one that is words (lit: blue; off:
-//                                            only said, nothing to press)
-//                                            actions: [{ icon (svg), title, text?, off?, run() }…] — icon buttons,
-//                                            after the choices
-//                                            (text: words before the icon, for one that must say what it does)
-//                                            sample: true — what the view shows is made up: the bar says Sample where
-//                                            it would say Live
-//                                            stats: [[name, value, colour?, hint?, short?]…], the ones that matter most
-//                                            first —
-//                                            hint: said in full in a tooltip on hover or focus, for a name cut short;
-//                                            short: [name, value], how it is said where there is little room
+//   const bar = titlebar(into, { title, tags, gear, clock })   bar.el goes in the cell; the view in it is given bar
+//     gear    what the settings button does (without it there is no button)
+//     clock   the shared clock (stores/session/clock.js): at its left end the bar says whether the panel is live (lit)
+//             or not — its tooltip how far behind — and a press goes back. 'now': a view that shows the latest whatever
+//             the clock says, so there is nothing to press
+//   bar.scope(name)   whose records the view shows — a project, or all projects — said after the title
+//   bar.set({ controls, actions, tools, stats, sample })
+//     controls  [{ label?, title, options: [name…], on: index or -1, pick(i) }]. A panel keeps what was chosen by these
+//               words: dev/parity/bars.json holds them to what they are
+//     actions   [{ icon (svg), title, text?, off?, run() }…] — icon buttons, after the choices (text: words before the
+//               icon, for one that must say what it does)
+//     tools     [{ icon, title, on?, run() }…] — icon buttons at the far right, left of settings (on: pressed), or
+//               { text, title, lit?, off?, run() }, one that is words (lit: blue; off: only said, nothing to press)
+//     stats     [[name, value, colour?, hint?, short?]…], the ones that matter most first — hint: said in full in a
+//               tooltip on hover or focus, for a name cut short; short: [name, value], how it is said in little room
+//     sample    true: what the view shows is made up, and the bar says Sample where it would say Live
 //
 // A bar too narrow for all it has to say gives it up a step at a time (fitBar): the figures in their short words, then
 // Live as its dot, then the last of the figures one by one into a cell that says how many (+3) and lists them on hover
@@ -79,9 +70,8 @@ export const behind = (ms) => {
 }
 /**
  * What a bar of a width has room for, from the width of each of its parts. parts: { fixed: what is always there (the
- * title
- * included), live: [full, small], stats: [[full, short]…], more: the +n cell }
- * → { short, small, shown: how many of the figures, bare: not even that is enough — the names beside the choices go }
+ * title included), live: [full, small], stats: [[full, short]…], more: the +n cell } → { short, small, shown: how many
+ * of the figures, bare: not even that is enough — the names beside the choices go }
  */
 export function fitBar(room, { fixed, live = [0, 0], stats = [], more = 0 }) {
   const n = stats.length,

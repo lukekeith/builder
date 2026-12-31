@@ -14,11 +14,10 @@
 //   · a cell's `memory`: whatever else the view asked to have kept (the work list's filters)
 // changed(what, node) is called after any of these is written: what is 'sizes', 'picks' or 'memory', node the split
 // or the cell it was written on. What else a cell gives its view: the project it is pinned to, if it is (`pin`:
-// lib/api.js), and
-// its id, by which a timeline finds itself among the page's (session.timelines, told from the layout here).
+// lib/api.js), and its id, by which a timeline finds itself among the page's (session.timelines, told from the layout
+// here).
 // session · domain: the clock, timelines and what is picked that its views share, and whose records they draw (stores/)
-// · linked:
-// the runs the page was opened on.
+// linked: the runs the page was opened on.
 // settings(cell): what a cell's settings button does; without it the title bars have none.
 import { panelframe } from '../ui/layout/panelframe/panelframe.js'
 import { split } from '../ui/layout/split/split.js'
@@ -27,7 +26,17 @@ import { seatView } from './seat.js'
 import { LISTED } from './views.js'
 import { timelinesIn } from './timelines.js'
 
-export function gridView(root, layout, { session, domain, linked = [], changed = () => {}, settings = null }) {
+export function gridView(
+  root,
+  layout,
+  {
+    session,
+    domain,
+    linked = [],
+    changed = /** @type {(what: string, node: any) => void} */ (() => {}),
+    settings = null,
+  },
+) {
   const frames = new Map(),
     views = new Map() // cell → its panel frame · → the view in it: { place(), pause(on), drop() }
   const leaves = (n) => (n.split ? n.parts.flatMap(leaves) : [n]),
@@ -81,8 +90,7 @@ export function gridView(root, layout, { session, domain, linked = [], changed =
     return made
   }
   // No title bar: no settings button either. So that a bar-less panel can still be changed (its bar brought back, for
-  // one),
-  // a double-click on it opens its settings — nothing is drawn for it.
+  // one), a double-click on it opens its settings — nothing is drawn for it.
   const byDoubleClick = (on, c) =>
     on.addEventListener('dblclick', (e) => {
       e.preventDefault()

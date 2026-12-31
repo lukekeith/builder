@@ -1,6 +1,6 @@
 // Made-up figures for the KPIs (schema/kpi.js): one for every day of the last half year, the same each time. Nothing
-// here
-// is read from this machine: a KPI's real figure, where the monitor has one, takes its place (stores/domain/kpis.js).
+// here is read from this machine: a KPI's real figure, where the monitor has one, takes its place
+// (stores/domain/kpis.js).
 //
 //   figure(id, days) { cur, prev, series } for the last `days` days against the `days` before —
 //                      series: one value a day

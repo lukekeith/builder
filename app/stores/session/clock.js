@@ -1,6 +1,5 @@
 // The clock every panel of a page reads: what moment it is there. A view on its own keeps its own time; put several
-// together
-// and they have to agree, so whoever holds them sets this, and every view reads it instead of its own.
+// together and they have to agree, so whoever holds them sets this, and every view reads it instead of its own.
 //
 //   setTime(ms, pace)   start it at this moment (epoch ms), running at `pace` × the wall clock · shared: has it been?
 //   now()               the moment it is on it
@@ -10,8 +9,7 @@
 //   seek(ms) · pause() · play() · setPace(n) · goLive()   what a player does to it; live: now, at a second a second
 //
 // Its settings (anchor, setAt, pace, playing) are observed. now() and live() are read every frame and are not: time
-// passing is
-// not a change of state.
+// passing is not a change of state.
 import * as mobx from '../../vendor/mobx.esm.js'
 
 export class Clock {

@@ -3,11 +3,11 @@
 //
 //   side(into, { value, title, look, onPick }) → { el, set({ value }), dispose() } value: 'top' | 'right' | 'bottom' |
 //   'left'
-import { names } from '../../el.js'
+import { names, nothing } from '../../el.js'
 
 export const SIDES = ['top', 'right', 'bottom', 'left']
 export const LOOKS = { page: '', form: 'side-form' }
-export function side(into, { value = 'bottom', title = '', look = 'page', onPick = () => {} } = {}) {
+export function side(into, { value = 'bottom', title = '', look = 'page', onPick = nothing } = {}) {
   const el = document.createElement('div')
   el.className = names('side', LOOKS, look)
   el.tabIndex = 0
@@ -16,7 +16,7 @@ export function side(into, { value = 'bottom', title = '', look = 'page', onPick
   el.innerHTML = SIDES.map((s) => `<i role=radio data-side=${s} aria-label=${s} title=${s}></i>`).join('')
   const show = (v) => {
     value = v
-    for (const i of el.children) i.setAttribute('aria-checked', i.dataset.side === v)
+    for (const i of el.children) i.setAttribute('aria-checked', String(i.dataset.side === v))
   }
   const pick = (v) => {
     if (v === value) return

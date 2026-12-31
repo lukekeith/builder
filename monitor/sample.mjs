@@ -154,7 +154,13 @@ export function sampleDb(now = Date.now()) {
       )
 
     /** what an agent did: its stretch of work, its calls, and (told to) each step and what it cost */
-    function work(id, row, a, b, { rate = 1.2, steps = false, usd = 0, role = 'orchestrator', going = false } = {}) {
+    function work(
+      id,
+      row,
+      a,
+      b,
+      /** @type {any} */ { rate = 1.2, steps = false, usd = 0, role = 'orchestrator', going = false } = {},
+    ) {
       a = Math.round(a)
       b = Math.round(b)
       const calls = []
@@ -187,8 +193,7 @@ export function sampleDb(now = Date.now()) {
       for (const [t, band, ms] of calls)
         db.run('insert into call (agent_id, at, band, ms) values (?, ?, ?, ?)', id, t, band, ms)
       // what it wrote, a reply for each call; one still going has its last minutes in the live tables, and the next few
-      // with
-      // them, for what is asked for a little later (the sample is made again every three minutes)
+      // with them, for what is asked for a little later (the sample is made again every three minutes)
       const model = row.model ?? 'sonnet-5-6',
         wrote = new Map(),
         replies = calls.map(([t]) => [t, Math.round(90 + R2() ** 3 * 2600)])
@@ -594,11 +599,11 @@ export function sampleDb(now = Date.now()) {
       }
     }
     // going right now: two sessions and an agent run
-    for (const [project, kind, mins, title] of [
+    for (const [project, kind, mins, title] of /** @type {[string, string, number, string][]} */ ([
       ['shop', 'session', 95, 'Add a running total to the cart'],
       ['docs', 'session', 22, 'Rewrite the getting-started page'],
       ['mobile', 'run', 9, 'Nightly dependency check'],
-    ])
+    ]))
       work(
         uid(),
         { project_id: pid(project), kind, title, model: pick(MODELS), priced: 1 },

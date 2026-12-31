@@ -1,8 +1,8 @@
 // What a session, an agent run or a fleet run did, step by step — for the detail view (app/views/24-detail/draw.js).
 // The transcript reader reads it out of a transcript (readDetail) and keeps it in the database (writeSteps: the step
-// table); the view is drawn from the database alone (detailView). A step
-// says what was done, never what was written: a file changed is its path and how many lines went in and out, a shell
-// command is the line that describes it, a reply is its first few sentences with any code left out.
+// table); the view is drawn from the database alone (detailView). A step says what was done, never what was written: a
+// file changed is its path and how many lines went in and out, a shell command is the line that describes it, a reply
+// is its first few sentences with any code left out.
 //
 //   detailView(db, { ids }) or ({ fleetRun })  →  { kind, title, project, a, b, totals, parts: [Part] }
 //   Part   { id, title, sub, a, b, totals, items: [Item] }      a session, one headless run, one run of a fleet
@@ -162,6 +162,7 @@ export function detailReader() {
         if (t) add({ at, kind: 'say', text: cut(t, SAY) })
       }
       if (c.type !== 'tool_use') continue
+      /** @type {any} */
       const it = step(c.name, c.input ?? {}, at, cwd)
       if (!it) continue
       const last = items.at(-1)

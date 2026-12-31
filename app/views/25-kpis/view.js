@@ -41,6 +41,6 @@ export default defineView({
     { key: 'set', type: 'choice', values: [...Object.keys(SETS), 'states'], default: 'overview' },
     { key: 'kpis', type: 'tiles', default: null }, // the tiles, where the panel's memory has none
   ],
-  sheets: ['over'],
+  sheets: ['over', 'pick', 'waits'],
   load: () => import('./draw.js'),
 })

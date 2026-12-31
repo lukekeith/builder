@@ -98,10 +98,8 @@ export function without(tree, c) {
 }
 /**
  * A panel's width and height, as the layout editor has them, on a board of W × H: each ({ row, col }) is the size of a
- * part of the
- * split it sits in — the panel itself, or the row or column it is in — and null when it is the whole dashboard's. It
- * can be set when
- * there are others beside it to take up or give the room.
+ * part of the split it sits in — the panel itself, or the row or column it is in — and null when it is the whole
+ * dashboard's. It can be set when there are others beside it to take up or give the room.
  */
 export function sizesOf(tree, c, W, H) {
   const at = new Map(),

@@ -2,10 +2,8 @@
 
 /**
  * Give each bar a lane, and its words as much of it as they can have. A bar: { x0, x1 (px), want: px its words would
- * like }, in
- * the order they begin. The first lane that is clear — of the last bar's words too — is taken; with none clear and no
- * more to
- * be had (most), the one that is clear soonest, and the words in the way are cut short there.
+ * like }, in the order they begin. The first lane that is clear — of the last bar's words too — is taken; with none
+ * clear and no more to be had (most), the one that is clear soonest, and the words in the way are cut short there.
  * → { count: lanes used, items: the bars, each with its lane and room: px from its start that are its own }
  */
 export function lanes(bars, most) {

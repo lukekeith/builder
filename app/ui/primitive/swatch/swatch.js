@@ -2,10 +2,14 @@
 //   swatch(into, { value, title, look, onPick }) → { el, set({ value }), dispose() } value: a colour's name, as the
 //   palette has it: 'blue', 'amber-500'
 import { INK, colorOf, palette, steer } from '../../../lib/palette.js'
-import { names } from '../../el.js'
+import { names, nothing } from '../../el.js'
 
 export const LOOKS = { page: '', form: 'swatch-form' }
-export function swatch(into, { value, title = '', look = 'page', onPick = () => {} } = {}) {
+/**
+ * @param {any} into
+ * @param {{ value?: string, title?: string, look?: string, onPick?: (name: string) => void }} [props]
+ */
+export function swatch(into, { value, title = '', look = 'page', onPick = nothing } = {}) {
   const el = document.createElement('div') // not a <button>: a label round it would press it for a click on its words
   let pop = null
   el.className = names('swatch', LOOKS, look)
@@ -84,7 +88,7 @@ export function swatch(into, { value, title = '', look = 'page', onPick = () => 
   into?.append(el)
   return {
     el,
-    set: (p = {}) => {
+    set: (/** @type {{ value?: string }} */ p = {}) => {
       if ('value' in p) {
         value = p.value
         draw()

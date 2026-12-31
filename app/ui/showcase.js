@@ -165,7 +165,7 @@ export const SHOWCASE = {
       {
         name: 'with a mark, and something to say of it',
         draw: (into) =>
-          inBox(into, 'Width', textBox(null, { type: 'number', value: 640, mark: 'W' }), { hint: 'Pixels.' }),
+          inBox(into, 'Width', textBox(null, { type: 'number', value: '640', mark: 'W' }), { hint: 'Pixels.' }),
       },
       {
         name: 'wrong',

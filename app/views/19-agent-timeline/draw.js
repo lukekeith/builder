@@ -116,14 +116,14 @@ export async function mount(panel) {
   // record
   const LIMIT = set.limit
   const low = () => (LIMIT ? Math.max(FIRST, now() - LIMIT) : FIRST) // the earliest moment there is to show
-  const SPANS = [
+  const SPANS = /** @type {[string, number][]} */ ([
     ['1d', DAY],
     ['7d', 7 * DAY],
     ['1mo', 30 * DAY],
     ['3mo', 91 * DAY],
     ['1y', 365 * DAY],
     ['all', 0],
-  ].filter(([, ms]) => ms < Math.min(Date.now() - FIRST, LIMIT || Infinity))
+  ]).filter(([, ms]) => ms < Math.min(Date.now() - FIRST, LIMIT || Infinity))
   const allSpan = () => (LIMIT ? Math.max(DAY, Math.min(LIMIT, now() - FIRST)) : Math.max(DAY, (now() - FIRST) * 1.02))
   let SPAN = 0,
     END = null // SPAN: ms of time across the chart · END: the moment at its right edge, or null while that is now

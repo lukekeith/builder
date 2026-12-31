@@ -1,6 +1,5 @@
 // A view's settings, read one way. What is kept, and what an address holds, is text; a view gets values of the type
-// each
-// setting has, every one of them, whatever was kept: one that is missing or does not fit is the default.
+// each setting has, every one of them, whatever was kept: one that is missing or does not fit is the default.
 //
 //   read(view, raw)     { key: value } for every setting and address key of a view (view.js), or of a list of them
 //   check(view, raw) what does not fit: [{ key, why }]; read() gives the default for each. Never a

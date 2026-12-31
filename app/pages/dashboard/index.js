@@ -1,7 +1,6 @@
 // A dashboard, as the monitor keeps it (monitor/repo/dashboards.mjs): a layout of panels, each a view with its options.
 // This draws one — the grid (lib/gridview.js) under a thin bar (bar.js, tabs.js) — and writes back whatever is set on
-// it
-// (stores/ui/dashboard.js):
+// it (stores/ui/dashboard.js):
 //   · the bar: a tab for each dashboard and a "+" after the last that makes a new one; the open tab's mark renames,
 //     duplicates or deletes it
 //     A new one is only a draft (/d/new) until a layout is chosen or drawn, or it is named: nothing is kept of it
@@ -227,11 +226,9 @@ export async function dashboard(root, top) {
 }
 /**
  * A dashboard still being put together — a panel of it has no view yet — keeps the tools at hand: the same floating bar
- * the designer
- * has, its layout editor off; pressing it goes back to the drawing board. Hide puts the bar away for this dashboard — a
- * panel may be
- * left empty on purpose — until its layout is edited again; the way back to the editor is then the dashboard's own menu
- * (Edit layout).
+ * the designer has, its layout editor off; pressing it goes back to the drawing board. Hide puts the bar away for this
+ * dashboard — a panel may be left empty on purpose — until its layout is edited again; the way back to the editor is
+ * then the dashboard's own menu (Edit layout).
  */
 function toolbar(root, { edit, away }) {
   const fb = floatbar(root, {

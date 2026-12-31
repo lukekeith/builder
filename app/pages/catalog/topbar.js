@@ -1,7 +1,6 @@
 // The bar over the stage. On the left, what is shown and how: the view's name, Full screen, Grid or Configure. On the
-// right, what
-// can be done with it: the meter, its docs, its own page, and Approve, the one button in the primary colour. Under
-// it, its examples and what can be set on it — the same options a panel's settings have (lib/views.js).
+// right, what can be done with it: the meter, its docs, its own page, and Approve, the one button in the primary
+// colour. Under it, its examples and what can be set on it — the same options a panel's settings have (lib/views.js).
 //   topBar({ meter, approvals, onSet, onApprove }) → { el, show(state, docs, { sample }), actions(list) }
 //     onSet(change)            something was chosen: { mode, docs, params, size }
 import { h } from '../../ui/el.js'

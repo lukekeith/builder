@@ -18,6 +18,11 @@ export const LOOKS = {
 }
 export const TONES = ['go', 'primary', 'danger']
 
+/**
+ * @param {any} into
+ * @param {{ text?: string, look?: string, tone?: string, on?: boolean, icon?: string, title?: string, label?: string,
+ *   act?: string, href?: string, disabled?: boolean, onPress?: (e: Event) => void }} [props]
+ */
 export function button(into, props = {}) {
   let p = { text: '', look: 'page', ...props }
   const el = h(p.href ? 'a' : 'button', p.href ? { target: '_blank' } : { type: 'button' })

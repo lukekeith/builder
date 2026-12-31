@@ -1,6 +1,5 @@
 // The monitor, as a page asks it: its API over HTTP, and its socket, which says what has changed. Nothing else on a
-// page
-// speaks to it — the rest of this folder asks here, and everything else asks them.
+// page speaks to it — the rest of this folder asks here, and everything else asks them.
 //
 //   get(path)                  what a path of the records returns, or null
 //   read(path)                 the same, and how it went: { ok, status, body, error }
@@ -10,10 +9,10 @@
 //   state idle · live (the socket is open) · polling (no socket: the change log is asked for instead)
 //
 // heard: who is told — { state(topic, value, part), change(m), reset(), asked() } — asked: the change log was, in place
-// of
-// the socket. base: '/sample' for the made-up records, of which no socket tells.
+// of the socket. base: '/sample' for the made-up records, of which no socket tells.
 import * as mobx from '../../vendor/mobx.esm.js'
 
+/** @returns {RequestInit} */
 const wrote = (method, body) => ({
   method,
   cache: 'no-store',

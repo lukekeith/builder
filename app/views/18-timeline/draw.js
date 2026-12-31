@@ -10,15 +10,13 @@
 //
 // Several timelines work together. Each one's window is in the store (lib/timelines.js), so a longer
 // one draws the windows of the shorter ones (?hide=<ids> leaves some out), and a window dragged there, or taken by its
-// edge,
-// moves or zooms that timeline (?grab=on); a click beside it brings it there. The one under the pointer is lit wherever
-// it is drawn.
+// edge, moves or zooms that timeline (?grab=on); a click beside it brings it there. The one under the pointer is lit
+// wherever it is drawn.
 //
 // The controls sit in a row of their own, as on a film player (?controls=below|above|none): back 30 min, play/pause,
-// forward 30
-// min (?skip=), from task to task (?steps=), replay speeds (?speeds=), the playhead's time, now, and live. As a panel
-// it
-// fills the panel; on its own page it is shown at three heights at once, with a long one under them, all on one clock.
+// forward 30 min (?skip=), from task to task (?steps=), replay speeds (?speeds=), the playhead's time, now, and live.
+// As a panel it fills the panel; on its own page it is shown at three heights at once, with a long one under them, all
+// on one clock.
 import { C, INK } from '../../lib/palette.js'
 import { page } from '../../lib/flat.js'
 import { Nothing } from '../../lib/panel.js'
@@ -46,8 +44,7 @@ export async function mount(panel) {
 
   // how many agents were working in each minute of the run
   // How many agents were working in each minute — every agent on the machine (work.json); the fleet session's own
-  // agents
-  // alone if that file is not there.
+  // agents alone if that file is not there.
   // All of it is worked out again as the records change: a dashboard is left open for days.
   let RUNS
   S.M0 = undefined
@@ -296,11 +293,11 @@ export async function mount(panel) {
     pg.chart.append(el)
     draws.push(strip(el))
   } else
-    for (const [h, name] of [
+    for (const [h, name] of /** @type {[number, string][]} */ ([
       [16, 'strip 16 px — the default: shades'],
       [40, 'strip 40 px — a small chart'],
       [72, 'strip 72 px'],
-    ]) {
+    ])) {
       const box = document.createElement('div'),
         el = document.createElement('div')
       box.innerHTML = `<p class=tl-cap>${name} · controls ${CONTROLS}</p>`

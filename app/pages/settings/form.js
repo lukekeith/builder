@@ -1,13 +1,10 @@
 // What a panel can be set to, as a form: its title, its size, its title bar, its Live button, and the options of the
-// view
-// in it (lib/views.js). A dashboard's panel settings (../dashboard/settings.js) and the catalog's Configure
+// view in it (lib/views.js). A dashboard's panel settings (../dashboard/settings.js) and the catalog's Configure
 // (pages/catalog/configure.js) are both made of it, so what is tried in one is what is offered in the other.
 //
 // It is laid out as a design tool's side panel is: sections with a line between them, in each a grid two fields wide
-// (four,
-// where there is room), a field's name small over it. A choice that can be drawn is an icon, one that is shown or not
-// is a
-// checkbox, and what there is to say about a field is under its "i", not in the way.
+// (four, where there is room), a field's name small over it. A choice that can be drawn is an icon, one that is shown
+// or not is a checkbox, and what there is to say about a field is under its "i", not in the way.
 //
 //   panelSection(v, draft, on, size) title, size, title bar, live button draft: { title, bar: 'top'|'bottom'|'none',
 //   live }

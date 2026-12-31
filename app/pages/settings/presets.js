@@ -2,8 +2,7 @@
 // (form.js). A dashboard's panel settings have them as two tabs; the catalog's Configure has the presets as a
 // list down its left side and the form in a panel of its own (split). A preset is made from what is set, saved again
 // after a change, and renamed, copied and deleted from the menu under its three dots. The ones that come with a view
-// are its docs'
-// examples (views/<view>/docs.js); the person's own are in the monitor's database, never in a file
+// are its docs' examples (views/<view>/docs.js); the person's own are in the monitor's database, never in a file
 // (monitor/repo/presets.mjs).
 //
 //   const p = presets({ read, use, shot, onPick, split }) p.el: the two tabs, or (split) the form alone and p.list the
@@ -16,7 +15,7 @@
 //   back to
 //   p.changed()       the set-up is another one now
 //   presetsOf(viz, fresh) → { builtin, mine } · known(viz, id) → one of the person's own, once they are read
-import { h } from '../../ui/el.js'
+import { h, nothing } from '../../ui/el.js'
 import { scrollView } from '../../ui/layout/scrollview/scrollview.js'
 import { button } from '../../ui/primitive/button/button.js'
 import { menu as menuOf } from '../../ui/primitive/menu/menu.js'
@@ -124,7 +123,7 @@ function menu(dots, items) {
   addEventListener('wheel', away, true)
   m.firstChild.focus()
 }
-export function presets({ read, use, shot, onPick = () => {}, split = false }) {
+export function presets({ read, use, shot, onPick = nothing, split = false }) {
   const list = scrollView(),
     sv = scrollView(),
     foot = el('div', 'prs-foot'),

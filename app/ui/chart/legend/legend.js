@@ -3,6 +3,7 @@
 //   shape: '' (a dot) · sq · bar · ring · tri · dia · soft, or more than one: 'sq soft'
 import { h } from '../../el.js'
 
+/** @param {any} into @param {{ items?: { c: string, label: string, shape?: string }[] }} [props] */
 export function legend(into, { items = [] } = {}) {
   const el = h('ul', { class: 'legend' })
   const set = (v) => {

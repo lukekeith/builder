@@ -18,7 +18,7 @@ const ago = (ms) => {
       : `${Math.floor(m / 1440)} d ${Math.round((m % 1440) / 60)} h`
 }
 
-export function openWaits(panel, anchor, { changed, closed } = {}) {
+export function openWaits(panel, anchor, /** @type {any} */ { changed, closed } = {}) {
   const { doc } = panel.page,
     { sample, waits } = panel.data
   const el = h('div', { class: 'ke waits', role: 'dialog', 'aria-label': 'What is waiting on you' }),

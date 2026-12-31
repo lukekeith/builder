@@ -1,6 +1,6 @@
 // The timelines of a dashboard, and what they are to one another (views/18-timeline/draw.js). Each shows a stretch of
-// time — its
-// window — and they all read one clock. A longer one can draw the windows of the shorter ones, and move them.
+// time — its window — and they all read one clock. A longer one can draw the windows of the shorter ones, and move
+// them.
 //
 //   a timeline, in the session's list (observed, stores/session/timelines.js): { id: its panel's, title, home: how long
 //   it is set to show (ms),
@@ -49,6 +49,7 @@ export const settingsOf = (p = {}) =>
         ...Object.fromEntries(Object.entries(p).filter(([k]) => k !== 'overview')),
       }
     : p
+/** @param {string} id @param {{ title?: string, params?: any }} [of] */
 export function timelineOf(id, { title = '', params } = {}) {
   const p = settingsOf(params ?? {}),
     home = spanOf(p.span) ?? 12 * HOUR

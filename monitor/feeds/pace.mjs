@@ -1,7 +1,6 @@
 // What is happening this minute, for the real-time KPIs. The transcript reader puts the last minutes of every
-// transcript
-// being written into the live_ tables as it reads them; the figures are worked out from those tables alone. Only times,
-// ids and token counts are kept, and only for as long as they can be shown.
+// transcript being written into the live_ tables as it reads them; the figures are worked out from those tables alone.
+// Only times, ids and token counts are kept, and only for as long as they can be shown.
 //
 //   paceReader()                    a transcript, given a line at a time → what it did and when
 //   writeLive(db, id, r, usd, now)  keep the last minutes of it · writeSessions(db, open) which sessions are at work

@@ -1,6 +1,5 @@
 // What is being drawn on the drawing board: a layout, laid out on a board of W × H, and what can be done to it. It
-// draws nothing and
-// hears nothing: the designer does (designer.js).
+// draws nothing and hears nothing: the designer does (designer.js).
 //   const b = drawingBoard() → b.size(W, H) · b.tree, and b.past, what it was before each change · b.L, all of it laid
 //   out: every node's
 //   rectangle and parent, the panels, the lines between them, as of the last b.relay()
@@ -402,7 +401,7 @@ export function drawingBoard() {
       r = L.rect.get(leaf),
       px = kind === 'row' ? r.x1 - r.x0 : r.y1 - r.y0,
       of = kind === 'row' ? W : H
-    if (!t) return { px, of, whole: true }
+    if (!t) return /** @type {any} */ ({ px, of, whole: true })
     const others = t.par.parts.filter((p, k) => k !== t.i && !fixedOf(p)).length
     return { ...t, px, of, fixed: !!fixedOf(t.node), others, shared: t.node !== leaf }
   }

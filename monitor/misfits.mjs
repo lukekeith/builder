@@ -1,7 +1,6 @@
 // Settings that do not fit the view they are saved for (app/schema/options.js). One that a change to a panel or a
 // preset brings is refused, with its reason. One already kept is not, nor any in a whole dashboard: a view reads what
-// it
-// does not take as its default, and it is written down here, so that what writes them can be found.
+// it does not take as its default, and it is written down here, so that what writes them can be found.
 import { check, refused } from '../app/schema/options.js'
 
 /** the panels of a layout: [{ m, params, … }] */

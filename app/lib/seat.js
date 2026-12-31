@@ -15,6 +15,7 @@ import { Session } from '../stores/session/index.js'
 import { cellHost, inTurn } from './cell.js'
 import { loaded, makePanel } from './panel.js'
 
+/** @param {any} el @param {any} given what cellHost takes too (lib/cell.js) */
 export function seatView(el, { view: id, set = {}, session = new Session(), ...given }) {
   let panel = null,
     gone = false,
@@ -47,7 +48,7 @@ export function seatView(el, { view: id, set = {}, session = new Session(), ...g
       draw(`?at=${at}`)
     }
   }
-  addEventListener('builder:saved', saved)
+  addEventListener('builder:saved', /** @type {any} */ (saved))
   return {
     drawn,
     get shown() {
@@ -60,7 +61,7 @@ export function seatView(el, { view: id, set = {}, session = new Session(), ...g
     dispose() {
       gone = true
       shown = false
-      removeEventListener('builder:saved', saved)
+      removeEventListener('builder:saved', /** @type {any} */ (saved))
       panel?.dispose()
     },
   }

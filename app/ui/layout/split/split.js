@@ -8,7 +8,7 @@
 //   set()       its sizes from the layout again
 import { tieSizes, tiedPart } from '../../../lib/ties.js'
 
-export function split(into, { layout, part, changed = () => {} }) {
+export function split(into, { layout, part, changed = /** @type {(what: string, node: any) => void} */ (() => {}) }) {
   const holder = document.createElement('div')
   holder.className = 'split-all'
   // Every line, by where it is in the layout: '<the path of its split>:<the part it is before>' — '1.0:2'. A line that
@@ -97,9 +97,8 @@ export function split(into, { layout, part, changed = () => {} }) {
     line.classList.add('drag')
     holder.classList.add('split-dragging')
     // The line comes to rest on the edge of any other pane it passes within SNAP of: every other line that runs the
-    // same
-    // way, wherever in the layout it is. The one it rests on lights up; Alt held moves it freely. Left resting on one,
-    // it is tied to it — it stays on that edge at any size of the page — until it is dragged off again.
+    // same way, wherever in the layout it is. The one it rests on lights up; Alt held moves it freely. Left resting on
+    // one, it is tied to it — it stays on that edge at any size of the page — until it is dragged off again.
     const SNAP = 8,
       at = (l) => where(l, across),
       from = at(line)

@@ -59,9 +59,8 @@ export const titleOf = (buf) => {
 
 /**
  * A transcript, given in pieces of whole lines → { title, cwd, entry, model, stretches }. A stretch is a run of lines
- * with
- * no gap over ten minutes: { a, b (ms), n (tool calls), bins: [half minute from a, calls in it, …] }.
- * fresh(): the first stretch that is new or longer since it was last asked.
+ * with no gap over ten minutes: { a, b (ms), n (tool calls), bins: [half minute from a, calls in it, …] }. fresh(): the
+ * first stretch that is new or longer since it was last asked.
  */
 export function workReader() {
   const stretches = [],
@@ -143,8 +142,8 @@ const json = (file) => {
  * Every unit of work since `since` (ms): one per stretch of every transcript. cache maps a file to what was read
  * from it, keyed by its size and time of change, so a second call only reads the transcripts that grew.
  * Returns { projects, units, roots }: roots maps a project's name to its folder, and a unit is { p (index into
- * projects), k ('session' you ran, 'run' headless, 'agent'
- * sent out by either), role, what, feature, model, a, b, n, bins }.
+ * projects), k ('session' you ran, 'run' headless, 'agent' sent out by either), role, what, feature, model, a, b, n,
+ * bins }.
  */
 export function collectWork(configDir, since, cache = new Map()) {
   const root = join(configDir, 'projects'),

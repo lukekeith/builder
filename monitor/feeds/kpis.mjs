@@ -180,12 +180,10 @@ const middle = (xs) => {
 
 /**
  * A KPI { at(a, b), sum: is it counted?, over: how far back a point of its line looks at least, since } over the last
- * `days`
- * days. Its line has a value for each bucket of the period (app/lib/buckets.js): what is counted, as much as fell in
- * it; the most of anything, the most in it; a rate or a median, that of the bucket — but an hour holds too few for
- * that, so
- * by the hour it is over the day up to then. look: how far back a point does look, when that is further than its
- * bucket.
+ * `days` days. Its line has a value for each bucket of the period (app/lib/buckets.js): what is counted, as much as
+ * fell in it; the most of anything, the most in it; a rate or a median, that of the bucket — but an hour holds too few
+ * for that, so by the hour it is over the day up to then. look: how far back a point does look, when that is further
+ * than its bucket.
  */
 export function figureOf(k, days, now, buckets = bucketsOf(days, now)) {
   const start = buckets.at[0] - 1,
@@ -435,8 +433,7 @@ function more(db, { now, from, earliest, spans, every, seen, landed, spare, task
 
 /**
  * How near an estimate made when its plan was written came to when each feature merged: [merged, 0…1], the shorter of
- * the
- * two times over the longer. No estimate is kept, so it is made again here from what was known then: the project's
+ * the two times over the longer. No estimate is kept, so it is made again here from what was known then: the project's
  * features that had landed before this one was picked up — the usual build time a task, and the usual time around the
  * build.
  */
@@ -465,9 +462,8 @@ function forecasts(db) {
 /**
  * Where the time, spend, tokens and commits of each period went, for the treemap (app/lib/treemap.js puts them
  * together any way it is asked): { now, 1: { had, rows }, 7: … }, a row for each project, feature, kind of work and
- * model
- * that had some: { project, feature, work, model, time, spend, tokens, commits, was: { the same, in the period before
- * }, act }.
+ * model that had some: { project, feature, work, model, time, spend, tokens, commits, was: { the same, in the period
+ * before }, act }.
  *   had    is the period before on record: { time, spend, tokens, commits }
  *   time   hours, shared out: where several are at work at once an hour is one hour, the projects' an equal part each,
  *          and

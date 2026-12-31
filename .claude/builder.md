@@ -22,6 +22,7 @@ verify:
     scripts: { runner: node-test, files: "scripts/test/*.test.mjs" }
     monitor: { runner: node-test, files: "monitor/**/*.test.mjs" }
     pages: { runner: node-test, files: "app/**/*.test.mjs" }
+    rules: { runner: node-test, files: "dev/*.test.mjs" }
   checks:
     preview: { run: "node preview/preview.mjs --check", tiers: [phase, merge] }
     workspace: { run: "scripts/workspace --self-test", tiers: [merge] }
@@ -67,6 +68,8 @@ smoke:      curl -sf localhost:4599/api/projects
 - Report: status · commits · one-line test summary · concerns, under 15 lines; the detail goes to your report file.
 
 ## House rules
+
+**monitor** — `app/README.md` says where each part is and how to add a view, a component or a KPI; `dev/rules.mjs` has the rules, which CI runs. Lint, format and types: `npm --prefix dev run lint`, `format`, `types`.
 
 **builder** — `CLAUDE.md` for where documents and changesets go; `CONTRIBUTING.md` for the plugin; `RELEASING.md` for versions; `preview/README.md` when a skill's printed output changes.
 

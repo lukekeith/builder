@@ -1,6 +1,5 @@
 // The docs of the view on show: what it answers, when to use it, its examples and options, the code it is used with,
-// and
-// the data it needs — checked against the records it is being drawn from now.
+// and the data it needs — checked against the records it is being drawn from now.
 //   docsPanel({ server, onExample }) → { el, show(state, docs, { sample }) } server(sample): who is asked for the
 //   records
 import { scrollView } from '../../ui/layout/scrollview/scrollview.js'

@@ -43,6 +43,7 @@ export async function mount(panel) {
   const S = {} // what changes while it is on show, and more than one of its files reads
   const set = panel.options,
     app = panel.el
+  /** @type {any[][]} */
   const PERIODS = [
     ['live', 'Live', 'the last five minutes'],
     ['hour', '1 hour', 'the last hour'],
@@ -300,8 +301,7 @@ export async function mount(panel) {
   const { drawHeat } = heated(S, { state, ONE, onHeat, cleared })
 
   // how big the bar has been dragged to be, as a share of the panel: under or over the chart (high), and beside it
-  // (wide). A
-  // panel keeps it (panel.memory)
+  // (wide). A panel keeps it (panel.memory)
   const share = { high: null, wide: null, ...(panel.memory.value?.share ?? null) }
   let B0 = null // the bar as laid out: { axis, total, size }
   /** the size of the bar, and what there is room for in it (lib/tiles.js) → how many figures */

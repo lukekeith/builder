@@ -1,0 +1,234 @@
+/* Choosing a KPI to add or to change to (chooser.js): a list, or a card for each with its picture. */
+.ke.pick {
+  width: 320px;
+  padding: 0;
+  gap: 0;
+  max-height: 360px;
+  overflow: hidden;
+}
+.ke.pick input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 34px;
+  flex: none;
+  padding: 0 12px;
+  border: 0;
+  border-bottom: 1px solid var(--bright-a10);
+  outline: none;
+  background: none;
+  color: var(--text);
+  font: inherit;
+}
+.ke.pick .opts {
+  overflow: auto;
+  scrollbar-width: thin;
+  padding: 4px 0 6px;
+}
+.ke.pick h5 {
+  margin: 0;
+  padding: 8px 12px 3px;
+}
+.ke.pick .opt {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 10px;
+  width: 100%;
+  padding: 5px 12px;
+  border: 0;
+  border-radius: 0;
+  text-align: left;
+  white-space: normal;
+}
+.ke .badge-live {
+  margin-left: 8px;
+}
+.ke.pick.big {
+  width: 720px;
+  max-width: calc(100vw - 12px);
+  max-height: min(680px, calc(100vh - 24px));
+}
+.ke.pick.big .grab {
+  margin: 0;
+  padding: 14px 16px 8px;
+}
+.ke.pick.big input {
+  height: 38px;
+  padding: 0 16px;
+  font-size: 13px;
+  border-top: 1px solid var(--bright-a10);
+}
+.ke.pick.big .opts {
+  padding: 4px 16px 16px;
+}
+.ke.pick.big h5 {
+  padding: 12px 0 6px;
+}
+.ke.pick.big .tags i {
+  flex: none;
+  width: 1px;
+  align-self: stretch;
+  margin: 2px 4px;
+  background: var(--bright-a14);
+}
+.ke.pick.big .opt .about {
+  grid-column: 2;
+  grid-row: 3;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding-top: 6px;
+}
+.ke.pick.big .grp + .grp {
+  margin-top: -1px;
+}
+.ke.pick.big .tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--bright-a10);
+  flex: none;
+}
+.ke.pick.big .tags button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 12px;
+  border-radius: 13px;
+  color: var(--grey-80);
+}
+.ke.pick.big .tags button .mo {
+  display: inline-flex;
+  align-items: center;
+  margin: 0;
+  background: none;
+  color: var(--blue-pale);
+}
+.ke.pick.big .tags button.on {
+  color: var(--panel);
+  background: var(--text);
+  border-color: var(--text);
+}
+.ke.pick.big .tags button.on .mo {
+  color: var(--panel);
+}
+.ke.pick.big .grp {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 1px;
+}
+.ke.pick.big .opt {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr) auto;
+  grid-template-rows: auto auto 1fr;
+  gap: 2px 16px;
+  align-items: start;
+  padding: 0;
+  background: var(--bg);
+  box-shadow: 0 0 0 1px var(--edge-strong);
+  position: relative;
+}
+.ke.pick.big .opt:hover {
+  z-index: 1;
+  box-shadow: 0 0 0 1px var(--dim);
+  background: var(--panel);
+}
+.ke.pick.big .opt .pv {
+  grid-column: 1;
+  grid-row: 1 / 4;
+  display: block;
+  width: 280px;
+  height: 128px;
+  border-right: 1px solid var(--grey-18b);
+}
+.ke.pick.big .opt b {
+  grid-column: 2;
+  grid-row: 1;
+  padding-top: 16px;
+  font-size: 14px;
+}
+.ke.pick.big .opt small {
+  grid-column: 2;
+  grid-row: 2;
+  font-size: 12px;
+  line-height: 17px;
+}
+.ke.pick.big .opt em {
+  grid-column: 3;
+  grid-row: 1 / 4;
+  align-self: center;
+  padding-right: 16px;
+}
+.ke.pick.big .opt .add {
+  grid-column: 3;
+  grid-row: 1 / 4;
+  align-self: center;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin-right: 16px;
+  color: var(--bright);
+  opacity: 0.5;
+  transition:
+    opacity 0.16s ease,
+    transform 0.16s ease;
+}
+.ke.pick.big .opt:not(.has) em {
+  grid-column: 2;
+  grid-row: 3;
+  align-self: start;
+  padding: 4px 0 0;
+}
+.ke.pick.big .opt:hover .add {
+  opacity: 1;
+  transform: scale(1.12);
+}
+.ke.pick.big .opt {
+  transition:
+    background-color 0.16s ease,
+    box-shadow 0.16s ease;
+}
+.ke.pick.big .opt .pv {
+  transition: opacity 0.16s ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ke.pick.big .opt,
+  .ke.pick.big .opt .add,
+  .ke.pick.big .opt .pv {
+    transition: none;
+  }
+  .ke.pick.big .opt:hover .add {
+    transform: none;
+  }
+}
+.ke.pick.big .opt.has .pv {
+  opacity: 0.45;
+}
+.ke.pick .opt b {
+  font-weight: 500;
+  color: var(--text);
+}
+.ke.pick .opt small {
+  grid-column: 1;
+  color: var(--dim);
+  font-size: 11px;
+}
+.ke.pick .opt em {
+  grid-row: 1 / 3;
+  grid-column: 2;
+  align-self: center;
+  font-style: normal;
+  color: var(--faint);
+  font-size: 11px;
+}
+.ke.pick .opt.has b {
+  color: var(--dim);
+}
+.ke.pick .none {
+  padding: 16px;
+  color: var(--faint);
+  text-align: center;
+}

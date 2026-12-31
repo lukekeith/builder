@@ -140,10 +140,9 @@ export async function mount(panel) {
     if (going >= 0 && rest?.b === f.b)
       Object.assign(rest, { c: LANE[f.runs[going].lane] ?? LANE.build, soft: true, j: going, n: -1 })
     // And where the monitor has kept the fleet's own readings of it (each time the percentage moved while the monitor
-    // was
-    // running), the climb from the first reading on is the recorded one: level until a reading, then up to it. Before
-    // the first reading the shape the runs gave stands, brought to meet it. A stretch the monitor was not running for
-    // is not known, and is drawn without a colour.
+    // was running), the climb from the first reading on is the recorded one: level until a reading, then up to it.
+    // Before the first reading the shape the runs gave stands, brought to meet it. A stretch the monitor was not
+    // running for is not known, and is drawn without a colour.
     const R = f.open
       ? (f.readings ?? [])
           .map(([ms, pct]) => [(ms - A) / 60000, Math.min(1, pct / 100)])
@@ -404,13 +403,11 @@ export async function mount(panel) {
         return look(S.V0 + (e.deltaX / (S.W - PADL - 8)) * S.SPANM)
       }
       // The zoom is about the pointer and nothing else: the moment under it stays under it, even when that leaves an
-      // edge
-      // of the session short of the chart's edge. Nothing pulls the window back afterwards — that is what made it
+      // edge of the session short of the chart's edge. Nothing pulls the window back afterwards — that is what made it
       // slide.
       // (the scale is worked out here from the window as it is this instant: PX is only refreshed once a frame, and
-      // several
-      // wheel steps can land inside one — measured against a stale PX, each would shift the window a little further
-      // off)
+      // several wheel steps can land inside one — measured against a stale PX, each would shift the window a little
+      // further off)
       const px = panel.point(e, pg.chart).x,
         m = S.V0 + ((px - PADL) / (S.W - PADL - 8)) * S.SPANM,
         span = S.SPANM * Math.exp(e.deltaY * (e.ctrlKey ? 0.01 : 0.0018))

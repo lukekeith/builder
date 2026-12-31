@@ -158,7 +158,7 @@ export function atWorkSince(root, inflight) {
  * one project's fleet records into the database. Returns false if it keeps none; throws, with nothing changed, if they
  * cannot be read.
  */
-export function readFleet(db, root, { now = Date.now(), alive } = {}) {
+export function readFleet(db, root, /** @type {any} */ { now = Date.now(), alive } = {}) {
   const archive = record(join(dir(root), 'archive.jsonl')),
     flying = record(join(dir(root), 'fleet.json')),
     out = join(dir(root), 'fleet.out')

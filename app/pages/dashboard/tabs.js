@@ -1,7 +1,6 @@
 // A tab for each dashboard, and a "+" after the last one that makes another. The tab of the one on show carries a small
-// mark that
-// opens what can be done with it; double-clicking its name renames it too, in place. A tab is dragged to another place
-// among them.
+// mark that opens what can be done with it; double-clicking its name renames it too, in place. A tab is dragged to
+// another place among them.
 //
 //   const t = tabStrip(tabs, { board, can, go, add, named, on }) tabs: the element they go in · board:
 //   stores/ui/dashboard.js
@@ -122,8 +121,7 @@ export function tabStrip(tabs, { board, can, go, add, named, on }) {
     pull = { id: b.dataset.go, x: e.clientX, moved: false }
   })
   // The tab picked up follows the pointer exactly — a copy of it, lifted off the bar — while the tab itself stays,
-  // dimmed,
-  // where it was; a blue line between two tabs says where it will go. Nothing moves until it is let go.
+  // dimmed, where it was; a blue line between two tabs says where it will go. Nothing moves until it is let go.
   const slot = (x) => {
     // the place among the tabs the pointer is at: before the first tab whose middle is right of it
     const els = [...tabs.querySelectorAll('.tab[data-go]')]

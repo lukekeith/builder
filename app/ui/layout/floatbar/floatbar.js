@@ -1,6 +1,5 @@
 // Floating toolbar: a row of tools over something, dragged anywhere on it by its grip, or by any bare part of it. Where
-// it was left is
-// remembered on this machine, as a share of what it floats over, so it is there next time.
+// it was left is remembered on this machine, as a share of what it floats over, so it is there next time.
 //   floatbar(into, { items, key }) → { el, set({ off }), tool(act), says(text), dispose() }
 //     items   { act, … }, a button (ui/primitive/button) · 'line', a line between two · 'says', where says(text) writes
 //     key     what its place is kept under

@@ -30,8 +30,7 @@ export const inside = (panel) => ({
 })
 
 // Which panel has the keyboard: the one last in focus. What was in focus in it may be drawn anew and gone, and the keys
-// with it,
-// to nothing on the page: they are still that panel's, until something else takes them.
+// with it, to nothing on the page: they are still that panel's, until something else takes them.
 const panels = new WeakSet()
 let holder = null
 function keyboard(el) {
@@ -119,7 +118,7 @@ export function cellHost(
 let last = Promise.resolve()
 // a message, not a timer: the page may draw and answer in between, and nothing is waited out
 const turn = () =>
-  new Promise((resolve) => {
+  new Promise((/** @type {(v?: any) => void} */ resolve) => {
     const { port1, port2 } = new MessageChannel()
     port1.onmessage = () => {
       port1.close()

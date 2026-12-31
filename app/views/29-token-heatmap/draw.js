@@ -1,6 +1,6 @@
 // Token heatmap: when tokens are written — a column for each day, a cell for each hour down it, stronger the more there
-// were — with
-// what each day and each hour of the day comes to along the edges. The heatmap of the token monitor (28), on its own.
+// were — with what each day and each hour of the day comes to along the edges. The heatmap of the token monitor (28),
+// on its own.
 //
 //   · time runs across, always, and the hours of the day down the side
 //   · 24 hours       a column for each hour, a cell for each ten minutes of it
@@ -137,7 +137,8 @@ export async function mount(panel) {
     g.fillStyle = DIM
     g.textAlign = 'left'
     if (left > 20)
-      for (const [r, t] of slots(ch, 13).map((k) => [k, slotSays(k)])) g.fillText(t, 12, Y(r) + (ch - gap) / 2)
+      for (const [r, t] of slots(ch, 13).map((k) => /** @type {[number, string]} */ ([k, slotSays(k)])))
+        g.fillText(t, 12, Y(r) + (ch - gap) / 2)
     g.textAlign = 'center'
     let to = -Infinity
     if (foot > 10)
@@ -204,6 +205,7 @@ export async function mount(panel) {
       if (figures)
         byRow.forEach((v, r) => {
           if (!v) return
+          /** @type {[string, number, number]} */
           const at = [n(v), x0 + Math.max(1, long(v)) + 6, Y(r) + (ch - gap) / 2]
           if (B) g.strokeText(...at)
           g.fillText(...at)

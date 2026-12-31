@@ -1,7 +1,6 @@
 // What the pages are told of as it changes, in place of asking for it: a state is a view of the database with a name. A
 // page hears one over the socket (live.mjs) — the whole of it on subscribing, then again when it has moved — and each
-// is
-// also there to be read once, at its path of the API (api.mjs).
+// is also there to be read once, at its path of the API (api.mjs).
 //
 //   STATES { topic: { path, about, make(db): what it is, clock?: ms, parts?: the key whose entries are sent one by one
 //   } }
@@ -17,6 +16,10 @@ import { tokensView, tokensNow, agentsNow } from './tokens.mjs'
 import { waitsView } from './waits.mjs'
 import { problemsView } from './problems.mjs'
 
+/**
+ * @type {Record<string, { path: string, about: string, make(db: any): any, clock?: number, keep?: number,
+ *   parts?: string }>}
+ */
 export const STATES = {
   kpis: {
     path: '/api/kpis',
@@ -68,6 +71,7 @@ export const STATES = {
 }
 
 export function statesOf(db) {
+  /** @type {Record<string, any>} */
   const states = Object.fromEntries(Object.entries(STATES).map(([topic, s]) => [topic, { ...s }]))
   // built once for as long as nothing has changed, and never older than five seconds (a clock's: half a step)
   for (const s of Object.values(states)) {

@@ -8,6 +8,11 @@
 import { h, names } from '../../el.js'
 
 export const LOOKS = { track: '', line: 'tabs-line', row: 'tabs-row', pill: 'tabs-pill' }
+/**
+ * @param {any} into
+ * @param {{ items?: any[], value?: any, look?: string, counts?: Record<string, any>, paged?: boolean, label?: string,
+ *   group?: string, onPick?: (id: string) => void }} [props]
+ */
 export function tabs(into, props = {}) {
   let p = { items: [], value: null, look: 'track', counts: {}, ...props }
   const el = h('div', { role: p.paged ? 'tablist' : 'group', 'aria-label': p.label, 'data-group': p.group })

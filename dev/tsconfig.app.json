@@ -1,0 +1,6 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "types": [] },
+  "include": ["../app/**/*.js", "./app.d.ts"],
+  "exclude": ["../app/vendor/*.js", "../**/*.test.mjs"]
+}

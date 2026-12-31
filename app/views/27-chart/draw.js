@@ -145,7 +145,7 @@ export async function mount(panel) {
         ? Math.floor(d.getHours() / 6)
         : state.days === 7
           ? d.getDay()
-          : Math.floor((A.end - d) / (7 * 864e5))
+          : Math.floor((A.end - +d) / (7 * 864e5))
     }
     const hue = (i) =>
       state.sections === 'usual' && !A.total && A.k.good !== 'none'

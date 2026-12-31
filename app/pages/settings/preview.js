@@ -46,7 +46,7 @@ export function preview(
     pin = null,
     panel = null,
     domain,
-    session,
+    session = undefined, // one of its own
     linked = [],
   },
 ) {

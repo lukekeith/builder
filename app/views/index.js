@@ -1,6 +1,5 @@
 // Every view there is, in the order the catalog lists them. Only what says what a view is (view.js) is loaded with
-// this: the
-// monitor reads it too, and has no page to draw on.
+// this: the monitor reads it too, and has no page to draw on.
 import v02 from './02-river/view.js'
 import v06 from './06-ridges/view.js'
 import v10 from './10-radar/view.js'

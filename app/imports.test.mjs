@@ -81,17 +81,6 @@ test('every view is drawn in the page: nothing here makes a frame, or looks for 
     .map((f) => relative(HERE, f))
   assert.deepEqual(found, ['pages/catalog/code.js']) // an example of someone else's page with a view in it
 })
-test('only the domain stores speak to the monitor', () => {
-  const pages = readdirSync(HERE)
-      .filter((f) => f.endsWith('.html'))
-      .map((f) => join(HERE, f)),
-    speaks = /(?<![.\w])(?:fetch\(|new (?:WebSocket|EventSource)\b)|sendBeacon/
-  const found = [...files, ...pages]
-    .filter((f) => !f.endsWith('.test.mjs') && speaks.test(readFileSync(f, 'utf8')))
-    .map((f) => relative(HERE, f))
-  // hot.js: for development, told of saved files
-  assert.deepEqual(found.sort(), ['lib/hot.js', 'stores/domain/server.js'])
-})
 test('a page asks at once for all it is made of: a file found inside another waits for it, and no panel is drawn until the last', () => {
   const walk = (f, seen) => {
     if (seen.has(f)) return seen

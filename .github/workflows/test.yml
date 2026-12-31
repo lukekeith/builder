@@ -25,6 +25,8 @@ jobs:
         run: node --test 'monitor/**/*.test.mjs'
       - name: view tests
         run: node --test 'app/**/*.test.mjs'
+      - name: the rules the monitor's code is held to
+        run: node --test 'dev/*.test.mjs'
       - name: workspace self-test
         run: scripts/workspace --self-test
       - name: response preview matches the skills
@@ -49,10 +51,12 @@ jobs:
       - name: lint
         run: npm run lint
         working-directory: dev
-      - name: types (told, not enforced yet)
+      - name: format
+        run: npm run format
+        working-directory: dev
+      - name: types
         run: npm run types
         working-directory: dev
-        continue-on-error: true
       - run: npx playwright install --with-deps chromium
         working-directory: dev
       - name: the comparison's own tests
@@ -66,4 +70,10 @@ jobs:
         working-directory: dev
       - name: all the views on one page look as each does alone
         run: npm run together
+        working-directory: dev
+      - name: what a panel keeps by its words is still called that
+        run: npm run bars
+        working-directory: dev
+      - name: the monitor answers as it did
+        run: npm run answers
         working-directory: dev

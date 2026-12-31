@@ -8,8 +8,8 @@
 //
 // The figures are the monitor's own (lib/kpi-real.js). A KPI that has none yet is drawn with a made-up one
 // (lib/kpi-sample.js) and is marked as a sample. Open waits opens what is waiting (25-kpis/waits.js). Which tiles:
-// ?set=overview|usage|quality|
-// compare|compact, or ?kpis=<id>[:hero|compact],… ; ?layout=grid|row|stack ; ?period=1|7|30|90 (days).
+// ?set=overview|usage|quality| compare|compact, or ?kpis=<id>[:hero|compact],… ; ?layout=grid|row|stack ;
+// ?period=1|7|30|90 (days).
 import { scaleOf } from '../../ui/el.js'
 import { drawn } from '../../ui/chart/sparkline/sparkline.js'
 import { KPIS, byId, SETS, GROUPS } from '../../schema/kpi.js'
@@ -33,13 +33,13 @@ export async function mount(panel) {
     app = panel.el,
     real = realOf(panel),
     { made, figure } = real
+  /** @type {[number, string, string][]} */
   const PERIODS = DAYS.map(([days, name]) => [days, name, `the ${name} before`])
   const LAYOUTS = ['grid', 'row', 'stack'],
     COLOR = { good: THEME.green[0], warn: THEME.amber[0], bad: THEME.red[0], neutral: THEME.grey[0] }
   const state = { set: set.set, layout: set.layout, days: +set.period }
   // The panel's own list, once it has been edited on the panel (its edit mode, below): kept in the panel's memory, so
-  // it
-  // is saved with the dashboard. Until then the list is the one asked for: ?kpis=, or a ready-made set.
+  // it is saved with the dashboard. Until then the list is the one asked for: ?kpis=, or a ready-made set.
   const memory = panel.form === 'widget' ? panel.memory : null,
     KEPT = () => memory?.value?.kpis ?? null
   let own = KEPT() != null ? parseKpis(KEPT()) : set.kpis
@@ -279,8 +279,7 @@ export async function mount(panel) {
   // Edit mode: the tiles become things to arrange. Click one for its card, drag it to another's place, × takes it off,
   // and the last tile adds from the catalog. What is arranged is kept at once. In a tile's card each choice shows on
   // the tile as it is made, and is kept when the card is done with; Cancel puts the panel back as it was before the
-  // card —
-  // a KPI swapped comes back, and one just added goes.
+  // card — a KPI swapped comes back, and one just added goes.
   const TILES =
     '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1"/><rect x="13.5" y="3.5" width="7" height="7" rx="1"/><rect x="3.5" y="13.5" width="7" height="7" rx="1"/><rect x="13.5" y="13.5" width="7" height="7" rx="1"/></svg>'
   const PLUS =
@@ -303,8 +302,7 @@ export async function mount(panel) {
   }
   const at = (i) => host.querySelector(`.kt[data-i="${i}"]`)
   // how the editor and the list of KPIs picture a tile: this view's own drawing of it, and the styles that go with it —
-  // held to
-  // the view's class, so what is drawn with them sits in an element that has it
+  // held to the view's class, so what is drawn with them sits in an element that has it
   const PICTURES = {
     // the period's lowest, average and highest of a KPI, as its chart has them: what a target is offered from
     // for one that adds up, of its days: there is no telling a day from one hour
@@ -373,8 +371,7 @@ export async function mount(panel) {
     })
   }
   // Adding is a button on the panel's bottom edge, over the tiles and not among them: the tiles stay laid out exactly
-  // as
-  // they will be when editing is done.
+  // as they will be when editing is done.
   const adder = document.createElement('button')
   adder.className = 'kp-add'
   adder.hidden = true

@@ -177,10 +177,8 @@ export async function mount(panel) {
     held0 = 0,
     touched = -1e9 // touched: when the window was last moved by hand (never yet)
   // The window never shows more than the session: its start and the end of its record sit a few pixels in from the
-  // edges
-  // (EDGEPX) when it is zoomed all the way out — on the right far enough (afterPx) for the words of what is being done
-  // now,
-  // which run on past the present — and no window reaches further than that. A drag past either end stretches
+  // edges (EDGEPX) when it is zoomed all the way out — on the right far enough (afterPx) for the words of what is being
+  // done now, which run on past the present — and no window reaches further than that. A drag past either end stretches
   // and springs back; a zoom keeps the moment under the pointer where it is, as far as those ends allow.
   const EDGEPX = 18,
     plotW = () => Math.max(60, (pg.chart.clientWidth || W || 800) - PADL - PADR),
@@ -233,8 +231,7 @@ export async function mount(panel) {
         Math.min(most(), 2),
       )
       // The zoom is about the pointer and nothing else: the moment under it stays under it, even when that leaves an
-      // end
-      // of the session short of the chart's edge. Nothing pulls the window back afterwards (loose) — a pan does, by
+      // end of the session short of the chart's edge. Nothing pulls the window back afterwards (loose) — a pan does, by
       // hand.
       look(m - f * span, span, true)
       const [lo, hi] = bounds()
@@ -303,6 +300,7 @@ export async function mount(panel) {
     if (PLAN?.key === key) return PLAN
     const words = (t, most) => (t ? Math.min(t.length * 5.9 + 16, most) : 0),
       px = (it, b, want) => ({ ...it, b, x0: it.a * PX, x1: Math.max(b * PX, it.a * PX + 2), want })
+    /** @type {any} */
     const row = (DRAWN = {})
     let y = TOP
     for (const k in ROWS) {
@@ -453,8 +451,8 @@ export async function mount(panel) {
         s += `<rect x="${d.x0}" y="${y + h - foot}" width="${d.x1 - d.x0}" height="${foot}" fill="${d.how === 'failed' ? INK.red : c}" style="pointer-events:none"/>`
     }
     // what it committed: a bar for the commits close together, and in it a column for each, as high as the lines it
-    // changed —
-    // green for lines in, red on top for lines out (by the square root, or one big commit would flatten the rest)
+    // changed — green for lines in, red on top for lines out (by the square root, or one big commit would flatten the
+    // rest)
     {
       const r = row.commits,
         y = r.y + 3,
@@ -680,9 +678,8 @@ export async function mount(panel) {
       dirty = true
     }
     // Live, the present is kept in sight: when it reaches the right of the window the window goes along with it,
-    // whatever
-    // the zoom. Not while the clock is on the past, and not once the window has been moved back by hand to read earlier
-    // work (away) — until it is brought to the present again.
+    // whatever the zoom. Not while the clock is on the past, and not once the window has been moved back by hand to
+    // read earlier work (away) — until it is brought to the present again.
     if (going() && T >= E - 0.05 && !held && !away && performance.now() - touched > 600) {
       const to = E + (afterPx() * SPAN) / plotW() - SPAN
       if (to > V0 + 0.5 / PX) {

@@ -5,7 +5,7 @@
 //     wrong     what is wrong with what was typed, said under it ('': nothing)
 //   check(into, { label, hint, on, onPick })   shown or not, with its name beside it
 //   textBox(into, { type, value, placeholder, mark, onInput })   a box to type in · mark: what it is, in it ('W')
-import { h } from '../../el.js'
+import { h, nothing } from '../../el.js'
 import { tipNote } from '../tip/tip.js'
 
 const named = (label, hint) => {
@@ -39,7 +39,7 @@ export function field(into, { label = '', hint = '', full = false, control }) {
     },
   }
 }
-export function check(into, { label = '', hint = '', on = false, onPick = () => {} }) {
+export function check(into, { label = '', hint = '', on = false, onPick = nothing }) {
   const box = h('input', { type: 'checkbox', class: 'field-check' }),
     name = named(label, hint),
     el = h('label', { class: 'field field-tick' }, box, name.el)
@@ -57,7 +57,7 @@ export function check(into, { label = '', hint = '', on = false, onPick = () => 
     },
   }
 }
-export function textBox(into, { type = 'text', value = '', placeholder = '', mark = null, onInput = () => {} } = {}) {
+export function textBox(into, { type = 'text', value = '', placeholder = '', mark = null, onInput = nothing } = {}) {
   const input = h('input', { type }),
     el = h('div', { class: 'field-box' }, mark ? h('span', {}, mark) : null, input)
   input.value = value ?? ''

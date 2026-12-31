@@ -5,8 +5,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 
 // idle: waiting for its next message · shell: the same, with a command it left running in the background (a dev server,
-// a
-// watcher), which can go on for days without the session doing anything
+// a watcher), which can go on for days without the session doing anything
 const RESTING = new Set(['idle', 'shell'])
 const alive = (pid) => {
   try {

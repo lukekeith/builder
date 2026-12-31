@@ -5,6 +5,7 @@ export const SECOND = 1000,
   DAY = 24 * HOUR // in ms
 
 /** the lengths of time a figure is given for: days, and what each is called */
+/** @type {[number, ...string[]][]} */
 export const PERIODS = [
   [1, '24 hours'],
   [7, '7 days'],

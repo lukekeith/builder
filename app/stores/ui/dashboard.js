@@ -158,7 +158,7 @@ export class Dashboard {
     const r = await this.#store.order(ids)
     if (r.ok && r.body?.length) this.put(r.body)
   }
-  take({ entity, op, id, data } = {}) {
+  take(/** @type {any} */ { entity, op, id, data } = {}) {
     if (data?.by === this.#by) return null
     if (entity === 'dashboard') {
       if (op === 'del') return 'gone'

@@ -1,6 +1,5 @@
 // Every timeline on a page, with the stretch of time each shows (lib/timelines.js). Whoever lays the views out says
-// which
-// there are; each draws itself, and the others' windows, from here.
+// which there are; each draws itself, and the others' windows, from here.
 //
 //   list · get(id) · set(list) the timelines: { id, title, home, span, end, zoom } · one that was there already, set as
 //   it

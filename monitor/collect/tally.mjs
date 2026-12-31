@@ -64,8 +64,7 @@ export function writeTally(db, id, did, from = 0) {
  * Sessions known only by when they were at work (a first reading takes no more than that, to be quick) are read in
  * full:
  * their steps, their cost and these tallies, so that nothing is lost when Claude Code deletes the transcript. The
- * oldest
- * first, for they go first. As many as fit in ms; returns how many agents have not been counted yet.
+ * oldest first, for they go first. As many as fit in ms; returns how many agents have not been counted yet.
  */
 export function keep(db, { ms = 250 } = {}) {
   const todo = db.all(

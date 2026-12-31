@@ -71,7 +71,11 @@ function plant(db, did, node, by) {
   return { panel: pid }
 }
 /** a new dashboard: from a tree, as a copy of another (from), or with one empty-handed panel to start on */
-export function create(db, { title, tree = null, from = null, blank = false, by = null } = {}, now = Date.now()) {
+export function create(
+  db,
+  /** @type {any} */ { title, tree = null, from = null, blank = false, by = null } = {},
+  now = Date.now(),
+) {
   return db.tx(() => {
     const did = id(),
       src = from ? get(db, from) : null

@@ -1,9 +1,8 @@
 // Configure: a view as it is set up on a dashboard. A panel of its own — title bar and all — taken by any edge or
-// corner
-// to try it at a size, and on its left the settings such a panel has: the very form a dashboard's are made of
+// corner to try it at a size, and on its left the settings such a panel has: the very form a dashboard's are made of
 // (pages/settings/form.js). Down the left are its presets, to edit, add to or start from (pages/settings/presets.js).
-// The two stand side by side in the middle until either is dragged by its handle; a double-click on
-// a handle puts them back. What is set shows at once, and is in the address (state.js).
+// The two stand side by side in the middle until either is dragged by its handle; a double-click on a handle puts them
+// back. What is set shows at once, and is in the address (state.js).
 //   configure({ seat, onSet }) → { el, show(state, scene, sample), leave() }
 //     seat(scene, set, { sample, … }) → the view in an element, as the stage makes them onSet({ params, panel, size,
 //     preset })

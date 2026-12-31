@@ -12,8 +12,7 @@
 // It is worked out from two things and nothing else: what was picked last (focus), and whether anything on the
 // dashboard can pick (a view that lists `provides` in lib/views.js — the dashboard counts them, whichever they are).
 // So a new view that selects something only declares it and calls panel.selection.set, and a new view that shows
-// something
-// only reads the context (panel.data already does): neither knows of the other.
+// something only reads the context (panel.data already does): neither knows of the other.
 export const ALL = '*' // every project, as the monitor's API has it (?project=*)
 
 /** focus: what was picked last · provided: can anything here pick? (null: this is not a dashboard) */

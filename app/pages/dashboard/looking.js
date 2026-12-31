@@ -1,7 +1,6 @@
 // What the dashboard's panels look at: one clock for every panel, the real one; and one thing looked at
-// (selection.context) — what was
-// picked last, where a panel can pick: kept with the dashboard, or with none kept the project whose fleet is running
-// now — else everything.
+// (selection.context) — what was picked last, where a panel can pick: kept with the dashboard, or with none kept the
+// project whose fleet is running now — else everything.
 //   looking({ domain, session, focus }) → { projects } focus: what was kept · projects: those there are, more as they
 //   are heard of
 import * as mobx from '../../vendor/mobx.esm.js'

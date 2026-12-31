@@ -1,8 +1,7 @@
 // Configure mode (a tab's menu → Configure): every panel under a dark cover with its tools on it — settings, and
-// delete, which asks
-// first. It is how a panel with nothing to press is reached: one with no title bar, a thin strip. It lasts until it is
-// left (the
-// floating button, Escape, or a press on a cover) — over a reload too, which a change of size or a delete brings.
+// delete, which asks first. It is how a panel with nothing to press is reached: one with no title bar, a thin strip. It
+// lasts until it is left (the floating button, Escape, or a press on a cover) — over a reload too, which a change of
+// size or a delete brings.
 //
 //   configure(root, { board, grid, settings, remove, gone })     settings(cell) · remove(cell) · gone()   it was left
 //   wasOn(id)     it was on for this dashboard when the page was loaded again

@@ -2,9 +2,8 @@
 //
 // On a page of its own a view draws over itself. In a grid cell it is cut off at the cell's edge — a 320px
 // panel could never open a 520px modal. So the layer is put on the page the panel is on, over every cell
-// (lib/onpage.js),
-// and goes with the panel. Its styles go with it, in a shadow root, so they
-// touch nothing else on that page and nothing there touches them.
+// (lib/onpage.js), and goes with the panel. Its styles go with it, in a shadow root, so they touch nothing else on that
+// page and nothing there touches them.
 //
 //   const layer = floatLayer(panel, css, ['dialog']) css: the styles of what will be drawn in it, after those of the
 //   components it uses, by name

@@ -1,6 +1,5 @@
 // The monitor's API: everything a page reads and saves, under /api, as JSON, on this machine only. What there is to ask
-// is
-// in routes.mjs; this finds the route, reads what was sent and writes the answer.
+// is in routes.mjs; this finds the route, reads what was sent and writes the answer.
 import { statesOf } from './feeds/states.mjs'
 import { openTerminal, ownPage } from './feeds/waits.mjs'
 import { Answer, ROUTES } from './routes.mjs'

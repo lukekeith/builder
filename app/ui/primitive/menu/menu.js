@@ -9,6 +9,7 @@ import { h, names } from '../../el.js'
 
 export const LOOKS = { bar: '', card: 'menu-card' }
 const states = (it) => ['menu-item', it.danger && 'menu-danger', it.on && 'menu-on'].filter(Boolean).join(' ')
+/** @param {any} into @param {{ items?: any[], at?: any, look?: string, onPick?: (id: string) => void }} [props] */
 export function menu(into, props = {}) {
   let p = { items: [], at: null, look: 'bar', ...props }
   const el = h('div', { class: names('menu', LOOKS, p.look), role: 'menu' })

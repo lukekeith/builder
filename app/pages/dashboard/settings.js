@@ -1,6 +1,6 @@
 // A panel's settings: which view it shows — searched, the ones that suit the panel's shape first — and then how that is
-// set up: its
-// presets and its form beside a picture of it, its size, its title and what it looks at. Only one is open at a time.
+// set up: its presets and its form beside a picture of it, its size, its title and what it looks at. Only one is open
+// at a time.
 //
 //   panelSettings(c, { session, domain, linked, root, board, grid, vizzes, projects, refreshed, again })
 //     session · domain · linked   what the page's panels share, and so a picture of one (lib/gridview.js)
@@ -276,6 +276,7 @@ export function panelSettings(
           : draft.fresh
             ? { picks: null, memory: draft.memory }
             : null,
+      /** @type {any} */
       next = {
         viz: draft.viz,
         config,

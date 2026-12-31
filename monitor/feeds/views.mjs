@@ -131,8 +131,8 @@ export function sessionView(db, ids, now = Date.now()) {
     return out
   }
   // what it was asked, and each thing it did, with when it began and ended: from its steps — or, where only its tool
-  // calls
-  // are on record (its transcript was gone before its steps were read), from those, which have a kind and no words
+  // calls are on record (its transcript was gone before its steps were read), from those, which have a kind and no
+  // words
   const asks = [],
     did = [],
     line = (t) => {

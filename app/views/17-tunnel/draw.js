@@ -1,18 +1,16 @@
 // Looking down time. This began as the Session helix (07, since removed) seen from straight above and made flat: time
-// is wound into one
-// unbroken coil, a turn per hour (or per day, or per week), read clockwise from the top like a clock face — a coil
-// and not separate rings, so that the hand at now and the arcs being drawn go round smoothly, with no step at the
-// top. The centre is the latest moment on screen and the outer edge the earliest, so as time passes the coil leaves
-// the centre and travels outward past the viewer — flying down a tunnel that is being built at its far end.
+// is wound into one unbroken coil, a turn per hour (or per day, or per week), read clockwise from the top like a clock
+// face — a coil and not separate rings, so that the hand at now and the arcs being drawn go round smoothly, with no
+// step at the top. The centre is the latest moment on screen and the outer edge the earliest, so as time passes the
+// coil leaves the centre and travels outward past the viewer — flying down a tunnel that is being built at its far end.
 //
 // What is drawn is all the agent work on this machine (from the monitor, lib/api.js: every Claude transcript
 // under ~/.claude/projects — monitor/collect/work.mjs): the sessions you ran yourself, headless builder runs, and every
-// agent
-// either of them sent out, in every project. Every unit of work is an arc of its own, as long as it ran, in a band
-// of its own across the coil's thickness — so there is one band while one agent is working and ten while ten are,
+// agent either of them sent out, in every project. Every unit of work is an arc of its own, as long as it ran, in a
+// band of its own across the coil's thickness — so there is one band while one agent is working and ten while ten are,
 // and the arcs sit apart like the sessions on that helix instead of end to end like a bar. A band is a chart of its
-// own: its thickness follows the tool calls a minute that unit was making, so a run that is only waiting on its
-// agents is a thread and an agent hard at work is a full band. Only times and counts are read, never any text.
+// own: its thickness follows the tool calls a minute that unit was making, so a run that is only waiting on its agents
+// is a thread and an agent hard at work is a full band. Only times and counts are read, never any text.
 //
 // That is the "line" drawing. The other, "fill" (the buttons at the top, or ?mode=fill), does not draw units apart:
 // wherever anything was working, the coil is filled across its whole thickness, shared out between the colours by
@@ -36,8 +34,7 @@
 // Past now only what a running fleet could have known is drawn, in grey and thinner (lib/forecast.js, as in 16 and
 // 06): the stages a feature has left, the build cut into one piece per task once the plan is written, and a ring
 // where the merge is expected. That part comes from one project's fleet records (the one the dashboard is looking at),
-// which are
-// only as fresh as their last export.
+// which are only as fresh as their last export.
 // Flat canvas that always exactly fills its container: the outer edge of the tunnel is at the container's corners,
 // so the coil runs off its sides and the clock face sits along its edge.
 import { plate } from '../../ui/chart/tag.js'
@@ -327,7 +324,7 @@ export async function mount(panel) {
         d.getMonth(),
         id === 'week' ? d.getDate() - ((d.getDay() + 6) % 7) : id === 'month' ? 1 : d.getDate(),
       )
-    return (day - A) / HOUR
+    return (+day - A) / HOUR
   }
   const spanOf = (id, T) => zoomed(T - startOf(id, T))
   const gearFor = (h) => (h <= 8 ? 2 : h <= 48 ? 3 : h <= 400 ? 4 : 5) // the playback speed that suits a range
@@ -493,7 +490,7 @@ export async function mount(panel) {
           S.MODE === 'fill' ? 'share of the coil = share of the units working' : 'thicker = more tool calls a minute',
         shape: 'sq soft',
       },
-      { c: C.st.done, label: 'merged' },
+      { c: C.st.done, label: 'merged', shape: '' },
       { c: GREY, label: 'expected of a running fleet', shape: 'bar' },
       { c: C.st.done, label: 'estimated merge', shape: 'ring' },
     )

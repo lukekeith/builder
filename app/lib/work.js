@@ -1,8 +1,7 @@
 // The kinds of work an agent does, named once: the monitor sorts its records by them (monitor/feeds/tokens.mjs,
-// kpis.mjs)
-// and the views colour them by them. What an agent sent out was sent to do is recorded; what a fleet run itself does
-// is the stage it began in; a session of the person's own has no kind but that, and
-// neither has a headless run started outside a fleet.
+// kpis.mjs) and the views colour them by them. What an agent sent out was sent to do is recorded; what a fleet run
+// itself does is the stage it began in; a session of the person's own has no kind but that, and neither has a headless
+// run started outside a fleet.
 //
 //   workOf({ kind, role, stage }) its name · WORK: name → colour · BANDS: what the time goes on inside a run, in words
 import { INK } from './palette.js'

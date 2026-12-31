@@ -21,7 +21,7 @@ export const FIRST_DAYS = 35
  */
 export function pass(
   db,
-  { configDir, now = Date.now(), since = now - FIRST_DAYS * 86400000, temp = TEMP, alive } = {},
+  /** @type {any} */ { configDir, now = Date.now(), since = now - FIRST_DAYS * 86400000, temp = TEMP, alive } = {},
 ) {
   const began = Date.now(),
     from = db.lastSeq(),
@@ -142,7 +142,7 @@ export function rollup(db, days = +(db.meta('rollup_days') ?? 90), now = Date.no
  * process that dies writes nothing.
  * Returns stop().
  */
-export function watch(db, opts, { every = 15000, onPass = () => {} } = {}) {
+export function watch(db, opts, { every = 15000, onPass = /** @type {(done: any) => void} */ (() => {}) } = {}) {
   let timer = null,
     busy = false,
     again = false

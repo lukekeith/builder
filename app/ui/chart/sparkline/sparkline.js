@@ -1,6 +1,6 @@
 // Sparkline: a small chart of a figure over a period, in the color of the text around it (color), with the line it is
-// read against
-// and the marks of its time. What it was drawn of is on it (data-facts), for what reads it under the pointer.
+// read against and the marks of its time. What it was drawn of is on it (data-facts), for what reads it under the
+// pointer.
 //   sparkline(into, { xs, …the rest as drawn() has them }) → { el, set(props), dispose() }
 //   drawn(xs, opts)         the same as HTML, for a tile that is written in one piece
 import { NOW as NOWS, nameOf, usual } from '../../../lib/buckets.js'
@@ -27,11 +27,13 @@ export function sparkline(into, { xs, ...opts }) {
 }
 /**
  * The chart, as HTML: xs, a value for each bucket of the period (lib/buckets.js), drawn `as` area · line · dots · bars.
- * counted: its
- * last bucket is not over, so there is less in it for that alone — drawn fainter, and dashed where it is a line.
- * base: { v, name } — a dotted line across it at that value. axis: 'time' — when it starts, its middle and its end,
- * under it; 'both' — and its highest and lowest values beside it. f: the figure (its step, for the times); show: a
+ * counted: its last bucket is not over, so there is less in it for that alone — drawn fainter, and dashed where it is a
+ * line. base: { v, name } — a dotted line across it at that value. axis: 'time' — when it starts, its middle and its
+ * end, under it; 'both' — and its highest and lowest values beside it. f: the figure (its step, for the times); show: a
  * value as text.
+ * @param {number[]} xs
+ * @param {{ as?: string, base?: any, axis?: string, f?: any, show?: (v: number) => string, sides?: any, counted?: any,
+ *   [more: string]: any }} [props]
  */
 export function drawn(xs, { as = 'area', base = null, axis = 'none', f, show, sides = null, counted = false } = {}) {
   if (xs.length < 2) return ''
@@ -104,7 +106,7 @@ export function drawn(xs, { as = 'area', base = null, axis = 'none', f, show, si
   // either side of its line in its own colour: the drawing twice, each cut to its side
   if (sides && base) {
     const at = pc(base.v)
-    pic = `<div class=half style="clip-path:inset(-4px -4px ${(100 - at).toFixed(1)}% -4px);color:${sides.above}">${pic}</div><div class=half style="clip-path:inset(${at}% -4px -4px -4px);color:${sides.below}">${pic}</div>`
+    pic = `<div class=half style="clip-path:inset(-4px -4px ${(100 - +at).toFixed(1)}% -4px);color:${sides.above}">${pic}</div><div class=half style="clip-path:inset(${at}% -4px -4px -4px);color:${sides.below}">${pic}</div>`
   }
   const line = base
     ? `<i class=base style="top:${pc(base.v)}%"><em>${esc(base.name)} ${esc(base.says ?? show(base.v))}</em></i>`

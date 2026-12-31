@@ -2,24 +2,21 @@
 // now. The wall never changes — an agent that has not started or has finished keeps its place, dimmed —
 // so the only thing that moves is the bars. A bar's height is what the agent is doing; how fast it
 // bounces is how many calls it has made in the last minute. The six bars are kinds of work — reading, editing, shell,
-// tests, dispatching, thinking —
-// and a bar jumps when the agent makes that kind of call, then falls away. Nothing moves that was not a
-// recorded call: an agent that is waiting shows flat bars.
+// tests, dispatching, thinking — and a bar jumps when the agent makes that kind of call, then falls away. Nothing moves
+// that was not a recorded call: an agent that is waiting shows flat bars.
 //
 // A call holds its bar up for as long as it ran, so a ten-minute test run reads as busy, not stalled.
 //
 // Two looks, switched at the top: Equalizer (the six bars) or Heatmap — one colour for everyone, no bars.
 // A working cell pulses at the agent's own tempo (and in the grid fills as its run goes); afterwards it keeps the
-// colour,
-// stronger the more calls were made. Grid: one cell per agent. Rows: one cell per agent per kind of work.
+// colour, stronger the more calls were made. Grid: one cell per agent. Rows: one cell per agent per kind of work.
 //
 // Two layouts of the same agents, switched at the top: a grid of small equalizers, or rows — one agent
 // per row under six shared columns, the bars lying on their side.
 //
 // Same session, colours, hover card and transport as 16 · Fleet run. Features are stacked in the
 // order the fleet picked them up; inside a feature its agents sit side by side in the order they started. Reads each
-// agent's tool calls from the monitor (lib/api.js), which reads them
-// from the fleet worktrees' Claude transcripts.
+// agent's tool calls from the monitor (lib/api.js), which reads them from the fleet worktrees' Claude transcripts.
 import { C, INK } from '../../lib/palette.js'
 import { page } from '../../lib/flat.js'
 import { Nothing } from '../../lib/panel.js'
@@ -35,10 +32,8 @@ export async function mount(panel) {
   const U = panel.uid(''),
     set = panel.options
   // On a dashboard it shows what is picked there (panel.context.runs) — some fleet runs, sessions and agent runs, alone
-  // or
-  // several at once — whatever else is running. When nothing is, or the clock has been taken back to a moment outside
-  // what
-  // is, it shows the fleet run of the clock's moment, as it always has.
+  // or several at once — whatever else is running. When nothing is, or the clock has been taken back to a moment
+  // outside what is, it shows the fleet run of the clock's moment, as it always has.
   const PICKS =
     panel.clock.shared && !panel.data.pinned
       ? panel.context.runs.filter((r) => r.kind === 'fleet' || r.ids?.length)
@@ -434,8 +429,7 @@ export async function mount(panel) {
   let wantRun = SI,
     wantSince = 0
   // The monitor says when this project's records have changed (lib/api.js). When this run has other agents on record
-  // than the page was drawn
-  // with — an agent began, a run ended, the plan was written — the page takes the new.
+  // than the page was drawn with — an agent began, a run ended, the plan was written — the page takes the new.
   const stamp = (act, fleet) =>
     (act?.sessions?.[SI] ?? [])
       .filter((a) => !a.future)
@@ -570,21 +564,17 @@ export async function mount(panel) {
         call = inCall(a.ev, t),
         flat = gone >= QUIET
       // Movement is the work itself, and nothing else. A lit bar bounces at the agent's own tempo: its calls in the
-      // last
-      // minute — one long call sways slowly, a dozen calls a minute dances. An agent that is running but doing nothing
-      // (no
-      // call under way, none in the last minute — a fleet run waiting on its agents, say) stands still; so does
-      // everything
-      // on pause.
+      // last minute — one long call sways slowly, a dozen calls a minute dances. An agent that is running but doing
+      // nothing (no call under way, none in the last minute — a fleet run waiting on its agents, say) stands still; so
+      // does everything on pause.
       const busy = Math.min(1, n / 12),
         swing = 0.34 + 0.36 * busy,
         active = n > 0 || !!call
       if (moving && active) r.ph += real * (2.2 + 14 * busy)
       const sofar = grad && !S.G ? counts(a.ev, t) : null
       // Heatmap: a working cell's colour pulses, and how fast is the agent's own tempo — about 5 s a beat on one long
-      // call,
-      // under 1 s at a dozen calls a minute. In the grid it also fills like a progress bar: the share of the agent's
-      // run that has passed.
+      // call, under 1 s at a dozen calls a minute. In the grid it also fills like a progress bar: the share of the
+      // agent's run that has passed.
       // An idle one settles to a steady, low colour: there, and not pulsing.
       if (grad && moving && active) r.beat = (r.beat ?? 0) + real * (1.2 + 6 * busy)
       r.glow =
@@ -617,8 +607,7 @@ export async function mount(panel) {
           r.grp.heat[k] += o
           paint(r.bars[k], HEAT, r.full, l[k] > 0 ? beat : o)
           // rows: pulsing while that kind of work is on, else what it has earned so far. No fill: nothing records how
-          // far
-          // along one kind of work is
+          // far along one kind of work is
         }
       }
       if (r.note) {

@@ -1,6 +1,5 @@
 // The editor of one KPI on the panel: how big it is and which layout it has, or every lever of it, with the tile itself
-// showing each
-// choice as it is made.
+// showing each choice as it is made.
 //   card(panel, anchor, k, { change, swap, remove, cancel, closed, preview, css, range }) → close()
 //     k the tile, changed in place, and change() told · swap(), remove() and cancel() — put it back as it was — are the
 //     panel's
@@ -122,11 +121,11 @@ export function card(panel, anchor, k, { change, swap, remove, cancel, closed, p
    */
   function target() {
     const r = range?.(k) ?? {},
-      picks = [
+      picks = /** @type {[string, number][]} */ ([
         ['Low', near(r.lo)],
         ['Average', near(r.avg)],
         ['High', near(r.hi)],
-      ].filter(([, v]) => v != null)
+      ]).filter(([, v]) => v != null)
     const from = pick(
       picks.map(([name, v]) => [String(v), name, `the period's ${name.toLowerCase()}`]),
       k.target == null ? null : String(k.target),
@@ -411,8 +410,7 @@ export function card(panel, anchor, k, { change, swap, remove, cancel, closed, p
   }
 
   // ── the pictures: each is the KPI's own tile, drawn at a readable size and shown small (zoom), in a shadow root, so
-  // the view's
-  // styles for a tile come with it and nothing of the page's reaches it ──
+  // the view's styles for a tile come with it and nothing of the page's reaches it ──
   const inside = (host, styles, html) => {
     host.attachShadow({ mode: 'open' }).innerHTML =
       `<style>${css()} ${styles}</style><div class="fit v-25-kpis">${html}</div>`
@@ -444,11 +442,9 @@ export function card(panel, anchor, k, { change, swap, remove, cancel, closed, p
     const lay = el.querySelector('.lay')
     if (!lay) return
     // at the tile's own size on the panel, so each picture is exactly what picking it gives — the same wrapping, the
-    // same room for its
-    // chart — only smaller. Every size's are one height, so md and lg read as tiles of the same row: the scale comes
-    // from the height, and
-    // each is drawn as wide as its cell comes to at that scale. The one-line size is shown larger than life, two
-    // across, so it can be read
+    // same room for its chart — only smaller. Every size's are one height, so md and lg read as tiles of the same row:
+    // the scale comes from the height, and each is drawn as wide as its cell comes to at that scale. The one-line size
+    // is shown larger than life, two across, so it can be read
     const at = anchor()?.getBoundingClientRect(),
       whole = at?.width > 8 && at.height > 8 ? at.height : FOR[k.as].h,
       TH = 96,

@@ -22,10 +22,8 @@
 //
 // Each caller gets a copy of its own to reshape. A panel asks through its own `data` (dataFor), and what it asked to be
 // told of goes with it. On a grid the cells are separate frames; they share the records and the one socket of the page
-// that
-// holds them (as they share its clock, lib/here.js). A view that follows the dashboard's context is drawn anew when
-// that
-// moves to another project.
+// that holds them (as they share its clock, lib/here.js). A view that follows the dashboard's context is drawn anew
+// when that moves to another project.
 import { ALL } from './context.js'
 
 /**

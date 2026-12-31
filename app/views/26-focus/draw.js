@@ -89,6 +89,7 @@ export async function mount(panel) {
         : possible({ group: state.group ?? m.group, within: state.within ?? m.within, size: state.size ?? m.size })
     const d = got[live ? 'now' : 'then'],
       p = live ? d : d?.[state.days],
+      /** @type {any[] & { total?: any, was?: any, of?: any }} */
       list = live ? agentsBy(p?.agents ?? [], how.group) : pivot(p?.rows ?? [], { ...how, had: p?.had })
     return {
       live,

@@ -20,7 +20,8 @@ import * as W from './repo/work.mjs'
 
 export class Answer {
   constructor(status, data) {
-    Object.assign(this, { status, data })
+    this.status = status
+    this.data = data
   }
 }
 const no = (status, why, more = null) => new Answer(status, { error: why, ...more }),
@@ -137,6 +138,7 @@ const DASHBOARDS = [
         return no(400, UNAPPROVED) // the view a panel already has stays, approved or not
       const wrong = had && 'config' in b ? misfits({ misfit }, b.viz ?? had.viz, had.config, b.config) : null
       if (wrong) return wrong
+      /** @type {any} */
       const r = D.patchPanel(db, at.id, b)
       if (r?.viz && ('config' in b || 'viz' in b)) misfit?.panel(r.viz, r.config, `panel ${at.id}`)
       return r === 'bad' ? no(400, 'no such kind of view') : (r ?? no(404, 'no such panel'))
@@ -393,4 +395,5 @@ const SENT = Object.entries(STATES).map(([topic, s]) => ({
   run: ({ states }) => states[topic].make(),
 }))
 
+/** @type {{ method: string, path: string, about: string, run(ask: any): any, own?: string, aside?: boolean }[]} */
 export const ROUTES = [...DASHBOARDS, ...PRESETS, ...SENT, ...WAITS, ...VIEWS, ...RECORDS]

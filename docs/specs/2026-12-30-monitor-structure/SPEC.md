@@ -288,6 +288,9 @@ reset the timelines. Open the catalog, try a preset, and look through the Compon
 | F10 | Commit and lasting-code figures are empty without git. | Compared through `&sample`, which has invented ones. |
 | F11 | A view on a page of its own puts the run chosen in its dropdown in the address in place of the last, where it used to add a step to the browser's history. | Kept: one page keeps one address. Reported to the owner. |
 | F12 | A tooltip that broke in the move off iframes showed that no comparison rested the pointer on a view. | A scenario now rests it in three places on every approved view. |
+| F13 | The view definition was to hold `feeds`, `time` and `memory` as well. Nothing would have read them: a view's docs name its feeds, and are tested; `latest` and `live` say how it keeps time; each view reads its own memory. | Left out. |
+| F14 | A line of 120 characters cannot hold some markup, paths and sentences written as one string. | Lint lets strings, templates and regular expressions run over; everything else is held to it. |
+| F15 | The words a title bar offers are made as a view is drawn, so no list in the code has them. | `dev/parity/bars.mjs` draws every view in each of its settings and holds what it offers to `bars.json` (D16). |
 
 ## Plan
 

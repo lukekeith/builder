@@ -1,6 +1,5 @@
 // The list down the side: every view, every ready-made dashboard, or every component — as rows, or as cards with a
-// large picture — found
-// by words and by whether it is approved.
+// large picture — found by words and by whether it is approved.
 //   catalogList({ onRecords }) → { el, show(state, { sample }), step(by) → the id beside the one on show, refresh() }
 import { LISTED } from '../../lib/views.js'
 import { GRIDS } from '../../lib/grids.js'

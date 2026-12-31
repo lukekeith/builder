@@ -21,7 +21,7 @@
 // buttons the pages always had, which is also what a widget hands on to its cell's title bar (lib/flat.js).
 import { scrollView } from '../../layout/scrollview/scrollview.js'
 import { esc } from '../../../lib/text.js'
-import { names } from '../../el.js'
+import { names, nothing } from '../../el.js'
 
 /** where it is drawn: on a page, in a title bar's cell, in a settings form */
 export const LOOKS = { page: '', bar: 'select-bar', form: 'select-form' }
@@ -29,7 +29,7 @@ let shut = null // closes the menu that is open, if one is: there is never more 
 
 export function select(
   into,
-  { options = [], value = null, mode = 'buttons', title = '', label = '', look = 'page', onPick = () => {} } = {},
+  { options = [], value = null, mode = 'buttons', title = '', label = '', look = 'page', onPick = nothing } = {},
 ) {
   const drop = mode === 'dropdown',
     flat = look === 'bar',

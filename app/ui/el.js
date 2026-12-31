@@ -3,6 +3,9 @@
  * an element from its tag, its attributes and what is in it: h('button', { class: 'button', title: '…', onclick },
  * 'Docs')
  */
+/** a handler that was not given: one can be passed anything
+ * @type {(...args: any[]) => any} */
+export const nothing = () => {}
 export function h(tag, props = {}, ...inside) {
   const el = document.createElement(tag)
   for (const [k, v] of Object.entries(props)) {

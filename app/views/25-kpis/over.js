@@ -9,10 +9,11 @@ const PLUS =
  * spot: everything but the anchor goes dark, so what is being edited is the one thing lit — and a press anywhere on
  * the dark puts el away; Esc does too, or whatever esc is. Without it el opens under the anchor.
  * → { close(), place() — again, when the anchor has moved }
+ * What was dragged opens there again, not beside the next tile: panel.page.keptAt.
  */
-let keptAt = null // where the editor was last dragged to: it opens there again, not beside the next tile
 export function open(panel, anchor, el, closed, spot = false, floats = false, esc = null) {
-  const { doc, win, rect } = panel.page
+  const { page } = panel,
+    { doc, win, rect } = page
   const dark = spot ? Object.assign(doc.createElement('div'), { className: 'ke-dark' }) : null,
     hole = spot ? Object.assign(doc.createElement('div'), { className: 'ke-hole' }) : null
   if (spot) doc.body.append(dark, hole)
@@ -39,9 +40,9 @@ export function open(panel, anchor, el, closed, spot = false, floats = false, es
       return
     }
     placed = true
-    if (floats && keptAt) {
-      el.style.left = `${clamp(keptAt.x, 6, Math.max(6, W - w - 6))}px`
-      el.style.top = `${clamp(keptAt.y, 6, Math.max(6, H - h - 6))}px`
+    if (floats && page.keptAt) {
+      el.style.left = `${clamp(page.keptAt.x, 6, Math.max(6, W - w - 6))}px`
+      el.style.top = `${clamp(page.keptAt.y, 6, Math.max(6, H - h - 6))}px`
       return
     }
     const right = x + a.width + 8,
@@ -75,13 +76,12 @@ export function open(panel, anchor, el, closed, spot = false, floats = false, es
   const let_ = () => {
     if (!from) return
     from = null
-    keptAt = { x: el.offsetLeft, y: el.offsetTop }
+    page.keptAt = { x: el.offsetLeft, y: el.offsetTop }
     el.classList.remove('dragging')
     for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) el.removeEventListener(ev, let_)
     el.removeEventListener('pointermove', move)
   }
-  // the pointer is held by el for the length of the drag: over a panel, which is a page of its own, it would otherwise
-  // be that page's, and neither its moves nor its letting go would be heard here
+  // the pointer is held by el for the length of the drag: its moves are heard wherever it goes
   if (floats)
     el.addEventListener('pointerdown', (e) => {
       if (e.button !== 0 || !e.target.closest('.grab') || e.target.closest('button')) return
@@ -98,7 +98,8 @@ export function open(panel, anchor, el, closed, spot = false, floats = false, es
     shut = true
     kept()
     let_()
-    if (floats && el.isConnected) keptAt = { x: el.offsetLeft, y: el.offsetTop } // what opens next opens where this was
+    // what opens next opens where this was
+    if (floats && el.isConnected) page.keptAt = { x: el.offsetLeft, y: el.offsetTop }
     el.classList.remove('in')
     hole?.classList.remove('in')
     dark?.remove()
@@ -107,11 +108,7 @@ export function open(panel, anchor, el, closed, spot = false, floats = false, es
       el.remove()
       hole?.remove()
     }, 180)
-    win.removeEventListener('resize', place)
-    for (const d of docs) {
-      d.removeEventListener('pointerdown', out, true)
-      d.removeEventListener('keydown', key, true)
-    }
+    for (const off of offs) off()
     closed?.()
   }
   const out = (e) => {
@@ -126,15 +123,10 @@ export function open(panel, anchor, el, closed, spot = false, floats = false, es
       ;(esc ?? close)()
     }
   }
-  const docs = new Set([doc, panel.el.ownerDocument]),
+  const offs = [panel.on(win, 'resize', place)],
     kept = panel.cleanup(() => close()) // it goes with the panel
-  win.addEventListener('resize', place)
   setTimeout(() => {
-    if (!shut)
-      for (const d of docs) {
-        d.addEventListener('pointerdown', out, true)
-        d.addEventListener('keydown', key, true)
-      }
+    if (!shut) offs.push(panel.on(doc, 'pointerdown', out, true), panel.on(doc, 'keydown', key, true))
   }) // not the press that opened it
   return { close, place }
 }
@@ -186,10 +178,10 @@ export function marked(panel, done, add) {
   const out = (e) => {
     if (!cell.contains(e.target) && !e.target.closest?.('.ke, .ke-dark, .ke-add')) done()
   }
-  doc.addEventListener('pointerdown', out, true)
+  const quiet = panel.on(doc, 'pointerdown', out, true)
   return panel.cleanup(() => {
     watch.disconnect()
-    doc.removeEventListener('pointerdown', out, true)
+    quiet()
     off.remove()
     plus.remove()
     ring.classList.remove('in')

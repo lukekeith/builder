@@ -1,6 +1,6 @@
 // Every KPI there is: what it is called, what it counts, where its figure comes from and how it is judged. The pages
-// and
-// the monitor read it alike, so a KPI is added here, given its figure by its source, and is then offered everywhere.
+// and the monitor read it alike, so a KPI is added here, given its figure by its source, and is then offered
+// everywhere.
 //
 //   id      the name it is saved under on every panel that has it: never changed
 //   title · about   what it is called, and what it is, said where it is chosen

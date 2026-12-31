@@ -1,8 +1,7 @@
 // What a view is given to draw with: its settings, the page's clock and records, its title bar, its element — and the
-// only
-// way it hears events, runs frames or keeps time, so that all of it is undone when the panel goes. A view reaches for
-// nothing of the page it is on. Its draw.js is `mount(panel)`, which may be called again on a fresh element, and two
-// panels may show the same view at once.
+// only way it hears events, runs frames or keeps time, so that all of it is undone when the panel goes. A view reaches
+// for nothing of the page it is on. Its draw.js is `mount(panel)`, which may be called again on a fresh element, and
+// two panels may show the same view at once.
 //
 //   const p = makePanel(view, host, values)   view: its definition (schema/view.js) and its mount(panel)
 //   await p.mount()     draws it; settles when it is drawn, or has said why it can't be
@@ -25,7 +24,7 @@ export class Nothing extends Error {}
 
 /** once what was just changed is on the screen: the frame after the next one (or soon, in a page out of sight) */
 export const painted = () =>
-  new Promise((resolve) => {
+  new Promise((/** @type {(v?: any) => void} */ resolve) => {
     const t = setTimeout(resolve, 120)
     requestAnimationFrame(() =>
       requestAnimationFrame(() => {
@@ -289,8 +288,7 @@ function one(view, host, values, { restart, choose }) {
 
 /**
  * a view with what it takes to draw it: mount(panel), and its styles on the page. again: '?at=<n>' when it was just
- * saved
- * (lib/hot.js), and is to be read anew. One that has its mount is whole already.
+ * saved (lib/hot.js), and is to be read anew. One that has its mount is whole already.
  */
 export async function loaded(view, again = '') {
   if (view.mount) return view
@@ -302,6 +300,7 @@ export async function loaded(view, again = '') {
   return { ...view, mount }
 }
 
+/** @param {any} view @param {any} host @param {Record<string, any>} [values] */
 export function makePanel(view, host, values = {}) {
   let now = null,
     paused = false

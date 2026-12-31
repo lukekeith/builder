@@ -128,7 +128,7 @@ export function tipNote(into, { text = '' } = {}) {
   into?.append(el)
   return {
     el,
-    set: (p = {}) => {
+    set: (/** @type {{ text?: string }} */ p = {}) => {
       if ('text' in p) {
         text = p.text
         el.setAttribute('aria-label', text)

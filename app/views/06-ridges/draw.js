@@ -74,7 +74,7 @@ export async function mount(panel) {
   // …or after today, whichever is later: now is always on the axis, for a dashboard that is live
   dayN.setHours(24, 0, 0, 0)
   const A = +day0,
-    N = Math.round((dayN - A) / HOUR),
+    N = Math.round((+dayN - A) / HOUR),
     PER = Math.round(HOUR / DATA.step),
     NC = N * PER // PER: recorded steps in an hour
   const END = N + 24 // the axis runs a day past the last record: room to look ahead from the latest moment
@@ -582,10 +582,8 @@ export async function mount(panel) {
       snap = false
     } else {
       // on its own, replaying: now is kept on screen as it plays. Not while the window is held, and not on a
-      // dashboard's
-      // clock — there now never stops, so a window moved by hand would be pulled straight back; it stays where it was
-      // put
-      // until a range is chosen again
+      // dashboard's clock — there now never stops, so a window moved by hand would be pulled straight back; it stays
+      // where it was put until a range is chosen again
       if (moving && !held && !panel.clock.shared && (T < S.V0 || T > S.V0 + S.SPAN * 0.92) && S.SPAN < END) {
         S.V0 = Math.max(0, Math.min(END - S.SPAN, T - S.SPAN * 0.3))
         S.dirty = true
@@ -707,8 +705,7 @@ export async function mount(panel) {
   mark()
 
   // More on record: the same picture with the new sums in it. Loaded again only for what the picture was laid out by —
-  // a
-  // kind of agent with no row yet, another day, or a fleet that has started, finished or moved a feature on a run.
+  // a kind of agent with no row yet, another day, or a fleet that has started, finished or moved a feature on a run.
   const shape = (d, f) =>
     JSON.stringify([
       [...new Set(d.cells.filter((_, k) => k % 4 === 1))].sort(),

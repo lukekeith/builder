@@ -1,6 +1,5 @@
 // What the monitor has, for a page: this machine's records, or the made-up ones. One of these per page and set of
-// records —
-// what one keeps is never seen in the other.
+// records — what one keeps is never seen in the other.
 //   feeds · kpis · waits what is on record, kept as it changes · dashboards · presets · approvals what the person has
 //   made
 import { Feeds } from './feeds.js'

@@ -11,17 +11,15 @@
 //             icons    its choices drawn, by name (pages/settings/form.js)
 //             when     { base: ['target'] }: offered only while another is set to one of those. It is read all the same
 //             A title, and the words for a choice, are kept with a panel that has it chosen in its title bar: rewording
-//             one
-//             loses that. names.json holds them to what they are
+//             one loses that. names.json holds them to what they are
 //   addressing  what an address can say to it that is not a setting: read and checked the same way, never in the form
 //   upgrade(raw)  settings as they were once kept → as they are now
 //   fit       [narrowest, widest]: the panel shapes (width ÷ height) it reads well in; the picker of views sorts by it
 //   bare      a strip that has no title bar unless the panel's settings say otherwise
 //   live      it has a Live button of its own, for when there is no title bar to carry one
 //   latest    it shows the latest there is, whatever moment the dashboard's clock is on: its title bar says so
-//   provides ['project', 'run']: what can be picked in it, for every other panel to show (panel.selection.set). A
-//   dashboard none
-//             of whose views provide anything shows all projects together (lib/context.js)
+//   provides  ['project', 'run']: what can be picked in it, for every other panel to show (panel.selection.set). A
+//             dashboard none of whose views provide anything shows all projects together (lib/context.js)
 //   sheets    stylesheets of its own beside view.css, by name: the looks of what it puts over the page (lib/style.js)
 //   load      () => import('./draw.js'): its mount(panel) draws it. Only a page asks (lib/panel.js)
 import { TYPES } from './options.js'

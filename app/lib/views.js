@@ -1,6 +1,5 @@
 // Every view there is (views/<id>/view.js), each with whether it can be given to a panel: `approved`. One a panel
-// already
-// has stays there, and keeps its settings.
+// already has stays there, and keeps its settings.
 import { VIEWS } from '../views/index.js'
 import { approved } from '../views/approved.js'
 

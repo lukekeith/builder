@@ -473,6 +473,7 @@ export function dispatchKind(description) {
   const d = String(description ?? '').trim()
   // dispatch.mjs's own descriptions first, by their fixed openings — the task or feature name after
   // them ("Final review: checkout-fix", "Fix Task 2 round 1: re-review banner") never decides the kind.
+  /** @type {[RegExp, string][]} */
   const fixed = [
     [/^implement task \d+\b/i, 'implement'],
     [/^fix task \d+ round \d+\b/i, 'fix'],
@@ -1529,6 +1530,7 @@ export function initWithoutBuilder(ev) {
  * Each pipeline step ends in a commit with a known subject (advance.mjs PRESETS and the skills'
  * commit lines), so a feature's branch history is its timeline. Order matters: the first match wins.
  */
+/** @type {[string, RegExp][]} */
 const STAGE_MARKS = [
   ['parked', /— parked:/],
   ['resumed', /unparked — was:|walk env restarted by the fleet/],
@@ -1607,7 +1609,7 @@ export const withoutAwake = (notes) => (notes ?? []).filter((n) => n !== AWAKE_N
  * sleep held off (-is), ending with the process (-w). Null off macOS, with BUILDER_CAFFEINATE=0, and
  * under node --test (NODE_TEST_CONTEXT): a test's fleet never holds a machine awake.
  */
-export function keepAwakeArgs({ platform, env = {}, pid }) {
+export function keepAwakeArgs(/** @type {any} */ { platform, env = {}, pid }) {
   if (platform !== 'darwin' || env.BUILDER_CAFFEINATE === '0' || env.NODE_TEST_CONTEXT) return null
   return ['-is', '-w', String(pid)]
 }
@@ -1685,6 +1687,6 @@ export function wallSummary(rows) {
   const n = rows.length
   const mean = (xs) => xs.reduce((a, b) => a + b, 0) / n
   const total = mean(rows.map((r) => r.wallMs))
-  const parts = STAGE_ORDER.map((k) => [k, mean(rows.map((r) => r.stages?.[k] ?? 0))]).filter(([, ms]) => ms >= 30000)
+  const parts = STAGE_ORDER.map((k) => /** @type {[string, number]} */ ([k, mean(rows.map((r) => r.stages?.[k] ?? 0))])).filter(([, ms]) => ms >= 30000)
   return `${duration(total)} start → merge${parts.length ? ` (${parts.map(([k, ms]) => `${STAGE_LABEL[k] ?? k} ${duration(ms)}`).join(' · ')})` : ''}`
 }

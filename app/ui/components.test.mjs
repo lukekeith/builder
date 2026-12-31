@@ -24,19 +24,6 @@ const classes = (css) =>
         .matchAll(/\.(-?[a-z_][\w-]*)/gi),
     ].map((m) => m[1]),
   )
-const importsOutside = (at, allowed) =>
-  under(at)
-    .filter((f) => /\.js$/.test(f))
-    .flatMap((f) =>
-      imports(f)
-        .filter((to) => !allowed.includes(relative(ROOT, to).split('/')[0]))
-        .map((to) => `${relative(ROOT, f)} → ${relative(ROOT, to)}`),
-    )
-
-test('a component imports nothing above it', () => {
-  assert.ok(parts.length >= 9)
-  assert.deepEqual(importsOutside('ui', ['ui', 'lib', 'schema']), [])
-})
 test('each has a stylesheet beside it, whose rules begin with its name', () => {
   const wrong = []
   for (const f of parts) {

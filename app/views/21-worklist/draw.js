@@ -23,8 +23,7 @@
 // (ui/layout/scrollview).
 // The modal is drawn over the whole grid, not inside this panel (lib/layer.js).
 // Records: every project's work, from the monitor (lib/api.js) — read again when it says they have changed. On a grid
-// the list ends at
-// the grid's now. Options: ?limit=30d (no further back than that, as the fleet timeline beside it).
+// the list ends at the grid's now. Options: ?limit=30d (no further back than that, as the fleet timeline beside it).
 import { INK, fade } from '../../lib/palette.js'
 import { projectColors, isWork } from '../../lib/projects.js'
 import { Nothing } from '../../lib/panel.js'
@@ -189,6 +188,7 @@ export async function mount(panel) {
   const blank = () => ({ kinds: new Set(), projects: new Set(), when: new Set() })
   const NOW = -1,
     QUIET = 5 * 60000
+  /** @type {[number, string, ...any[]][]} */
   const WHEN = [
     [NOW, 'Running now'],
     [0, 'Any time'],
@@ -437,9 +437,8 @@ export async function mount(panel) {
       panel.clock.seek(m)
     }
     // and the dashboard looks at that run's project: the views of one project's fleet load it (a project no fleet has
-    // run in has nothing for them to show)
-    // and what was picked, by kind: a panel that shows a run draws a fleet run or a session as that kind is drawn
-    // (views/23-run/draw.js)
+    // run in has nothing for them to show) and what was picked, by kind: a panel that shows a run draws a fleet run or
+    // a session as that kind is drawn (views/23-run/draw.js)
     const run = asRun(it),
       picks = { run, more: more.map(asRun) }
     if (FLEETS.has(it.p) && IDS[it.p])
@@ -653,6 +652,7 @@ export async function mount(panel) {
           `<button class="chip${DRAFT.kinds.has(k) ? ' on' : ''}" data-kind="${k}">${name}<em>${n[k].toLocaleString('en-US')}</em></button>`,
       ).join('')
       const all = SUM.filter((s) => s.fleets + s.runs + s.sessions > 0).sort((x, y) => y.ms - x.ms),
+        /** @type {[string, string, any[]][]} */
         tabs = [
           ['all', 'All', all],
           ['fleet', 'With fleet runs', all.filter((s) => s.fleets)],
