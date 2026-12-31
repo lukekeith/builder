@@ -4,6 +4,25 @@
 `claude plugin tag --push`, which refuses to tag unless `plugin.json` and the marketplace entry
 agree — see [RELEASING.md](RELEASING.md).
 
+## 6.6.1
+
+Nothing to change in an existing `.claude/builder.md`.
+
+**Added:**
+- Dashboard: ⌘Z (Ctrl+Z) takes back the last line dragged between panels, and the ones before it.
+
+**Changed:**
+- Configure: the lines between panels can no longer be dragged; they are moved in Edit layout or on the dashboard.
+- Lines of a dashboard that make one straight line are one line everywhere: take hold of either half, on the dashboard
+  or in Edit layout, and all of it lights up and moves. Hold Alt to pull a half away from the rest.
+- Edit layout: a line dragged near another comes to rest on it, as on the dashboard, and the two are one from then on.
+- A line dragged on the dashboard changes the two panels it is between and no others.
+
+**Fixed:**
+- Edit layout: a line brought level with the one beside it, so that they make one straight line, stays one line at any
+  size of the window. It was kept as two, which came apart when the window was made taller or shorter.
+- A panel beside others held to a height in pixels is no longer squeezed to nothing in a small window.
+
 ## 6.6.0
 
 **The monitor is rebuilt: real figures in every KPI, timelines that work together, a workshop for its views, and test
