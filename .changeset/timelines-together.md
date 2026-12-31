@@ -13,3 +13,4 @@ kind: added
 - A reset button beside a timeline's settings button takes it back to live at the zoom it is set to. **Live** goes back
   to now and leaves the zoom as it is.
 - A playhead that can be moved has a handle on top to take hold of.
+- A timeline on a dashboard left open takes in new agent runs and merges as they come, with no reload.

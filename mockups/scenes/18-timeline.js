@@ -25,18 +25,31 @@ import { timelineOf, settingsOf, shownOn, zoomed, ticks, spanName, nameOf } from
 
 const [DATA, ACT, WORK] = await Promise.all([data.fleet(), data.activity(), data.work()])
 if (!DATA?.sessions.length) throw new Error('No fleet has run in this project yet — or the monitor is not running (npm run dev:all).')
-const q = new URLSearchParams(settingsOf(Object.fromEntries(new URLSearchParams(location.search)))), SI = DATA.sessions[DATA.default] ? DATA.default : DATA.sessions.length - 1
-const SES = DATA.sessions[SI], AGENTS = ACT?.sessions?.[SI] ?? [], MIN = 60000, DAY = 24 * 60 * MIN
+const q = new URLSearchParams(settingsOf(Object.fromEntries(new URLSearchParams(location.search)))), runOf = (d) => (d.sessions[d.default] ? d.default : d.sessions.length - 1)
+let SES = DATA.sessions[runOf(DATA)] // the fleet run the records say is the one to look at
+const MIN = 60000, DAY = 24 * 60 * MIN
 const PAD = (SES.b - SES.a) * 0.02, A = SES.a - PAD, B = SES.b + PAD, SPAN = B - A // a little room either side of the run
 
 // how many agents were working in each minute of the run
 // How many agents were working in each minute — every agent on the machine (work.json); the fleet session's own agents
 // alone if that file is not there.
-const RUNS = (WORK?.units ?? []).filter((u) => u.n > 0 || u.b - u.a >= 120000), WHO = RUNS.length ? RUNS : AGENTS
-const M0 = Math.floor(Math.min(A, ...WHO.map((u) => u.a)) / MIN), BINS = Math.ceil(Math.max(B, ...WHO.map((u) => u.b)) / MIN) - M0 + 1, BUSY = new Float32Array(BINS)
-for (const g of WHO) for (let i = Math.floor(g.a / MIN) - M0, e = Math.floor(g.b / MIN) - M0; i <= e; i++) BUSY[i]++
+// All of it is worked out again as the records change: a dashboard is left open for days.
+let RUNS, M0, BINS, BUSY, MERGES, UNITS, PCOL
+const packs = new Map()
+function take(fleet, act, work) {
+  SES = fleet.sessions[runOf(fleet)]
+  RUNS = (work?.units ?? []).filter((u) => u.n > 0 || u.b - u.a >= 120000)
+  const who = RUNS.length ? RUNS : act?.sessions?.[runOf(fleet)] ?? []
+  let a = A, b = B
+  for (const u of who) { a = Math.min(a, u.a); b = Math.max(b, u.b) }
+  M0 = Math.floor(a / MIN); BINS = Math.ceil(b / MIN) - M0 + 1; BUSY = new Float32Array(BINS)
+  for (const g of who) for (let i = Math.floor(g.a / MIN) - M0, e = Math.floor(g.b / MIN) - M0; i <= e; i++) BUSY[i]++
+  MERGES = fleet.sessions.flatMap((x) => x.features.filter((f) => !f.open).map((f) => f.b)) // a feature still in flight has not merged
+  UNITS = RUNS.map((u) => ({ a: u.a, b: Math.max(u.b, u.a + 30000), p: u.p })).sort((p, n) => p.a - n.a); PCOL = projectColors(work).color
+  packs.clear()
+}
+take(DATA, ACT, WORK)
 const busyAt = (ms) => BUSY[Math.floor(ms / MIN) - M0] ?? 0
-const MERGES = DATA.sessions.flatMap((x) => x.features.filter((f) => !f.open).map((f) => f.b)) // a feature still in flight has not merged
 
 // on its own page nothing has set the clock yet: it opens part-way into the run, at real-time pace, as the grid does
 if (!store.shared) store.setTime(Math.round(SES.a + (SES.b - SES.a) * 0.45), 1)
@@ -143,7 +156,15 @@ const taskStarts = (d) => {
   return out.sort((a, b) => a - b)
 }
 let TASKS = taskStarts(DATA)
-data.on('project', async () => { const d = await data.fleet(); if (d) TASKS = taskStarts(d) })
+let asking = false, missed = false
+async function refresh() {
+  if (asking || document.hidden) { missed = true; return } // out of sight, or being read already: once more afterwards
+  asking = true; missed = false
+  try { const [f, a, w] = await Promise.all([data.fleet(), data.activity(), data.work()]); if (f?.sessions.length && w) { take(f, a, w); TASKS = taskStarts(f) } } finally { asking = false }
+  if (missed) refresh()
+}
+data.on('work', refresh) // any project's: the strip shows them all
+document.addEventListener('visibilitychange', () => { if (!document.hidden && missed) refresh() })
 /** to the start of the task before the playhead, or of the next one; past the last task, to now */
 const toTask = (dir) => {
   const t = store.now(), to = dir < 0 ? TASKS.findLast((a) => a < t - 2000) : TASKS.find((a) => a > t + 1000)
@@ -152,8 +173,6 @@ const toTask = (dir) => {
 const last = () => (store.shared ? store.live() : Math.min(B, store.live())) // now, as far as the strips go: the grid's now, or on a page of its own the end of its run
 // The agent runs, for the strip: oldest first, each in the first row that is free when it starts (up to `cap` rows;
 // past that it shares the row that frees soonest) — packed once per cap, so a run keeps its row as the window moves.
-const UNITS = RUNS.map((u) => ({ a: u.a, b: Math.max(u.b, u.a + 30000), p: u.p })).sort((p, n) => p.a - n.a), PCOL = projectColors(WORK).color
-const packs = new Map()
 function pack(cap) {
   if (packs.has(cap)) return packs.get(cap)
   const ends = [], row = new Uint16Array(UNITS.length)
@@ -172,7 +191,7 @@ const unzoom = (id) => { const t = timeline(id); if (!SHOWN) store.zoomTimeline(
 function mount(el, id = ME, { controls = CONTROLS, head = HEAD } = {}) {
   let pull = 0, wheeled = 0, settled = 0 // how far the strip is pulled past an end of the record (ms) — it is only drawn there: the window itself stops at the end · when the wheel last turned · the frame before
   const self = () => timeline(id), rest = () => Math.min(last(), self().end ?? Infinity), end = () => rest() + pull, start = () => end() - self().span
-  const shown = () => shownOn(self(), store.timelines, HIDDEN), EARLIEST = M0 * MIN
+  const shown = () => shownOn(self(), store.timelines, HIDDEN)
   el.className = 'tl' + (controls === 'above' ? ' above' : '')
   el.innerHTML = `<div class=track><canvas></canvas>${BARRED || controls !== 'none' ? '' : `<div class=long><button class=len tabindex=-1></button><button class=back tabindex=-1 title="${RESETS}" aria-label="${RESETS}">${RESET}</button>${OPEN ? `<button class=set tabindex=-1 title="settings for this timeline" aria-label="settings for this timeline">${GEAR}</button>` : ''}</div>`}</div>
     ${controls === 'none' ? '' : `<div class=ctl>
@@ -234,7 +253,7 @@ function mount(el, id = ME, { controls = CONTROLS, head = HEAD } = {}) {
   const says = (u) => (u.what === 'head' ? 'move' : u.id ? (!GRAB ? 'default' : u.what === 'window' ? (held ? 'grabbing' : 'grab') : 'col-resize') : head === 'drag' ? (ZOOM ? 'pointer' : 'ew-resize') : GRAB && shown().length ? 'pointer' : ZOOM ? 'grab' : 'default')
   // Its own window goes no further than now, nor back past the first work on record. Pulled past either, the strip
   // gives, less the further it is pulled, and let go it springs back — as the Agent timeline does (19).
-  const GIVE = 0.35, ends = () => { const h = last(); return [Math.min(h, EARLIEST + self().span), h] }
+  const GIVE = 0.35, ends = () => { const h = last(); return [Math.min(h, M0 * MIN + self().span), h] }
   /** the strip dragged to end here */
   const pan = (to) => { const [l, h] = ends(), at = Math.max(l, Math.min(h, to)); store.moveTimeline(id, at); pull = (to - at) * GIVE }
   /** the strip moved along by a turn of the wheel: past an end each turn moves it less */
