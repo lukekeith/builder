@@ -17,6 +17,16 @@ export default {
       about: 'in another color',
       params: { measure: 'commits', period: '7', color: 'teal' },
     },
+    {
+      name: 'Against a target',
+      about: 'one color up to it, another past it',
+      params: { base: 'target', target: '1M' },
+    },
+    {
+      name: 'Rings against the average',
+      about: 'the hours above it stand out',
+      params: { drawn: 'rings', base: 'average' },
+    },
     { name: 'Military time', about: '000 to 2100', params: { hours: 'military' } },
   ],
   data: [
@@ -25,7 +35,8 @@ export default {
   ],
   notes: [
     'The area of a wedge is how much there was, so an hour with twice as much has a wedge twice as large, not twice as long.',
-    'The dashed circle is an average hour. The short line in the middle is the hour it is now.',
+    'The dashed circle is the average of the hours with any, or the target. The short line in the middle is the hour it is now.',
+    'A target is for a work day of 8 hours. An hour of the day is held to an eighth of it for every day with any; in rings, an hour is held to an eighth.',
     'A panel too small for a ring for each day has the newest ones, and says from when.',
     'On a dashboard it follows the clock: scrub back, and what came later leaves the totals.',
     'Different files are not offered: one changed in two hours would count twice.',

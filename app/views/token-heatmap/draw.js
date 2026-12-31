@@ -18,7 +18,7 @@ import { canvas, ratio } from '../../ui/chart/canvas/canvas.js'
 import { fmt } from '../../lib/kpi.js'
 import { INK, colorOf, fade } from '../../lib/palette.js'
 import { dayAs, hourAs } from '../../lib/when.js'
-import { heldTo, linesOf, shade, STEPS } from '../../lib/heat.js'
+import { heldBy, heldTo, linesOf, shade, STEPS } from '../../lib/heat.js'
 import { esc } from '../../lib/text.js'
 import { PERIODS as LENGTHS } from '../../schema/units.js'
 
@@ -311,9 +311,8 @@ export async function mount(panel) {
       c = at?.cell,
       share = (v) => (L.sum ? ` · ${v / L.sum < 0.01 && v ? 'under 1' : Math.round((v / L.sum) * 100)}% of all` : '')
     const held = (v, b) => {
-      if (!B || !v || !b) return ''
-      const by = Math.round((v / b - 1) * 100)
-      return ` · ${by ? `${Math.abs(by)}% ${by > 0 ? 'above' : 'below'}` : 'at'} ${B.name}`
+      const said = heldBy(B, v, b)
+      return said && ` · ${said}`
     }
     const html = c
       ? `${esc(dayOf(c.t))}, ${esc(clock(c.t))} – ${esc(clock(c.t + L.len))} · <b>${n(c.v)}</b>${what(c.v)}${held(c.v, B?.cell)}${c.later ? ' · later than the moment shown' : ''}`

@@ -1,16 +1,21 @@
 // Clock: at which hours of the day most of something happens, round a clock of 24 hours with midnight at the top.
 //
 //   · clock   every day of the period together: a wedge for each hour, its area as large as what the hour comes to, the
-//             busiest at full strength and named in the middle. The dashed circle is an average hour
+//             busiest at full strength and named in the middle. The dashed circle is an average hour of
+//             those with any
 //   · rings   a ring for each day, the newest outermost, a cell for each hour in the shades of the Heatmap. As many
 //             days as there is room for rings
 //   · the short line in the middle is the hour it is. On a dashboard looking back it is that moment's, and what came
 //     later is faint and in no total
+//   · against the average or a target for a work day, as the Heatmap has it (heldTo, lib/heat.js): the circle is what
+//     an hour of the day is held to, and a wedge is one colour up to it and another past it. In rings a cell is one or
+//     the other. Neither is good or bad
 //
 // Records: the hours the Heatmap has (monitor/feeds/hours.mjs), and tokens from their own feed.
 // ?measure=tokens|active-time|spend|… ; ?drawn=clock|rings ; ?period=7|30|90 ; ?hours= how they are written
-// (lib/when.js) ; ?color=<colour>
-import { busiest, linesOf, shade, STEPS } from '../../lib/heat.js'
+// (lib/when.js) ; ?color=<colour> ;
+// ?base=none|average|target ; ?target=3M ; ?above=<colour> ; ?below=<colour>
+import { busiest, heldBy, heldTo, linesOf, shade, STEPS } from '../../lib/heat.js'
 import { fmt } from '../../lib/kpi.js'
 import { INK, colorOf } from '../../lib/palette.js'
 import { esc } from '../../lib/text.js'
@@ -31,6 +36,8 @@ export async function mount(panel) {
     unit = { spend: 'money', 'active-time': 'hours' }[of] ?? 'count',
     n = (v) => fmt(unit, unit === 'count' && v >= 10 ? Math.round(v) : v),
     hue = colorOf(set.color),
+    above = colorOf(set.above),
+    below = colorOf(set.below),
     state = { drawn: set.drawn, period: set.period },
     LENGTHS = PERIODS.filter(([d]) => opt('period').values.includes(String(d)))
   app.innerHTML = `<div class=ck><div class=ck-top hidden></div><div class=ck-map></div><div class=ck-none hidden></div><div class=ck-tip role=tooltip hidden></div></div>`
@@ -49,6 +56,7 @@ export async function mount(panel) {
   const back = () => (panel.clock.shared && panel.clock.live() - panel.clock.now() > 60000 ? panel.clock.now() : null)
 
   let d = null,
+    B = null, // what they are held to
     failed = false,
     says = []
   const say = (...lines) => says.push(lines) - 1
@@ -92,24 +100,38 @@ export async function mount(panel) {
       .join('')
   }
 
+  const held = (v, b) => {
+    const said = heldBy(B, v, b)
+    return said && ` · ${said}`
+  }
+
   function clock(L) {
     const P = place(0.36),
       v = L.bySlot,
       most = Math.max(...v),
       best = v.indexOf(most),
+      line = (B ?? heldTo(L, 'average', null, back() ?? d.now)).slot,
+      far = Math.max(most, B ? line : 0), // a target nothing has come to is in sight too
       // of the days there have been, up to the moment shown
       many = L.lines.filter((t) => t <= (back() ?? d.now)).length,
       // by area, or an hour with twice as much would look four times as large
-      reach = (x) => Math.sqrt(P.r0 ** 2 + (x / most) * (P.R ** 2 - P.r0 ** 2))
+      reach = (x) => Math.sqrt(P.r0 ** 2 + (x / far) * (P.R ** 2 - P.r0 ** 2))
+    const strong = (h) => (h === best ? '' : ' fill-opacity=0.62'),
+      piece = (from, to, h, color) =>
+        `<path class=on fill="${color}"${strong(h)} d="${wedge(P, from, Math.max(from + 1, to), h, 0.008)}" />`,
+      part = (x, h) =>
+        !B
+          ? piece(P.r0, reach(x), h, hue)
+          : piece(P.r0, reach(Math.min(x, line)), h, below) + (x > line ? piece(reach(line), reach(x), h, above) : '')
     const wedges = v.map((x, h) => {
-      const i = say(`<b>${span(h)}</b>`, `<b>${n(x)}</b> · ${share(x, L.sum)} of all`, x && `${n(x / many)} a day`)
-      return `<g data-i=${i}><path class=room d="${wedge(P, P.r0, P.R, h, 0)}" />${
-        x
-          ? `<path class=on fill="${hue}"${h === best ? '' : ' fill-opacity=0.62'} d="${wedge(P, P.r0, Math.max(P.r0 + 1, reach(x)), h, 0.008)}" />`
-          : ''
-      }</g>`
+      const i = say(
+        `<b>${span(h)}</b>`,
+        `<b>${n(x)}</b> · ${share(x, L.sum)} of all${held(x, line)}`,
+        x && `${n(x / many)} a day`,
+      )
+      return `<g data-i=${i}><path class=room d="${wedge(P, P.r0, P.R, h, 0)}" />${x ? part(x, h) : ''}</g>`
     })
-    return `<circle class=ground cx=${f(P.cx)} cy=${f(P.cy)} r=${f(P.R)} />${wedges.join('')}<circle class=mean cx=${f(P.cx)} cy=${f(P.cy)} r=${f(reach(L.sum / 24))} />${face(P)}${middle(P, [['busiest'], [hour(best), true], [`${share(most, L.sum)} of all`]])}`
+    return `<circle class=ground cx=${f(P.cx)} cy=${f(P.cy)} r=${f(P.R)} />${wedges.join('')}<circle class=mean cx=${f(P.cx)} cy=${f(P.cy)} r=${f(reach(line))} />${face(P)}${middle(P, [['busiest'], [hour(best), true], [`${share(most, L.sum)} of all`]])}`
   }
 
   let first = null // the oldest day there is a ring for, where not all have one
@@ -127,16 +149,24 @@ export async function mount(panel) {
           r = P.r0 + (c.line - from) * thick,
           i = say(
             `${day(L.lines[c.line])}, ${span(c.slot)}`,
-            `<b>${n(c.v)}</b>${c.later ? ' · later than the moment shown' : ''}`,
+            `<b>${n(c.v)}</b>${held(c.v, B?.cell)}${c.later ? ' · later than the moment shown' : ''}`,
           )
-        return `<path data-i=${i} fill="${s ? hue : INK.bright}" fill-opacity=${(STEPS[s] * (c.later && s ? 0.22 : 1)).toFixed(3)} d="${wedge(P, r, r + thick - gap, c.slot, 0.006)}" />`
+        return `<path data-i=${i}${s ? '' : ' class=bare'} fill="${s ? (!B ? hue : c.v >= B.cell ? above : below) : INK.bright}" fill-opacity=${(STEPS[s] * (c.later && s ? 0.22 : 1)).toFixed(3)} d="${wedge(P, r, r + thick - gap, c.slot, 0.006)}" />`
       })
     return `${cells.join('')}${face(P)}${middle(P, [[`${date(L.lines[from])} in,`], [`${date(L.lines.at(-1))} out`]])}`
+  }
+
+  /** how many are above what they are held to: hours of the day, or in rings the hours of each day */
+  const over = (L) => {
+    const all = state.drawn === 'rings' ? L.cells.filter((c) => c.v && !c.later).map((c) => c.v) : L.bySlot,
+      b = state.drawn === 'rings' ? B.cell : B.slot
+    return `${all.filter((v) => v && v >= b).length} of ${all.length} hours`
   }
 
   function draw() {
     const L = d ? linesOf(d, +state.period, back() ?? d.now) : null,
       any = L?.sum > 0 && map.clientWidth > 40 && map.clientHeight > 40
+    B = any ? heldTo(L, set.base, set.target, back() ?? d.now) : null
     says = []
     first = null
     map.innerHTML = any
@@ -157,15 +187,20 @@ export async function mount(panel) {
         ? [
             [named, n(L.sum)],
             [`busiest ${LONG} hours`, `${span(long.from, LONG)} · ${share(long.sum, L.sum)}`],
+            ...(B ? [[`above ${B.name}`, over(L)]] : []),
             ...(first ? [['rings', `from ${date(first)}`]] : []),
           ]
         : []
     top.hidden = panel.bar.present || app.clientHeight < 220 || !stats.length
     if (!top.hidden)
-      top.innerHTML = stats
-        .slice(app.clientWidth < 420 ? 1 : 0)
-        .map(([a, b]) => `<span>${esc(a)} <b>${esc(b)}</b></span>`)
-        .join('')
+      top.innerHTML =
+        stats
+          .slice(app.clientWidth < 420 ? 1 : 0, app.clientWidth < 640 ? 2 : 4)
+          .map(([a, b]) => `<span>${esc(a)} <b>${esc(b)}</b></span>`)
+          .join('') +
+        (B && app.clientWidth >= 420
+          ? `<div class=key><i style="background:${below}"></i><span>below</span><i style="background:${above}"></i><span>above ${B.name}</span></div>`
+          : '')
     panel.bar.set({
       controls: [
         {

@@ -15,6 +15,7 @@
 //                             every day
 //                             with any; against the average, each to that of its own kind: those that are over and had
 //                             any
+//   heldBy(B, v, b)  how v compares with b, one of B's: '20% above target', or '' where there is nothing to say
 //   busiest(xs, n)  → the n in a row with the most, round the clock: { from, sum }
 export const STEPS = [0.045, 0.2, 0.38, 0.56, 0.78, 1] // how strong each shade is drawn
 export const shade = (v, top) => (v > 0 && top > 0 ? Math.max(1, Math.min(5, Math.ceil(Math.sqrt(v / top) * 5))) : 0)
@@ -76,6 +77,11 @@ export function heldTo(L, base, target, until) {
   }
 }
 
+export function heldBy(B, v, b) {
+  if (!B || !v || !b) return ''
+  const by = Math.round((v / b - 1) * 100)
+  return `${by ? `${Math.abs(by)}% ${by > 0 ? 'above' : 'below'}` : 'at'} ${B.name}`
+}
 export function busiest(xs, n) {
   let best = { from: 0, sum: 0 }
   xs.forEach((_, from) => {

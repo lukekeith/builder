@@ -32,6 +32,9 @@ One view, two ways to draw it, for the twelve figures that add up over the hours
 - **Rings.** A ring for each day, the newest outermost, in the Heatmap's shades. A small panel has the newest days, and
   says from when.
 
+Against the average or a target for a work day it has two colors, set as the Heatmap's are and held to the same shares:
+a wedge changes color at the dashed circle, a ring's cell is one or the other.
+
 It follows a dashboard's clock, as the Heatmap does. The Bar view does not: like the treemap, it shows the latest.
 
 ## Where the numbers come from

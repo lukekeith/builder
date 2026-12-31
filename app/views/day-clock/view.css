@@ -21,6 +21,20 @@
     white-space: nowrap;
     overflow: hidden;
   }
+  .ck-top .key {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+  }
+  .ck-top .key i {
+    width: 10px;
+    height: 10px;
+  }
+  .ck-top .key span + i {
+    margin-left: 8px;
+  }
   .ck b {
     color: var(--text);
     font-weight: 600;
@@ -50,15 +64,13 @@
   .ck .room {
     fill: transparent;
   }
-  .ck [data-i]:hover .room {
-    fill: var(--bright-a05);
-  }
-  .ck [data-i]:hover .on {
-    fill-opacity: 1;
-  }
+  .ck [data-i]:hover .on,
   .ck path[data-i]:hover {
-    stroke: var(--text);
-    stroke-width: 1.5;
+    fill-opacity: 1;
+    filter: brightness(1.25);
+  }
+  .ck path.bare:hover {
+    fill-opacity: 0.16;
   }
   .ck .mean {
     fill: none;

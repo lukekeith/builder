@@ -1273,6 +1273,28 @@
      "13:00"
     ]
    },
+   "base": {
+    "title": "Measured against",
+    "values": [
+     "none",
+     "average",
+     "target"
+    ],
+    "names": [
+     "nothing",
+     "average",
+     "a target"
+    ]
+   },
+   "target": {
+    "title": "Target a work day"
+   },
+   "above": {
+    "title": "Above"
+   },
+   "below": {
+    "title": "Below"
+   },
    "color": {
     "title": "Color"
    }
