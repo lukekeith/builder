@@ -45,6 +45,7 @@ export default defineView({
     },
     {
       key: 'period',
+      bar: { as: 'the period' },
       section: 'Data',
       title: 'Period',
       type: 'choice',

@@ -7,7 +7,8 @@
 //   keyOf(run, by)        what a run is counted under
 //   spread(runs, { by, measure, most, first })  → { list, sum, others }   by: work, project or model
 //     list: [{ key, name, n, share, usual, from, to, late, over(v) }] the most runs first, `most` of them at the most.
-//       first: a Set of keys that are among them before any other, for as many as there is room for
+//       first: a Set of keys that are among them before any other, for as many as there is room for,
+//       however few runs they have
 //       One with too few runs to say what is usual is left out, and so are runs of no kind (others: how many)
 //       usual: the middle run · from, to: 8 in 10 are between · late: 19 in 20 are under it, null for too few to say
 //       over(v): how much of them is under v, 0 to 1
@@ -52,7 +53,7 @@ export function spread(runs, { by, measure, most = 6, first = new Set() }) {
     if (key != null && key !== 'other') groups.set(key, [...(groups.get(key) ?? []), value(r)])
   }
   const shown = [...groups]
-      .filter(([, of]) => of.length >= FEW)
+      .filter(([key, of]) => of.length >= FEW || first.has(key))
       .sort((a, b) => Number(first.has(b[0])) - Number(first.has(a[0])) || b[1].length - a[1].length)
       .slice(0, most)
       .sort((a, b) => b[1].length - a[1].length),

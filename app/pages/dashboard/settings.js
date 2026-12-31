@@ -17,6 +17,7 @@ import { metricOf, shownAs } from '../../schema/metrics.js'
 import { ownConfig, usualBar } from '../../lib/setup.js'
 import { esc } from '../../lib/text.js'
 import { timelinesIn } from '../../lib/timelines.js'
+import { settled } from '../../schema/picks.js'
 import { dialog, FADE } from '../../ui/layout/dialog/dialog.js'
 import { button } from '../../ui/primitive/button/button.js'
 import { field, textBox } from '../../ui/primitive/field/field.js'
@@ -28,14 +29,19 @@ export function panelSettings(
   { session, domain, linked, root, board, grid, vizzes, projects, refreshed, again: reload },
 ) {
   shown?.(true)
+  // what was picked on the panel itself is part of what it is set to: the form shows it, and Apply is the last word
+  const present = settled(
+    vizzes.find((v) => v.id === c.m),
+    { config: c.params, picks: c.picks, memory: c.memory },
+  )
   const draft = {
     viz: c.m,
     title: c.title ?? '',
-    config: { ...(c.params ?? {}) },
+    config: { ...present.config },
     pin: c.pin ?? null,
     bar: c.bar ?? 'top',
     live: c.live !== false,
-    memory: c.memory ?? null,
+    memory: present.memory,
     fresh: false,
     timelines: timelinesIn(board.cells.filter((x) => x !== c)),
     // timelines: the others on this dashboard · bar: where the title bar is — 'top', 'bottom' or 'none' · fresh: set up
@@ -197,8 +203,8 @@ export function panelSettings(
     if (other)
       Object.assign(draft, {
         viz: to,
-        config: back ? { ...(c.params ?? {}) } : {},
-        memory: back ? (c.memory ?? null) : null,
+        config: back ? { ...present.config } : {},
+        memory: back ? present.memory : null,
         fresh: !back,
         bar: back
           ? (c.bar ?? 'top')
@@ -286,7 +292,7 @@ export function panelSettings(
           ? { picks: null, tags: null, memory: draft.memory }
           : draft.fresh
             ? { picks: null, memory: draft.memory }
-            : null,
+            : { picks: present.picks, memory: draft.memory },
       /** @type {any} */
       next = {
         viz: draft.viz,

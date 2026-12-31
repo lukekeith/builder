@@ -10,8 +10,8 @@
 //   tokensNow(db, now) { now, step, end, landed, rows: as above, a value every `step` ms, runs } — tokens a second
 //   over the minute before
 //       runs      [{ project, work, model, v }] the same by all three at once; work: as a run as a whole (runKind)
-//   agentsNow(db, now) { now, agents: [{ id, name, project, feature, work, model, a, out }] } — out: in the last ten
-//   minutes
+//   agentsNow(db, now) { now, agents: [{ id, name, project, feature, work, run, model, a, out }] } — out: in the last
+//   ten minutes · run: as in runs
 import { bucketsOf, startOf } from '../../app/lib/buckets.js'
 import { runKind, workOf } from '../../app/lib/work.js'
 import { modelOf } from '../collect/tokens.mjs'
@@ -180,13 +180,14 @@ export function agentsNow(db, now = Date.now()) {
     agents: [...at]
       .filter(([id]) => who.has(id))
       .map(([id, a]) => {
-        const { name, project, feature, work, model } = who.get(id)
+        const { name, project, feature, work, run, model } = who.get(id)
         return {
           id,
           name: name ?? (id.includes('/') ? 'an agent' : 'a session'),
           project,
           feature,
           work,
+          run,
           model,
           a,
           out: out.get(id) ?? 0,

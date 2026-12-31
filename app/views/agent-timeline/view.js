@@ -9,8 +9,22 @@ export default defineView({
   scope: 'machine',
   fit: [1.5, 8],
   options: [
-    { key: 'p', title: 'Range', type: 'choice', values: ['1d', '7d', '1mo', '3mo', '1y', 'all'], default: 'all' },
-    { key: 'show', title: 'Shows', type: 'choice', values: ['both', 'fleets', 'agents'], default: 'both' },
+    {
+      key: 'p',
+      bar: { as: 'how much time is on show', says: { '1 d': '1d', '7 d': '7d', '1 mo': '1mo' } },
+      title: 'Range',
+      type: 'choice',
+      values: ['1d', '7d', '1mo', '3mo', '1y', 'all'],
+      default: 'all',
+    },
+    {
+      key: 'show',
+      bar: { as: 'what is drawn' },
+      title: 'Shows',
+      type: 'choice',
+      values: ['both', 'fleets', 'agents'],
+      default: 'both',
+    },
     {
       key: 'limit',
       title: 'No further back than',

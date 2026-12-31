@@ -10,6 +10,10 @@ export default defineView({
   options: [
     {
       key: 'p',
+      bar: {
+        as: 'how much time to watch',
+        says: { 'last 24 h': '24h', '3 d': '3d', '7 d': '7d', 'this fleet': 'fleet' },
+      },
       title: 'Range',
       type: 'span',
       default: '',

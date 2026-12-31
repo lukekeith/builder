@@ -45,6 +45,7 @@ export default defineView({
     },
     {
       key: 'drawn',
+      bar: { as: 'drawn as' },
       section: 'Data',
       title: 'Drawn as',
       type: 'choice',
@@ -55,6 +56,7 @@ export default defineView({
     },
     {
       key: 'period',
+      bar: { as: 'the period' },
       section: 'Data',
       title: 'Period',
       type: 'choice',

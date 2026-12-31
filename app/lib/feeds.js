@@ -311,6 +311,7 @@ export const FEEDS = {
       f('agents[].project', 'text', 'its project'),
       f('agents[].feature', 'text', 'its feature', nul),
       f('agents[].work', 'text', 'its kind of work'),
+      f('agents[].run', 'text', 'the same, as a run as a whole has it (Spread)'),
       f('agents[].model', 'text', 'its model', nul),
       f('agents[].a', 'time', 'since when'),
       f('agents[].out', 'number', 'tokens it wrote in the last ten minutes'),

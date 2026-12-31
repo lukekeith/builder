@@ -78,6 +78,7 @@ export default defineView({
     },
     {
       key: 'period',
+      bar: { as: 'the period the chart is of', says: { '24 hours': '1' } },
       section: 'Data',
       title: 'Period',
       type: 'choice',

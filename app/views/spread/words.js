@@ -2,7 +2,7 @@
 // figure over each summit.
 //
 //   words(g, { w, h, three, m, scaled, names, kept, dots, late }) → is something still on its way to its place?
-//     scaled: with the scale · names: [{ name, value, hue }] in the order of the peaks, or none
+//     scaled: with the scale · names: [{ name, value, hue, idle }] in the order of the peaks, or none
 //     kept: a Map of its own, for where they are
 //     dots: [{ x, y, slow, near, gone }], on the screen
 //   roomOf(w, h, labels)      { head, foot }: how much is left for words over and under the land
@@ -52,7 +52,12 @@ function scale(g, { w, h, three, m }) {
 function summits(g, { w, three, names, kept }) {
   const taken = []
   let moving = false
-  const all = names.map((n, i) => ({ ...n, p: three.top(i) })).sort((a, b) => a.p.y - b.p.y)
+  const all = names
+    .map((n, i) => ({ ...n, p: three.top(i) }))
+    .sort(
+      // where there is no room for all, those where nothing goes on are the ones without
+      (a, b) => Number(a.idle) - Number(b.idle) || a.p.y - b.p.y,
+    )
   for (const { name, value, hue, p } of all) {
     g.font = `600 16px ${FONT}`
     const big = g.measureText(value).width

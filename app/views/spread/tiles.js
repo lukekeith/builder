@@ -4,7 +4,8 @@
 //
 //   const t = tiles(panel, { root, body, row, grip, side, lit(i) })   side: top, right, bottom or left, or null: none
 //     root: it is told how it is laid out, by its classes · lit(i): the tile pointed at, or -1
-//   t.set(list)     [{ name, value, says, hue, late }] in order; those there is no room for are left out
+//   t.set(list)     [{ name, value, says, hue, late, idle }] in order; those there is no room for are left
+//                   out, the ones where nothing goes on (idle) before the others
 //   t.layout()      after a change of size
 //   t.light(i)      the tile that is brighter, or -1
 import { arrange, held } from '../../lib/tiles.js'
@@ -51,10 +52,13 @@ export function tiles(panel, { root, body, row, grip, side, lit }) {
     row.style.setProperty('--n', cols)
     row.style.setProperty('--val', `${val}px`)
     const html = list
+      .map((t, i) => ({ t, i }))
+      .sort((a, b) => Number(a.t.idle) - Number(b.t.idle) || a.i - b.i)
       .slice(0, n)
+      .sort((a, b) => a.i - b.i)
       .map(
-        (t, i) =>
-          `<div data-i=${i} class="${[Math.floor(i / cols) < rows - 1 ? 'over' : '', i % cols === cols - 1 ? 'end' : '', i === on ? 'on' : ''].join(' ').trim()}" style="--c:${t.hue}"><small><i></i>${esc(t.name)}</small><b>${esc(t.value)}</b><em${t.late ? ` style="color:${t.late}"` : ''}>${esc(t.says)}</em></div>`,
+        ({ t, i }, j) =>
+          `<div data-i=${i} class="${[Math.floor(j / cols) < rows - 1 ? 'over' : '', j % cols === cols - 1 ? 'end' : '', i === on ? 'on' : ''].join(' ').trim()}" style="--c:${t.hue}"><small><i></i>${esc(t.name)}</small><b>${esc(t.value)}</b><em${t.late ? ` style="color:${t.late}"` : ''}>${esc(t.says)}</em></div>`,
       )
       .join('')
     if (html !== said) row.innerHTML = said = html

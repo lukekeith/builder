@@ -20,6 +20,7 @@ export default defineView({
     },
     {
       key: 'drawn',
+      bar: { as: 'drawn as' },
       title: 'Drawn as',
       type: 'choice',
       values: ['hexagons', 'contours'],
@@ -28,6 +29,7 @@ export default defineView({
     },
     {
       key: 'kind',
+      bar: { as: 'the kind of work' },
       section: 'Data',
       title: 'Kind of work',
       type: 'choice',

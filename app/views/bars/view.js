@@ -50,6 +50,7 @@ export default defineView({
     },
     {
       key: 'drawn',
+      bar: { as: 'bars are' },
       section: 'Data',
       title: 'Bars are',
       type: 'choice',
@@ -60,6 +61,10 @@ export default defineView({
     },
     {
       key: 'by',
+      bar: {
+        as: 'grouped by',
+        says: { 'by project': 'project', 'by feature': 'feature', 'by type of work': 'work', 'by model': 'model' },
+      },
       section: 'Data',
       title: 'Grouped by',
       type: 'choice',
@@ -70,6 +75,7 @@ export default defineView({
     },
     {
       key: 'period',
+      bar: { as: 'the period' },
       section: 'Data',
       title: 'Period',
       type: 'choice',

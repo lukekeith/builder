@@ -20,6 +20,7 @@ export default defineView({
     },
     {
       key: 'layout',
+      bar: { as: 'how the tiles are laid out' },
       title: 'Laid out as',
       type: 'choice',
       values: ['grid', 'row', 'stack'],
@@ -28,6 +29,7 @@ export default defineView({
     },
     {
       key: 'period',
+      bar: { as: 'the period the figures are of', says: { '24 hours': '1' } },
       title: 'Period',
       type: 'choice',
       values: DAYS,

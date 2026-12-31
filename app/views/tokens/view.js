@@ -12,6 +12,7 @@ export default defineView({
   options: [
     {
       key: 'period',
+      bar: { as: 'the period' },
       section: 'Data',
       title: 'Period',
       type: 'choice',
@@ -21,6 +22,7 @@ export default defineView({
     },
     {
       key: 'by',
+      bar: { as: 'by', says: { all: 'none' } },
       section: 'Data',
       title: 'Divided by',
       type: 'choice',

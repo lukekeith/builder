@@ -10,6 +10,10 @@ export default defineView({
   options: [
     {
       key: 'p',
+      bar: {
+        as: 'range: how much time is on show, which fixes what a circle is — scroll on the chart to fly through time at that scale',
+        says: { 'last 24 h': '24h', today: 'day', 'this week': 'week', 'this month': 'month' },
+      },
       title: 'Range',
       type: 'span',
       default: '',
@@ -21,6 +25,7 @@ export default defineView({
     },
     {
       key: 'by',
+      bar: { as: 'a line per', says: { 'kind of work': 'kind', project: 'project' } },
       title: 'A line is',
       type: 'choice',
       values: ['kind', 'project'],
@@ -29,6 +34,7 @@ export default defineView({
     },
     {
       key: 'labels',
+      bar: { as: 'labels', says: { on: '' } },
       title: 'Names',
       type: 'flag',
       values: ['', 'off'],

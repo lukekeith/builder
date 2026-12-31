@@ -3,6 +3,7 @@
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { make } from '../trees.mjs'
+import SPREAD from '../../../app/views/spread/view.js'
 
 const { SCENES } = await import(pathToFileURL(join(make('pin'), 'mockups/lib/scenes.js')).href)
 const other = (o) =>
@@ -126,6 +127,36 @@ export default [
       const now = (await w.get(`/api/dashboards/${id}`)).panels[panel]
       must(now.config?.kpi === 'lines-added', `kept: ${JSON.stringify(now)}`)
       must(!('kpis' in now.config), 'the view left behind left its setting')
+    },
+  },
+  {
+    name: 'what was picked in a title bar is what its settings open with, and what is applied there is shown',
+    covers: 'C10',
+    now: true,
+    async run(w) {
+      const id = await w.board(2),
+        panel = Object.keys((await w.get(`/api/dashboards/${id}`)).panels)[1],
+        must = (ok, what) => {
+          if (!ok) throw new Error(what)
+        }
+      await w.send('PATCH', `/api/panels/${panel}`, {
+        viz: SPREAD.id,
+        config: { size: 'alike' },
+        picks: { 'sized by': 'Runs at work, live' },
+        memory: { turning: false },
+      })
+      await w.go({ board: 2 })
+      await w.a.gear(w.page, 1).click()
+      await w.pass(800)
+      const d = w.a.dialog(w.page),
+        text = await d.innerText()
+      must(/runs at work, live/i.test(text), 'the settings say what was picked')
+      await w.shot('settings')
+      await d.getByRole('button', { name: 'Apply' }).click()
+      await w.pass(2500)
+      const now = (await w.get(`/api/dashboards/${id}`)).panels[panel]
+      must(now.config?.size === 'agents' && now.config?.turning === 'off', `kept: ${JSON.stringify(now)}`)
+      must(!now.picks && !now.memory, `still picked: ${JSON.stringify(now)}`)
     },
   },
   {

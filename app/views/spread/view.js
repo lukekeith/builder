@@ -45,6 +45,7 @@ export default defineView({
     },
     {
       key: 'turning',
+      memory: 'turning',
       section: 'Rotation',
       title: 'Rotates',
       type: 'flag',
@@ -77,6 +78,7 @@ export default defineView({
     },
     {
       key: 'by',
+      bar: { as: 'a peak for each' },
       section: 'Data',
       title: 'A peak for each',
       type: 'choice',
@@ -86,6 +88,7 @@ export default defineView({
     },
     {
       key: 'size',
+      bar: { as: 'sized by' },
       top: true,
       section: 'Data',
       title: 'Height',

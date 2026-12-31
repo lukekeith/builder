@@ -14,6 +14,7 @@ export default defineView({
   options: [
     {
       key: 'map',
+      bar: { as: 'the map', says: { 'working now': 'now' }, clears: ['group', 'within', 'by', 'color'] },
       section: 'Data',
       title: 'Map',
       type: 'choice',
@@ -48,6 +49,7 @@ export default defineView({
     },
     {
       key: 'by',
+      bar: { as: 'what a block is as large as' },
       section: 'Data',
       title: 'Sized by',
       type: 'choice',
@@ -100,6 +102,7 @@ export default defineView({
     },
     {
       key: 'period',
+      bar: { as: 'the period' },
       section: 'Data',
       title: 'Period',
       type: 'choice',

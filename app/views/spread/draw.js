@@ -89,7 +89,6 @@ export async function mount(panel) {
     },
   })
 
-  const asked = `${set.turning} ${set.speed}`
   let work = null,
     reading = false,
     runs = [],
@@ -97,6 +96,7 @@ export async function mount(panel) {
     flows = 0, // how fast, on its way to how fast it is to
     busy = new Map(), // what goes on now, key → { now, most }
     alive = new Map(),
+    agents = [], // at work now, as their feed has them
     focus = null,
     drawn = { list: [], sum: 0 }, // the peaks, the first at the back
     hues = [], // the color each is told by
@@ -112,8 +112,8 @@ export async function mount(panel) {
     told = '',
     angle = null, // the side it is seen from
     pace = 0, // how fast it turns, 0 to 1: it starts and stops gently
-    // what its button was last left at, until the setting is changed
-    turning = panel.memory.value?.was === asked ? panel.memory.value.turning : set.turning && !still()
+    // what its button was last left at: applying its settings puts an end to that (schema/picks.js)
+    turning = panel.memory.value?.turning ?? (set.turning && !still())
   const beat = pulse(panel, { heard: () => lift() }),
     seen = new Map(), // key → when something last went on there
     globs = new Map(), // id → a dot
@@ -122,25 +122,38 @@ export async function mount(panel) {
   const often = (v) => `${v < 0.01 ? 'under 1' : Math.round(v * 100)}%`
   const back = () => (panel.clock.shared && panel.clock.live() - panel.clock.now() > 60000 ? panel.clock.now() : null)
   function now() {
-    const project = panel.data.project(),
-      p = project && project !== ALL ? work.ids.indexOf(project) : null
+    const p = only()
     return split(p == null ? runs : runs.filter((r) => r.p === p), back() ?? Date.now(), { alive, days: +set.period })
   }
   const figure = (g) => (m.figure ?? m.tick)(g.usual)
+  /** the project it is held to, by its place, or null. A peak for each project is all of them, unless it is pinned */
+  function only() {
+    const project = panel.data.project()
+    if (!project || project === ALL || (state.by === 'project' && !panel.pinned)) return null
+    return work.ids.indexOf(project)
+  }
   const live = () => state.size === 'tokens' || state.size === 'agents'
+  // tokens come and go by the second: one that wrote some lately is not idle
+  const idle = (g) => live() && !(state.size === 'tokens' ? seen.has(g.key) : busy.get(g.key)?.now)
   /** what goes on at each peak, by what the heights follow */
   function goingOn() {
-    const at = back()
+    const at = back(),
+      i = only()
     if (state.size === 'agents') {
-      const out = new Map()
-      for (const { run } of now().live) {
-        const n = (out.get(keyOf(run, state.by))?.now ?? 0) + 1
-        out.set(keyOf(run, state.by), { now: n, most: n })
+      const out = new Map(),
+        those =
+          at == null
+            ? agents
+                .map((a) => ({ kind: a.run, p: work.projects.indexOf(a.project), model: a.model }))
+                .filter((r) => i == null || r.p === i)
+            : now().live.map((x) => x.run)
+      for (const run of those) {
+        const key = keyOf(run, state.by),
+          n = (out.get(key)?.now ?? 0) + 1
+        out.set(key, { now: n, most: n })
       }
       return out
     }
-    const project = panel.data.project(),
-      i = project && project !== ALL ? work.ids.indexOf(project) : null
     return beat.tokens({
       at,
       runs: every,
@@ -155,19 +168,23 @@ export async function mount(panel) {
     const top = most()
     return drawn.list.map((g) => heightOf(busy.get(g.key)?.now ?? 0, top))
   }
+  /** which something has gone on in lately */
+  function saw() {
+    const t = Date.now()
+    for (const [key, x] of busy) if (x.now) seen.set(key, t)
+    for (const [key, at] of seen) if (t - at > 6e5) seen.delete(key)
+  }
   /** the peaks, as high as what goes on now makes them */
   function lift() {
     if (!work || !(live() || set.stirs === 'live')) return
     busy = goingOn()
     if (live()) {
-      const t = Date.now()
-      for (const [key, x] of busy) if (x.now) seen.set(key, t)
-      for (const [key, at] of seen) if (t - at > 6e5) seen.delete(key)
+      saw()
       const shown = new Set(drawn.list.map((g) => g.key))
       // one that is not shown takes the place of one where nothing goes on
       if (
         [...seen.keys()].some((k) => !shown.has(k) && drawn.could?.has(k)) &&
-        drawn.list.some((g) => !seen.has(g.key))
+        (drawn.list.length < +set.most || drawn.list.some((g) => !seen.has(g.key)))
       )
         return build()
       three.heights(heights())
@@ -196,14 +213,24 @@ export async function mount(panel) {
   }
   function build() {
     if (!work) return
-    const past = now().past,
-      how = { by: state.by, measure: set.measure },
-      all = live() ? spread(past, { ...how, most: Infinity }).list : []
+    const { past, live: going } = now(),
+      had = new Set(past.map((r) => keyOf(r, state.by))),
+      // a kind of which none has finished yet stands where those at work have got to
+      begun = live() ? going.filter((x) => !had.has(keyOf(x.run, state.by))) : [],
+      counted = [...past, ...begun.map(({ run, s, n }) => ({ ...run, s, n }))]
     if (state.size === 'tokens' || set.stirs === 'live') beat.want()
-    if (live()) busy = goingOn()
+    if (live()) {
+      busy = goingOn()
+      saw()
+    }
     drawn = {
-      ...spread(past, { ...how, most: +set.most, first: live() ? new Set(seen.keys()) : undefined }),
-      could: new Set(all.map((g) => g.key)),
+      ...spread(counted, {
+        by: state.by,
+        measure: set.measure,
+        most: +set.most,
+        first: live() ? new Set(seen.keys()) : undefined,
+      }),
+      could: new Set(counted.map((r) => keyOf(r, state.by)).filter((k) => k != null && k !== 'other')),
     }
     if (state.by === 'project') for (const g of drawn.list) g.name = work.projects[g.key]
     const colors = paint(drawn.list),
@@ -278,6 +305,7 @@ export async function mount(panel) {
     (key, { values }) =>
     (i) => {
       state[key] = values[i]
+      seen.clear()
       globs.clear()
       build()
     }
@@ -305,6 +333,7 @@ export async function mount(panel) {
                 : `${count(g.n, 'run')} · ${often(g.share)}`,
           hue: hues[i],
           late: slow ? late : null,
+          idle: idle(g),
         }
       }),
     )
@@ -312,7 +341,7 @@ export async function mount(panel) {
   const total = () => [...busy.values()].reduce((n, x) => n + x.now, 0)
   function turn() {
     turning = !turning
-    panel.memory.save({ ...panel.memory.value, turning, was: asked })
+    panel.memory.save({ ...panel.memory.value, turning })
     head()
   }
   function head() {
@@ -321,7 +350,7 @@ export async function mount(panel) {
       stats = [
         ...(set.running
           ? [
-              ['at work', String(live.length)],
+              ['at work', String(state.size === 'agents' ? total() : live.length)],
               ['slow', String(slow), slow ? late : undefined],
             ]
           : []),
@@ -334,6 +363,9 @@ export async function mount(panel) {
       key = JSON.stringify([stats, w, state, turning, drawn.list.map((g) => g.name), hues])
     if (key === told) return
     told = key
+    const i = work ? only() : null
+    // it says whose they are, where it goes by what is selected
+    panel.bar.scope(i == null ? 'all projects' : (work?.projects[i] ?? ''))
     panel.bar.set({
       controls: [
         { title: 'a peak for each', options: BY.names, on: BY.values.indexOf(state.by), pick: pick('by', BY) },
@@ -412,7 +444,9 @@ export async function mount(panel) {
         three,
         m,
         scaled: set.scale,
-        names: labels ? drawn.list.map((g, i) => ({ name: g.name, value: toldBy(g), hue: hues[i] })) : [],
+        names: labels
+          ? drawn.list.map((g, i) => ({ name: g.name, value: toldBy(g), hue: hues[i], idle: idle(g) }))
+          : [],
         kept,
         dots: [...globs.values()]
           .filter((d) => drawn.list.includes(d.g))
@@ -474,6 +508,7 @@ export async function mount(panel) {
     build()
   })
   const heard = panel.data.watch('agents', (d) => {
+      agents = d.agents
       alive = new Map(d.agents.map((a) => [a.id, a.a]))
       seat()
       if (state.size === 'agents') lift()

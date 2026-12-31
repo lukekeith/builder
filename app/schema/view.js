@@ -11,6 +11,7 @@
 //             icons    its choices drawn, by name (pages/settings/form.js)
 //             when     { base: ['target'] }: offered only while another is set to one of those. It is read all the same
 //             top      in the catalog it is always on the bar, where the rest are behind a button if they don't fit
+//             bar, memory  where it is picked on the panel itself, for its settings to open with that (schema/picks.js)
 //             A title, and the words for a choice, are kept with a panel that has it chosen in its title bar: rewording
 //             one loses that. names.json holds them to what they are
 //   addressing  what an address can say to it that is not a setting: read and checked the same way, never in the form
