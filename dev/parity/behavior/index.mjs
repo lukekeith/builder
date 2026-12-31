@@ -25,7 +25,7 @@ const all = (
   )
 )
   .flat()
-  .filter((s) => !only || s.name.includes(only))
+  .filter((s) => (!only || s.name.includes(only)) && !(self && s.now))
   .sort((x, y) => !!y.dev - !!x.dev) // the longest first
 const OUT = join(WORK, 'out-behavior')
 mkdirSync(OUT, { recursive: true })
@@ -164,7 +164,10 @@ async function play(b, side, s) {
     },
     async shot(name, n = null) {
       const clip = n == null ? undefined : await (typeof n === 'number' ? a.panels(w.page).nth(n) : n).boundingBox()
+      // hidden for the picture alone: out of sight, it could not be pressed
+      const hide = s.now ? null : await w.page.addStyleTag({ content: `${a.unlike} { visibility: hidden !important }` })
       shots.push([name, await w.p.shot(clip)])
+      await hide?.evaluate((el) => el.remove())
     },
   }
   let failed = null
@@ -282,7 +285,9 @@ await Promise.all(
       const from = Date.now()
       for (let i = 0; i < 3; i++) {
         // different: played again on both, twice at most, before it counts
-        ;[p, n] = await Promise.all([old(s, b, i > 0), one(self ? 'self' : 'next', s, b)])
+        ;[p, n] = await Promise.all([s.now ? null : old(s, b, i > 0), one(self ? 'self' : 'next', s, b)])
+        // what the pin never did is held to what the scenario itself says
+        if (s.now) p = { ...n, failed: null }
         why = compare(s, p, n)
         if (!why.length) {
           if (i) again.push(s.name)

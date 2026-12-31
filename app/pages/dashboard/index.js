@@ -23,7 +23,7 @@ import { Dashboard, DRAFT } from '../../stores/ui/dashboard.js'
 import { floatbar } from '../../ui/layout/floatbar/floatbar.js'
 import { bar } from './bar.js'
 import { configure, wasOn } from './configure.js'
-import { designer, KEY, LAYOUT_ICON } from './designer/designer.js'
+import { designer, LAYOUT_ICON } from './designer/designer.js'
 import { looking } from './looking.js'
 import { matrix } from './matrix.js'
 import { arrive, leave } from './passage.js'
@@ -225,14 +225,14 @@ export async function dashboard(root, top) {
   })
 }
 /**
- * A dashboard still being put together — a panel of it has no view yet — keeps the tools at hand: the same floating bar
- * the designer has, its layout editor off; pressing it goes back to the drawing board. Hide puts the bar away for this
+ * A dashboard still being put together — a panel of it has no view yet — keeps the way back to the drawing
+ * board at hand, on a floating bar. Hide puts the bar away for this
  * dashboard — a panel may be left empty on purpose — until its layout is edited again; the way back to the editor is
  * then the dashboard's own menu (Edit layout).
  */
 function toolbar(root, { edit, away }) {
   const fb = floatbar(root, {
-    key: KEY,
+    key: 'builder.designer.bar',
     items: [
       {
         act: 'design',

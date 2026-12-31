@@ -42,7 +42,13 @@ export const adapter = {
   menu: (page) => page.locator('.dmenu'),
   // of the layout editor's
   tool: (page, act) => page.locator(act === 'go' ? '.dz .fbar .go' : `.dz .fbar [data-do=${act}]`).first(),
-  grip: (page) => page.locator('.dz .fbar .grip'),
+  // leaving it: with the changes, and without them (n: how many there are to take back); taking back the last one
+  keep: (page) => adapter.tool(page, 'done').click(),
+  drop: (page) => adapter.tool(page, 'cancel').click(),
+  undo: (page) => adapter.tool(page, 'undo').click(),
+  editing: (page) => adapter.tool(page, 'done'),
+  // what says a mode is on: not the same on the two sides, on purpose, and left out of the pictures of both
+  unlike: '.dz .fbar, .dz .hint, #grid > .fbar:has([title^="configure mode"])',
   another: (page) => page.locator('.tabs button[data-do=new]'), // the + after the last tab
   choice: (page, name) => adapter.menu(page).getByRole('button', { name }), // one of the menu's
   tabs: (page) => page.getByRole('tab'),

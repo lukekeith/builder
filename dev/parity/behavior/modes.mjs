@@ -1,0 +1,144 @@
+// Configure and Edit layout as they are now, played on the changed side alone (now: true): a blue line round the
+// dashboard, the bar over it dark, and a press on the dark or Escape leaves. The pinned side had a floating bar.
+const enter = async (w, what) => {
+  await w.a.tabs(w.page).locator('.more').click()
+  await w.a.choice(w.page, what).click()
+}
+const is = (got, want, what) => {
+  if (JSON.stringify(got) !== JSON.stringify(want))
+    throw new Error(`${what}: ${JSON.stringify(got)}, not ${JSON.stringify(want)}`)
+}
+const line = (w) => w.page.locator('.outline-page.in')
+const kept = async (w) => (await w.saved()).dashboards[w.on].layout
+const at = async (w, x, y) => {
+  const b = await w.page.locator('.dz').boundingBox()
+  return [b.x + b.width * x, b.y + b.height * y]
+}
+const size = async (w, to) => {
+  await w.page.locator('.dz button.dv:not(.off)').first().click()
+  await w.page.locator('.dz input.dv').fill(to)
+}
+/** the middle of another dashboard's tab: dark while a mode is on */
+const tab = async (w, n) => {
+  const b = await w.a.tabs(w.page).nth(n).boundingBox()
+  return [b.x + b.width / 2, b.y + b.height / 2]
+}
+
+export default [
+  {
+    name: 'configure: the line, a press on a cover stays, on the dark leaves and opens no tab',
+    async run(w) {
+      await w.go({ board: 1 })
+      const covers = () => w.page.locator('.cfgo').count()
+      await enter(w, 'Configure')
+      await w.pass(400)
+      is([await line(w).count(), await covers(), await w.page.locator('.floatbar').count()], [1, 10, 0], 'on')
+      const r = await line(w).boundingBox()
+      is([r.x, r.y, r.width, r.height], [0, 36, 1600, 964], 'the line is round the dashboard')
+      await w.shot('configure')
+      await w.page.mouse.click(700, 130)
+      await w.pass(300)
+      is(await covers(), 10, 'after a press on a cover')
+      const where = w.page.url()
+      await w.page.mouse.click(...(await tab(w, 0)))
+      await w.pass(600)
+      is([await line(w).count(), await covers(), w.page.url()], [0, 0, where], 'after a press on the dark')
+    },
+  },
+  {
+    name: 'configure: Escape puts away the settings over it first, then leaves',
+    async run(w) {
+      await w.go({ board: 2 })
+      await enter(w, 'Configure')
+      await w.pass(400)
+      await w.page
+        .locator('.cfgo')
+        .getByRole('button', { name: /^settings for/ })
+        .nth(1)
+        .click()
+      await w.pass(800)
+      is(await w.a.dialog(w.page).count(), 1, 'its settings')
+      await w.shot('settings over it')
+      await w.page.keyboard.press('Escape')
+      await w.pass(500)
+      is([await w.a.dialog(w.page).count(), await w.page.locator('.cfgo').count()], [0, 2], 'after one Escape')
+      await w.page.keyboard.press('Escape')
+      await w.pass(500)
+      is([await line(w).count(), await w.page.locator('.cfgo').count()], [0, 0], 'after another')
+    },
+  },
+  {
+    name: 'edit layout: left by the dark or by Escape the changes are kept, a size still being typed too',
+    async run(w) {
+      await w.go({ board: 2 })
+      const edit = async () => {
+        await enter(w, 'Edit layout')
+        await w.until(line(w))
+      }
+      await edit()
+      is(await w.page.locator('.dz .floatbar').count(), 0, 'floating bars')
+      await w.shot('edit layout')
+      const before = await kept(w)
+      await w.page.keyboard.press('Escape')
+      await w.until(w.panels())
+      is(await kept(w), before, 'left with nothing changed')
+      await edit()
+      await size(w, '500px')
+      await w.page.mouse.click(...(await tab(w, 0)))
+      await w.until(w.panels())
+      const px = await kept(w)
+      if (JSON.stringify(px) === JSON.stringify(before)) throw new Error('the size being typed was lost')
+      is(await w.panels().count(), 2, 'and the same dashboard is there, with its panels')
+      await edit()
+      await w.page.mouse.click(...(await at(w, 500 / 1600, 0.3)))
+      await w.pass(300)
+      await w.page.keyboard.press('Escape')
+      await w.pass(300)
+      is(await line(w).count(), 1, 'Escape lets go of a line first')
+      await size(w, '30%')
+      await w.page.keyboard.press('Enter')
+      await w.pass(300)
+      await w.page.keyboard.press('Escape')
+      await w.until(w.panels())
+      const part = await kept(w)
+      if (JSON.stringify(part) === JSON.stringify(px)) throw new Error('left by Escape, the change was lost')
+      await edit()
+      await size(w, '60%')
+      await w.page.keyboard.press('Enter')
+      await w.pass(300)
+      await w.page.keyboard.press('Meta+z')
+      await w.pass(300)
+      await w.page.keyboard.press('Escape')
+      await w.until(w.panels())
+      is(await kept(w), part, 'all taken back, then left')
+    },
+  },
+  {
+    name: 'a new dashboard: no line round the choices; drawn, the dark makes it, and with nothing drawn goes back',
+    async run(w) {
+      await w.go({ board: 0 })
+      const had = (await w.get('/api/dashboards')).length
+      await w.a.another(w.page).click()
+      await w.settle()
+      is(await line(w).count(), 0, 'round the choices')
+      const custom = () =>
+        w.page
+          .locator('.dz')
+          .getByRole('button', { name: /^Custom/ })
+          .click()
+      await custom()
+      await w.pass(500)
+      is(await line(w).count(), 1, 'while drawing')
+      await w.page.mouse.click(...(await tab(w, 0)))
+      await w.pass(500)
+      is([await line(w).count(), await w.page.locator('.dz .pick:not(.off)').count()], [0, 1], 'nothing drawn')
+      await custom()
+      await w.pass(500)
+      await w.drag(await at(w, 0.4, 0.02), await at(w, 0.4, 0.98))
+      await w.page.keyboard.press('Enter') // not for the card that was pressed: what is drawn stays
+      await w.page.mouse.click(...(await tab(w, 0)))
+      await w.until(w.panels())
+      is([(await w.get('/api/dashboards')).length, await w.panels().count()], [had + 1, 2], 'made')
+    },
+  },
+].map((s) => ({ ...s, covers: 'C6 C15 C16', now: true }))

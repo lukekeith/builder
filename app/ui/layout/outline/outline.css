@@ -1,0 +1,24 @@
+/* A blue line round what is being edited, everything else dark. */
+.outline {
+  position: fixed;
+  z-index: 8990;
+  pointer-events: none;
+  box-sizing: border-box;
+  border: 2px solid var(--blue);
+  box-shadow: 0 0 0 200vmax var(--ink-black-a60);
+  opacity: 0;
+  transition: opacity 0.16s ease;
+}
+.outline.in {
+  opacity: 1;
+}
+.outline-off {
+  position: fixed;
+  inset: 0;
+  z-index: 8989;
+}
+/* the dashboard's: over its bar, under what its settings open in */
+.outline-page,
+.outline-page-off {
+  z-index: 65;
+}

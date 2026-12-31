@@ -1,6 +1,7 @@
 // What opens over the page a panel is on, not inside the panel: a panel one tile high still has room for it.
 //   open(panel, anchor, el, closed, spot, floats, esc) → { close(), place() }      marked(panel, done, add) → off()
 //   anchor: () → the element it is about, asked again whenever that may have moved
+import { outline } from '../../ui/layout/outline/outline.js'
 
 const PLUS =
   '<svg width="13" height="13" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 1.5v9M1.5 6h9"/></svg>'
@@ -132,16 +133,12 @@ export function open(panel, anchor, el, closed, spot = false, floats = false, es
 }
 
 /**
- * The panel being edited, marked on the page it is on: a blue line round it, and everything else dark. A press on
- * the dark is done(). → off(). On a page of its own (no panel round the view) there is nothing to mark.
+ * The panel being edited, marked on the page it is on (ui/layout/outline). A press on the dark is done(). → off(). On a
+ * page of its own (no panel round the view) there is nothing to mark.
  */
 export function marked(panel, done, add) {
   const { doc, win, cell } = panel.page
   if (!cell) return null
-  // the dark is a thing of its own over the page, with a hole where the panel is: a press on it is caught here even
-  // where what is under it is another panel, which would otherwise take the press
-  const ring = Object.assign(doc.createElement('div'), { className: 'ke-ring' }),
-    off = Object.assign(doc.createElement('div'), { className: 'ke-off' })
   // adding is a button hung on the outside of the blue line, over the dark: under the panel, or above it when the
   // panel is at the foot of the page
   const plus = Object.assign(doc.createElement('button'), {
@@ -150,15 +147,8 @@ export function marked(panel, done, add) {
     innerHTML: `${PLUS}Add a KPI`,
   })
   plus.addEventListener('click', () => add(plus))
-  doc.body.append(off, ring, plus)
-  const place = () => {
-    const r = cell.getBoundingClientRect()
-    Object.assign(ring.style, {
-      left: `${r.left}px`,
-      top: `${r.top}px`,
-      width: `${r.width}px`,
-      height: `${r.height}px`,
-    })
+  doc.body.append(plus)
+  const onPlace = (r) => {
     const under = r.bottom + plus.offsetHeight + 4 <= win.innerHeight,
       over = r.top - plus.offsetHeight >= 0
     plus.classList.toggle('up', !under && over)
@@ -166,25 +156,11 @@ export function marked(panel, done, add) {
       left: `${r.left + r.width / 2}px`,
       top: `${under ? r.bottom : over ? r.top - plus.offsetHeight : r.bottom - plus.offsetHeight - 2}px`,
     })
-    off.style.clipPath = `polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, ${r.left}px ${r.top}px, ${r.right}px ${r.top}px, ${r.right}px ${r.bottom}px, ${r.left}px ${r.bottom}px, ${r.left}px ${r.top}px)`
   }
-  place()
-  void ring.offsetWidth
-  ring.classList.add('in')
+  const line = outline(doc.body, { around: cell, onLeave: done, onPlace })
   plus.classList.add('in')
-  const watch = new win.ResizeObserver(place)
-  watch.observe(cell)
-  watch.observe(doc.documentElement)
-  const out = (e) => {
-    if (!cell.contains(e.target) && !e.target.closest?.('.ke, .ke-dark, .ke-add')) done()
-  }
-  const quiet = panel.on(doc, 'pointerdown', out, true)
   return panel.cleanup(() => {
-    watch.disconnect()
-    quiet()
-    off.remove()
+    line.dispose()
     plus.remove()
-    ring.classList.remove('in')
-    win.setTimeout(() => ring.remove(), 180)
   })
 }

@@ -132,24 +132,6 @@
   border: 1px solid var(--grey-80);
   box-shadow: 0 0 0 200vmax var(--ink-black-a72);
 }
-.ke-ring {
-  position: fixed;
-  z-index: 8990;
-  pointer-events: none;
-  box-sizing: border-box;
-  border: 2px solid var(--blue);
-  box-shadow: 0 0 0 200vmax var(--ink-black-a60);
-  opacity: 0;
-  transition: opacity 0.16s ease;
-}
-.ke-ring.in {
-  opacity: 1;
-}
-.ke-off {
-  position: fixed;
-  inset: 0;
-  z-index: 8989;
-}
 .ke-add {
   position: fixed;
   z-index: 8995;

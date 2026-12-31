@@ -12,6 +12,7 @@ import { sparkline } from './chart/sparkline/sparkline.js'
 import { tag } from './chart/tag.js'
 import { dialog } from './layout/dialog/dialog.js'
 import { floatbar } from './layout/floatbar/floatbar.js'
+import { outline } from './layout/outline/outline.js'
 import { panelframe } from './layout/panelframe/panelframe.js'
 import { scrollView } from './layout/scrollview/scrollview.js'
 import { split } from './layout/split/split.js'
@@ -359,6 +360,20 @@ export const SHOWCASE = {
         },
       },
     ],
+  },
+  outline: {
+    group: 'layout',
+    about: 'What is being edited: a blue line round it, everything else dark. A press on the dark leaves.',
+    states: ['panel', 'page'].map((look) => ({
+      name: look,
+      note: look === 'page' ? 'round a dashboard, under its dialogs' : 'round one panel, over everything',
+      high: true,
+      draw(into) {
+        const around = h('div', { style: 'position:absolute;inset:36px 40px 40px' }, pad('being edited'))
+        into.append(around)
+        return outline(into, { around, look })
+      },
+    })),
   },
   panelframe: {
     group: 'layout',

@@ -93,7 +93,7 @@ export default [
         await w.page.mouse.click(...(await line()))
         await w.page.keyboard.press('Delete')
         await look('deleted')
-        await w.a.tool(w.page, 'undo').click()
+        await w.a.undo(w.page)
         await look('and back')
         await w.page.keyboard.press('Escape')
         await look('to the layouts')
@@ -102,7 +102,8 @@ export default [
           .click()
         await w.pass(600)
         await look('drawn again')
-        await w.a.tool(w.page, 'done').click()
+        await w.drag(await at(w, 0.6, 0.02), await at(w, 0.6, 0.98)) // a board with nothing drawn is not kept
+        await w.a.keep(w.page)
         await w.until(w.panels())
         await w.look('made')
       },
@@ -115,7 +116,7 @@ export default [
         const edit = async () => {
           await w.a.tabs(w.page).locator('.more').click()
           await w.a.choice(w.page, 'Edit layout').click()
-          await w.until(w.a.tool(w.page, 'done'))
+          await w.until(w.a.editing(w.page))
         }
         await edit()
         await w.look('the editor')
@@ -131,7 +132,7 @@ export default [
         await w.page.keyboard.press('Enter')
         await w.pass(500)
         w.say('500 px', await drawn(w))
-        await w.a.tool(w.page, 'cancel').click()
+        await w.a.drop(w.page)
         await w.until(w.panels())
         await w.look('left as it was')
         await edit()
@@ -143,13 +144,13 @@ export default [
           .fill('30%')
         await w.page.keyboard.press('Enter')
         await w.pass(400)
-        await w.a.tool(w.page, 'done').click()
+        await w.a.keep(w.page)
         await w.until(w.panels())
         await w.look('30% kept')
       },
     },
     {
-      name: 'a panel slid by its handle, a line shortened and run on, the toolbar moved and put away',
+      name: 'a panel slid by its handle, a line shortened and run on, the toolbar put away',
       covers: 'C14 C15',
       async run(w) {
         await fresh(w)
@@ -166,7 +167,7 @@ export default [
         await look('three across')
         await w.drag(await at(w, 0.5, 0.5), await at(w, 0.58, 0.5))
         await look('the middle one slid')
-        await w.a.tool(w.page, 'undo').click()
+        await w.a.undo(w.page)
         await look('and back')
         await w.drag(await at(w, 0.02, 0.3), await at(w, 0.98, 0.3))
         await look('a line across all three')
@@ -176,13 +177,9 @@ export default [
         await look('shortened')
         await w.drag(await at(w, 0.75, 0.3), await at(w, 0.99, 0.3))
         await look('run on')
-        const g = await w.a.grip(w.page).boundingBox(),
-          from = [g.x + g.width / 2, g.y + g.height / 2]
-        await w.drag(from, [from[0] - 300, from[1] - 200])
-        await look('the toolbar moved')
-        await w.a.tool(w.page, 'go').click()
+        await w.a.keep(w.page)
         await w.until(w.panels())
-        await w.shot('made, its toolbar where it was left')
+        await w.shot('made, its toolbar there')
         await w.page.getByRole('button', { name: 'Hide', exact: true }).click()
         await w.pass(400)
         await w.shot('put away')

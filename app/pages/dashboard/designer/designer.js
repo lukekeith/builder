@@ -4,7 +4,7 @@
 //       done(layout)   is handed the layout chosen or drawn: a tree of splits in the shape lib/gridview.js draws. A
 //                      leaf is {} for a new, empty panel, or { panel } for one that was already there.
 //       start          a layout to go on from (its leaves { panel, name }): the board opens on it, for editing
-//       cancel()       with start: leave it as it was
+//       cancel()       with start: left with nothing changed
 //
 // It is a drawing board: a matrix of points fills the page, and they are what a line snaps to.
 //   1. Pick a layout — seven common ones, or Custom.
@@ -16,6 +16,10 @@
 //      (the panels either side join), dragged on it runs through the next panel; delete removes the line.
 //      A click on a panel sets its width and height: a share of the board, or a fixed number of pixels.
 //
+// While a layout is on the board a blue line is round it (ui/layout/outline) and the page's bar is dark. A press on the
+// dark leaves, the changes kept; so does Escape on a layout that was there before, once nothing is picked out. ⌘Z takes
+// back the last change.
+//
 // presets: ready-made dashboards to offer above the bare layouts — [{ id, name, note, tree }], tree only for the
 // picture; preset(id) is told which was picked (the dashboard takes its panels and their views whole).
 // escape(): told of an Escape with nothing on the board to call off — from a board with lines on it, the first one goes
@@ -24,7 +28,7 @@ import { INK } from '../../../lib/palette.js'
 import { clamp } from '../../../lib/num.js'
 import { readSize } from '../../../lib/layout.js'
 import { esc } from '../../../lib/text.js'
-import { floatbar } from '../../../ui/layout/floatbar/floatbar.js'
+import { outline } from '../../../ui/layout/outline/outline.js'
 import { arrive } from '../passage.js'
 import { drawingBoard, E, endsOf, selOf, tidy } from './board.js'
 import { CUSTOM, LAYOUTS, thumb } from './layouts.js'
@@ -32,9 +36,6 @@ import { CUSTOM, LAYOUTS, thumb } from './layouts.js'
 /** the layout tool's mark: a board cut into panels */
 export const LAYOUT_ICON =
   '<svg viewBox="0 0 16 16"><rect x="1.7" y="2.2" width="12.6" height="11.6" rx="1.6"/><path d="M6.2 2.2v11.6M6.2 8h8.1"/></svg>'
-/** where the toolbar was left: the one over a dashboard still being put together is in the same place */
-export const KEY = 'builder.designer.bar'
-const SAVE = 'keep the layout as it is now and leave the editor'
 
 export function designer(root, { done, start = null, cancel = null, presets = [], preset = null, escape = null }) {
   const el = document.createElement('div')
@@ -46,34 +47,12 @@ export function designer(root, { done, start = null, cancel = null, presets = []
   const svg = el.querySelector('svg'),
     pick = el.querySelector('.pick'),
     hint = el.querySelector('.hint')
-  // the tools float, and can be dragged anywhere on the board: the layout editor (on — pressed again, it is left with
-  // the changes kept), then what it offers
-  const tools = floatbar(el, {
-    key: KEY,
-    items: [
-      {
-        act: 'layout',
-        icon: LAYOUT_ICON,
-        text: 'Layout',
-        on: true,
-        title: 'the layout editor — press to leave it, keeping the changes',
-        onPress: () => save(),
-      },
-      'line',
-      'says',
-      { act: 'undo', text: 'Undo', title: 'take back the last change (⌘Z)', onPress: () => undo() },
-      start
-        ? { act: 'cancel', text: 'Cancel', title: 'leave the layout as it was', onPress: () => cancel?.() }
-        : { act: 'back', text: 'Layouts', title: 'back to the layouts', onPress: () => stage(false) },
-      { act: 'done', tone: 'go', text: 'Save changes', title: SAVE, onPress: () => save() },
-    ],
-  })
-  arrive(el, tools.el)
-  tools.set({ off: true })
+  arrive(el)
 
   const board = drawingBoard()
   let drawing = false,
-    sent = false
+    sent = false,
+    mark = null // the blue line round the board
   let down = null,
     line = null // a line being drawn: where the press was, and what it would cut
   let mv = null,
@@ -91,6 +70,16 @@ export function designer(root, { done, start = null, cancel = null, presets = []
   const at = (e) => {
     const b = el.getBoundingClientRect()
     return { x: clamp(e.clientX - b.left, 0, b.width), y: clamp(e.clientY - b.top, 0, b.height) }
+  }
+  /** away from the board: what was changed or drawn is kept, a size still being typed too */
+  const away = () => {
+    dim?.querySelector('input')?.blur()
+    if (start ? board.past.length : board.tree.split) save()
+    else if (!start) stage(false)
+    else if (!sent) {
+      sent = true
+      cancel?.()
+    }
   }
   const save = () => {
     closeDim()
@@ -257,18 +246,11 @@ export function designer(root, { done, start = null, cancel = null, presets = []
         s += `<circle cx="${h.x}" cy="${h.y}" r="7.25" fill="${INK.bg}" stroke="${INK.bright}" stroke-opacity="${on ? 1 : 0.7}" stroke-width="1.5"/>`
         if (on) cursor = h.hz ? 'ew-resize' : 'ns-resize'
       }
-      const n = all.length
-      tools.says(`${n} panel${n === 1 ? '' : 's'}`)
       hint.innerHTML = sel
         ? '<b>Line picked</b> · drag an end to shorten it or run it on · drag the line to move it · delete removes it'
-        : n < 2
+        : board.L.leaves.length < 2
           ? 'Press and drag to draw a line: <b>across</b> for a horizontal one, <b>up or down</b> for a vertical one'
-          : `Drag to draw a line · drag a line to move it · click a red value to type a width or height`
-      tools.tool('undo').set({ disabled: !board.past.length })
-      tools.tool('layout').set({ disabled: sent })
-      // Save changes is there to press only when there is something to save: a layout that was edited, or — on a new
-      // dashboard — one that was chosen or drawn at all. Leaving without a change is the Layout button, or Cancel.
-      tools.tool('done').set({ disabled: sent || (start ? !board.past.length : !drawing) })
+          : `Drag to draw a line · drag a line to move it · click a red value to type a width or height · ⌘Z takes back · ${start ? 'Esc or the dark bar leaves' : 'press the dark bar to make it'}`
     }
     svg.style.cursor = cursor
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`)
@@ -282,7 +264,10 @@ export function designer(root, { done, start = null, cancel = null, presets = []
     drawing = to
     el.classList.toggle('draw', to)
     pick.classList.toggle('off', to)
-    tools.set({ off: !to })
+    // the card that was pressed lets go of the keys: Enter would press it again, and the board begin again
+    if (to) pick.querySelector(':focus')?.blur()
+    mark?.dispose()
+    mark = to ? outline(document.body, { around: root, look: 'page', onLeave: away }) : null
     hint.classList.toggle('off', !to)
     down = line = mv = over = sel = ed = sl = overH = null
     closeDim()
@@ -455,8 +440,10 @@ export function designer(root, { done, start = null, cancel = null, presets = []
   const key = (e) => {
     if (!el.isConnected) return removeEventListener('keydown', key, true)
     if (e.target.tagName === 'INPUT') return
-    if (e.key === 'Escape' && escape && !(drawing && (down || mv || ed || sl || sel || chosen)))
-      return drawing && board.tree.split ? stage(false) : escape()
+    if (e.key === 'Escape' && !(drawing && (down || mv || ed || sl || sel))) {
+      if (start) return away()
+      return drawing && (board.tree.split || !escape) ? stage(false) : escape?.()
+    }
     if (!drawing) return
     if (e.key === 'Escape' && (down || mv || ed || sl)) {
       e.preventDefault()
