@@ -1,4 +1,5 @@
 # monitor-structure — spec
+> ✅ SIGNED OFF 2026-12-31 — 80612de · by owner: "Everything appears to work"
 > lg · no ticket
 
 ## Idea
@@ -292,34 +293,3 @@ reset the timelines. Open the catalog, try a preset, and look through the Compon
 | F13 | The view definition was to hold `feeds`, `time` and `memory` as well. Nothing would have read them: a view's docs name its feeds, and are tested; `latest` and `live` say how it keeps time; each view reads its own memory. | Left out. |
 | F14 | A line of 120 characters cannot hold some markup, paths and sentences written as one string. | Lint lets strings, templates and regular expressions run over; everything else is held to it. |
 | F15 | The words a title bar offers are made as a view is drawn, so no list in the code has them. | `dev/parity/bars.mjs` draws every view in each of its settings and holds what it offers to `bars.json` (D16). |
-
-## Plan
-
-The plan, task by task: `docs/specs/2026-12-30-monitor-structure/PLAN.md`. Its phases are numbered from 1.
-
-- Phase 1 · Task 1 · Development tools and the isolated server
-- Phase 1 · Task 2 · Pictures compared
-- Phase 1 · Task 3 · Behavior compared
-- Phase 1 · Task 4 · Shown to catch mistakes, timed, and in CI
-- Phase 2 · Task 5 · One copy of each helper
-- Phase 2 · Task 6 · Tokens, and the nine views gone
-- Phase 3 · Task 7 · Options and addressing
-- Phase 3 · Task 8 · Definitions, panels and approval
-- Phase 3 · Task 9 · Views and the server use the schema
-- Phase 4 · Task 10 · The panel object and its host
-- Phase 4 · Task 11 · flat.js and the ten views on it
-- Phase 4 · Task 12 · The other eight views
-- Phase 5 · Task 13 · Domain stores
-- Phase 5 · Task 14 · Session and page stores
-- Phase 6 · Task 15 · Primitive components
-- Phase 6 · Task 16 · Layout and chart components
-- Phase 6 · Task 17 · Dashboard page rebuilt
-- Phase 6 · Task 18 · Catalog rebuilt, with its Components tab
-- Phase 7 · Task 19 · The page hosts views directly
-- Phase 7 · Task 20 · Eighteen views moved, one commit each
-- Phase 7 · Task 21 · Grid page, previews and catalog; iframes gone
-- Phase 8 · Task 22 · One KPI registry
-- Phase 8 · Task 23 · Routes, queries, and misfits refused
-- Phase 9 · Task 24 · Folders renamed
-- Phase 9 · Task 25 · Rules enforced, and how to add things
-- Phase 9 · Task 26 · The end-to-end hour
