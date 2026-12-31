@@ -20,6 +20,7 @@
 // In buttons mode the element is <div class="views sel"><button data-v=… class=on>…</button>…</div> — the group of
 // buttons the pages always had, which is also what a widget hands on to its cell's title bar (lib/flat.js).
 import { scrollView } from './scrollview.js'
+import { esc } from './text.js'
 const CSS = `
 .sel { display: inline-flex; flex: none; border: 1px solid var(--rule, rgba(255, 255, 255, .1)); border-radius: 8px; background: var(--panel, rgba(10, 14, 22, .72)); overflow: hidden; font-size: 12px; line-height: 1.2; }
 .sel button { all: unset; cursor: pointer; user-select: none; -webkit-user-select: none; padding: 5px 12px; color: var(--dim, #8d97a8); white-space: nowrap; }
@@ -44,7 +45,6 @@ const CSS = `
 .sel-menu button:hover { color: #e8ecf2; background: rgba(255, 255, 255, .06); }
 .sel-menu button.on { color: #e8ecf2; background: rgba(255, 255, 255, .09); }
 `
-const esc = (t) => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;')
 let shut = null // closes the menu that is open, if one is: there is never more than one
 
 export function select({ options = [], value = null, mode = 'buttons', title = '', label = '', small = false, flat = false, look = '', onPick = () => {} } = {}) {

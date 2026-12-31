@@ -11,7 +11,7 @@
 //   carried(t, all, live)               the longer ones, moved no more than they must be for t's window to be on them: [[id, end]]
 //   zoomed(t, span, at, f, live)        { span, end } for a window that long with the moment `at` staying a share f across it
 //   ticks(t0, t1, W)                    the lines to draw over a width: [{ t, day: a midnight?, named }]
-const MIN = 60000, HOUR = 60 * MIN, DAY = 24 * HOUR
+import { DAY, HOUR, MINUTE as MIN } from '../schema/units.js'
 export const TIMELINE = '18-timeline', LEAST = 10 * MIN, MOST = 90 * DAY
 const UNIT = { m: MIN, h: HOUR, d: DAY }
 

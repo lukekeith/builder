@@ -10,9 +10,9 @@
 import { records } from './api.js'
 import { open } from './kpiedit.js'
 import { bucketsOf } from './buckets.js'
+import { esc } from './text.js'
+import { DAY } from '../schema/units.js'
 
-const DAY = 864e5
-const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
 
 /** how many waited at once, at most, in each bucket: at, when each began; the last ends at `end` */
 export function line(past, at, end) {

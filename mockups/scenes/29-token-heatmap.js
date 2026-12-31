@@ -15,10 +15,11 @@ import { fmt, amount } from '../lib/kpi.js'
 import { colorOf } from '../lib/palette.js'
 import { DAYS, HOURS, dayAs, hourAs } from '../lib/when.js'
 import { heldTo, linesOf, shade, STEPS } from '../lib/heat.js'
+import { esc } from '../lib/text.js'
+import { PERIODS as LENGTHS } from '../schema/units.js'
 
 const q = new URLSearchParams(location.search)
-const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
-const PERIODS = [['1', '24 hours'], ['7', '7 days'], ['30', '30 days'], ['90', '90 days']]
+const PERIODS = LENGTHS.map(([days, name]) => [String(days), name])
 const state = { period: PERIODS.some(([v]) => v === q.get('period')) ? q.get('period') : '30', totals: q.get('totals') !== 'off', gap: q.get('gap') !== 'off', hours: Object.hasOwn(HOURS, q.get('hours')) ? q.get('hours') : 'ampm', days: Object.hasOwn(DAYS, q.get('days')) ? q.get('days') : null, // no days: a week by its weekdays, more by their dates
   base: ['average', 'target'].includes(q.get('base')) ? q.get('base') : 'none', target: amount(q.get('target')).v ?? null, above: colorOf(q.get('above')) ?? colorOf('blue'), below: colorOf(q.get('below')) ?? colorOf('amber') }
 const HUE = colorOf(q.get('color')) ?? colorOf('blue'), DIM = '#8d97a8'

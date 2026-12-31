@@ -10,15 +10,13 @@ import { store } from '../lib/store.js'
 import { records, data } from '../lib/api.js'
 import { scrollView, SV_CSS } from '../lib/scrollview.js'
 import { loading, painted } from '../lib/loading.js'
+import { esc, clock, weekday } from '../lib/text.js'
 
 const q = new URLSearchParams(location.search)
-const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
 const KIND = {
   ask: ['asked', '#e8ecf2'], say: ['said', '#6d778a'], edit: ['edited', '#00a888'], read: ['read', '#338ced'], search: ['searched', '#338ced'], shell: ['ran', '#9887ef'], tests: ['tests', '#d28e05'],
   commit: ['committed', '#3fb950'], agent: ['agent', '#e24d8b'], plan: ['plan', '#8d97a8'], skill: ['skill', '#8d97a8'], web: ['web', '#8d97a8'], tool: ['tool', '#8d97a8'], question: ['asked you', '#81c9fa'],
 }
-const clock = (ms) => new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
-const day = (ms) => new Date(ms).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
 const took = (ms) => (ms >= 3600000 ? `${+(ms / 3600000).toFixed(1)} h` : ms >= 60000 ? `${Math.round(ms / 60000)} min` : ms >= 1000 ? `${Math.round(ms / 1000)} s` : '')
 const n = (k, one, many = one + 's') => `${k.toLocaleString('en-US')} ${k === 1 ? one : many}`
 const delta = (e) => `${e.added ? `<b class=add>+${e.added}</b>` : ''}${e.removed ? `<b class=rem>−${e.removed}</b>` : ''}${e.created ? '<em>new</em>' : ''}`
@@ -108,9 +106,9 @@ function item(it, key, sub = false) {
   else body = `<span class=k>${word}</span>${esc(it.text)}${it.list ? `<ul>${it.list.map((t) => `<li${t.done ? ' class=done' : ''}>${esc(t.text)}</li>`).join('')}</ul>` : ''}`
   if (it.files && it.kind !== 'read') body += `<ul>${it.files.map((f) => `<li><span class=f>${esc(f.file)}</span>${delta(f)}</li>`).join('')}</ul>`
   if (it.kind !== 'ask' && it.kind !== 'say' && (dur || it.failed)) body += `<em>${it.failed ? '<b class=bad>failed</b> ' : ''}${dur && (it.ms ?? 0) >= 2000 ? dur : ''}${it.background ? ' · in the background' : ''}</em>`
-  return `<div class="dt-it ${it.kind}${sub ? ' sub' : ''}${it.failed ? ' failed' : ''}${it.running ? ' running' : ''}${isOpen ? ' open' : ''}" data-key="${key}" style="--c:${c}"><time data-at=${it.at} title="${esc(day(it.at))} · take the dashboard's clock here">${clock(it.at)}</time><i></i><div>${body}</div></div>`
+  return `<div class="dt-it ${it.kind}${sub ? ' sub' : ''}${it.failed ? ' failed' : ''}${it.running ? ' running' : ''}${isOpen ? ' open' : ''}" data-key="${key}" style="--c:${c}"><time data-at=${it.at} title="${esc(weekday(it.at))} · take the dashboard's clock here">${clock(it.at)}</time><i></i><div>${body}</div></div>`
 }
-const head = (p) => `<header><b>${p.going ? '<b class=on title="running now"></b>' : ''}${esc(p.title ?? (D.kind === 'fleet' ? p.sub.split(' · ')[0] : D.kind === 'run' ? 'Agent run' : 'Session'))}</b><span>${esc(D.kind === 'fleet' ? p.sub.split(' · ').slice(1).join(' · ') : p.sub)}</span><span>${day(p.a)} · ${clock(p.a)} – ${clock(p.b)}</span><span class=tot>${sums(p.totals)}</span></header>`
+const head = (p) => `<header><b>${p.going ? '<b class=on title="running now"></b>' : ''}${esc(p.title ?? (D.kind === 'fleet' ? p.sub.split(' · ')[0] : D.kind === 'run' ? 'Agent run' : 'Session'))}</b><span>${esc(D.kind === 'fleet' ? p.sub.split(' · ').slice(1).join(' · ') : p.sub)}</span><span>${weekday(p.a)} · ${clock(p.a)} – ${clock(p.b)}</span><span class=tot>${sums(p.totals)}</span></header>`
 
 // ── the rows ──────────────────────────────────────────────────────────────────────────────────────────────────────
 // Everything there is to show is one flat list of rows — a part's heading, a day, a step, an opened agent's steps —
@@ -158,7 +156,7 @@ function flatten() {
 function sum() { OFF = new Float64Array(ROWS.length + 1); for (let i = 0; i < ROWS.length; i++) OFF[i + 1] = OFF[i] + H[i]; list.content.style.height = OFF[ROWS.length] + 'px'; list.refresh() }
 /** the row that lies across this height */
 const at = (y) => { let lo = 0, hi = ROWS.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (OFF[m] <= y) lo = m; else hi = m - 1 } return lo }
-const html = (r) => (r.t === 'item' ? item(r.it, r.key, r.sub) : r.t === 'head' ? `<section class=dt-part>${head(r.p)}</section>` : r.t === 'day' ? `<div class=dt-day>${day(r.at)}</div>` : r.t === 'cut' ? `<div class=dt-cut>${n(r.p.cut, 'earlier step')} not shown</div>` : `<div class=dt-none>${r.text}</div>`)
+const html = (r) => (r.t === 'item' ? item(r.it, r.key, r.sub) : r.t === 'head' ? `<section class=dt-part>${head(r.p)}</section>` : r.t === 'day' ? `<div class=dt-day>${weekday(r.at)}</div>` : r.t === 'cut' ? `<div class=dt-cut>${n(r.p.cut, 'earlier step')} not shown</div>` : `<div class=dt-none>${r.text}</div>`)
 const win = document.createElement('div'), pinned = document.createElement('div')
 win.className = 'dt-win'; pinned.className = 'dt-part dt-pin'
 list.content.append(win); app.querySelector('.dt-body').append(pinned)

@@ -25,6 +25,7 @@ import { KIND, LANE, card } from '../lib/fleet.js'
 import { data } from '../lib/api.js'
 import { levels, rate, quiet, counts, inCall, spent } from '../lib/eq.js'
 import { scrollBar } from '../lib/scrollview.js'
+import { esc, clock as hhmm, duration, monthDay } from '../lib/text.js'
 
 // On a dashboard it shows what is picked there (store.context.runs) — some fleet runs, sessions and agent runs, alone or
 // several at once — whatever else is running. When nothing is, or the clock has been taken back to a moment outside what
@@ -70,15 +71,14 @@ const BANDS = ['read', 'edit', 'shell', 'tests', 'agents', 'think'], SHORT = ['r
 const color = (a) => (a.role === 'orchestrator' ? LANE[a.lane] ?? LANE.build : a.role === 'review' ? KIND['task-review'] : KIND[a.role] ?? GREY)
 
 const at = (m) => new Date(A + m * 60000)
-const clock = (m) => at(m).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
-const date = (m) => at(m).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
-const dur = (m) => (m >= 60 ? `${Math.floor(m / 60)} h ${String(Math.floor(m % 60)).padStart(2, '0')} m` : m >= 1 ? `${Math.round(m)} min` : `${Math.round(m * 60)} s`)
+const clock = (m) => hhmm(at(m))
+const date = (m) => monthDay(at(m))
 
 const pg = page({
   n: '11', title: 'Agent activity', question: 'Which agents are running right now, and how busy is each one?',
   source: 'the fleet worktrees’ Claude transcripts (call times and tool names only) · parks from the fleet’s output log', real: `real records · ${DATA.project}`,
   encoding: 'one equalizer per agent the session used, always in the same place · dot: muted = not started, white = working, green = done · six bars = kinds of work · a bar rises on a real call, stays up while the call runs, then falls away · the faster the bars bounce, the more calls a minute',
-  time: { end: END, rate: 1 / 60, speeds: [1, 60, 600, 3600], speed: 1, ms: (ms) => (ms - A) / 60000, label: (m) => `${date(m)} · ${clock(m)} · ${dur(Math.max(0, m))} in` },
+  time: { end: END, rate: 1 / 60, speeds: [1, 60, 600, 3600], speed: 1, ms: (ms) => (ms - A) / 60000, label: (m) => `${date(m)} · ${clock(m)} · ${duration(Math.max(0, m))} in` },
   legend: [{ c: LANE.build, label: 'build-lane run', shape: 'bar' }, { c: LANE.walk, label: 'walk-lane run', shape: 'bar' }, { c: KIND.audit, label: 'audit', shape: 'bar' }, { c: KIND.implement, label: 'implement', shape: 'bar' },
     { c: KIND['task-review'], label: 'review', shape: 'bar' }, { c: KIND.fix, label: 'fix round', shape: 'bar' }, { c: C.st.waiting, label: 'gone quiet', shape: 'bar' }],
 })
@@ -185,7 +185,6 @@ function paint(el, c, full, o) {
 const MOSTK = Math.max(1, ...CELLS.flatMap((r) => counts(r.a.ev, Infinity)))
 const heatK = (n) => (n ? 0.14 + 0.86 * Math.sqrt(n / MOSTK) : 0)
 const EMPTY = () => `<text class=b x=${W / 2} y=${H / 2} text-anchor=middle>no transcripts kept for this session</text><text x=${W / 2} y=${H / 2 + 18} text-anchor=middle>the fleet records have its totals, but not when each call was made</text>`
-const esc = (t) => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;') // a session is named by whoever asked for it
 const cut = (s, px, f = 6.2) => esc(px < 24 ? '' : s.length > px / f ? s.slice(0, Math.max(2, Math.floor(px / f) - 1)) + '…' : s)
 
 // Small heatmap: grid + heatmap when the window is too small for readable cells. No titles, dots, feature
@@ -399,8 +398,8 @@ function featTip(g) {
 }
 function tip(a) {
   const halt = stopped(a, A + NOW * 60000), ms = A + NOW * 60000, on = a.a <= ms && ms < a.b, t = Math.min(sec(a), (a.b - a.a) / 1000), n = t > 0 ? counts(a.ev, t) : [], call = on && inCall(a.ev, t), still = on ? quiet(a.ev, t) : 0
-  return card(a.what, `${a.feature} · ${a.role !== 'orchestrator' ? 'agent' : a.what === 'session' || a.what === 'agent run' ? a.what : 'fleet run'} · ${a.future ? 'expected · not started' : ms < a.a ? 'not started yet' : on ? 'running' : halt ? `${halt.status} after this run` : 'finished'}`, [...why(halt), ['Model', a.model], [ms < a.a ? 'Starts' : 'Started', clock((a.a - A) / 60000)], [on ? 'Running' : 'Ran', ms < a.a ? '' : dur(t / 60)],
-    ['Last minute', on ? `${rate(a.ev, t)} calls` : ''], ['In a call', call ? `${BANDS[call.band]} · ${dur(call.for / 60)}` : ''], ['Quiet for', still >= 30 ? dur(still / 60) : ''], ...BANDS.map((b, k) => [b[0].toUpperCase() + b.slice(1), n[k] || ''])])
+  return card(a.what, `${a.feature} · ${a.role !== 'orchestrator' ? 'agent' : a.what === 'session' || a.what === 'agent run' ? a.what : 'fleet run'} · ${a.future ? 'expected · not started' : ms < a.a ? 'not started yet' : on ? 'running' : halt ? `${halt.status} after this run` : 'finished'}`, [...why(halt), ['Model', a.model], [ms < a.a ? 'Starts' : 'Started', clock((a.a - A) / 60000)], [on ? 'Running' : 'Ran', ms < a.a ? '' : duration(t / 60)],
+    ['Last minute', on ? `${rate(a.ev, t)} calls` : ''], ['In a call', call ? `${BANDS[call.band]} · ${duration(call.for / 60)}` : ''], ['Quiet for', still >= 30 ? duration(still / 60) : ''], ...BANDS.map((b, k) => [b[0].toUpperCase() + b.slice(1), n[k] || ''])])
 }
 
 new ResizeObserver(() => (dirty = true)).observe(pg.chart)
@@ -492,7 +491,7 @@ pg.onFrame((T, moving) => {
       if (l[k]) { sum[k] += lit; who[k]++; r.grp.sum[k] += lit }
       if (grad && !G) { const o = heatK(sofar[k]); r.grp.heat[k] += o; paint(r.bars[k], HEAT, r.full, l[k] > 0 ? beat : o) } // rows: pulsing while that kind of work is on, else what it has earned so far. No fill: nothing records how far along one kind of work is
     }
-    if (r.note) { r.note.textContent = call && call.for >= 30 ? `${callName(call.band)} · ${dur(call.for / 60)}` : flat ? `quiet ${dur(gone / 60)}` : `${n}/min`; r.note.style.fill = flat ? C.st.waiting : '#e8ecf2' }
+    if (r.note) { r.note.textContent = call && call.for >= 30 ? `${callName(call.band)} · ${duration(call.for / 60)}` : flat ? `quiet ${duration(gone / 60)}` : `${n}/min`; r.note.style.fill = flat ? C.st.waiting : '#e8ecf2' }
     if (G) { const c1 = counts(a.ev, t), c0 = counts(a.ev, t - 60); for (let k = 0; k < 6; k++) made[k] += c1[k] - c0[k] }
     live++; calls += n; if (flat) still++
     if (n && (!top || n > top.n)) top = { n, a }

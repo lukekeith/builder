@@ -31,14 +31,16 @@ import { page } from '../lib/flat.js'
 import { data } from '../lib/api.js'
 import { store } from '../lib/store.js'
 import { scrollBar } from '../lib/scrollview.js'
-import { KIND, LANE, esc, card } from '../lib/fleet.js'
+import { KIND, LANE, card } from '../lib/fleet.js'
 import { label, estimates, place, predict, walk1 } from '../lib/forecast.js'
+import { esc, clock as hhmm, monthDay } from '../lib/text.js'
+import { HOUR } from '../schema/units.js'
 
 const [SPEND_IN, FLEET_IN] = await Promise.all([data.spend(), data.fleet()])
 if (!SPEND_IN || !FLEET_IN) throw new Error('No fleet has run in this project yet — or the monitor is not running (npm run dev:all).')
 const DATA = SPEND_IN, FLEET = FLEET_IN, q = new URLSearchParams(location.search)
 if (!DATA.cells?.length) throw new Error('No fleet session of this project recorded what it cost.')
-const GREY = '#aebcd6', HOUR = 3600000
+const GREY = '#aebcd6'
 const COLOR = { orchestrator: LANE.build, audit: KIND.audit, implement: KIND.implement, review: KIND['task-review'], fix: KIND.fix, walk: KIND.walk, other: '#8d97a8' }
 const MEANS = { orchestrator: 'the run’s own session: reads the plan, sends the others out', audit: 'checks the spec against the code', implement: 'builds one task', review: 'reviews a task, a fix or the whole branch', fix: 'works a review’s findings', walk: 'walks the finished feature', other: 'anything else a run sent out' }
 
@@ -48,8 +50,8 @@ const dayN = new Date(Math.max(DATA.cells.at(-4) * DATA.step, Date.now())); dayN
 const A = +day0, N = Math.round((dayN - A) / HOUR), PER = Math.round(HOUR / DATA.step), NC = N * PER // PER: recorded steps in an hour
 const END = N + 24 // the axis runs a day past the last record: room to look ahead from the latest moment
 const at = (h) => new Date(A + h * HOUR)
-const clock = (h) => at(h).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
-const date = (h) => at(h).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+const clock = (h) => hhmm(at(h))
+const date = (h) => monthDay(at(h))
 const usd = (v) => (v >= 100 ? '$' + Math.round(v).toLocaleString('en-US') : '$' + v.toFixed(2))
 const about = (v) => '≈ $' + (v >= 10 ? Math.round(v) : v.toFixed(1)) // an estimate is not given to the cent
 const dur = (h) => (h >= 48 ? `${Math.round(h / 24)} days` : h >= 1 ? `${h.toFixed(1)} h` : `${Math.round(h * 60)} min`)

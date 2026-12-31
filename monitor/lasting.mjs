@@ -14,8 +14,9 @@ import { execFile, spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { createInterface } from 'node:readline'
 import { THROWAWAY } from './kpis.mjs'
+import { DAY } from '../mockups/schema/units.js'
 
-const DAY = 864e5, LEAST = 20, SHORT = 8, BACK = 200 // days read: two periods of 90, and the 14 before a commit counts
+const LEAST = 20, SHORT = 8, BACK = 200 // days read: two periods of 90, and the 14 before a commit counts
 export const LASTS = 14
 const CODE = 'js mjs cjs jsx ts mts cts tsx vue svelte astro css scss sass less html py rb php go rs java kt kts scala swift m mm c h cc cpp cxx hpp cs fs ex exs erl clj dart lua pl r jl sh bash zsh sql graphql gql proto prisma tf zig nim hs ml elm'.split(' ')
 const MADE = ['node_modules', 'vendor', 'third_party', 'dist', 'build', 'out', 'coverage', '__generated__', 'generated', '__snapshots__', 'Pods'] // folders of what a tool made, or someone else

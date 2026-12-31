@@ -17,10 +17,11 @@ import { records } from '../lib/api.js'
 import { fmt } from '../lib/kpi.js'
 import { squarify, label, pivot, possible, agentsBy, steady, MAPS } from '../lib/treemap.js'
 import { colorOf, WORK } from '../lib/work.js'
+import { esc } from '../lib/text.js'
+import { PERIODS } from '../schema/units.js'
 
 const q = new URLSearchParams(location.search)
-const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
-const PERIODS = [[1, '24 hours'], [7, '7 days'], [30, '30 days'], [90, '90 days']], BY = [['time', 'active time', 'hours'], ['spend', 'spend', 'money'], ['tokens', 'tokens', 'count'], ['commits', 'commits', 'count']]
+const BY = [['time', 'active time', 'hours'], ['spend', 'spend', 'money'], ['tokens', 'tokens', 'count'], ['commits', 'commits', 'count']]
 const DIMS = ['project', 'feature', 'work', 'model', 'act'], one = (key, of) => (of.includes(q.get(key)) ? q.get(key) : null)
 const state = {
   map: one('map', Object.keys(MAPS)) ?? 'time', group: one('group', DIMS), within: one('within', [...DIMS, 'none']), size: one('by', BY.map(([b]) => b)), color: one('color', ['group', 'within', 'work', 'change']),

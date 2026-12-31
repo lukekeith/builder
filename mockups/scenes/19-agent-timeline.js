@@ -28,10 +28,12 @@ import { store } from '../lib/store.js'
 import { data } from '../lib/api.js'
 import { projectColors, isWork } from '../lib/projects.js'
 import { KIND, LANE, card } from '../lib/fleet.js'
+import { clock, durationMinutes, monthDay } from '../lib/text.js'
+import { DAY, HOUR } from '../schema/units.js'
 
 const WORK = await data.work()
 if (!WORK) throw new Error('The monitor has no work on record yet.\nIs it running? npm run dev:all')
-const q = new URLSearchParams(location.search), HOUR = 3600000, DAY = 24 * HOUR, FLEETC = C.st.running
+const q = new URLSearchParams(location.search), FLEETC = C.st.running
 const KINDS = [
   { id: 'session', name: 'your session', c: '#e8ecf2' }, { id: 'run', name: 'headless run', c: LANE.build }, { id: 'audit', name: 'audit', c: KIND.audit }, { id: 'implement', name: 'implement', c: KIND.implement },
   { id: 'review', name: 'review', c: KIND['task-review'] }, { id: 'fix', name: 'fix round', c: KIND.fix }, { id: 'walk', name: 'walk', c: KIND.walk }, { id: 'other', name: 'other agent', c: '#77819a' },
@@ -60,9 +62,6 @@ take(WORK)
 // On a grid, now is the grid's live edge — not the moment its scrubber is at, which is drawn as a line of its own:
 // the strip is where you choose a moment from, so it does not lose what lies after the one you chose.
 const now = () => (store.shared ? store.live() : Date.now())
-const fmtDay = (ms) => new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
-const fmtClock = (ms) => new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
-const dur = (ms) => (ms >= DAY ? `${Math.floor(ms / DAY)} d ${Math.floor((ms % DAY) / HOUR)} h` : ms >= HOUR ? `${Math.floor(ms / HOUR)} h ${String(Math.floor((ms % HOUR) / 60000)).padStart(2, '0')} m` : `${Math.max(1, Math.round(ms / 60000))} min`)
 
 const pg = page({
   n: '19', title: 'Agent timeline', question: 'When did fleets and agents run — over a day, a month, years?',
@@ -150,11 +149,11 @@ function ticks(t0, t1) {
     d.setHours(0, 0, 0, 0)
     const n = step / DAY, day0 = Math.floor((+d - new Date(d.getFullYear(), 0, 1)) / DAY)
     d.setDate(d.getDate() - (day0 % n))
-    for (; +d <= t1; d.setDate(d.getDate() + n)) if (+d >= t0) out.push([+d, fmtDay(+d), d.getDate() === 1])
+    for (; +d <= t1; d.setDate(d.getDate() + n)) if (+d >= t0) out.push([+d, monthDay(+d), d.getDate() === 1])
   } else {
     const h = step / HOUR
     d.setMinutes(0, 0, 0); d.setHours(Math.floor(d.getHours() / h) * h)
-    for (; +d <= t1; d.setHours(d.getHours() + h)) if (+d >= t0) out.push([+d, d.getHours() === 0 ? fmtDay(+d) : fmtClock(+d), d.getHours() === 0])
+    for (; +d <= t1; d.setHours(d.getHours() + h)) if (+d >= t0) out.push([+d, d.getHours() === 0 ? monthDay(+d) : clock(+d), d.getHours() === 0])
   }
   return out
 }
@@ -243,7 +242,7 @@ function draw() {
   // what is on show, in words
   const seenF = FLEETS.filter((u) => u.b > t0 && u.a < t1).length, seenA = AGENTS.filter((u) => u.b > t0 && u.a < t1)
   const going = AGENTS.filter((u) => u.a <= T && u.b > T).length
-  pg.stats([['on show', `${fmtDay(t0)} → ${END == null ? 'now' : fmtDay(Math.min(t1, T))} · ${dur(SPAN)}`], ...(SHOW === 'agents' ? [] : [['fleet runs', seenF]]), ...(SHOW === 'fleets' ? [] : [['agent runs', seenA.length], ['running now', going || 'none', going ? C.st.running : undefined]])]) // only what is drawn is counted
+  pg.stats([['on show', `${monthDay(t0)} → ${END == null ? 'now' : monthDay(Math.min(t1, T))} · ${durationMinutes(SPAN)}`], ...(SHOW === 'agents' ? [] : [['fleet runs', seenF]]), ...(SHOW === 'fleets' ? [] : [['agent runs', seenA.length], ['running now', going || 'none', going ? C.st.running : undefined]])]) // only what is drawn is counted
 }
 
 // ── pointer ───────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -255,9 +254,9 @@ pg.tip = (e) => {
   const u = hover, end = u && Math.min(u.b, now())
   pg.chart.style.cursor = scrub || onHead() ? 'ew-resize' : u?.fleet && store.shared ? 'pointer' : ''
   if (!u) return null
-  if (u.fleet) return card(PROJECTS[u.p] ?? 'Fleet run', `fleet run · ${u.feats.length} feature${u.feats.length === 1 ? '' : 's'}`, [['when', `${fmtDay(u.a)} · ${fmtClock(u.a)} → ${fmtDay(end) === fmtDay(u.a) ? '' : fmtDay(end) + ' · '}${fmtClock(end)}`], ['ran', dur(end - u.a)], ['features', u.feats.slice(0, 6).join(', ') + (u.feats.length > 6 ? ` +${u.feats.length - 6}` : '')]], !store.shared ? '' : 'Click: every view goes to this run.')
+  if (u.fleet) return card(PROJECTS[u.p] ?? 'Fleet run', `fleet run · ${u.feats.length} feature${u.feats.length === 1 ? '' : 's'}`, [['when', `${monthDay(u.a)} · ${clock(u.a)} → ${monthDay(end) === monthDay(u.a) ? '' : monthDay(end) + ' · '}${clock(end)}`], ['ran', durationMinutes(end - u.a)], ['features', u.feats.slice(0, 6).join(', ') + (u.feats.length > 6 ? ` +${u.feats.length - 6}` : '')]], !store.shared ? '' : 'Click: every view goes to this run.')
   const kind = KINDS.find((k) => k.id === u.kind).name
-  return card(PROJECTS[u.p] ?? '', u.k === 'agent' ? (kind === 'other agent' ? 'agent' : kind + ' agent') : kind, [['what', u.what], ['feature', u.feature], ['when', `${fmtDay(u.a)} · ${fmtClock(u.a)} → ${fmtClock(end)}`], ['ran', dur(end - u.a)], ['model', u.model], ['tool calls', u.n]], u.open && u.b > now() ? 'Still working at this moment.' : '')
+  return card(PROJECTS[u.p] ?? '', u.k === 'agent' ? (kind === 'other agent' ? 'agent' : kind + ' agent') : kind, [['what', u.what], ['feature', u.feature], ['when', `${monthDay(u.a)} · ${clock(u.a)} → ${clock(end)}`], ['ran', durationMinutes(end - u.a)], ['model', u.model], ['tool calls', u.n]], u.open && u.b > now() ? 'Still working at this moment.' : '')
 }
 const MAXSPAN = () => (LIMIT ? allSpan() : Math.max(allSpan(), 5 * 365 * DAY))
 // The ends. The strip can be pulled past either of them — it gives, less the further it is pulled — and let go, it

@@ -23,5 +23,5 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 </style>`)
 
 // One tooltip card: a title, what it is, then labelled facts in two columns.
-export const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+import { esc } from './text.js'
 export const card = (title, sub, rows, note) => `<div class=tt>${esc(title)}</div><div class=ts>${esc(sub)}</div><dl>${rows.filter(([, v]) => v !== '' && v != null).map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>${note ? `<div class=tn>${note}</div>` : ''}`

@@ -7,8 +7,9 @@
 //   foldTokens(db, now)           minutes more than two days old become tens of minutes
 import { openSync, readSync, closeSync, existsSync } from 'node:fs'
 import { join, sep } from 'node:path'
+import { MINUTE } from '../../mockups/schema/units.js'
 
-const MINUTE = 60000, FINE = 2 * 1440, PIECE = 8 << 20 // minutes kept one by one · bytes read at a time
+const FINE = 2 * 1440, PIECE = 8 << 20 // minutes kept one by one · bytes read at a time
 export const modelOf = (m) => String(m ?? '').replace(/^claude-/, '').replace(/\[.*\]$/, '').replace(/-20\d{6}$/, '')
 
 export function tokenReader() {

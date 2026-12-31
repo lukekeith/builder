@@ -19,10 +19,11 @@ import { real, made } from '../lib/kpi-real.js'
 import { records } from '../lib/api.js'
 import { THEME } from '../lib/palette.js'
 import { nameOf, rangeOf, usual as usualOf } from '../lib/buckets.js'
+import { esc } from '../lib/text.js'
+import { PERIODS as DAYS } from '../schema/units.js'
 
 const q = new URLSearchParams(location.search)
-const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
-const PERIODS = [[1, '24 hours', '1D'], [7, '7 days', '1W'], [30, '30 days', '1M'], [90, '90 days', '3M']]
+const SHORT = { 1: '1D', 7: '1W', 30: '1M', 90: '3M' }, PERIODS = DAYS.map(([days, name]) => [days, name, SHORT[days]])
 const COLOR = { good: THEME.green[0], warn: THEME.amber[0], bad: THEME.red[0], neutral: THEME.silver[0] }, SECOND = THEME.blue[0], SPANS = ['blue', 'teal', 'purple', 'amber', 'pink', 'sky'].map((n) => THEME[n][0])
 const pick = (key, values, d) => (values.includes(q.get(key)) ? q.get(key) : d)
 const state = {

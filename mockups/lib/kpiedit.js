@@ -17,6 +17,7 @@
 import { CATALOG, byId, GROUPS, SETS, TOPICS, topicsOf } from './kpi-sample.js'
 import { fmt, entered, ENTRY } from './kpi.js'
 import { colorOf, palette, steer, FIRST } from './palette.js'
+import { esc } from './text.js'
 
 // how a tile's chart is drawn: the line with a solid wash under it, the line alone, the line over a field of dots, bars — or no chart
 const SHOWS = [['change'], ['sub']]
@@ -28,7 +29,6 @@ const POLES = [['none', 'None', 'more or less of it is neither good nor bad: nev
 export const goodOf = (k) => k.good ?? byId[k.id].good
 const tintOf = (k) => (goodOf(k) === 'none' && (k.split || !k.tint) ? 'neutral' : k.split ? 'split' : k.tint === 'neutral' ? 'neutral' : k.tint ? 'custom' : 'change')
 const AXES = [['none', 'None', 'the chart alone'], ['time', 'Time', 'when the chart starts, its middle and its end'], ['both', 'Time + values', 'the same, with its highest and lowest values']]
-const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
 const blank = (id, as = 'standard') => ({ id, as, spark: true, chart: 'area', change: true, sub: true, accent: null, tint: null, good: null, details: false, base: 'none', axis: 'none' })
 
 export function parseKpis(text) {

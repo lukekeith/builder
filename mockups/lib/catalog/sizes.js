@@ -3,13 +3,13 @@
 //
 //   sizesFor(fit) → [{ id, name, w, h, suits }]
 const W = [120, 1600], H = [80, 900], SMALL = 40000, MEDIUM = 160000, LARGE = 480000 // px, px, square px
-const clamp = (x, [lo, hi]) => Math.max(lo, Math.min(hi, x))
+import { clamp } from '../num.js'
 
 /** a panel of about `area`, this many times as wide as it is high, kept to what a dashboard could hold */
 function box(area, shape) {
-  let h = clamp(Math.sqrt(area / shape), H)
-  const w = clamp(h * shape, W)
-  h = clamp(w / shape, H) // a width that was cut takes the height with it, so the shape is kept where it can be
+  let h = clamp(Math.sqrt(area / shape), ...H)
+  const w = clamp(h * shape, ...W)
+  h = clamp(w / shape, ...H) // a width that was cut takes the height with it, so the shape is kept where it can be
   return { w: Math.round(w), h: Math.round(h) }
 }
 

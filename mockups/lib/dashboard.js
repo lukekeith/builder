@@ -22,11 +22,11 @@ import { SCENES } from './scenes.js'
 import { ALL, providedBy } from './context.js'
 import { GRIDS } from './grids.js'
 import { GEAR } from './titlebar.js'
+import { esc } from './text.js'
 // Builder's mark (logo.svg, the favicon too): a cube drawn as its edges, seen from a corner; the three edges behind it fainter
 const LOGO = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M12 12V3M12 12l-7.8 4.5M12 12l7.8 4.5" opacity=".35"/><path d="M12 3l7.8 4.5v9L12 21l-7.8-4.5v-9z"/><path d="M12 21v-9M12 12L4.2 7.5M12 12l7.8-4.5"/></svg>'
 
 const ME = Math.random().toString(36).slice(2, 10) // this page, so it can tell its own changes from another's
-const esc = (t) => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;')
 const call = async (method, path, body) => { try { const r = await fetch(path, { method, cache: 'no-store', headers: { 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }); return { ok: r.ok, status: r.status, body: await r.json().catch(() => null) } } catch { return { ok: false, status: 0, body: null } } }
 const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
 const parse = (t) => { try { return typeof t === 'string' ? JSON.parse(t) : t } catch { return null } }

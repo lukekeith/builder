@@ -22,12 +22,13 @@ import { projectColors } from '../lib/projects.js'
 import { place } from '../lib/forecast.js'
 import { GEAR, RESET } from '../lib/titlebar.js'
 import { timelineOf, settingsOf, shownOn, zoomed, ticks, spanName, nameOf } from '../lib/timelines.js'
+import { clock as hhmm, clockSeconds, monthDay } from '../lib/text.js'
+import { DAY, MINUTE as MIN } from '../schema/units.js'
 
 const [DATA, ACT, WORK] = await Promise.all([data.fleet(), data.activity(), data.work()])
 if (!DATA?.sessions.length) throw new Error('No fleet has run in this project yet — or the monitor is not running (npm run dev:all).')
 const q = new URLSearchParams(settingsOf(Object.fromEntries(new URLSearchParams(location.search)))), runOf = (d) => (d.sessions[d.default] ? d.default : d.sessions.length - 1)
 let SES = DATA.sessions[runOf(DATA)] // the fleet run the records say is the one to look at
-const MIN = 60000, DAY = 24 * 60 * MIN
 const PAD = (SES.b - SES.a) * 0.02, A = SES.a - PAD, B = SES.b + PAD, SPAN = B - A // a little room either side of the run
 
 // how many agents were working in each minute of the run
@@ -54,9 +55,6 @@ const busyAt = (ms) => BUSY[Math.floor(ms / MIN) - M0] ?? 0
 // on its own page nothing has set the clock yet: it opens part-way into the run, at real-time pace, as the grid does
 if (!store.shared) store.setTime(Math.round(SES.a + (SES.b - SES.a) * 0.45), 1)
 
-const clock = (ms) => new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
-const day = (ms) => new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
-const hm = (ms) => new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
 
 // On a dashboard, a timeline with no title bar over it has its row of controls for one: the settings button of the
 // panel sits at the far right of that row (the cell hands it over: frame.settings — lib/gridview.js).
@@ -81,7 +79,7 @@ const pg = page({
   n: '18', title: 'Master timeline', question: 'What moment is every view showing — and where in the run is that?',
   source: 'lib/store.js (the shared clock) · .builder/fleet/archive.json · agent transcripts', real: 'real records',
   encoding: 'a strip of time that ends at now, its right edge: every agent run a rectangle in its project’s colour, in rows that keep apart what ran together · green line = a merge · the playhead rests at now: drag it to move every view · a long strip shows the windows of the shorter ones: drag one to move it',
-  time: { end: SPAN / MIN, rate: 1 / 60, ms: (ms) => (ms - A) / MIN, label: (m) => `${day(A + m * MIN)} · ${hm(A + m * MIN)}` },
+  time: { end: SPAN / MIN, rate: 1 / 60, ms: (ms) => (ms - A) / MIN, label: (m) => `${monthDay(A + m * MIN)} · ${hhmm(A + m * MIN)}` },
   legend: [{ c: '#6aabf1', label: 'an agent run, in its project’s colour', shape: 'bar' }, { c: C.st.done, label: 'merged', shape: 'bar' }, { c: '#e8ecf2', label: 'the moment on show', shape: 'bar' }],
 })
 document.head.insertAdjacentHTML('beforeend', `<style>
@@ -333,8 +331,8 @@ function mount(el, id = ME, { controls = CONTROLS, head = HEAD } = {}) {
     const t1 = end(), t0 = t1 - me.span, x = (ms) => ((ms - t0) / me.span) * W, tall = H >= 30, atNow = store.live() - at < 1500
     if (when) {
       const lag = Math.round((store.live() - at) / MIN) // left: the playhead's moment, and how far behind now it is; right: now
-      when.innerHTML = `<b>${day(at)} ${clock(at)}</b>${lag >= 1 ? ` <span>−${lag >= 60 ? Math.floor(lag / 60) + ' h ' + String(lag % 60).padStart(2, '0') + ' m' : lag + ' min'}</span>` : ''}`
-      nowis.textContent = `now ${day(last())} ${clock(last())}`
+      when.innerHTML = `<b>${monthDay(at)} ${clockSeconds(at)}</b>${lag >= 1 ? ` <span>−${lag >= 60 ? Math.floor(lag / 60) + ' h ' + String(lag % 60).padStart(2, '0') + ' m' : lag + ' min'}</span>` : ''}`
+      nowis.textContent = `now ${monthDay(last())} ${clockSeconds(last())}`
       live.classList.toggle('on', atNow) // lit while the playhead is at now
       speeds?.classList.toggle('off', atNow) // speeds are for replaying what is behind now; at now there is only real time
     }
@@ -379,7 +377,7 @@ function mount(el, id = ME, { controls = CONTROLS, head = HEAD } = {}) {
     const free = tall && long ? long.offsetLeft : W // where the names stop: the strip's own length is said there
     ctx.font = '9px ui-sans-serif, system-ui, sans-serif'; ctx.textBaseline = 'top'
     for (const k of ticks(t0, t1, W)) {
-      const p = Math.round(x(k.t)) + 0.5, text = k.day ? day(k.t) : hm(k.t)
+      const p = Math.round(x(k.t)) + 0.5, text = k.day ? monthDay(k.t) : hhmm(k.t)
       ctx.strokeStyle = `rgba(232,236,242,${k.named ? 0.28 : 0.1})`; ctx.lineWidth = 1
       ctx.beginPath(); ctx.moveTo(p, tall && k.named ? 0 : H - 4); ctx.lineTo(p, H); ctx.stroke()
       if (tall && k.named && p + 4 + ctx.measureText(text).width < free) { ctx.fillStyle = k.day ? '#c3cad6' : 'rgb(141,151,168)'; ctx.fillText(text, p + 3, 2) }
@@ -399,7 +397,7 @@ function mount(el, id = ME, { controls = CONTROLS, head = HEAD } = {}) {
       ctx.fillStyle = 'rgba(6,8,12,.85)'; ctx.fillRect(tx, y - 7, tw, 14); ctx.fillStyle = lit ? '#81c9fa' : '#e8ecf2'; ctx.fillText(text, tx + 4, y + 0.5)
     })
     if (hover != null && !held && !near?.id && head !== 'hide') { // where the pointer is, and what moment that would be
-      const hv = atEnd ? t1 : Math.min(t1, T(hoverX)), hx = Math.round(x(hv)), text = atEnd ? 'now' : me.span > 2 * DAY ? `${day(hv)} ${hm(hv)}` : hm(hv)
+      const hv = atEnd ? t1 : Math.min(t1, T(hoverX)), hx = Math.round(x(hv)), text = atEnd ? 'now' : me.span > 2 * DAY ? `${monthDay(hv)} ${hhmm(hv)}` : hhmm(hv)
       ctx.font = '9px ui-sans-serif, system-ui, sans-serif'; const w = ctx.measureText(text).width
       ctx.fillStyle = 'rgba(232,236,242,.5)'; ctx.fillRect(hx, 0, 1, H)
       ctx.fillStyle = '#e8ecf2'; ctx.textBaseline = 'middle'; ctx.fillText(text, hx + 5 + w > W ? hx - 5 - w : hx + 5, H / 2 + 0.5)
@@ -432,5 +430,5 @@ addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft' || e.key === 'Arr
 pg.onFrame(() => {
   for (const d of draws) d()
   const now = store.now(), busy = busyAt(now)
-  pg.stats([['the moment on show', `${day(now)} · ${clock(now)}`], ['behind now', store.live() - now < 1500 ? 'live' : `${Math.round((store.live() - now) / MIN)} min`], ['into the run', `${Math.max(0, Math.floor((now - SES.a) / 3600000))} h ${String(Math.max(0, Math.floor(((now - SES.a) % 3600000) / MIN))).padStart(2, '0')} m`], ['agents working', String(busy)], ['merged so far', `${MERGES.filter((m) => m <= now).length} of ${SES.features.length}`]])
+  pg.stats([['the moment on show', `${monthDay(now)} · ${clockSeconds(now)}`], ['behind now', store.live() - now < 1500 ? 'live' : `${Math.round((store.live() - now) / MIN)} min`], ['into the run', `${Math.max(0, Math.floor((now - SES.a) / 3600000))} h ${String(Math.max(0, Math.floor(((now - SES.a) % 3600000) / MIN))).padStart(2, '0')} m`], ['agents working', String(busy)], ['merged so far', `${MERGES.filter((m) => m <= now).length} of ${SES.features.length}`]])
 })

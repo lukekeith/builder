@@ -21,10 +21,12 @@ import { page } from '../lib/flat.js'
 import { store } from '../lib/store.js'
 import { data } from '../lib/api.js'
 import { select } from '../lib/select.js'
-import { KIND, LANE, card, esc } from '../lib/fleet.js'
+import { KIND, LANE, card } from '../lib/fleet.js'
 import { scale } from '../lib/tunnel.js'
+import { esc, clock as hhmm, monthDay } from '../lib/text.js'
+import { HOUR } from '../schema/units.js'
 
-const q = new URLSearchParams(location.search), HOUR = 3600000, TAU = Math.PI * 2, BG = C.bg, OTHERS = '#77819a'
+const q = new URLSearchParams(location.search), TAU = Math.PI * 2, BG = C.bg, OTHERS = '#77819a'
 const WORK = await data.work()
 if (!WORK) throw new Error('The monitor has no work on record yet.\nIs it running? npm run dev:all')
 
@@ -33,8 +35,8 @@ const dayN = new Date(); dayN.setHours(24, 0, 0, 0)
 const N = (WORK.days + 1) * 24, A = +dayN - N * HOUR
 const wall = () => (Date.now() - A) / HOUR
 const at = (h) => new Date(A + h * HOUR)
-const date = (h) => at(h).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
-const clock = (h) => at(h).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
+const date = (h) => monthDay(at(h))
+const clock = (h) => hhmm(at(h))
 const ampm = (h) => { const d = at(h), hr = d.getHours(), m = d.getMinutes(); return `${hr % 12 || 12}${m ? ':' + String(m).padStart(2, '0') : ''}${hr < 12 ? 'a' : 'p'}` }
 const dur = (h) => (h >= 48 ? `${Math.round(h / 24)} d` : h >= 1 ? `${Math.floor(h)} h ${String(Math.floor((h % 1) * 60)).padStart(2, '0')} m` : `${Math.max(1, Math.round(h * 60))} min`)
 

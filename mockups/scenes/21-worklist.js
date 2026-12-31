@@ -28,24 +28,21 @@ import { data } from '../lib/api.js'
 import { projectColors, isWork } from '../lib/projects.js'
 import { scrollView, SV_CSS } from '../lib/scrollview.js'
 import { floatLayer } from '../lib/layer.js'
+import { esc, clock, count, durationMinutes, monthDay } from '../lib/text.js'
+import { DAY, HOUR } from '../schema/units.js'
 
 const WORK = await data.work()
 if (!WORK) throw new Error('The monitor has no work on record yet.\nIs it running? npm run dev:all')
 
-const q = new URLSearchParams(location.search), HOUR = 3600000, DAY = 24 * HOUR, ROW = 46
+const q = new URLSearchParams(location.search), ROW = 46
 const LIMIT = (+/^(\d+)d$/.exec(q.get('limit') ?? '')?.[1] || 0) * DAY
 /** a feature's name as words: cart-totals-page → Cart totals page */
 const words = (slug) => { const s = slug.replace(/[-_]+/g, ' ').trim(); return s.charAt(0).toUpperCase() + s.slice(1) }
 const GAP = 20 * 60000 // headless runs of one feature closer together than this are one agent run (as a fleet run is told: monitor/collect/fleets.mjs)
 const now = () => (store.shared ? store.live() : Date.now())
-const esc = (t) => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;')
 const KINDS = [['fleet', 'fleet run'], ['run', 'agent run'], ['session', 'session']]
 const kindName = Object.fromEntries(KINDS)
-const fmtDay = (ms) => new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
-const fmtClock = (ms) => new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
-const dur = (ms) => (ms >= DAY ? `${Math.floor(ms / DAY)} d ${Math.floor((ms % DAY) / HOUR)} h` : ms >= HOUR ? `${Math.floor(ms / HOUR)} h ${String(Math.floor((ms % HOUR) / 60000)).padStart(2, '0')} m` : `${Math.max(1, Math.round(ms / 60000))} min`)
 const hours = (ms) => { const h = ms / HOUR; return h >= 10 ? `${Math.round(h).toLocaleString('en-US')} h` : `${h.toFixed(1)} h` }
-const count = (n, one, many = one + 's') => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`
 
 // ── the page ──────────────────────────────────────────────────────────────────────────────────────────────────────
 const ICON = {
@@ -198,10 +195,10 @@ function apply() {
 // ── the list: only the rows on screen ─────────────────────────────────────────────────────────────────────────────
 let drawn = ''
 /** a past run's day, short: 12/15 — or, for one of today, the time it began */
-const day = (it) => { const d = new Date(it.a); return fmtDay(now()) === fmtDay(it.a) ? fmtClock(it.a) : `${d.getMonth() + 1}/${d.getDate()}` }
+const day = (it) => { const d = new Date(it.a); return monthDay(now()) === monthDay(it.a) ? clock(it.a) : `${d.getMonth() + 1}/${d.getDate()}` }
 /** how long it took, short: 25m · 1.5h · 2.1d */
 const took = (ms) => (ms >= DAY ? `${+(ms / DAY).toFixed(1)}d` : ms >= HOUR ? `${+(ms / HOUR).toFixed(1)}h` : `${Math.max(1, Math.round(ms / 60000))}m`)
-const when = (it) => { const today = fmtDay(now()) === fmtDay(it.a); return today ? fmtClock(it.a) : `${fmtDay(it.a)} · ${fmtClock(it.a)}` }
+const when = (it) => { const today = monthDay(now()) === monthDay(it.a); return today ? clock(it.a) : `${monthDay(it.a)} · ${clock(it.a)}` }
 /** a fleet run is named by its features — the one the search found first, so it is on show */
 function title(it) {
   if (!it.feats) return it.title
@@ -221,7 +218,7 @@ function rows() {
   for (let i = i0; i < i1; i++) {
     // two lines: what it is and whose on the left; on the right, when — a run still going its clock over what it is
     // (1 feature), a past one its day over how long it took
-    const it = SHOWN[i], on = going(it, T), over = (it === SEL || MORE.has(it.key)) && !on && PICK.when.has(NOW), what = it.sub.join(' · '), full = `${what} · started ${when(it)} · ${on ? 'still going' : `took ${dur(it.b - it.a)}`}${store.shared ? ` · ${CMD}click to pick several` : ''}`
+    const it = SHOWN[i], on = going(it, T), over = (it === SEL || MORE.has(it.key)) && !on && PICK.when.has(NOW), what = it.sub.join(' · '), full = `${what} · started ${when(it)} · ${on ? 'still going' : `took ${durationMinutes(it.b - it.a)}`}${store.shared ? ` · ${CMD}click to pick several` : ''}`
     s += `<div class="wl-row${it.k === 'fleet' ? ' fleet' : ''}${it === SEL || MORE.has(it.key) ? ' sel' : ''}${over ? ' over' : ''}" data-i=${i} style="top:${i * ROW}px" title="${esc(full)}"><i style="background:${COLOR[it.p]}"></i><div class=wl-a><b>${esc(title(it))}</b>${on ? `<span class=wl-up data-a=${it.a}>${since(T - it.a)}</span>` : `<span>${over ? 'done · ' : ''}${day(it)}</span>`}</div><div class=wl-b><em>${esc(PROJECTS[it.p])}</em><span>${on ? esc(what) : took(it.b - it.a)}</span></div></div>`
   }
   list.content.innerHTML = s

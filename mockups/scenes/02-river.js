@@ -21,23 +21,25 @@ import { C } from '../lib/kit.js'
 import { page } from '../lib/flat.js'
 import { store } from '../lib/store.js'
 import { data } from '../lib/api.js'
-import { LANE, esc, card } from '../lib/fleet.js'
+import { LANE, card } from '../lib/fleet.js'
 import { label, estimates, place, goOn, doing, stamp, predict, walk1 } from '../lib/forecast.js'
+import { esc, clock as hhmm, duration, monthDay } from '../lib/text.js'
+import { median } from '../lib/num.js'
+import { HOUR } from '../schema/units.js'
 
 const DATA = await data.fleet()
 if (!DATA?.sessions.length) throw new Error('No fleet has run in this project yet — or the monitor is not running (npm run dev:all).')
 const q = new URLSearchParams(location.search), RECENT = +q.get('recent') || 24, ROWS = +q.get('rows') || Infinity // ?rows=4: no more than this many features, however much room there is
-const GREY = '#aebcd6', AMBER = C.st.waiting, HOUR = 3600000
+const GREY = '#aebcd6', AMBER = C.st.waiting
 const STAGES = [['queued', 'queued'], ['audit', 'audit'], ['plan', 'plan'], ['build', 'build'], ['towalk', 'waiting for walk'], ['walk', 'walk'], ['after', 'after walk']].map(([id, name]) => ({ id, name }))
 const IDX = Object.fromEntries(STAGES.map((s, i) => [s.id, i]))
 
 // time is hours from local midnight of the first day on record
 const day0 = new Date(DATA.sessions[0].a); day0.setHours(0, 0, 0, 0)
 const A = +day0, at = (h) => new Date(A + h * HOUR)
-const clock = (h) => at(h).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
-const date = (h) => at(h).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
-const dur = (h) => { const m = h * 60; return m >= 60 ? `${Math.floor(m / 60)} h ${String(Math.floor(m % 60)).padStart(2, '0')} m` : m >= 1 ? `${Math.round(m)} min` : `${Math.round(m * 60)} s` }
-const med = (a) => { const s = a.filter((x) => x > 0).sort((p, n) => p - n); return s.length ? s[Math.floor(s.length / 2)] : 0 }
+const clock = (h) => hhmm(at(h))
+const date = (h) => monthDay(at(h))
+const dur = (h) => duration(h * 60)
 
 // Estimates are made per fleet session, from the features that had landed before it began (as in 16).
 const FEATS = DATA.sessions.flatMap((s) => s.features)
@@ -69,7 +71,7 @@ for (const f of FEATS) {
   push(w && t >= w.b ? 'after' : prev, t, f.b, false)
 }
 const inStage = (f, id, T = Infinity) => f.tl.reduce((n, g) => n + (g.id === id ? Math.max(Math.min(g.b, T) - g.a, 0) : 0), 0)
-for (const s of SESS) s.usual = Object.fromEntries(STAGES.map((st) => [st.id, med(s.hist.map((f) => inStage(f, st.id)))]))
+for (const s of SESS) s.usual = Object.fromEntries(STAGES.map((st) => [st.id, median(s.hist.map((f) => inStage(f, st.id)))]))
 
 /** everything the view says about feature f at hour T */
 function state(f, T, free) {

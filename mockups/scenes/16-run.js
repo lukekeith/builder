@@ -18,9 +18,10 @@ import { page } from '../lib/flat.js'
 import { store } from '../lib/store.js'
 import { withQuery } from '../lib/address.js'
 import { projectColors } from '../lib/projects.js'
-import { KIND, LANE, esc, card } from '../lib/fleet.js'
+import { KIND, LANE, card } from '../lib/fleet.js'
 import { data } from '../lib/api.js'
 import { label, estimates, place, goOn, doing, standing, stamp as drawnOf, predict as forecast } from '../lib/forecast.js'
+import { esc, clock as hhmm, duration, monthDay } from '../lib/text.js'
 
 const DATA = await data.fleet({ one: true }) // one fleet run: of all projects', the one running or the last
 if (!DATA?.sessions.length) throw new Error('No fleet has run in this project yet — or the monitor is not running (npm run dev:all).')
@@ -106,9 +107,8 @@ for (const f of FEATS) {
 }
 const lev = (f, T) => { if (T >= f.b) return 1; const g = f.segs.find((g) => T >= g.a && T < g.b); return g ? g.p0 + ((g.p1 - g.p0) * (T - g.a)) / (g.b - g.a) : 0 }
 const at = (m) => new Date(A + m * 60000)
-const clock = (m) => at(m).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
-const date = (m) => at(m).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
-const dur = (m) => (m >= 60 ? `${Math.floor(m / 60)} h ${String(Math.floor(m % 60)).padStart(2, '0')} m` : m >= 1 ? `${Math.round(m)} min` : `${Math.round(m * 60)} s`)
+const clock = (m) => hhmm(at(m))
+const date = (m) => monthDay(at(m))
 
 /** What could be said at minute T about the rest of feature f: the stages left, their estimated lengths, the merge (lib/forecast.js). */
 const predict = (f, T, t0 = T) => forecast(f, T, EST, t0)
@@ -124,7 +124,7 @@ const pg = page({
   n: '16', title: 'Fleet run', question: 'Inside one real fleet session: what happened, and what could be known about the rest at each moment?',
   source: '.builder/fleet/archive.jsonl (timing, meter.dispatches)', real: `real records · ${DATA.project}`,
   encoding: `scroll zooms time · drag pans, sideways through time and up or down through the features · each frame fills as work lands · level = review, fix or waiting · grey steps = expected, as far as it could be known then · lengths estimated from the ${HIST.length} features landed earlier`,
-  time: { end: STOP, rate: 1 / 60, speeds: [1, 60, 600, 3600], speed: 2, ms: (ms) => MIN(ms), label: (m) => `${date(m)} · ${clock(m)} · ${dur(Math.max(0, m - MIN(SES.a)))} in` },
+  time: { end: STOP, rate: 1 / 60, speeds: [1, 60, 600, 3600], speed: 2, ms: (ms) => MIN(ms), label: (m) => `${date(m)} · ${clock(m)} · ${duration(Math.max(0, m - MIN(SES.a)))} in` },
   legend: [{ c: LANE.build, label: 'build-lane run', shape: 'bar' }, { c: LANE.walk, label: 'walk-lane run', shape: 'bar' }, { c: KIND.audit, label: 'audit', shape: 'bar' }, { c: KIND.implement, label: 'implement', shape: 'bar' },
     { c: KIND['task-review'], label: 'review', shape: 'bar' }, { c: KIND.fix, label: 'fix round', shape: 'bar' }, { c: C.st.done, label: 'merged' },
     { c: LANE.build, label: 'built so far', shape: 'sq soft' }, { c: GREY, label: 'expected path, a step per task', shape: 'bar' }, { c: C.st.done, label: 'estimated merge', shape: 'ring' }],
@@ -197,7 +197,7 @@ function layout() {
   FEATS.forEach((f, i) => {
     const y = rowY(i), hit = (d, key, fn) => { pg.tips.set(key, fn); return `<path class=hit data-tip="${key}" data-f="${i}" d="${d}"/>` }
     const sz = f.size ? `${f.size.tasks} tasks · ${f.size.phases} phases · ${f.size.apps} apps` : ''
-    pg.tips.set(`f${i}`, () => card(f.name, 'feature', [['Size', sz], ['Picked up', `${date(f.a)} · ${clock(f.a)}`], ...(f.open ? [['Merged', 'not yet · in flight']] : [['Merged', `${date(f.b)} · ${clock(f.b)}`], ['Time out', dur(f.b - f.a)]]), ['Fleet runs', f.runs.length], ['Fix rounds', f.fix], ['Parks', f.parks], ['Cost', '$' + (f.cost ?? 0).toFixed(2)], ['Walks', (f.walk ?? []).join(', ')]]))
+    pg.tips.set(`f${i}`, () => card(f.name, 'feature', [['Size', sz], ['Picked up', `${date(f.a)} · ${clock(f.a)}`], ...(f.open ? [['Merged', 'not yet · in flight']] : [['Merged', `${date(f.b)} · ${clock(f.b)}`], ['Time out', duration(f.b - f.a)]]), ['Fleet runs', f.runs.length], ['Fix rounds', f.fix], ['Parks', f.parks], ['Cost', '$' + (f.cost ?? 0).toFixed(2)], ['Walks', (f.walk ?? []).join(', ')]]))
     // the fill: everything under the line, from pickup to merge
     s += `<g class=feat data-f="${i}"><path id="area${i}" class=area data-tip="f${i}" data-f="${i}" fill="url(#fill)" d="M${x(f.a)} ${y.yb}${f.segs.map((g) => `L${x(g.a)} ${y.at(g.p0)}L${x(g.b)} ${y.at(g.p1)}`).join('')}L${x(f.b)} ${y.yb}Z"/>`
     s += `<path d="M${x(f.a)} ${mainY}V${y.yb}M${x(f.b)} ${y.yt}V${mainY}" stroke="${GREY}" stroke-opacity=".28" stroke-width="2"/>`
@@ -207,14 +207,14 @@ function layout() {
       const d = `M${x(r.a)} ${y.yb}H${Math.max(x(r.b), x(r.a) + 1)}`
       s += `<path d="${d}" stroke="${LANE[r.lane] ?? LANE.build}" stroke-width="3" stroke-linecap="butt"/>`
       if (x(r.b) - x(r.a) > 34) labels += `<text class=run data-a="${r.a}" x="${x(r.a) + 3}" y="${y.yb + 14}">${r.label}</text>`
-      s += hit(d, `r${i}.${j}`, () => card(`${r.label} run`, f.name, [['Lane', r.lane], ['Run', '#' + r.n], ['Ran', r.open ? `since ${clock(r.a)}` : `${clock(r.a)} → ${clock(r.b)}`], ['Length', r.open ? `${dur(MIN(store.live()) - r.a)} so far` : dur(r.b - r.a)], ['Turns', r.turns ?? '?'], ['Agents', r.disp.length], ['Cost', '$' + r.cost.toFixed(2)]]))
+      s += hit(d, `r${i}.${j}`, () => card(`${r.label} run`, f.name, [['Lane', r.lane], ['Run', '#' + r.n], ['Ran', r.open ? `since ${clock(r.a)}` : `${clock(r.a)} → ${clock(r.b)}`], ['Length', r.open ? `${duration(MIN(store.live()) - r.a)} so far` : duration(r.b - r.a)], ['Turns', r.turns ?? '?'], ['Agents', r.disp.length], ['Cost', '$' + r.cost.toFixed(2)]]))
     })
     for (const g of f.segs) { // the line: coloured by who was working, level whenever nothing was being added
       if (!seen(g.a, g.b)) continue
       const d = `M${x(g.a)} ${y.at(g.p0)}L${x(g.b)} ${y.at(g.p1)}`, p = g.d
       s += `<path${p?.t ? ` class=seg data-k="${i}.${p.t}"` : ''} d="${d}" stroke="${g.c ?? GREY}" stroke-opacity="${g.c ? (g.soft ? 0.55 : 1) : 0.45}" stroke-width="2.5"/>`
       if (!p) continue
-      s += hit(d, `d${i}.${g.j}.${g.n}`, () => card((p.d || p.k).replace(/^Implement Task \d+:\s*/i, ''), `${f.name} · ${p.k}${p.t ? ' · task ' + p.t : ''}`, [['Length', dur(p.ms / 60000)], ['Model', p.m], ['Tool calls', p.u], ['Test runs', p.x]], 'Placed in order inside its run; its exact start is not recorded.'))
+      s += hit(d, `d${i}.${g.j}.${g.n}`, () => card((p.d || p.k).replace(/^Implement Task \d+:\s*/i, ''), `${f.name} · ${p.k}${p.t ? ' · task ' + p.t : ''}`, [['Length', duration(p.ms / 60000)], ['Model', p.m], ['Tool calls', p.u], ['Test runs', p.x]], 'Placed in order inside its run; its exact start is not recorded.'))
     }
     s += `</g>`
     // Task titles, in full at every zoom: each starts under its own stretch and runs to the right inside the fill.
@@ -222,7 +222,7 @@ function layout() {
     const seenT = new Set(), tasks = f.segs.filter((g) => g.d?.k === 'implement' && x(g.b) > PADL && x(g.a) < W - 20 && !seenT.has(g.d.t) && seenT.add(g.d.t))
     // Too many to read as a list: the plan's phases stand for them — one line a phase, where its first task starts —
     // with the task going now (or the last one built) still written out. Zoomed in to a few, they are back in full.
-    const MANY = 8, many = tasks.length > MANY, esc2 = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;')
+    const MANY = 8, many = tasks.length > MANY
     if (many) {
       const groups = f.size?.groups?.length ? f.size.groups : Array.from({ length: Math.ceil(Math.max(...tasks.map((g) => g.d.t)) / 5) }, (_, n) => ({ n: null, from: n * 5 + 1, to: n * 5 + 5, goal: null }))
       const latest = f.open ? tasks.at(-1) : null
@@ -239,11 +239,11 @@ function layout() {
           else goal = fit(Math.floor((below.x0 - 8 - x0) / 6.1))
         }
         yy = Math.min(yy, y.yb - 5)
-        labels += `<text class="task phase" data-a="${g.a}" x="${x0}" y="${yy}"><tspan fill="#e8ecf2">${esc2(head)}</tspan>${esc2(goal)}</text>`
+        labels += `<text class="task phase" data-a="${g.a}" x="${x0}" y="${yy}"><tspan fill="#e8ecf2">${esc(head)}</tspan>${esc(goal)}</text>`
         below = { x0, y: yy }
         for (const t of mine) ticks += `<path class=tick d="M${x(t.a)} ${y.at(t.p0) - 4}v8" stroke="#e8ecf2" stroke-opacity=".5" stroke-width="1"/>`
       }
-      if (latest) { const x0 = Math.max(x(latest.a), PADL) + 5, title = `${latest.d.t} · ${(latest.d.d || '').replace(/^Implement Task \d+:\s*/i, '')}`, n = Math.floor((W - 12 - x0) / 6.1); labels += `<text class="task now" data-a="${latest.a}" text-anchor="end" x="${Math.max(x(latest.a) - 6, PADL + 60)}" y="${Math.max(y.at(latest.p1) - 8, y.yt + 12)}">${esc2(title.length > n ? title.slice(0, Math.max(1, n - 1)).trimEnd() + '…' : title)}</text>` }
+      if (latest) { const x0 = Math.max(x(latest.a), PADL) + 5, title = `${latest.d.t} · ${(latest.d.d || '').replace(/^Implement Task \d+:\s*/i, '')}`, n = Math.floor((W - 12 - x0) / 6.1); labels += `<text class="task now" data-a="${latest.a}" text-anchor="end" x="${Math.max(x(latest.a) - 6, PADL + 60)}" y="${Math.max(y.at(latest.p1) - 8, y.yt + 12)}">${esc(title.length > n ? title.slice(0, Math.max(1, n - 1)).trimEnd() + '…' : title)}</text>` }
     }
     let nx = null
     for (const g of many ? [] : tasks.reverse()) {
@@ -254,7 +254,7 @@ function layout() {
         else text = cut(text, nx.x0 - 8 - x0)
       }
       yy = Math.min(yy, y.yb - 5)
-      labels += `<text class=task data-a="${g.a}" data-k="${i}.${g.d.t}" x="${x0}" y="${yy}"><tspan fill="#e8ecf2">${num}</tspan>${text.slice(num.length).replace(/&/g, '&amp;').replace(/</g, '&lt;')}</text>`
+      labels += `<text class=task data-a="${g.a}" data-k="${i}.${g.d.t}" x="${x0}" y="${yy}"><tspan fill="#e8ecf2">${num}</tspan>${esc(text.slice(num.length))}</text>`
       nx = { x0, y: yy }
     }
   })
@@ -334,7 +334,7 @@ pg.tip = (e, own) => {
   if (hoverX == null) return own
   const m = V0 + (px - PADL) / PX, ahead = m > EDGE
   const row = (f, c, state, val = '') => `<i style="background:${c}"></i><div class=fn>${esc(f.name)}</div><div class=fs>${state}</div><div class=fv>${val}</div>`
-  let h = `<div class=tt>${clock(m)} <em>${date(m)}</em></div><div class=ts>${ahead ? `${dur(m - EDGE)} ahead of ${EDGE > NOW ? 'what is on record' : 'the playhead'} — expected, not known` : `${dur(Math.max(0, m - MIN(SES.a)))} into the session`}</div><div class=feats>`
+  let h = `<div class=tt>${clock(m)} <em>${date(m)}</em></div><div class=ts>${ahead ? `${duration(m - EDGE)} ahead of ${EDGE > NOW ? 'what is on record' : 'the playhead'} — expected, not known` : `${duration(Math.max(0, m - MIN(SES.a)))} into the session`}</div><div class=feats>`
   for (const f of FEATS) {
     if (f.b <= Math.min(m, EDGE)) { h += row(f, C.st.done, 'merged', clock(f.b)); continue }
     if (f.a > EDGE) { h += row(f, GREY, 'in the queue'); continue }
@@ -415,7 +415,7 @@ pg.onFrame((T, moving) => {
       u.area.classList.toggle('done', E >= f.b)
       // under the name: size once the plan exists, then the estimate against the clock
       u.meta[0].textContent = (queued ? 'in the queue · not planned yet' : E >= f.planned && f.size ? `${f.size.tasks} tasks · ${f.size.phases} phases · ${f.size.apps} app${f.size.apps > 1 ? 's' : ''}` : 'not planned yet') + (f.open && f.progress && !queued ? ` · ${f.progress.pct}% · ${f.progress.label}` : '') + (standing(f) && f.status !== 'building' && !queued ? ` · ${standing(f)}` : '')
-      u.meta[1].textContent = queued ? `est. start ${clock(sa)} · est. ${dur(p.end - sa)}` : E >= f.b ? `${f.est0 ? `est. ${dur(f.est0)} · ` : ''}took ${dur(f.b - f.a)}` + (open ? ` · ${dur(T - f.a)} in at the playhead` : '') : `est. ${dur(p.end - f.a)} · ${dur(Math.max(0, T - f.a))} so far` // a merged feature is a finished one
+      u.meta[1].textContent = queued ? `est. start ${clock(sa)} · est. ${duration(p.end - sa)}` : E >= f.b ? `${f.est0 ? `est. ${duration(f.est0)} · ` : ''}took ${duration(f.b - f.a)}` + (open ? ` · ${duration(T - f.a)} in at the playhead` : '') : `est. ${duration(p.end - f.a)} · ${duration(Math.max(0, T - f.a))} so far` // a merged feature is a finished one
       const frame = (xr) => `<path d="M${x(sa)} ${y.yb}V${y.yt}H${xr}V${y.yb}" stroke="${GREY}" stroke-opacity=".3" stroke-width="2" stroke-linecap="butt" stroke-linejoin="miter"/>`
       // the head: where the playhead meets this feature's line, and what was going on there
       const { run, word } = doing(f, T, MIN(store.live())), LT = lev(f, T), hy = y.at(LT)
@@ -440,7 +440,7 @@ pg.onFrame((T, moving) => {
       }
       s += `<path d="${path}H${xe}" stroke="${GREY}" stroke-opacity=".5" stroke-width="2" stroke-linecap="butt" stroke-linejoin="miter"/>`
       const sd = p.sd * PX
-      s += `<path d="M${xe} ${y.yb}V${mainY}" stroke="${GREY}" stroke-opacity=".25" stroke-width="2" stroke-linecap="butt"/><path d="M${Math.max(xe - sd, fx)} ${y.yt}H${xe + sd}" stroke="${C.st.done}" stroke-opacity=".45" stroke-width="2" stroke-linecap="butt"/><text x="${xe + 7}" y="${y.yt + 15}" fill-opacity=".8">est. merge ${clock(p.end)} ± ${dur(p.sd)}</text>`
+      s += `<path d="M${xe} ${y.yb}V${mainY}" stroke="${GREY}" stroke-opacity=".25" stroke-width="2" stroke-linecap="butt"/><path d="M${Math.max(xe - sd, fx)} ${y.yt}H${xe + sd}" stroke="${C.st.done}" stroke-opacity=".45" stroke-width="2" stroke-linecap="butt"/><text x="${xe + 7}" y="${y.yt + 15}" fill-opacity=".8">est. merge ${clock(p.end)} ± ${duration(p.sd)}</text>`
       if (queued) s += `<path d="M${fx} ${mainY}V${y.yb}" stroke="${GREY}" stroke-opacity=".28" stroke-width="2" stroke-linecap="butt"/>`
       u.g.innerHTML = s; u.g.setAttribute('opacity', queued ? 0.55 : 1)
       u.mark.innerHTML = `<circle cx="${xe}" cy="${mainY}" r="4.5" fill="#06080c" stroke="${C.st.done}" stroke-opacity="${queued ? 0.4 : 0.8}" stroke-width="1.5"/>`

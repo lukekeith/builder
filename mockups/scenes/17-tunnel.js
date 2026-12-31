@@ -42,11 +42,13 @@ import { page } from '../lib/flat.js'
 import { store } from '../lib/store.js'
 import { data } from '../lib/api.js'
 import { select } from '../lib/select.js'
-import { KIND, LANE, card, esc } from '../lib/fleet.js'
+import { KIND, LANE, card } from '../lib/fleet.js'
 import { label, estimates, place, predict } from '../lib/forecast.js'
 import { TAU, scale, under, lane, bands } from '../lib/tunnel.js'
+import { esc, clock as hhmm, duration, monthDay } from '../lib/text.js'
+import { HOUR } from '../schema/units.js'
 
-const q = new URLSearchParams(location.search), HOUR = 3600000, GREY = '#aebcd6', BG = C.bg
+const q = new URLSearchParams(location.search), GREY = '#aebcd6', BG = C.bg
 const [FLEET, WORK] = await Promise.all([data.fleet({ besides: true }), data.work()])
 if (!WORK) throw new Error('The monitor has no work on record yet.\nIs it running? npm run dev:all')
 
@@ -56,10 +58,10 @@ const dayN = new Date(); dayN.setHours(24, 0, 0, 0)
 const N = (WORK.days + 1) * 24, A = +dayN - N * HOUR
 const wall = () => (Date.now() - A) / HOUR
 const at = (h) => new Date(A + h * HOUR)
-const date = (h) => at(h).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
-const clock = (h) => at(h).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
+const date = (h) => monthDay(at(h))
+const clock = (h) => hhmm(at(h))
 const ampm = (h, min = true) => { const d = at(h), hr = d.getHours(); return `${hr % 12 || 12}${min ? ':' + String(d.getMinutes()).padStart(2, '0') : ''}${hr < 12 ? 'a' : 'p'}${min ? 'm' : ''}` }
-const dur = (h) => (h >= 1 ? `${Math.floor(h)} h ${String(Math.floor((h % 1) * 60)).padStart(2, '0')} m` : h * 60 >= 1 ? `${Math.round(h * 60)} min` : `${Math.round(h * 3600)} s`)
+const dur = (h) => duration(h * 60)
 
 // The fleet's own records, for what is still expected of a running fleet and for merges. Estimates are made per
 // session, from the features that had landed before it began (as in 16), while times are still in ms.

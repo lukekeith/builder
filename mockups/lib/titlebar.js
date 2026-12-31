@@ -25,6 +25,7 @@
 // Live as its dot, then the last of the figures one by one into a cell that says how many (+3) and lists them on hover
 // or focus, then the names beside the choices, and at the end the title is cut short. The choices and buttons stay.
 import { select } from './select.js'
+import { esc } from './text.js'
 
 // The bar is a row of cells, as drawn in Figma (Builder · "Title bar"): 32px tall, no gaps — each cell is 8px in from
 // its edges with 8px between its parts, and the 1px lines between cells are the cells' own borders. A cell that
@@ -101,7 +102,6 @@ const CSS = `
 // an arrow round to where it began: back to how it is set
 export const RESET = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4.500v5h5"/><path d="M4.600 9.500a8 8 0 1 1-.6 4"/></svg>'
 export const GEAR = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7"/><path d="M12 2.500v2.500M12 19v2.500M2.500 12H5M19 12h2.500M5.300 5.300l1.800 1.800M16.900 16.900l1.800 1.800M5.300 18.700l1.800-1.800M16.900 7.100l1.800-1.800"/></svg>'
-const esc = (t) => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;')
 
 const tipEl = () => {
   let t = document.getElementById('tbar-tip')

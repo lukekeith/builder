@@ -1,5 +1,5 @@
 // Small things the catalog's parts are made of.
-export const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
+export { esc } from '../text.js'
 /** an element from its tag, its class and what is in it: h('button', { class: 'btn', title: '…' }, 'Docs') */
 export function h(tag, props = {}, ...inside) {
   const el = document.createElement(tag)

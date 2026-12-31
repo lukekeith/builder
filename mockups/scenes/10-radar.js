@@ -24,10 +24,12 @@ import { store } from '../lib/store.js'
 import { select } from '../lib/select.js'
 import { data } from '../lib/api.js'
 import { card } from '../lib/fleet.js'
+import { clock, durationMinutes, monthDay } from '../lib/text.js'
+import { DAY, HOUR, MINUTE as MIN } from '../schema/units.js'
 
 const [FLEET, ACT] = await Promise.all([data.fleet(), data.activity()])
 if (!FLEET?.sessions.length || !ACT) throw new Error('No fleet has run in this project yet — or the monitor is not running (npm run dev:all).')
-const q = new URLSearchParams(location.search), HOUR = 3600000, DAY = 24 * HOUR, MIN = 60000, TAU = Math.PI * 2, BG = C.bg
+const q = new URLSearchParams(location.search), TAU = Math.PI * 2, BG = C.bg
 const FONT = 'ui-sans-serif, system-ui, sans-serif'
 const KINDS = { open: { c: C.st.waiting, name: 'waiting on you now' }, parked: { c: C.st.parked, name: 'parked, then picked up again' }, failed: { c: C.st.failed, name: 'failed, then picked up again' } }
 
@@ -44,9 +46,6 @@ const LONGEST = Math.max(DAY, ...WAITS.filter((w) => w.b != null).map((w) => w.b
 // The page's clock counts hours from the day before the first wait.
 const A = (WAITS.length ? WAITS[0].a : Date.now()) - DAY, wall = () => (Date.now() - A) / HOUR, N = wall() + 24
 const at = (h) => A + h * HOUR
-const fmtDay = (ms) => new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
-const fmtClock = (ms) => new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
-const dur = (ms) => (ms >= DAY ? `${Math.floor(ms / DAY)} d ${Math.floor((ms % DAY) / HOUR)} h` : ms >= HOUR ? `${Math.floor(ms / HOUR)} h ${String(Math.floor((ms % HOUR) / MIN)).padStart(2, '0')} m` : `${Math.max(1, Math.round(ms / MIN))} min`)
 
 let LIVE = true, auto = false
 const pg = page({
@@ -55,7 +54,7 @@ const pg = page({
   encoding: 'you are the centre · a blip = one feature that parked or failed · distance = how long it has waited (the rings) · solid, named, with a line to you = still waiting on you · a ring = a wait that is over, left where it stopped: how long that one took · direction = the feature, always the same · scroll zooms · the scrubber looks back',
   time: {
     end: N, rate: 1 / 3600, speeds: [1, 60, 600, 3600, 21600, 86400], speedNames: ['real time', '1 min/s', '10 min/s', '1 h/s', '6 h/s', '1 day/s'], speed: 3, speedMenu: true,
-    start: wall(), ms: (ms) => (ms - A) / HOUR, label: (h) => `${fmtDay(at(h))} · ${fmtClock(at(h))}${LIVE ? ' · live' : ''}`,
+    start: wall(), ms: (ms) => (ms - A) / HOUR, label: (h) => `${monthDay(at(h))} · ${clock(at(h))}${LIVE ? ' · live' : ''}`,
   },
   legend: [{ c: KINDS.open.c, label: KINDS.open.name }, { c: KINDS.parked.c, label: KINDS.parked.name, shape: 'ring' }, { c: KINDS.failed.c, label: KINDS.failed.name, shape: 'ring' }, { c: '#8d97a8', label: 'further out = waited longer', shape: 'sq soft' }],
 })
@@ -147,7 +146,7 @@ function draw(T) {
     ctx.strokeStyle = BG; ctx.lineWidth = 1.5; ctx.stroke()
     HIT.push(x, y, 10, w)
     if (W >= 220) {
-      const name = `${w.feature} · ${dur(len)}`, font = `600 11px ${FONT}`
+      const name = `${w.feature} · ${durationMinutes(len)}`, font = `600 11px ${FONT}`
       ctx.font = font
       const tw = ctx.measureText(name).width, left = x < CX ? x - 12 - tw > 4 : x + 12 + tw > W - 4, tx = left ? x - 11 - tw : x + 11, box = [tx - 3, tx + tw + 3, y - 8, y + 8]
       if (!named.some((b) => box[0] < b[1] && box[1] > b[0] && box[2] < b[3] && box[3] > b[2])) { named.push(box); text(name, tx, y + 0.5, C.text, font, 'left') }
@@ -161,7 +160,7 @@ function draw(T) {
       const y = CY - r
       if (last - y < 14 || y < 8) continue
       last = y
-      const name = dur(l).replace(/ 00 m$| 0 h$/, ''), font = `10px ${FONT}`
+      const name = durationMinutes(l).replace(/ 00 m$| 0 h$/, ''), font = `10px ${FONT}`
       ctx.font = font
       const tw = ctx.measureText(name).width
       ctx.fillStyle = BG; ctx.fillRect(CX - tw / 2 - 4, y - 6, tw + 8, 12)
@@ -177,10 +176,10 @@ function draw(T) {
   const oldest = open[0], lens = over.map((w) => w.b - w.a).sort((p, n) => p - n), longest = over.reduce((m, w) => (!m || w.b - w.a > m.b - m.a ? w : m), null)
   pg.stats([
     ['waiting on you now', open.length || 'none', open.length ? KINDS.open.c : undefined],
-    ['oldest', oldest ? `${oldest.feature} · ${dur(T - oldest.a)}` : '—'],
+    ['oldest', oldest ? `${oldest.feature} · ${durationMinutes(T - oldest.a)}` : '—'],
     ['waits that are over', over.length],
-    ['usually', lens.length ? dur(lens[Math.floor(lens.length / 2)]) : '—'],
-    ['longest', longest ? `${longest.feature} · ${dur(longest.b - longest.a)}` : '—'],
+    ['usually', lens.length ? durationMinutes(lens[Math.floor(lens.length / 2)]) : '—'],
+    ['longest', longest ? `${longest.feature} · ${durationMinutes(longest.b - longest.a)}` : '—'],
   ])
 }
 
@@ -202,9 +201,9 @@ pg.tip = (e) => {
   if (!w) return null
   const isOpen = w.b == null || w.b > NOW, b = isOpen ? NOW : w.b
   return card(w.feature, isOpen ? `${w.status} · waiting on you` : `${w.status} · picked up again`, [
-    ['stopped', `${fmtDay(w.a)} · ${fmtClock(w.a)}`],
-    [isOpen ? 'waiting' : 'waited', dur(b - w.a)],
-    ...(isOpen ? [] : [['work began again', `${fmtDay(b) === fmtDay(w.a) ? '' : fmtDay(b) + ' · '}${fmtClock(b)}`]]),
+    ['stopped', `${monthDay(w.a)} · ${clock(w.a)}`],
+    [isOpen ? 'waiting' : 'waited', durationMinutes(b - w.a)],
+    ...(isOpen ? [] : [['work began again', `${monthDay(b) === monthDay(w.a) ? '' : monthDay(b) + ' · '}${clock(b)}`]]),
     ['why', w.why], ['next', w.next],
   ].filter(([, v]) => v))
 }

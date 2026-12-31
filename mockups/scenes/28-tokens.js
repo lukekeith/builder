@@ -28,10 +28,11 @@ import { nameOf, rangeOf } from '../lib/buckets.js'
 import { colorOf } from '../lib/work.js'
 import { shade, STEPS } from '../lib/heat.js'
 import { arrange, held } from '../lib/tiles.js'
+import { esc } from '../lib/text.js'
+import { PERIODS as DAYS } from '../schema/units.js'
 
 const q = new URLSearchParams(location.search)
-const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
-const PERIODS = [['live', 'Live', 'the last five minutes'], ['hour', '1 hour', 'the last hour'], ['1', '24 hours', 'the last 24 hours'], ['7', '7 days', 'the last 7 days'], ['30', '30 days', 'the last 30 days'], ['90', '90 days', 'the last 90 days']]
+const PERIODS = [['live', 'Live', 'the last five minutes'], ['hour', '1 hour', 'the last hour'], ...DAYS.map(([days, name]) => [String(days), name, `the last ${name}`])]
 const BY = [['none', 'all'], ['project', 'project'], ['work', 'type of work'], ['model', 'model']], pick = (key, of) => (of.some(([v]) => v === q.get(key)) ? q.get(key) : of[0][0])
 const state = { period: pick('period', PERIODS), by: pick('by', BY), side: pick('side', [['bottom'], ['top'], ['left'], ['right']]), kpis: q.get('kpis') !== 'off', heatmap: q.get('heatmap') !== 'off',
   chart: pick('chart', [['dots'], ['line'], ['bars']]), base: pick('base', [['average'], ['target'], ['none']]), target: amount(q.get('target')).v ?? null, above: named(q.get('above')) ?? named('blue'), below: named(q.get('below')) ?? named('amber') }

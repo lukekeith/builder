@@ -12,8 +12,9 @@ import { bucketsOf, startOf } from '../mockups/lib/buckets.js'
 import { workOf } from '../mockups/lib/work.js'
 import { modelOf } from './collect/tokens.mjs'
 import { STEP, POINTS, aliveOf } from './pace.mjs'
+import { HOUR, MINUTE, PERIODS } from '../mockups/schema/units.js'
 
-const MINUTE = 6e4, HOUR = 36e5, DAYS = [1, 7, 30, 90], TEN = 10 * MINUTE
+const DAYS = PERIODS.map(([days]) => days), TEN = 10 * MINUTE
 export const THROWAWAY = /^\/(private\/)?(tmp|var\/folders)\// // copies made for a test or a benchmark
 export const DIMS = ['project', 'work', 'model']
 

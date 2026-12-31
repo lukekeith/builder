@@ -41,8 +41,9 @@ import { bucketsOf, startOf } from '../mockups/lib/buckets.js'
 import { workOf, ACT, ACTS } from '../mockups/lib/work.js'
 import { modelOf } from './collect/tokens.mjs'
 import { about, projectNames, THROWAWAY } from './tokens.mjs'
+import { DAY, HOUR, PERIODS as LENGTHS } from '../mockups/schema/units.js'
 
-const DAY = 864e5, HOUR = 36e5, PERIODS = [1, 7, 30, 90]
+const PERIODS = LENGTHS.map(([days]) => days)
 const KEPT = 30 * DAY // how long Claude Code keeps a transcript: before the monitor's first reading there is no more than this
 export { THROWAWAY }
 

@@ -14,12 +14,13 @@
 // Which one: ?ids=<agent id>[,…] (and ?at=<epoch ms>, the moment to open on); on a dashboard, the one picked in the work list (store.context.run); else the newest.
 import { page } from '../lib/flat.js'
 import { store } from '../lib/store.js'
-import { KIND, esc, card } from '../lib/fleet.js'
+import { KIND, card } from '../lib/fleet.js'
 import { data, records } from '../lib/api.js'
 import { loading } from '../lib/loading.js'
 import { isRunning, mark } from '../lib/running.js'
 import { lanes, fold } from '../lib/lanes.js'
 import { ACTS, actOf, groups, named } from '../lib/stages.js'
+import { esc, clock as hhmm, durationDays, monthDay } from '../lib/text.js'
 
 const q = new URLSearchParams(location.search)
 const ROLE = { audit: KIND.audit, implement: KIND.implement, review: KIND['task-review'], fix: KIND.fix, walk: KIND.walk }, GREY = '#aebcd6', INK = '#e8ecf2', GREEN = '#3fb950'
@@ -65,9 +66,8 @@ const edge = () => (going() ? Math.max(MIN(D.b), MIN(store.live())) : MIN(D.b))
 const END = () => Math.max(edge(), 1)
 
 const at = (m) => new Date(A + m * 60000)
-const clock = (m) => at(m).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
-const date = (m) => at(m).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
-const dur = (m) => (m >= 1440 ? `${Math.floor(m / 1440)} d ${Math.floor((m % 1440) / 60)} h` : m >= 60 ? `${Math.floor(m / 60)} h ${String(Math.floor(m % 60)).padStart(2, '0')} m` : m >= 1 ? `${Math.round(m)} min` : `${Math.round(m * 60)} s`)
+const clock = (m) => hhmm(at(m))
+const date = (m) => monthDay(at(m))
 const usd = (n) => '$' + (n >= 100 ? n.toFixed(0) : n.toFixed(2))
 const KINDNAME = { session: 'session', run: 'agent run', agent: 'agent' }
 const NAME = D.kind === 'run' ? (D.feature ? D.feature.replace(/-/g, ' ').replace(/^./, (c) => c.toUpperCase()) : 'Agent run') : D.title ?? 'Session'
@@ -76,7 +76,7 @@ const pg = page({
   n: '22', title: 'Session run', question: 'Inside one session: what was it asked, what did it do for each, when, and how long did it all take?',
   source: 'Claude transcripts (stretches of work, tool calls, agents sent out)', real: `real records · ${D.project}`,
   encoding: 'scroll zooms time · drag pans · top = the agents it sent out · then its work, a row for each kind · then its commits, higher = more lines changed · a line down = a new request',
-  time: { start: END(), end: END() + 1440, rate: 1 / 60, speeds: [1, 60, 600], speed: 1, ms: (ms) => Math.max(0, MIN(ms)), label: (m) => `${date(m)} · ${clock(m)} · ${dur(Math.max(0, m))} in` },
+  time: { start: END(), end: END() + 1440, rate: 1 / 60, speeds: [1, 60, 600], speed: 1, ms: (ms) => Math.max(0, MIN(ms)), label: (m) => `${date(m)} · ${clock(m)} · ${durationDays(Math.max(0, m))} in` },
   legend: [...Object.values(ACTS).map(([, c, label]) => ({ c, label, shape: 'bar' })), { c: GREY, label: 'an agent it sent out', shape: 'bar' }, { c: GREEN, label: 'a commit', shape: 'bar' }],
 })
 document.head.insertAdjacentHTML('beforeend', `<style>
@@ -198,7 +198,7 @@ function layout() {
   for (const k in row) all += `<line x1="${PADL}" x2="${W - PADR}" y1="${row[k].y + row[k].h}" y2="${row[k].y + row[k].h}" stroke="#fff" stroke-opacity=".06"/>`
   for (const q of ASKS) if (q.a >= m0 && q.a <= m1) s += `<line x1="${x(q.a)}" x2="${x(q.a)}" y1="${TOP + 2}" y2="${lineY}" stroke="${INK}" stroke-opacity=".14"/>`
   for (const [i, a] of row.agents.items.entries()) {
-    pg.tips.set(`a${i}`, () => card(a.what || 'An agent it sent out', `${a.role && a.role !== 'other' ? a.role : 'agent'}${a.task ? ` · ${a.task}` : ''}`, [askedAt(a.a), ['Sent', `${date(a.a)} · ${clock(a.a)}`], ['Back after', dur(a.b - a.a)], ['Tool calls', a.calls], ['Model', a.model ?? '']]))
+    pg.tips.set(`a${i}`, () => card(a.what || 'An agent it sent out', `${a.role && a.role !== 'other' ? a.role : 'agent'}${a.task ? ` · ${a.task}` : ''}`, [askedAt(a.a), ['Sent', `${date(a.a)} · ${clock(a.a)}`], ['Back after', durationDays(a.b - a.a)], ['Tool calls', a.calls], ['Model', a.model ?? '']]))
     s += bar(a, row.agents, ROLE[a.role] ?? GREY, `a${i}`)
   }
   // what it did itself: on each kind's row, a bar for the steps close together and each of them a tick along the foot of it
@@ -209,7 +209,7 @@ function layout() {
       if (end < PADL || X > W - PADR) continue
       pg.tips.set(`${act}${i}`, () => {
         const texts = [...new Set(g.steps.map((d) => d.text).filter(Boolean))], bad = g.steps.filter((d) => d.how === 'failed').length
-        return card(g.text, means, [askedAt(g.a), ['From', `${date(g.a)} · ${clock(g.a)}`], ['Over', g.b > g.a ? dur(g.b - g.a) : ''], ['Failed', bad || '']], g.steps.length > 1 || act === 'edit' ? texts.slice(0, 8).map((d) => esc(d.length > 70 ? d.slice(0, 69) + '…' : d)).join('<br>') + (texts.length > 8 ? `<br>and ${texts.length - 8} more` : '') : '')
+        return card(g.text, means, [askedAt(g.a), ['From', `${date(g.a)} · ${clock(g.a)}`], ['Over', g.b > g.a ? durationDays(g.b - g.a) : ''], ['Failed', bad || '']], g.steps.length > 1 || act === 'edit' ? texts.slice(0, 8).map((d) => esc(d.length > 70 ? d.slice(0, 69) + '…' : d)).join('<br>') + (texts.length > 8 ? `<br>and ${texts.length - 8} more` : '') : '')
       })
       const tx = Math.max(X, PADL) + 5, chars = h >= 14 ? Math.floor((end - tx - 3) / 5.9) : 0
       s += `<g class=bar><rect data-tip="${act}${i}" x="${X}" y="${y}" width="${w}" height="${h}" fill="${c}" fill-opacity=".2"/>${chars >= 2 ? `<text x="${tx}" y="${y + (h - foot) / 2 + 4}">${esc(g.text.length > chars ? g.text.slice(0, chars - 1) + '…' : g.text)}</text>` : ''}</g>`
@@ -272,14 +272,14 @@ pg.tip = (e, own) => {
   const doing = Object.keys(ACTS).flatMap((act) => (DRAWN[act]?.items ?? []).filter(at).slice(0, 2).map((g) => { const bad = g.steps.filter((d) => d.how === 'failed').length; return [key(ACTS[act][0], ACTS[act][1]), short(g.text) + (bad ? ` · ${bad} failed` : '')] }))
   const done = (DRAWN.commits?.items ?? []).filter(at).slice(0, 2).map((g) => [key('committed', GREEN), short(g.text)])
   const sent = out.slice(0, 6).map((a) => [key(a.role && a.role !== 'other' ? a.role : 'agent', ROLE[a.role] ?? GREY), `${a.task ? `task ${a.task} · ` : ''}${short(a.what || 'an agent it sent out', 56)}`])
-  return card(`${clock(m)} · ${date(m)}`, `${dur(Math.max(0, m))} in · ${busy ? 'working' : 'idle'}`, [[key('last asked'), q?.text ?? ''], ...sent, ...(out.length > 6 ? [[key('agents'), `and ${out.length - 6} more out`]] : []), ...doing, ...done, [key('spent by then'), spent ? usd(spent[1]) : '']])
+  return card(`${clock(m)} · ${date(m)}`, `${durationDays(Math.max(0, m))} in · ${busy ? 'working' : 'idle'}`, [[key('last asked'), q?.text ?? ''], ...sent, ...(out.length > 6 ? [[key('agents'), `and ${out.length - 6} more out`]] : []), ...doing, ...done, [key('spent by then'), spent ? usd(spent[1]) : '']])
 }
 
 // ── the figures, in the title bar on a dashboard ──
 function figures() {
   const E = edge(), on = going()
   pg.stats([
-    [KINDNAME[D.kind] ?? 'session', esc(NAME === 'Session' ? D.project : NAME), INK], ['', on ? 'running' : `ended ${date(E)} · ${clock(E)}`, on ? '#81c9fa' : null], ['length', dur(E)], ['working', dur(WORKED)],
+    [KINDNAME[D.kind] ?? 'session', esc(NAME === 'Session' ? D.project : NAME), INK], ['', on ? 'running' : `ended ${date(E)} · ${clock(E)}`, on ? '#81c9fa' : null], ['length', durationDays(E)], ['working', durationDays(WORKED)],
     ['tool calls', D.parts.reduce((n, p) => n + p.calls, 0).toLocaleString('en-US')], ...(AGENTS.length ? [['agents sent', AGENTS.length]] : []), ...(COST > 0 ? [['spend', usd(COST)]] : []), ...(D.model ? [['model', esc(D.model)]] : []),
   ])
 }

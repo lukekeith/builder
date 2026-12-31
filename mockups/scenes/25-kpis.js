@@ -18,10 +18,11 @@ import { nameOf, rangeOf, usual, NOW as NOWS, DAYS_IN } from '../lib/buckets.js'
 import { openWaits } from '../lib/waits.js'
 import { real, made } from '../lib/kpi-real.js'
 import { parseKpis, write, fromSet, newKpi, card, chooser, marked } from '../lib/kpiedit.js'
+import { esc } from '../lib/text.js'
+import { PERIODS as DAYS } from '../schema/units.js'
 
 const q = new URLSearchParams(location.search)
-const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
-const PERIODS = [[1, '24 hours', 'the 24 hours before'], [7, '7 days', 'the 7 days before'], [30, '30 days', 'the 30 days before'], [90, '90 days', 'the 90 days before']]
+const PERIODS = DAYS.map(([days, name]) => [days, name, `the ${name} before`])
 const LAYOUTS = ['grid', 'row', 'stack'], COLOR = { good: THEME.green[0], warn: THEME.amber[0], bad: THEME.red[0], neutral: THEME.grey[0] }
 const state = {
   set: q.get('set') in SETS || q.get('set') === 'states' ? q.get('set') : 'overview',

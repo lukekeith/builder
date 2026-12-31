@@ -16,7 +16,8 @@
 //      (the panels either side join), dragged on it runs through the next panel; delete removes the line.
 //      A click on a panel sets its width and height: a share of the board, or a fixed number of pixels.
 
-const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
+import { esc } from './text.js'
+import { clamp, sum } from './num.js'
 const PITCH = 28 // px between the matrix's points, near enough: the page is divided into whole cells
 const MINC = 2 // cells: the least a panel can be, across or down
 const P = () => ({}), row = (sizes, ...parts) => ({ split: 'row', sizes, parts }), col = (sizes, ...parts) => ({ split: 'col', sizes, parts })
@@ -32,7 +33,6 @@ export const LAYOUTS = [
   { id: 'strip', name: 'Sidebar, main and strip', note: 'a timeline under the view', tree: () => row([1, 4], P(), col([4, 1], P(), P())) },
 ]
 
-const sum = (a) => a.reduce((x, y) => x + y, 0)
 const fixedOf = (p) => (p.fixed > 0 ? p.fixed : 0)
 /** Every node of a layout laid out in the rectangle r (px), as lib/gridview.js will: in a split, a part with a fixed
  *  size takes that many pixels and the rest share what is left by their sizes. visit(node, rect, parent, index). */
@@ -129,7 +129,7 @@ export const LAYOUT_ICON = '<svg viewBox="0 0 16 16"><rect x="1.7" y="2.2" width
  *  was left is remembered on this machine (key), as a share of the host, so it is there next time. */
 export function floatbar(host, html, key = 'builder.bar') {
   if (!document.getElementById('fbar-css')) document.head.insertAdjacentHTML('beforeend', `<style id="fbar-css">${BAR_CSS}</style>`)
-  const bar = document.createElement('div'), clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi)
+  const bar = document.createElement('div')
   bar.className = 'fbar'; bar.setAttribute('role', 'toolbar')
   bar.innerHTML = `<span class=grip title="drag to move this toolbar"><svg viewBox="0 0 8 14"><circle cx="2" cy="2" r="1.1"/><circle cx="6" cy="2" r="1.1"/><circle cx="2" cy="7" r="1.1"/><circle cx="6" cy="7" r="1.1"/><circle cx="2" cy="12" r="1.1"/><circle cx="6" cy="12" r="1.1"/></svg></span>${html}`
   host.append(bar)
@@ -228,7 +228,7 @@ export function designer(root, { done, start = null, cancel = null, presets = []
   let here = null, chosen = null, dim = null, dimKey = '' // the pointer; the panel whose size is being set, and its box
   let L = null // the layout as laid out now: every node's rectangle and parent, the panels, the lines between them
   const size = () => { W = el.clientWidth || 1; H = el.clientHeight || 1; ({ cw, ch } = cells(W, H)) }
-  const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi), E = 0.5
+  const E = 0.5
   const at = (e) => { const b = el.getBoundingClientRect(); return { x: clamp(e.clientX - b.left, 0, b.width), y: clamp(e.clientY - b.top, 0, b.height) } }
   const pct = (v, of) => `${Math.round((v / of) * 100)}%`
   const keep = () => past.push(structuredClone(tree))

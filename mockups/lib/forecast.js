@@ -21,8 +21,8 @@ export const label = (f) => {
   if (now && said) now.label = said
 }
 
-const med = (a) => { const s = a.filter((x) => x > 0).sort((p, n) => p - n); return s.length ? s[Math.floor(s.length / 2)] : 0 }
-const spread = (a) => { const s = a.filter((x) => x > 0).sort((p, n) => p - n); return s.length > 3 ? (s[Math.floor(s.length * 0.75)] - s[Math.floor(s.length * 0.25)]) / 2 : med(a) * 0.5 }
+import { median } from './num.js'
+const spread = (a) => { const s = a.filter((x) => x > 0).sort((p, n) => p - n); return s.length > 3 ? (s[Math.floor(s.length * 0.75)] - s[Math.floor(s.length * 0.25)]) / 2 : median(a) * 0.5 }
 export const walk1 = (f) => f.runs.find((r) => r.lane === 'walk')
 
 /** how long each stage usually takes, from labelled features still in milliseconds (before place) */
@@ -30,11 +30,11 @@ export function estimates(HIST, per) {
   const M = 60000 / per, len = (f, l) => f.runs.filter((r) => r.label === l).reduce((n, r) => n + (r.b - r.a) / per, 0), lastBuild = (f) => f.runs.findLast((r) => r.label === 'build')
   const perTask = HIST.filter((f) => f.size?.tasks).map((f) => len(f, 'build') / f.size.tasks), after = HIST.map((f) => (walk1(f) ? (f.b - walk1(f).b) / per : 0))
   return {
-    audit: med(HIST.map((f) => len(f, 'audit'))) || 5 * M, plan: med(HIST.map((f) => len(f, 'plan'))) || 10 * M, build: med(HIST.map((f) => len(f, 'build'))) || 120 * M, ship: M,
-    perTask: med(perTask) || 10 * M,
-    walk: med(HIST.map((f) => (walk1(f) ? (walk1(f).b - walk1(f).a) / per : 0))) || 15 * M,
-    toWalk: med(HIST.map((f) => (walk1(f) && lastBuild(f) ? (walk1(f).a - lastBuild(f).b) / per : 0))) || M,
-    afterWalk: med(after) || 10 * M,
+    audit: median(HIST.map((f) => len(f, 'audit'))) || 5 * M, plan: median(HIST.map((f) => len(f, 'plan'))) || 10 * M, build: median(HIST.map((f) => len(f, 'build'))) || 120 * M, ship: M,
+    perTask: median(perTask) || 10 * M,
+    walk: median(HIST.map((f) => (walk1(f) ? (walk1(f).b - walk1(f).a) / per : 0))) || 15 * M,
+    toWalk: median(HIST.map((f) => (walk1(f) && lastBuild(f) ? (walk1(f).a - lastBuild(f).b) / per : 0))) || M,
+    afterWalk: median(after) || 10 * M,
     sdTask: spread(perTask), sdBuild: spread(HIST.map((f) => len(f, 'build'))), sdAfter: spread(after),
     least: 0.5 * M, wait: 3 * M, // the shortest a stage is drawn, and the least the stretch after a walk is given
   }
