@@ -13,6 +13,7 @@
 // line before its part 2); a split keeps the names its lines are tied to in `ties`, one per line. A tie that cannot be
 // kept is left out: to a line that is not there or runs the other way, one that depends on itself, or one in a split
 // with nothing after it that can give or take the room.
+//   bind(lines)        ties lines that are one line to who drew them
 //   tieLengths(layout, W, H) → Map(split node → [px or null, …]), the same as numbers, for a page of that size whose
 //     lines take no room
 const add = (p, q) => [p[0] + q[0], p[1] + q[1]],
@@ -23,6 +24,27 @@ const add = (p, q) => [p[0] + q[0], p[1] + q[1]],
 export const tiedPart = (node, k) => !!node.ties?.[k]
 
 export const tieSizes = (layout) => worked(layout, 1, (t) => t.css) // 1px: how thick a line is drawn (ui/layout/split)
+/**
+ * lines ({ node, k, key }: the one after part k of a split, and its name) made one line: all of them tied to one. That
+ * is one that cannot be tied — the part before a tied line is sized by the tie, so one held to pixels keeps its line,
+ * and a part after it, held to nothing, has to give and take the room — or else the one with the most beside it that
+ * is held to pixels: tied itself, it would have only what is left after those to give way with.
+ */
+export function bind(lines) {
+  const px = (p) => (p.fixed > 0 ? p.fixed : 0),
+    can = ({ node, k }) => !px(node.parts[k]) && node.parts.some((p, j) => j > k && !px(p) && !node.ties?.[j]),
+    beside = ({ node }) => node.parts.reduce((s, p) => s + px(p), 0)
+  for (const l of lines) untie(l)
+  if (lines.length < 2) return
+  const held = lines.find((l) => !can(l)) ?? lines.reduce((a, l) => (beside(l) > beside(a) ? l : a))
+  for (const l of lines)
+    if (l !== held && can(l)) (l.node.ties ??= l.node.parts.slice(1).map(() => null))[l.k] = held.key
+}
+function untie({ node, k }) {
+  if (!node.ties) return
+  node.ties[k] = null
+  if (!node.ties.some(Boolean)) delete node.ties
+}
 export const tieLengths = (layout, W, H) =>
   worked(layout, 0, (t, node) => Math.max(0, t[0] * (node.split === 'row' ? W : H) + t[1]))
 

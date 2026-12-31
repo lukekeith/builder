@@ -3,7 +3,8 @@
 //   const b = drawingBoard() → b.size(W, H) · b.tree, and b.past, what it was before each change · b.L, all of it laid
 //   out: every node's
 //   rectangle and parent, the panels, the lines between them, as of the last b.relay()
-//     a line lineAt(p) · run(line), those that make one straight line with it · selOf(lines), one picked out ·
+//     a line lineAt(p) · run(line), those that make one straight line with it,
+//     together(line), and those tied to it further off · selOf(lines), one picked out ·
 //     endsOf(sel)
 //     drawn       plan(down, p) → where a drag would cut · cut(leaf, kind, pos)
 //     moved       moveTo(move, v) · slide(slide, v), a panel between its neighbours · handles() · handleAt(p)
@@ -14,7 +15,7 @@
 import { fixedOf, lay } from '../../../lib/layout.js'
 import { clamp, sum } from '../../../lib/num.js'
 import { cells } from '../matrix.js'
-import { seam, settle } from './seams.js'
+import { oneLine, seam, settle } from './seams.js'
 
 const MINC = 2 // cells: the least a panel can be, across or down
 export const E = 0.5 // px: nearer than this is the same place
@@ -106,7 +107,15 @@ export function drawingBoard() {
         for (let k = 0; k < n.parts.length - 1; k++) {
           const hz = n.split === 'row',
             c = rect.get(n.parts[k])
-          lines.push({ n, k, hz, pos: hz ? c.x1 : c.y1, a0: hz ? r.y0 : r.x0, a1: hz ? r.y1 : r.x1 })
+          lines.push({
+            n,
+            k,
+            hz,
+            pos: hz ? c.x1 : c.y1,
+            a0: hz ? r.y0 : r.x0,
+            a1: hz ? r.y1 : r.x1,
+            link: n.parts[k + 1].link,
+          })
         }
     return (L = { rect, parent, leaves, lines })
   }
@@ -129,23 +138,9 @@ export function drawingBoard() {
     return best
   }
   /** the lines that make one straight line with d: on the same course, end to end */
-  const run = (d) => {
-    const out = [d]
-    for (let grew = true; grew;) {
-      grew = false
-      for (const e of L.lines)
-        if (
-          !out.some((o) => o.n === e.n && o.k === e.k) &&
-          e.hz === d.hz &&
-          Math.abs(e.pos - d.pos) < E &&
-          out.some((o) => Math.abs(o.a1 - e.a0) < E || Math.abs(e.a1 - o.a0) < E)
-        ) {
-          out.push(e)
-          grew = true
-        }
-    }
-    return out
-  }
+  const run = (d) => oneLine(d, L.lines, false)
+  /** those that move with d: the same, and any it is tied to further off */
+  const together = (d) => oneLine(d, L.lines)
 
   // A panel with a panel either side of it in its row (or above and below it in its column) has a handle at its
   // middle: dragged, the panel moves along the row whole — the lines either side of it go together, so it keeps its
@@ -253,14 +248,24 @@ export function drawingBoard() {
       par.sizes.splice(i, 1, (was * a) / (a + b), (was * b) / (a + b))
     } else {
       // its fixed size is along the split it sits in: the pair keeps it
-      const made = { split: kind, sizes: [a, b], parts: [leaf, {}], ...(fixedOf(leaf) ? { fixed: leaf.fixed } : null) }
+      const made = /** @type {any} */ ({
+        split: kind,
+        sizes: [a, b],
+        parts: [leaf, {}],
+        ...(fixedOf(leaf) ? { fixed: leaf.fixed } : null),
+      })
       delete leaf.fixed
+      if (leaf.link) made.link = leaf.link
+      delete leaf.link
       if (pr) pr[0].parts[pr[1]] = made
       else tree = made
     }
   }
-  /** the line being moved, taken to v — as far as the panels either side allow */
-  function moveTo(mv, v) {
+  /**
+   * the line being moved, taken to v — as far as the panels either side allow. Near another line it comes to rest on
+   * it, and is tied to it when it is let go there (settleOn); free: it does not
+   */
+  function moveTo(mv, v, free = false) {
     relay()
     let lo = -Infinity,
       hi = Infinity
@@ -277,14 +282,27 @@ export function drawingBoard() {
     })
     if (lo > hi) return
     const step = mv.hz ? cw : ch,
+      on = free
+        ? null
+        : L.lines
+            .filter(
+              (l) =>
+                l.hz === mv.hz &&
+                Math.abs(l.pos - v) <= 8 &&
+                l.pos >= lo &&
+                l.pos <= hi &&
+                !mv.group.some((g) => g.n === l.n && g.k === l.k),
+            )
+            .sort((a, b) => Math.abs(a.pos - v) - Math.abs(b.pos - v))[0],
       pos = clamp(
-        snap(v, step, [
-          [0, mv.hz ? W : H],
-          ...items.flatMap(({ n, s, e, hz }) => {
-            const r = L.rect.get(n)
-            return [[s, e], hz ? [r.x0, r.x1] : [r.y0, r.y1]]
-          }),
-        ]),
+        on?.pos ??
+          snap(v, step, [
+            [0, mv.hz ? W : H],
+            ...items.flatMap(({ n, s, e, hz }) => {
+              const r = L.rect.get(n)
+              return [[s, e], hz ? [r.x0, r.x1] : [r.y0, r.y1]]
+            }),
+          ]),
         lo,
         hi,
       ) // the page, the two panels the line parts, the row or column they are in
@@ -299,6 +317,16 @@ export function drawingBoard() {
     }
     if (Math.abs(pos - mv.pos0) > E) mv.moved = true
     mv.pos = pos
+    mv.on = on ? { n: on.n, k: on.k } : null
+  }
+  /** let go on another line, the two are one from now on */
+  function settleOn(mv) {
+    if (!mv.on) return
+    const parts = [...mv.group, mv.on].map(({ n, k }) => n.parts[k + 1]),
+      links = new Set(parts.map((p) => p.link).filter(Boolean)),
+      link = [...links][0] ?? `on ${past.length} ${mv.pos}`
+    for (const l of L.lines) if (links.has(l.link)) l.n.parts[l.k + 1].link = link
+    for (const p of parts) p.link = link
   }
 
   // ── a line's ends: picked out, a line shows a handle at each end. An end dragged back along the line shortens it —
@@ -392,11 +420,13 @@ export function drawingBoard() {
   function reshape(rs) {
     keep()
     relay()
-    const held = []
+    const held = [],
+      links = L.lines.filter((l) => l.link)
     for (const [n, r] of L.rect) {
       const pr = L.parent.get(n)
       if (pr && fixedOf(n)) held.push({ r, kind: pr[0].split })
       delete n.fixed
+      delete n.link
     }
     tree = build(rs, whole(), tree.split)
     relay()
@@ -407,6 +437,10 @@ export function drawingBoard() {
         held.some((h) => h.kind === pr[0].split && ['x0', 'y0', 'x1', 'y1'].every((k) => Math.abs(h.r[k] - r[k]) < 1))
       )
         n.fixed = Math.round(pr[0].split === 'row' ? r.x1 - r.x0 : r.y1 - r.y0)
+    }
+    for (const l of L.lines) {
+      const was = links.find((o) => o.hz === l.hz && Math.abs(o.pos - l.pos) < E && o.a0 < l.a1 - E && o.a1 > l.a0 + E)
+      if (was) l.n.parts[l.k + 1].link = was.link
     }
   }
 
@@ -471,6 +505,8 @@ export function drawingBoard() {
     const [only] = par.parts
     if (fixedOf(par)) only.fixed = par.fixed
     else delete only.fixed
+    if (par.link) only.link = par.link
+    else delete only.link
     if (up) up.parts[at] = only
     else tree = only
     return true
@@ -538,6 +574,8 @@ export function drawingBoard() {
     relay,
     lineAt,
     run,
+    together,
+    settleOn,
     handles,
     handleAt,
     plan,

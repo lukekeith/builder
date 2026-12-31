@@ -143,3 +143,39 @@ test('opened before the size of the board is known, lines that do not meet are n
   b.tree.parts[0].sizes = [1, 3] // changed: worked out from how it stands
   assert.equal(JSON.stringify(b.handed()).includes('ties'), false)
 })
+const three = (ties) => ({
+  split: 'row',
+  sizes: [30, 40, 30],
+  parts: [
+    { split: 'col', sizes: [30, 70], parts: [leaf('a'), leaf('b')] },
+    leaf('middle'),
+    { split: 'col', sizes: [30, 70], parts: [leaf('c'), leaf('d')], ...(ties ? { ties } : null) },
+  ],
+})
+const lineOf = (b, i) => b.L.lines.find((l) => l.n === b.tree.parts[i])
+const moving = (group, line) => ({ group, hz: line.hz, pos0: line.pos, pos: line.pos })
+test('lines tied across a panel move together, and stay tied once something was changed', () => {
+  const b = board(three(['0:1']))
+  assert.equal(b.run(lineOf(b, 0)).length, 1)
+  const group = b.together(lineOf(b, 0))
+  assert.equal(group.length, 2)
+  b.moveTo(moving(group, group[0]), 640)
+  b.relay()
+  assert.equal(lineOf(b, 0).pos, lineOf(b, 2).pos)
+  const at = tops(b.handed(), 1200, 500)
+  same(at.b, at.d, 'handed over')
+})
+test('a line brought to rest on another is one with it; moved freely, it is not', () => {
+  for (const free of [false, true]) {
+    const tree = three()
+    tree.parts[2].sizes = [60, 40]
+    const b = board(tree),
+      line = lineOf(b, 0),
+      mv = moving([line], line)
+    b.moveTo(mv, 596, free)
+    b.settleOn(mv)
+    b.relay()
+    if (!free) assert.equal(line.n === b.tree.parts[0] && lineOf(b, 0).pos, lineOf(b, 2).pos)
+    assert.equal(b.together(lineOf(b, 0)).length, free ? 1 : 2)
+  }
+})

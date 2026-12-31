@@ -7,7 +7,7 @@
 //     changed(what, node)   after that: 'sizes' and the split, or 'fixed' and the part that has a size of its own
 //   set()       its sizes from the layout again
 import { LEAST } from '../../../lib/layout.js'
-import { tieSizes, tiedPart } from '../../../lib/ties.js'
+import { bind, tieSizes, tiedPart } from '../../../lib/ties.js'
 
 export function split(into, { layout, part, changed = /** @type {(what: string, node: any) => void} */ (() => {}) }) {
   const holder = document.createElement('div')
@@ -57,6 +57,8 @@ export function split(into, { layout, part, changed = /** @type {(what: string, 
         line.addEventListener('pointerdown', (e) => {
           if (sides(rec)) drag(e, rec)
         })
+        line.addEventListener('pointermove', (e) => hover(rec, true, e.altKey))
+        line.addEventListener('pointerleave', () => hover(rec, false))
         el.append(line)
       }
       el.append(k)
@@ -81,103 +83,138 @@ export function split(into, { layout, part, changed = /** @type {(what: string, 
     const r = l.getBoundingClientRect()
     return across ? r.left : r.top
   }
-  /** the line follows the pointer; the cells a and b either side of it share what they had between them */
-  function drag(e, rec) {
-    const { line, node, kids, across } = rec,
-      [ia, ib] = sides(rec)
-    e.preventDefault()
-    const a = kids[ia],
-      b = kids[ib],
-      held = [ia, ib].filter((k) => node.parts[k].fixed || tiedPart(node, k)) // sized in pixels while they are dragged
-    const box = (k) => (across ? k.getBoundingClientRect().width : k.getBoundingClientRect().height)
-    const start = across ? e.clientX : e.clientY,
-      pa = box(a),
-      pb = box(b),
-      ga = +a.style.flexGrow,
-      gb = +b.style.flexGrow,
-      MIN = 60
-    line.setPointerCapture(e.pointerId)
-    line.classList.add('drag')
-    holder.classList.add('split-dragging')
-    // The line comes to rest on the edge of any other pane it passes within SNAP of: every other line that runs the
-    // same way, wherever in the layout it is. The one it rests on lights up; Alt held moves it freely. Left resting on
-    // one, it is tied to it — it stays on that edge at any size of the page — until it is dragged off again.
-    const SNAP = 8,
-      at = (l) => where(l, across),
-      from = at(line)
-    // lines tied to this one: not edges to rest on
-    const follows = new Set([...LINES.values()].filter((r) => r.node.ties?.[r.i - 1] === rec.key).map((r) => r.line))
-    const edges = [...holder.querySelectorAll(across ? '.row > .split-line' : '.col > .split-line')]
-      .filter((l) => l !== line && !follows.has(l))
-      .map((l) => [at(l), l])
-    let lit = []
-    const light = (ls) => {
-      for (const l of lit) if (!ls.includes(l)) l.classList.remove('snap')
-      for (const l of ls) l.classList.add('snap')
-      lit = ls
+  /**
+   * the lines that are one with this one, itself first: on its course and end to end with it, or tied to it wherever
+   * they are. They light up together, and move together.
+   */
+  function oneWith(rec) {
+    const spot = (r) => {
+      const b = r.line.getBoundingClientRect()
+      return r.across ? { pos: b.left, a0: b.top, a1: b.bottom } : { pos: b.top, a0: b.left, a1: b.right }
     }
-    const move = (ev) => {
-      const lo = MIN - pa,
-        hi = pb - MIN
-      let d = Math.max(lo, Math.min(hi, (across ? ev.clientX : ev.clientY) - start)),
-        on = []
-      if (!ev.altKey) {
-        const near = edges
-          .map(([v, l]) => [v - from, l])
-          .filter(([t]) => t >= lo && t <= hi && Math.abs(t - d) <= SNAP)
-          .sort((x, y) => Math.abs(x[0] - d) - Math.abs(y[0] - d))[0]
-        if (near) {
-          d = near[0]
-          on = edges.filter(([v]) => Math.abs(v - from - d) < 0.5).map(([, l]) => l)
+    const NEAR = 0.75,
+      END = 1.6, // the line they both end at is between them
+      left = new Map([...LINES.values()].filter((r) => r.across === rec.across && r !== rec).map((r) => [r, spot(r)])),
+      tie = (r) => r.node.ties?.[r.i - 1],
+      one = new Map([[rec, spot(rec)]])
+    for (const [a, p] of one)
+      for (const [b, q] of left) {
+        const meet = Math.abs(p.pos - q.pos) < NEAR && (Math.abs(p.a1 - q.a0) < END || Math.abs(q.a1 - p.a0) < END)
+        if (meet || tie(a) === b.key || tie(b) === a.key) {
+          left.delete(b)
+          one.set(b, q)
         }
       }
-      light(on)
-      if (held.length)
-        // it takes its new size; the free one beside it takes what is left
-        for (const k of held) kids[k].style.flex = `0 0 ${Math.round(k === ia ? pa + d : pb - d)}px`
-      else {
-        a.style.flexGrow = ((ga + gb) * (pa + d)) / (pa + pb)
-        b.style.flexGrow = ((ga + gb) * (pb - d)) / (pa + pb)
-      }
+    return [...one.keys()]
+  }
+  const asLine = (r) => ({ node: r.node, k: r.i - 1, key: r.key })
+  /**
+   * one line's part in a move: the two cells it moves, how far they let it, and what becomes of them. All the others
+   * keep the size they have
+   */
+  function mover(rec) {
+    const { node, kids } = rec,
+      [ia, ib] = sides(rec),
+      { px } = read(node),
+      sized = (k) => node.parts[k].fixed || tiedPart(node, k)
+    return {
+      node,
+      held: [ia, ib].filter(sized).map((k) => node.parts[k]),
+      lo: LEAST - px[ia],
+      hi: px[ib] - LEAST,
+      move(d) {
+        kids.forEach((el, k) => {
+          const size = Math.max(px[k] + (k === ia ? d : k === ib ? -d : 0), 1e-3)
+          if (sized(k)) el.style.flex = `0 0 ${size}px`
+          else el.style.flexGrow = `${size}`
+        })
+      },
+    }
+  }
+  /** a split's sizes as it is drawn: the pixels of those held to some, and the shares of the rest */
+  function read(node) {
+    const px = SPLITS.get(node).map((k) =>
+        node.split === 'row' ? k.getBoundingClientRect().width : k.getBoundingClientRect().height,
+      ),
+      all = px.reduce((s, v, k) => s + (node.parts[k].fixed ? 0 : v), 0) || 1
+    return { px, sizes: px.map((v, k) => (node.parts[k].fixed ? 0 : +((v * 100) / all).toFixed(3))) }
+  }
+  /**
+   * The line follows the pointer, and with it those that are one with it; pressed with Alt, it leaves them. It comes to
+   * rest on any other line it passes within SNAP of that runs the same way, wherever in the layout it is: that one
+   * lights up, and left there they are one line, at any size of the page (lib/ties.js). Alt held moves it freely.
+   */
+  function drag(e, rec) {
+    const { line, across } = rec,
+      SNAP = 8,
+      one = oneWith(rec),
+      moved = e.altKey ? [rec] : one,
+      stay = one.filter((r) => !moved.includes(r))
+    if (!moved.every(sides)) return // one of them has nothing beside it that can give or take the room
+    e.preventDefault()
+    const movers = moved.map(mover),
+      lo = Math.max(...movers.map((m) => m.lo)),
+      hi = Math.min(...movers.map((m) => m.hi)),
+      start = across ? e.clientX : e.clientY,
+      from = where(line, across),
+      edges = [...LINES.values()]
+        .filter((r) => r.across === across && !moved.includes(r))
+        .map((r) => ({ r, d: where(r.line, across) - from }))
+    let on = [],
+      went = false
+    const light = (rs) => {
+      for (const r of on) if (!rs.includes(r)) r.line.classList.remove('snap')
+      for (const r of rs) r.line.classList.add('snap')
+      on = rs
+    }
+    line.setPointerCapture(e.pointerId)
+    for (const r of moved) r.line.classList.add('drag')
+    holder.classList.add('split-dragging')
+    const move = (ev) => {
+      if (lo > hi) return
+      let d = Math.max(lo, Math.min(hi, (across ? ev.clientX : ev.clientY) - start))
+      const [near] = ev.altKey
+        ? []
+        : edges
+            .filter((x) => x.d >= lo && x.d <= hi && Math.abs(x.d - d) <= SNAP)
+            .sort((x, y) => Math.abs(x.d - d) - Math.abs(y.d - d))
+      if (near) d = near.d
+      light(near ? edges.filter((x) => Math.abs(x.d - d) < 0.5).map((x) => x.r) : [])
+      went ||= Math.abs(d) >= 0.5
+      for (const m of movers) m.move(d)
     }
     const up = () => {
       line.removeEventListener('pointermove', move)
-      line.classList.remove('drag')
+      for (const r of moved) r.line.classList.remove('drag')
       holder.classList.remove('split-dragging')
-      // what it was left resting on is what it is tied to now — never a line that is itself tied back to this one — or
-      // nothing, if it was left in the open
-      const on =
-          [...LINES.values()].filter((r) => lit.includes(r.line) && r.node.ties?.[r.i - 1] !== rec.key)[0]?.key ?? null,
-        was = node.ties?.[rec.i - 1] ?? null
+      const rest = [...new Set(on.flatMap(oneWith))].filter((r) => !moved.includes(r))
       light([])
-      const px = kids.map(box),
-        grows = (k) => !node.parts[k].fixed && !tiedPart(node, k)
-      for (const k of held) {
-        const part = node.parts[k]
-        if (part.fixed) {
-          part.fixed = Math.round(px[k])
-          if (part.id) changed('fixed', part)
-        }
-      } // a panel's own size is the panel's; a group's is the layout's
-      node.sizes = kids.map((k, i) =>
-        node.parts[i].fixed ? 0 : grows(i) ? +(+k.style.flexGrow).toFixed(3) : +(node.sizes?.[i] ?? 1),
-      )
-      if (on !== was) {
-        // let go of its edge, the part before it shares the room again: as much of it as it was left with
-        if (!on && !node.parts[rec.i - 1].fixed) {
-          const ref = [...px.keys()].find((k) => k !== rec.i - 1 && grows(k) && px[k] > 0 && node.sizes[k] > 0)
-          node.sizes[rec.i - 1] = ref == null ? 1 : +((px[rec.i - 1] / px[ref]) * node.sizes[ref]).toFixed(3)
-        }
-        node.ties = node.parts.slice(1).map((_, k) => (k === rec.i - 1 ? on : (node.ties?.[k] ?? null)))
-        if (!node.ties.some(Boolean)) delete node.ties
-      }
-      style() // every size from the layout again: the lines tied to this one are worked out afresh
+      if (!went) return style()
+      // every size as it is on the page, before any of the ties is another
+      const nodes = new Set([...moved, ...stay, ...rest].map((r) => r.node)),
+        drawn = new Map([...nodes].map((n) => [n, read(n)]))
+      for (const m of movers)
+        for (const part of m.held)
+          if (part.fixed) {
+            part.fixed = Math.round(drawn.get(m.node).px[m.node.parts.indexOf(part)])
+            if (part.id) changed('fixed', part) // a panel's own size is the panel's; a group's is the layout's
+          }
+      for (const [n, { sizes }] of drawn) n.sizes = sizes
+      bind(stay.filter((r) => !rest.includes(r)).map(asLine))
+      bind([...moved, ...rest].map(asLine))
+      style() // every size from the layout again
       for (const r of LINES.values()) r.line.classList.toggle('still', !sides(r))
-      if (!held.length || held.some((k) => !node.parts[k].id) || on !== was) changed('sizes', node)
+      changed('sizes', rec.node)
     }
     line.addEventListener('pointermove', move)
     line.addEventListener('pointerup', up, { once: true })
     line.addEventListener('pointercancel', up, { once: true })
+  }
+  /** what would move is lit: the line under the pointer, and those that are one with it */
+  function hover(rec, over, alone) {
+    for (const r of LINES.values()) r.line.classList.remove('with')
+    if (over && !alone && !holder.classList.contains('split-dragging'))
+      for (const r of oneWith(rec)) r.line.classList.add('with')
   }
   holder.append(build(TREE))
   style()

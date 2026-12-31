@@ -385,7 +385,7 @@ export function designer(root, { done, start = null, cancel = null, presets = []
     sel = null
     if (d) {
       mv = {
-        group: (e.altKey ? [d] : board.run(d)).map(({ n, k }) => ({ n, k })),
+        group: (e.altKey ? [d] : board.together(d)).map(({ n, k }) => ({ n, k })),
         hz: d.hz,
         pos0: d.pos,
         pos: d.pos,
@@ -409,12 +409,12 @@ export function designer(root, { done, start = null, cancel = null, presets = []
     else if (ed) {
       const v = sel.hz ? here.y : here.x
       ed.at = ed.stops.reduce((b, o) => (Math.abs(o.v - v) < Math.abs(b.v - v) ? o : b))
-    } else if (mv) board.moveTo(mv, mv.hz ? here.x : here.y)
+    } else if (mv) board.moveTo(mv, mv.hz ? here.x : here.y, e.altKey)
     else if (down) line = board.plan(down, here)
     else {
       board.relay()
       const d = board.lineAt(here)
-      over = d ? { ...d, group: e.altKey ? [d] : board.run(d) } : null
+      over = d ? { ...d, group: e.altKey ? [d] : board.together(d) } : null
       overEnd = sel ? endsOf(sel).findIndex(([x, y]) => Math.hypot(here.x - x, here.y - y) <= 9) : -1
     }
     overH = !sl && !ed && !mv && !down ? (board.handleAt(here)?.leaf ?? null) : null
@@ -450,8 +450,10 @@ export function designer(root, { done, start = null, cancel = null, presets = []
       // a line let go: moved, it stays there; only pressed, it is picked out — either way its handles show
       if (ok && mv.moved) board.past.push(mv.was)
       else if (mv.moved) board.tree = mv.was
+      if (ok && mv.moved) board.settleOn(mv)
       board.relay()
-      const group = ok ? board.L.lines.filter((d) => mv.group.some((g) => g.n === d.n && g.k === d.k)) : []
+      const held = ok && board.L.lines.find((d) => mv.group[0].n === d.n && mv.group[0].k === d.k),
+        group = held ? (mv.group.length > 1 || mv.on ? board.run(held) : [held]) : []
       sel = group.length ? selOf(group) : null
       mv = null
       return draw()

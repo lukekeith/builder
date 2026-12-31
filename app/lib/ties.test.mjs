@@ -1,7 +1,7 @@
 // node --test app/lib/ties.test.mjs
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { tieSizes } from './ties.js'
+import { bind, tieSizes } from './ties.js'
 
 // A layout laid out the way the browser's flexbox does it, for a page w × h: where every line ends up.
 function lay(tree, w, h) {
@@ -127,4 +127,16 @@ test('a tie that cannot be kept is left out, and the layout is as it was without
   // nothing after it can give or take the room
   const last = { split: 'col', sizes: [1, 0], ties: ['0:1'], parts: [P(), { ...P(), fixed: 100 }] }
   assert.ok(none({ split: 'row', sizes: [1, 1], parts: [structuredClone(base.parts[0]), last] }))
+})
+test('lines made one are tied to the one with parts held to pixels, and let go of what they were tied to', () => {
+  const left = { split: 'col', sizes: [50, 50], parts: [P(), P()], ties: ['9:9'] },
+    right = { split: 'col', sizes: [70, 0, 30], parts: [P(), { ...P(), fixed: 120 }, P()] }
+  const lines = [
+    { node: left, k: 0, key: '0:1' },
+    { node: right, k: 0, key: '1:1' },
+  ]
+  bind(lines)
+  assert.deepEqual([left.ties, right.ties], [['1:1'], undefined])
+  bind([lines[0]])
+  assert.equal(left.ties, undefined)
 })
