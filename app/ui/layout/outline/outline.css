@@ -69,8 +69,9 @@
   min-width: 76px;
 }
 .outline-act-quiet {
-  background: var(--blue-press);
+  background: var(--grey-81);
+  color: var(--bg);
 }
 .outline-act-quiet:hover {
-  background: var(--blue-deep);
+  background: var(--grey-89);
 }
