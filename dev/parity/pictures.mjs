@@ -6,7 +6,6 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { make } from './trees.mjs'
 
-export const GONE = ['01-orbit', '04-constellation', '05-skyline', '08-sphere', '09-tree', '12-program', '13-strata', '14-blocks', '15-lines']
 export const SIZES = [[1200, 700], [480, 320], [1600, 120]]
 
 /** the size, narrowed to a shape the view reads well in where it is wider than that */
@@ -15,7 +14,7 @@ const fitted = ([w, h], fit) => (fit && w / h > fit[1] ? [Math.max(240, Math.rou
 export async function shots() {
   const from = (p) => import(pathToFileURL(join(make('pin'), 'mockups', p)).href)
   const { SCENES } = await from('lib/scenes.js'), out = [], docs = new Set(readdirSync(join(make('pin'), 'mockups', 'docs')))
-  for (const v of SCENES.filter((s) => !GONE.includes(s.id))) {
+  for (const v of SCENES) {
     const examples = docs.has(`${v.id}.js`) ? ((await from(`docs/${v.id}.js`)).default.examples ?? []) : [], seen = new Set()
     for (const [name, params] of [['as it comes', {}], ...examples.map((e) => [e.name, e.params])]) {
       const q = String(new URLSearchParams({ m: v.id, ...params }))

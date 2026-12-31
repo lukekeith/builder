@@ -10,6 +10,11 @@ export const REPO = join(import.meta.dirname, '..', '..')
 const ROOM = { [join(import.meta.dirname, 'index.mjs')]: 'pictures', [join(import.meta.dirname, 'behavior', 'index.mjs')]: 'behavior', [join(import.meta.dirname, 'speed.mjs')]: 'speed', [join(import.meta.dirname, 'planted.mjs')]: 'planted' }[process.argv[1]] ?? 'tests'
 export const WORK = join(REPO, '.builder', 'parity', ROOM)
 export const PIN = '185c05c'
+// views taken out on purpose (SPEC D12): the pin's copy is made not to list them, or every picture of the catalog would
+// differ by them and hide what else did
+const GONE = ['01-orbit', '04-constellation', '05-skyline', '08-sphere', '09-tree', '12-program', '13-strata', '14-blocks', '15-lines']
+/** what the pinned side is, to name what is kept of it */
+export const BASE = `${PIN} less ${GONE}`
 const PARTS = ['monitor', 'mockups', 'app', 'scripts'] // the monitor imports from scripts/; app/ is what mockups/ becomes
 const git = (...args) => execFileSync('git', ['-C', REPO, ...args], { maxBuffer: 1 << 28 })
 
@@ -18,12 +23,15 @@ export const tree = (side) => join(folder(side), 'tree')
 
 function pinned() {
   const at = tree('pin'), mark = join(folder('pin'), 'commit')
-  if (existsSync(mark) && readFileSync(mark, 'utf8') === PIN) return at // it never changes, so one copy serves every run
+  if (existsSync(mark) && readFileSync(mark, 'utf8') === BASE) return at // it never changes, so one copy serves every run
   rmSync(at, { recursive: true, force: true })
   mkdirSync(at, { recursive: true })
   const held = PARTS.filter((p) => git('ls-tree', '--name-only', PIN, p).length)
   execFileSync('tar', ['-x', '-C', at], { input: git('archive', PIN, ...held), maxBuffer: 1 << 28 })
-  writeFileSync(mark, PIN)
+  const list = join(at, 'mockups', 'lib', 'scenes.js'), lines = readFileSync(list, 'utf8').split('\n'), left = lines.filter((l) => !GONE.some((id) => l.includes(`id: '${id}'`)))
+  if (lines.length - left.length !== GONE.length) throw new Error('the pin does not list each view that is gone on a line of its own')
+  writeFileSync(list, left.join('\n'))
+  writeFileSync(mark, BASE)
   return at
 }
 

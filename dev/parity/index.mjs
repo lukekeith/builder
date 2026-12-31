@@ -12,7 +12,7 @@ import { browser } from './page.mjs'
 import { diff, LEVEL } from './diff.mjs'
 import { shots } from './pictures.mjs'
 import { start } from './serve.mjs'
-import { PIN, WORK } from './trees.mjs'
+import { BASE, WORK } from './trees.mjs'
 import { planted } from './planted.mjs'
 
 const args = process.argv.slice(2), only = args.includes('--only') ? args[args.indexOf('--only') + 1] : null, self = args.includes('--self')
@@ -24,7 +24,7 @@ rmSync(OUT, { recursive: true, force: true }); mkdirSync(OUT, { recursive: true 
 const pin = await start('pin'), next = self ? pin : await start('next', { change: planted(process.argv) }), b = await browser()
 const boards = await pin.get('/api/dashboards'), url = (p) => (typeof p === 'string' ? p : `/d/${boards[p.dashboard].id}`)
 const found = [], noise = []
-const made = createHash('sha256').update(PIN + ['page.mjs', 'preload.mjs', 'seed.mjs', 'serve.mjs', '../package-lock.json'].map((f) => readFileSync(join(import.meta.dirname, f))).join('')).digest('hex').slice(0, 12), KEPT = join(WORK, 'pin-pictures', made)
+const made = createHash('sha256').update(BASE + ['page.mjs', 'preload.mjs', 'seed.mjs', 'serve.mjs', '../package-lock.json'].map((f) => readFileSync(join(import.meta.dirname, f))).join('')).digest('hex').slice(0, 12), KEPT = join(WORK, 'pin-pictures', made)
 mkdirSync(KEPT, { recursive: true })
 const old = async (s, again = false) => { const f = join(KEPT, createHash('sha256').update(JSON.stringify(s)).digest('hex').slice(0, 20)); if (!self && !again && existsSync(`${f}.png`)) return { png: readFileSync(`${f}.png`), ...JSON.parse(readFileSync(`${f}.json`, 'utf8')) }; const { png, ...rest } = await take(pin, s); if (!self) { writeFileSync(`${f}.json`, JSON.stringify(rest)); writeFileSync(`${f}.png`, png) } return { png, ...rest } }
 const plain = (e) => e.replace(/-?\d+(\.\d+)?(e-?\d+)?/g, 'N') // what the pin says is wrong depends on the moment: its own messages are known, whatever number is in them

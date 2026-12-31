@@ -9,7 +9,7 @@ import { join } from 'node:path'
 import { browser } from '../page.mjs'
 import { diff } from '../diff.mjs'
 import { start, seed } from '../serve.mjs'
-import { PIN, WORK, make } from '../trees.mjs'
+import { BASE, WORK, make } from '../trees.mjs'
 import { planted } from '../planted.mjs'
 
 const args = process.argv.slice(2), only = args.includes('--only') ? args[args.indexOf('--only') + 1] : null, self = args.includes('--self')
@@ -63,7 +63,7 @@ async function play(b, side, s) {
 }
 
 const began = Date.now(), LANES = Math.max(2, Math.min(5, Math.floor(cpus().length / 2)))
-const mark = createHash('sha256').update(PIN + ['../page.mjs', '../preload.mjs', '../seed.mjs', '../serve.mjs', '../adapters/pin.mjs', './index.mjs'].map((f) => readFileSync(join(import.meta.dirname, f))).join('')).digest('hex').slice(0, 12)
+const mark = createHash('sha256').update(BASE + ['../page.mjs', '../preload.mjs', '../seed.mjs', '../serve.mjs', '../adapters/pin.mjs', './index.mjs'].map((f) => readFileSync(join(import.meta.dirname, f))).join('')).digest('hex').slice(0, 12)
 seed(); make('pin'); if (!self) make('next', { change: planted(args) })
 const one = async (which, s, b) => { const side = await start(which === 'self' ? 'pin' : which, { own: `${which}-${all.indexOf(s)}`, dev: s.dev }); side.adapter = which === 'next' ? 'next' : 'pin'; try { return await play(b, side, s) } finally { await side.stop() } }
 /** the pin's own answers never change while the script does not: they are kept */
