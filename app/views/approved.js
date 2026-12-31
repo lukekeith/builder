@@ -2,7 +2,9 @@
 // (monitor/approval.mjs).
 export const approved = [
   'agent-timeline',
+  'bars',
   'chart',
+  'day-clock',
   'detail',
   'equalizer',
   'fleet-run',
