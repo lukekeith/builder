@@ -1,7 +1,7 @@
 // What is looked at: the work list, links to a run, KPIs, waits. CAPABILITIES C17, C20.
 export default [
   { name: 'the work list: search, pick, pick several, arrows', covers: 'C17', async run(w) {
-    await w.go({ board: 0 }); const v = w.a.view(w.page, 0), find = v.getByLabel('Search work'), row = (n) => w.a.row(v, n)
+    await w.go({ board: 0 }); const v = await w.a.view(w.page, 0), find = v.getByLabel('Search work'), row = (n) => w.a.row(v, n)
     w.say('list', await w.text(0)); await find.fill('checkout'); await w.pass(400); w.say('searched', await w.text(0))
     await find.press('ArrowDown'); await find.press('ArrowDown'); await find.press('Enter'); await w.settle(); await w.look('picked by the keys'); await w.shot('picked')
     await find.press('Escape'); await w.pass(500); w.say('search cleared', await w.text(0))
@@ -13,7 +13,7 @@ export default [
     for (const run of [`fleet:${one}`, 'fleet:gone', 'nonsense']) { await w.go({ path: `/d/${await w.board(0)}?run=${run}` }); await w.look(run.startsWith('fleet:g') ? 'gone' : run === 'nonsense' ? run : 'named') }
   } },
   { name: 'KPIs: added, moved, edited, cancelled, removed', covers: 'C20', async run(w) {
-    await w.go({ board: 1 }); const n = (await w.saved()).dashboards[1].order.findIndex((p) => p.viz === '25-kpis'), v = w.a.view(w.page, n), bar = w.a.bar(w.page, n)
+    await w.go({ board: 1 }); const n = (await w.saved()).dashboards[1].order.findIndex((p) => p.viz === '25-kpis'), v = await w.a.view(w.page, n), bar = w.a.bar(w.page, n)
     w.say('tiles', await w.text(n)); await bar.getByTitle(/^edit the KPIs/).click(); await w.pass(600); await w.shot('editing', n); w.say('editing', await w.text(n))
     await w.a.tile(v, 2).click(); await w.pass(500); await w.shot('a tile\'s settings'); await w.page.getByRole('button', { name: 'remove this KPI' }).click(); await w.pass(600); await w.look('one removed'); w.say('tiles left', await w.text(n))
     const mid = async (i) => { const b = await w.a.tile(v, i).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2] }
@@ -24,7 +24,7 @@ export default [
     await w.page.reload(); await w.settle(); w.say('after a reload', await w.text(n))
   } },
   { name: 'a KPI edited: its size, its layout, every lever, a target of its own', covers: 'C20', async run(w) {
-    await w.go({ board: 1 }); const n = (await w.saved()).dashboards[1].order.findIndex((p) => p.viz === '25-kpis'), v = w.a.view(w.page, n), bar = w.a.bar(w.page, n), card = w.page.getByRole('dialog', { name: /how it is shown$/ })
+    await w.go({ board: 1 }); const n = (await w.saved()).dashboards[1].order.findIndex((p) => p.viz === '25-kpis'), v = await w.a.view(w.page, n), bar = w.a.bar(w.page, n), card = w.page.getByRole('dialog', { name: /how it is shown$/ })
     await bar.getByTitle(/^edit the KPIs/).click(); await w.pass(600); await w.a.tile(v, 2).click(); await w.pass(500); w.say('the card', await w.read(card))
     for (const size of ['full', 'sm', 'lg']) { await card.locator('.size button', { hasText: size }).click(); await w.pass(400); await w.shot(size, card) }
     await card.locator('.lay button').nth(3).click(); await w.pass(400); await w.shot('a layout', card)

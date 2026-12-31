@@ -7,7 +7,7 @@ export const adapter = {
   panels: (page) => page.locator('.cell'),
   lines: (page) => page.locator('.gv .line'),
   /** the root of its view: what a scenario looks for a control in, and reads text from */
-  view: (page, n) => adapter.panels(page).nth(n).frameLocator('iframe').locator('body'),
+  view: async (page, n) => adapter.panels(page).nth(n).frameLocator('iframe').locator('body'),
   /** a view shown alone: /view.html, or the catalog's stage */
   alone: (page) => page.locator('body'),
   stage: (page, n = 0) => page.locator('.stage iframe').nth(n).contentFrame().locator('body'),

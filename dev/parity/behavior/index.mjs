@@ -39,7 +39,7 @@ async function play(b, side, s) {
     async drag(from, to, { up = true, wait = 700 } = {}) { const m = w.page.mouse; await m.move(...from); await m.down(); for (let i = 1; i <= 8; i++) { await m.move(from[0] + ((to[0] - from[0]) * i) / 8, from[1] + ((to[1] - from[1]) * i) / 8); await w.p.page.clock.runFor(20) } if (up) await m.up(); if (wait) await w.pass(wait) },
     read: async (loc) => plain(await loc.innerText({ timeout: 4000 })),
     panels: () => a.panels(w.page),
-    text: (n) => w.read(a.view(w.page, n)),
+    text: async (n) => w.read(await a.view(w.page, n)),
     where: async () => { const u = new URL(w.page.url()); return named(u.pathname + u.search + u.hash) },
     /** what is kept: the dashboards in order, each with its layout, and its panels in reading order; an id is its place */
     async saved() {

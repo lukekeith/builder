@@ -32,7 +32,7 @@ export const frameHost = (app) => ({
   element(name) { const el = document.createElement('div'); el.className = `panel ${name}${form === 'widget' ? ' widget' : ''}`; app.append(el); return el },
   keys: window, bar: (form === 'widget' && frame?.titlebar) || null, live: !frame?.noLive, memory: frame?.memory ?? null, waiting: frame?.waiting ?? null,
   settings: frame?.settings ?? null, layer,
-  page: onPage(frame?.ownerDocument?.body ? frame : null), linked: session.shared && frame ? new URLSearchParams(parent.location.search).getAll('run') : [], actions: (list) => frame?.host?.actions?.(list),
+  page: onPage({ frame: frame?.ownerDocument?.body ? frame : null }), linked: session.shared && frame ? new URLSearchParams(parent.location.search).getAll('run') : [], actions: (list) => frame?.host?.actions?.(list),
   /** a choice made on a page of its own is kept in its address */
   choose: (key, value) => address.put(key, value),
 })

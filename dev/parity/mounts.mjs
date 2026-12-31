@@ -44,12 +44,12 @@ async function check(id, form) {
   await page.addInitScript(counting)
   await page.route('**/blank.html*', (r) => r.fulfill({ contentType: 'text/html', body: BLANK }))
   await page.goto(`${side.url}/blank.html?${form}`)
-  wrong.push(...await page.evaluate(async (id) => {
-    const [{ frameHost }, { makePanel }, { mount }, { default: view }] = await Promise.all(['/lib/frame.js', '/lib/panel.js', `/scenes/${id}.js`, `/scenes/${id}/view.js`].map((p) => import(p)))
+  wrong.push(...await page.evaluate(async ([id, form]) => {
+    const [{ frameHost }, { makePanel }, { mount }, { default: view }, { cellHost }, { domain, session }] = await Promise.all(['/lib/frame.js', '/lib/panel.js', `/scenes/${id}.js`, `/scenes/${id}/view.js`, '/lib/cell.js', '/lib/here.js'].map((p) => import(p)))
     const out = [], rounds = []
     for (let round = 0; round < 3; round++) {
       const boxes = [0, 610].map((left) => { const e = document.createElement('div'); e.className = 'box'; e.style.left = `${left}px`; document.body.append(e); return e })
-      const panels = boxes.map((box) => makePanel({ ...view, mount }, frameHost(box)))
+      const panels = boxes.map((box) => makePanel({ ...view, mount }, form ? cellHost(box, { domain, session }) : frameHost(box)))
       await Promise.all(panels.map((p) => p.mount()))
       if (!round) {
         const ids = [...document.querySelectorAll('[id]')].map((e) => e.id), twice = ids.find((x, i) => ids.indexOf(x) !== i)
@@ -67,7 +67,7 @@ async function check(id, form) {
     for (const [i, now] of rounds.entries()) if (i) for (const [k, v] of Object.entries(now)) if (v !== rounds[i - 1][k]) out.push(`${k}: ${rounds[i - 1][k]} → ${v} after round ${i + 1}`)
     if (rounds.at(-1)['frames asked for with nothing drawn']) out.push('it still asks for frames when it is gone')
     return out
-  }, id))
+  }, [id, form]))
   await context.close()
   return wrong
 }

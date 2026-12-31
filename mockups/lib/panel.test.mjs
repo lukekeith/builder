@@ -9,7 +9,7 @@ class El extends EventTarget {
   children = []; names = new Set(); classList = { add: (n) => this.names.add(n), remove: (n) => this.names.delete(n) }; clientWidth = 300; clientHeight = 200; offsetWidth = 300; textContent = ''
   addEventListener(...a) { live.listeners++; super.addEventListener(...a) }
   removeEventListener(...a) { live.listeners--; super.removeEventListener(...a) }
-  append(...x) { this.children.push(...x) }
+  append(...x) { this.children.push(...x); for (const c of x) if (c instanceof El) c.parent = this }
   remove() { live.els-- }
 }
 const real = { setTimeout, clearTimeout, setInterval, clearInterval }
@@ -90,4 +90,21 @@ test('it reacts with the MobX its store was made with: a frame has a copy of its
   const p = makePanel({ id: 'x', options: OPT, addressing: [], mount: all }, host({ session: { ...session, mobx: theirs } }))
   await settle(p.mount()); p.dispose()
   assert.deepEqual(used, ['autorun', 'reaction'])
+})
+
+// ── in the page itself (lib/cell.js) ──
+const { cellHost, inTurn } = await import('./cell.js')
+const press = (el, key) => { let on = true; for (let at = el; at && on; at = at.parent) { const e = Object.assign(new Event('keydown'), { key }); e.stopPropagation = () => { on = false }; at.dispatchEvent(e) } }
+test('a key in a panel stays there: arrows do not also change the page', async () => {
+  const page = new El(), seat = new El(), heardByPage = [], heard = []
+  page.addEventListener('keydown', (e) => heardByPage.push(e.key)); page.append(seat)
+  const p = makePanel({ id: 'x', options: [], addressing: [], mount(panel) { panel.keys((e) => heard.push(e.key)) } }, cellHost(seat, { session, domain: { feeds: {} } }))
+  await settle(p.mount()); const { el } = p.panel
+  press(el, 'ArrowDown'); assert.deepEqual([heard, heardByPage], [['ArrowDown'], []])
+  press(seat, 'ArrowDown'); assert.equal(heardByPage.length, 1)
+  assert.equal(el.tabIndex, -1); assert.match(el.className, /^panel v-x widget$/); p.dispose()
+})
+test('panels are begun one at a time, each in a turn of its own, and one that fails holds up none after it', async () => {
+  const order = [], said = await quiet(async () => { const all = [1, 2, 3].map((n) => inTurn(() => { order.push(n); if (n === 2) throw new Error('no') })); order.push('asked'); await Promise.all(all) })
+  assert.deepEqual(order, ['asked', 1, 2, 3]); assert.equal(said.length, 1)
 })

@@ -16,7 +16,7 @@ export default [0, 1].map((board) => ({ name: `a run starts, moves on, ends, and
     await all(w, 'after'); await w.look('the page')
     // every panel is still its view: once, the views that load again for a new fleet loaded the dashboard in their place
     const other = w.page.frames().slice(1).map((f) => new URL(f.url()).pathname).filter((x) => x !== '/view.html'); if (other.length) throw new Error(`${other.length} panels hold another page: ${other.join(' ')}`)
-    const list = w.a.view(w.page, 0); await w.a.row(list, 2).click(); await w.settle(); await w.look('and what is picked is shown'); w.say('by the Run panel', await w.text(1))
+    const list = await w.a.view(w.page, 0); await w.a.row(list, 2).click(); await w.settle(); await w.look('and what is picked is shown'); w.say('by the Run panel', await w.text(1))
   } },
   { name: 'a fleet starts, and the first dashboard is another one with a timeline of its own', covers: 'C26', async run(w) {
     const list = await w.get('/api/dashboards'), two = Object.keys((await w.get(`/api/dashboards/${list[2].id}`)).panels), now = w.side.now(), P = 'sample-billing', id = `${P}/late-fees`

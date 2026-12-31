@@ -119,6 +119,9 @@ const serve = async (req, res) => {
   if (!file.startsWith(pages) || /[/\\]data[/\\]/.test(file.slice(pages.length))) return res.writeHead(403).end()
   let body
   try { body = await readFile(file) } catch { return res.writeHead(404).end('not found') } // read first: a missing file must not answer twice
+  // a view that was saved is asked for again by another name (?at=, lib/hot.js), and so must be the files it is made of, or the page would keep the ones it has
+  const again = DEV && /^\d+$/.test(at.searchParams.get('at') ?? '') && /^\/scenes\/.+\.js$/.test(path)
+  if (again) body = String(body).replace(/((?:from |import\()')(\.\/[^'?]+\.js)'/g, `$1$2?at=${at.searchParams.get('at')}'`)
   if (DEV && extname(file) === '.html') body = Buffer.concat([body, Buffer.from('\n<script type="module" src="/lib/hot.js"></script>\n')]) // the page listens for changes
   res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-store' }).end(body)
 }
