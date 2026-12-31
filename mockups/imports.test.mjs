@@ -2,7 +2,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
-import { dirname, join, relative } from 'node:path'
+import { dirname, join, relative, resolve } from 'node:path'
 
 const HERE = import.meta.dirname, files = readdirSync(HERE, { recursive: true }).filter((f) => /\.m?js$/.test(f) && !/vendor|node_modules/.test(f)).map((f) => join(HERE, f))
 const names = (list) => list.replace(/\/\/.*$/gm, '').split(',').map((x) => x.trim()).filter(Boolean)
@@ -29,4 +29,9 @@ test('every name imported is one its module exports', () => {
     }
   }
   assert.deepEqual(wrong, [])
+})
+test('a view loads its own definition, not everybody’s: ten panels would load all of them ten times', () => {
+  const walk = (f, seen = new Set()) => { if (seen.has(f)) return seen; seen.add(f); for (const m of readFileSync(f, 'utf8').matchAll(/^\s*(?:import|export)\b[^'"\n]*?['"](\.[^'"]+)['"]/gm)) walk(resolve(dirname(f), m[1]), seen); return seen }
+  const at = join(import.meta.dirname, 'scenes')
+  for (const f of readdirSync(at).filter((n) => /^\d.*\.js$/.test(n))) { const all = [...walk(join(at, f))]; assert.ok(all.length > 3, f); assert.ok(!all.some((x) => x.endsWith('scenes/index.js')), f) }
 })

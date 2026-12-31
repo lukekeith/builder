@@ -1,6 +1,5 @@
 // The page a view is drawn on: a header, a legend and a scrubber, laid out in normal flow so the chart fills whatever
 // space is left.
-import { SCENES } from './scenes.js'
 import { store } from './store.js'
 
 const CSS = `
@@ -87,13 +86,18 @@ function tipLayer(own) {
   return { el, place: (e) => { styles(); const r = frame.getBoundingClientRect(), w = doc.defaultView; beside(el, r.left + e.clientX, r.top + e.clientY, w.innerWidth, w.innerHeight) } }
 }
 
+/** the views before and after this one, as links. Only a page of its own has them, so only that one reads what views there are */
+const neighbours = async (n, nav) => {
+  const { SCENES } = await import('./scenes.js'), i = SCENES.findIndex((s) => s.n === n), prev = SCENES.at(i - 1), next = SCENES[(i + 1) % SCENES.length]
+  nav.insertAdjacentHTML('beforeend', `<a href="?m=${prev.id}">← ${prev.n}</a><a href="?m=${next.id}">${next.n} →</a>`)
+}
+
 export function page(o) {
   const app = document.getElementById('app'), embed = new URLSearchParams(location.search).has('embed')
-  const i = SCENES.findIndex((s) => s.n === o.n), prev = SCENES[(i + SCENES.length - 1) % SCENES.length], next = SCENES[(i + 1) % SCENES.length]
   document.head.insertAdjacentHTML('beforeend', `<style>${CSS}</style>`)
   document.title = `${o.n} ${o.title} — Builder viz`
   app.innerHTML = `<div class=flat>
-    <header><span class=n>${o.n}</span><div><h1>${o.title}</h1><p>${o.question}</p></div>${embed ? '' : `<nav><a href="catalog">catalog</a><a href="?m=${prev.id}">← ${prev.n}</a><a href="?m=${next.id}">${next.n} →</a></nav>`}</header>
+    <header><span class=n>${o.n}</span><div><h1>${o.title}</h1><p>${o.question}</p></div>${embed ? '' : '<nav><a href="catalog">catalog</a></nav>'}</header>
     <div class=bar><div class=stats></div></div>
     <div class=chart></div>
     <div class=span title="the stretch of time on screen, within the whole session — drag to move it"><i class=win></i><i class=now></i></div>
@@ -101,6 +105,7 @@ export function page(o) {
     <div class=src>${o.encoding ? `<span>${o.encoding}</span>` : ''}<span>reads <code>${o.source}</code> · ${o.real ?? 'sample data'}</span></div></footer>
     <div class=scrub><button tabindex=-1 title="play or pause (space) · R restarts"></button><button tabindex=-1 class=spd title="playback speed"></button><div class=spds title="playback speed"></div><input tabindex=-1 type=range min=0 max=1000 value=0 aria-label="time"><output></output></div>
   </div><div class=tip></div>`
+  if (!embed) neighbours(o.n, app.querySelector('nav'))
   const $ = (q) => app.querySelector(q), chart = $('.chart'), layer = tipLayer($('.tip')), tipEl = layer.el, btn = $('.scrub button'), spd = $('.spd'), bar = $('.scrub input'), out = $('.scrub output')
 
   // time: the same contract as the 3D stage — t is owned by the scrubber
