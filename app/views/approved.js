@@ -12,6 +12,7 @@ export const approved = [
   'ridges',
   'river',
   'run',
+  'run-density',
   'session',
   'test-runs',
   'timeline',
