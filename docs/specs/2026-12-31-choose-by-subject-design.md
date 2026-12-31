@@ -29,8 +29,11 @@ questions too wordy and the groups a bother: the window is for scanning.
 - `app/pages/dashboard/choosing.js` is the window; `settings.js` is the screen after it. What scrolls is a `scrollView`.
 - The views in the window are pictures, `app/views/<name>/thumb.jpg`, made by `node dev/thumbs.mjs` from the invented
   records. Nothing is drawn until a view is picked. A picture shows the view, not the metric picked; Run density
-  alone has one for each metric it shows, and under its kind of chart is a card for each.
+  and the treemap have one for each metric they show, and under their kind of chart a card for each.
+- The treemap takes any figure that can be counted, and so shared out: active time, spend, tokens, commits, tool calls,
+  agent runs, sessions, fleet runs, lines, files, test runs, failed steps, tasks and features landed, and who is at work
+  now. A rate or a median has no share of a whole, so it has no treemap. The counts are `monitor/feeds/counts.mjs`.
 
 ## Not yet
 
-- The treemap and the heatmap for any figure that can be counted.
+- The heatmap for any figure that can be counted.

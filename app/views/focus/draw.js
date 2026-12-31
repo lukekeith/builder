@@ -1,10 +1,9 @@
-// The treemap: where the time, money, tokens or commits of a period went, or what is at work right now — a block for
-// each thing, as large as its share (docs/specs/2026-12-30-treemap-tokens-design.md).
-//
+// The treemap: where the time, money, tokens, commits, lines or the like of a period went, or what is at work right
+// now — a block for each thing, as large as its share (docs/specs/2026-12-30-treemap-tokens-design.md).
 // Six maps come ready-made (lib/treemap.js MAPS), and each is only a choice of three things that can be chosen one by
 // one:
 //   · grouped by   project, feature, kind of work, model, or what the time went on — one inside another
-//   · sized by     active time, spend, tokens, commits
+//   · sized by     active time, spend, tokens, commits, tool calls, lines added… (?by=, as view.js lists them)
 //   · coloured by  the group, what is inside it, the kind of work, or how it changed since the period before
 // Working now is live: a block for each agent, as large as what it wrote in the last ten minutes. Its blocks keep their
 // places and grow and shrink there. A narrow panel has a ranked list of bars in place of the map.
@@ -12,7 +11,7 @@
 // A block's name and value are in its middle, as large as its value is beside the largest: --scale (0 to 1) of
 // --most, and no larger than --fit, what its box has room for. ?labels=corner: small, in the corner.
 //
-// ?map=time|now|money|rework|models|activity ; ?group= ; ?within= ; ?by=time|spend|tokens|commits ;
+// ?map=time|now|money|rework|models|activity ; ?group= ; ?within= ; ?by=time|spend|tokens|commits|tool-calls|… ;
 // ?color=group|within|work|change ;
 // ?period=1|7|30|90 ; ?as=map|list ; ?labels=center|corner
 import { INK } from '../../lib/palette.js'
@@ -25,12 +24,10 @@ import { PERIODS } from '../../schema/units.js'
 export async function mount(panel) {
   const set = panel.options,
     app = panel.el
-  const BY = [
-    ['time', 'active time', 'hours'],
-    ['spend', 'spend', 'money'],
-    ['tokens', 'tokens', 'count'],
-    ['commits', 'commits', 'count'],
-  ]
+  const by = panel.view.options.find((o) => o.key === 'by'),
+    UNIT = { time: 'hours', spend: 'money' },
+    BY = by.values.map((b, i) => [b, by.names[i], UNIT[b] ?? 'count']).filter(([b]) => b),
+    COSTS = ['spend', 'tokens', 'failed-steps'] // more of these is the worse
   const state = {
     map: set.map,
     group: set.group || null,
@@ -96,6 +93,7 @@ export async function mount(panel) {
       how,
       list,
       now: d?.now,
+      reading: !live && !!d?.reading?.includes(how.size),
       failed: d?.failed,
       had: list.some((g) => g.prev != null),
       color: live && state.color === 'change' ? 'work' : (state.color ?? m.color),
@@ -124,7 +122,7 @@ export async function mount(panel) {
         const d = (now - was) * 100
         return Math.abs(d) < 0.5 ? '<em>same share</em>' : `<em>${d > 0 ? '▲' : '▼'} ${Math.abs(d).toFixed(1)} pts</em>`
       }
-    // against the period before: more spent, or more tokens written, is red; more time or more commits, green
+    // against the period before: more spent, written or failed is red; more of anything else, green
     const change = (x) => (x.prev == null ? null : x.prev === 0 ? Infinity : x.value / x.prev - 1),
       changeText = (c) =>
         c == null
@@ -137,11 +135,7 @@ export async function mount(panel) {
     const hue = (g, gi, x, xi) => {
       if (color === 'change') {
         const c = change(x)
-        return c == null || Math.abs(c) < 0.005
-          ? INK.dim
-          : c > 0 === (how.size === 'spend' || how.size === 'tokens')
-            ? INK.red
-            : INK.green
+        return c == null || Math.abs(c) < 0.005 ? INK.dim : c > 0 === COSTS.includes(how.size) ? INK.red : INK.green
       }
       return color === 'work'
         ? (WORK[x.work] ?? WORK.other)
@@ -181,7 +175,7 @@ export async function mount(panel) {
     if (!list.length) {
       drawn = null
       const d = got[on]
-      body.innerHTML = `<div class=fo-none>${!d ? 'Reading the records…' : G.failed ? 'The records could not be read.' : live ? 'Nothing is at work now.' : how.group === 'feature' ? 'No work on a feature in this period.' : `No ${BY.find(([b]) => b === how.size)[1]} on record in this period.`}</div>`
+      body.innerHTML = `<div class=fo-none>${!d ? 'Reading the records…' : G.failed ? 'The records could not be read.' : G.reading ? 'Still being counted for the first time.' : live ? 'Nothing is at work now.' : how.group === 'feature' ? 'No work on a feature in this period.' : `No ${BY.find(([b]) => b === how.size)[1]} on record in this period.`}</div>`
     } else if (ranked) {
       drawn = null
       const top = Math.max(...list.map((g) => g.value))

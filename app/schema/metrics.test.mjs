@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync, statSync } from 'node:fs'
 import { KPIS } from './kpi.js'
-import { CHARTS, chartOf, eachOf, GROUPS, METRICS, metricOf, shownAs, USUAL } from './metrics.js'
+import { apart, CHARTS, chartOf, eachOf, GROUPS, METRICS, metricOf, pictureOf, shownAs, USUAL } from './metrics.js'
 import { check } from './options.js'
 import { VIEWS } from '../views/index.js'
 
@@ -34,7 +34,20 @@ test('a view set up some way shows a metric, or none', () => {
   assert.equal(metricOf('chart', {}).id, 'spend') // what it shows until it is told
   assert.equal(metricOf('run-density', {}).id, 'tool-calls')
   for (const [name, usual] of Object.entries(USUAL))
-    for (const [k, v] of Object.entries(usual)) assert.equal(VIEWS[name].options.find((o) => o.key === k).default, v)
+    for (const [k, v] of Object.entries(usual))
+      assert.equal(VIEWS[name].options.find((o) => o.key === k).default || 'time', v)
+  assert.equal(metricOf('focus', {}).id, 'active-time')
+  assert.equal(metricOf('focus', { map: 'now' }).id, 'agents-now')
+  assert.equal(metricOf('focus', { map: 'rework' }), null) // its own size, and not a metric's
+  assert.deepEqual(
+    eachOf('focus')
+      .flatMap((x) => x.shown.config.by ?? [])
+      .sort(),
+    VIEWS.focus.options
+      .find((o) => o.key === 'by')
+      .values.filter(Boolean)
+      .sort(),
+  )
   const { values } = VIEWS['run-density'].options.find((o) => o.key === 'measure')
   assert.deepEqual(
     eachOf('run-density')
@@ -48,7 +61,9 @@ test('a view set up some way shows a metric, or none', () => {
   assert.equal(shownAs(lines, 'chart', { kpi: 'spend' }), null)
 })
 test('every view has a picture of itself, a small one', () => {
-  const files = eachOf('run-density').map((x) => ['run-density', `thumb-${x.shown.config.measure}`])
+  const files = Object.keys(VIEWS)
+    .filter(apart)
+    .flatMap((name) => eachOf(name).map((x) => [name, pictureOf(name, x.shown.config)]))
   for (const [name, of] of [...Object.keys(VIEWS).map((name) => [name, 'thumb']), ...files]) {
     const file = new URL(`../views/${name}/${of}.jpg`, import.meta.url)
     assert.ok(existsSync(file), `${name} ${of}: node dev/thumbs.mjs ${name}`)

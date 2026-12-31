@@ -9,16 +9,15 @@
 //   c.show(metric, id)  opened, on a metric (or null, all of them), the view with that id marked
 //   thumb(name, config)  the picture, as HTML
 //
-// Run density has a picture for each metric it can show (thumb-<metric>.jpg), and with its kind of chart picked it is
-// offered once for each.
-import { CHARTS, chartOf, eachOf, GROUPS, METRICS } from '../../schema/metrics.js'
+// Run density and the treemap have a picture for each metric they can show (thumb-<metric>.jpg), and with their kind of
+// chart picked they are offered once for each.
+import { apart, CHARTS, chartOf, eachOf, GROUPS, METRICS, pictureOf } from '../../schema/metrics.js'
 import { esc } from '../../lib/text.js'
 import { h } from '../../ui/el.js'
 import { scrollView } from '../../ui/layout/scrollview/scrollview.js'
 
-const APART = 'run-density'
 export const thumb = (name, config = {}) =>
-  `<img src="/views/${name}/thumb${name === APART && config.measure ? `-${config.measure}` : ''}.jpg" alt="" loading="lazy" draggable="false">`
+  `<img src="/views/${name}/${pictureOf(name, config)}.jpg" alt="" loading="lazy" draggable="false">`
 const ICONS = {
   number: '<path d="M5.5 2 4 14M11 2 9.5 14M2 5.5h12M1.5 10.5h12"/>',
   line: '<path d="m1.5 12 4-5 3 3 6-7"/>',
@@ -79,8 +78,8 @@ export function chooser({ views, pick }) {
       : views
           .filter((x) => !want() || named(x))
           .flatMap((x) =>
-            kind && x.v.name === APART
-              ? eachOf(APART).map((e) => ({ x, s: e.shown, m: e.metric }))
+            kind && apart(x.v.name)
+              ? eachOf(x.v.name).map((e) => ({ x, s: e.shown, m: e.metric }))
               : [{ x, s: null, m: null }],
           )
     return all.filter(({ x }) => !kind || chartOf[x.v.name] === kind)
@@ -117,7 +116,7 @@ export function chooser({ views, pick }) {
           .map(({ x: { v, off }, s, m }, i) => {
             const c = chartOf[v.name],
               name = CHARTS[c] ?? ''
-            return `<button type=button class="vc${v.id === marked && (!m || m === had) ? ' on' : ''}" data-at=${i} title="${fits(off)}">${thumb(v.name, s?.config)}<span><b>${esc(m?.title ?? v.title)}</b><em>${c ? icon(c) : ''}${name === v.title ? '' : name}</em></span></button>`
+            return `<button type=button class="vc${v.id === marked && (!m || m === had) ? ' on' : ''}" data-at=${i} title="${fits(off)}">${thumb(v.name, s?.config)}<span><b>${esc(m?.title ?? v.title)}</b><em>${c ? icon(c) : ''}${name === (m?.title ?? v.title) ? '' : name}</em></span></button>`
           })
           .join('')
       : '<p class=none>Nothing matches that.</p>'

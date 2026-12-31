@@ -7,3 +7,7 @@ kind: changed
   switch between the views that show it.
 - Choosing a view opens faster: the views in it are still pictures, no longer all drawn.
 - The KPI chart's Figure setting lists every figure, not nine of them.
+- The treemap can be sized by tool calls, agent runs, sessions, fleet runs, lines added, files changed, test runs, failed
+  steps, tasks completed or features landed, beside active time, spend, tokens and commits. Each has its own card under
+  Treemap in Choose a view, and so has what is at work now.
+- The treemap's first map is called Projects and features, not Where time goes, for it can be sized by anything.

@@ -45,6 +45,7 @@ import { bucketsOf, startOf } from '../../app/lib/buckets.js'
 import { workOf, ACT, ACTS } from '../../app/lib/work.js'
 import { modelOf } from '../collect/tokens.mjs'
 import { about, projectNames } from './tokens.mjs'
+import { countsOf } from './counts.mjs'
 import { THROWAWAY } from '../repo/work.mjs'
 import { DAY, HOUR, PERIODS as LENGTHS } from '../../app/schema/units.js'
 
@@ -469,7 +470,9 @@ function forecasts(db) {
  *          and
  *          in a project its agents' — so any grouping of the rows adds up to the time something was being worked on
  *   act    how its hours went, in the order of ACTS (app/lib/work.js)
- * Spend is that of headless runs, as the KPI's is; commits are known by their project alone.
+ * Spend is that of headless runs, as the KPI's is; commits are known by their project alone. The rest that can be
+ * counted (tool calls, lines, files…) is counts.mjs's, by the names of the KPIs; reading: those of them still being
+ * counted for the first time.
  */
 export function focusOf(db, { now = Date.now(), commits = null } = {}) {
   const who = about(db),
@@ -520,6 +523,9 @@ export function focusOf(db, { now = Date.now(), commits = null } = {}) {
     if (a) events('spend', r.step * 6e5, { ...a, work: workOf(r), model: modelOf(r.model) }, r.usd)
   }
   for (const [t, p] of commits ?? []) if (names.has(p)) events('commits', t, { project: names.get(p) }, 1)
+  const counts = countsOf(db, { who, names, cuts, now, from: (t) => Math.max(t, first) })
+  for (const [key, t, x, n] of counts.events) events(key, t, x, n)
+  for (const [key, i, x, n] of counts.whole) add(i, x, key, n)
 
   // the hours: from one moment something started or stopped to the next, shared among those at work in between
   const edges = db
@@ -596,10 +602,12 @@ export function focusOf(db, { now = Date.now(), commits = null } = {}) {
       spend: first,
       tokens: db.get('select 1 x from agent where counted is null limit 1') ? Infinity : first,
       commits: commits ? 0 : Infinity,
+      ...counts.since,
     },
     round = (v) => +v.toPrecision(5)
   return {
     now,
+    reading: counts.reading,
     ...Object.fromEntries(
       spans.map((p, i) => [
         p.d,
@@ -607,7 +615,11 @@ export function focusOf(db, { now = Date.now(), commits = null } = {}) {
           had: Object.fromEntries(Object.entries(since).map(([k, t]) => [k, t <= p.before + 1])),
           rows: [...all[i].values()].map((r) => ({
             ...r,
-            ...Object.fromEntries(MEASURES.filter((k) => r[k]).map((k) => [k, round(r[k])])),
+            ...Object.fromEntries(
+              Object.keys(since)
+                .filter((k) => r[k])
+                .map((k) => [k, round(r[k])]),
+            ),
             was: Object.fromEntries(Object.entries(r.was).map(([k, v]) => [k, round(v)])),
             ...(r.act ? { act: r.act.map((v) => +v.toPrecision(3)) } : null),
           })),
@@ -616,7 +628,6 @@ export function focusOf(db, { now = Date.now(), commits = null } = {}) {
     ),
   }
 }
-const MEASURES = ['time', 'spend', 'tokens', 'commits']
 
 export function kpisView(db, { now = Date.now(), commits = null, lasting = null } = {}) {
   const buckets = Object.fromEntries(PERIODS.map((d) => [d, bucketsOf(d, now)]))

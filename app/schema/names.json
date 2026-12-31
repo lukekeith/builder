@@ -374,7 +374,7 @@
      "activity"
     ],
     "names": [
-     "where time goes",
+     "projects and features",
      "working now (live)",
      "where money goes",
      "rework",
@@ -429,14 +429,34 @@
      "time",
      "spend",
      "tokens",
-     "commits"
+     "commits",
+     "tool-calls",
+     "agent-runs",
+     "sessions",
+     "fleet-runs",
+     "lines-added",
+     "files-changed",
+     "test-runs",
+     "failed-steps",
+     "tasks-done",
+     "features-landed"
     ],
     "names": [
      "as the map has it",
      "active time",
      "spend",
      "tokens",
-     "commits"
+     "commits",
+     "tool calls",
+     "agent runs",
+     "sessions",
+     "fleet runs",
+     "lines added",
+     "files changed",
+     "test runs",
+     "failed steps",
+     "tasks completed",
+     "features landed"
     ]
    },
    "color": {

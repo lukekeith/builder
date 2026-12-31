@@ -263,7 +263,21 @@ test('the KPIs of the fleet, of steps and of attention', () => {
     assert.ok(Math.abs(Object.values(sum('work', 'time')).reduce((a, b) => a + b, 0) - 3) < 0.002)
     assert.ok(f.rows.every((r) => !r.act || Math.abs(r.act.reduce((a, b) => a + b, 0) - r.time) < 0.01))
     assert.deepEqual([sum('work', 'spend'), sum('project', 'commits'), f.had.time], [{ building: 6 }, { q: 1 }, true])
+    // what is counted comes to what its KPI says
+    for (const id of [
+      'tool-calls',
+      'agent-runs',
+      'sessions',
+      'tasks-done',
+      'features-landed',
+      'files-changed',
+      'lines-added',
+      'test-runs',
+    ])
+      assert.ok(Math.abs(f.rows.reduce((n, r) => n + (r[id] ?? 0), 0) - cur(id)) < 0.01, id)
     db.meta('untallied', 3)
+    const early = focusOf(db, { now: NOW })
+    assert.ok(early.reading.includes('lines-added') && !early[1].rows.some((r) => r['lines-added']))
     const again = kpisView(db, { now: NOW }).kpis
     // still being counted: said so, never nought
     assert.deepEqual([again.switches[1].cur, again.switches[1].reading, again.sessions[1].cur], [null, true, 2])

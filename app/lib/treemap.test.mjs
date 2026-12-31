@@ -92,6 +92,12 @@ test('what is not on record is not asked for', () => {
     size: 'commits',
   })
   assert.equal(possible({ group: 'project', within: 'act', size: 'spend' }).size, 'time')
+  assert.deepEqual(possible({ group: 'work', within: 'feature', size: 'features-landed' }), {
+    group: 'project',
+    within: 'feature',
+    size: 'features-landed',
+  })
+  assert.equal(possible({ group: 'work', within: 'model', size: 'lines-added' }).group, 'work')
   assert.equal(possible({ group: 'work', within: 'work', size: 'time' }).within, 'none')
   assert.equal(pivot(ROWS, { group: 'project', within: 'feature', size: 'time', had: { time: false } })[0].prev, null)
 })

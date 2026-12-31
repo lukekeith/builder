@@ -125,7 +125,7 @@
  },
  "focus": {
   "the map": [
-   "Where time goes",
+   "Projects and features",
    "Working now",
    "Where money goes",
    "Rework",
@@ -136,7 +136,17 @@
    "active time",
    "spend",
    "tokens",
-   "commits"
+   "commits",
+   "tool calls",
+   "agent runs",
+   "sessions",
+   "fleet runs",
+   "lines added",
+   "files changed",
+   "test runs",
+   "failed steps",
+   "tasks completed",
+   "features landed"
   ],
   "the period": [
    "24 hours",

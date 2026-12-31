@@ -1,6 +1,7 @@
 // A treemap's sums: what its blocks are, where they go, and how large the words in the middle of each can be.
 //
 //   MAPS                    the ready-made maps: what each is grouped by, sized by and coloured by
+//   KNOWN                   what a figure is known by, where that is not everything
 //   pivot(rows, how) the monitor's rows (monitor/feeds/kpis.mjs focusOf) put together → [{ key,
 //                           name, value, prev, work, parts: [the same] }]
 //   agentsBy(agents, dim)   the agents at work now, the same way: a block each
@@ -10,7 +11,7 @@
 import { ACTS } from './work.js'
 
 export const MAPS = {
-  time: { name: 'Where time goes', group: 'project', within: 'feature', size: 'time', color: 'group' },
+  time: { name: 'Projects and features', group: 'project', within: 'feature', size: 'time', color: 'group' },
   now: { name: 'Working now', group: 'project', within: 'agent', size: 'tokens', color: 'work' },
   money: { name: 'Where money goes', group: 'work', within: 'project', size: 'spend', color: 'group' },
   rework: { name: 'Rework', group: 'feature', within: 'work', size: 'time', color: 'within' },
@@ -21,13 +22,19 @@ const NOT = { feature: 'no feature' },
   MOST = 9,
   FEATURES = 12,
   PARTS = 8
-/** what is asked for, as it can be had: what time went on is known in hours alone, commits by their project alone */
+export const KNOWN = {
+  commits: ['project'],
+  sessions: ['project'],
+  'fleet-runs': ['project'],
+  'features-landed': ['project', 'feature'],
+  'tasks-done': ['project', 'feature', 'model'],
+}
+/** what is asked for, as it can be had: what time went on is known in hours alone, some by their project alone */
 export function possible({ group, within, size }) {
   if (group === 'act' || within === 'act') size = 'time'
-  if (size === 'commits') {
-    group = 'project'
-    within = 'none'
-  }
+  const known = KNOWN[size]
+  if (known && !known.includes(group)) group = 'project'
+  if (known && !known.includes(within)) within = 'none'
   return { group, within: within === group ? 'none' : within, size }
 }
 const keyOf = (dim, r) => (dim === 'feature' && r.feature ? `${r.project}|${r.feature}` : (r[dim] ?? ''))

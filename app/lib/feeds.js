@@ -254,9 +254,10 @@ export const FEEDS = {
     path: '/api/kpis/focus',
     code: "panel.data.watch('focus', (d) => …)",
     about:
-      'Where the time, spend, tokens and commits of 24 hours, 7, 30 and 90 days went: a row for each project, feature, kind of work and model that had some, to be put together any way (lib/treemap.js pivot).',
+      'Where the time, spend, tokens and all that can be counted (commits, tool calls, lines, files…) of 24 hours, 7, 30 and 90 days went: a row for each project, feature, kind of work and model that had some, to be put together any way (lib/treemap.js pivot).',
     fields: [
       f('now', 'time', 'when it was worked out'),
+      f('reading[]', 'text', 'what is still being counted for the first time', opt),
       f('7.had.time', 'flag', 'is the period before on record?'),
       f('7.rows[].project', 'text', 'the project'),
       f('7.rows[].feature', 'text', 'the feature', nul),
@@ -266,6 +267,7 @@ export const FEEDS = {
       f('7.rows[].spend', 'number', 'dollars', opt),
       f('7.rows[].tokens', 'number', 'output tokens', opt),
       f('7.rows[].commits', 'number', 'commits', opt),
+      f('7.rows[].tool-calls', 'number', 'tool calls; the rest that is counted has the name of its KPI too', opt),
       f('7.rows[].was.time', 'number', 'hours in the period before', opt),
       f('7.rows[].act[]', 'number', 'its hours by what they went on, as ACTS in lib/work.js', opt),
     ],

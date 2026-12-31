@@ -7,6 +7,8 @@
 //   metricOf(view, config)  → the metric a view set up so shows: the one it was told to, else the first that has it;
 //              null for a view that is about no metric (a list, a pipeline, one run)
 //   eachOf(view)  → [{ metric, shown }] every metric a view can be told to show, once each
+//   apart(view)  is it offered once for each of them, with its kind of chart picked?
+//   pictureOf(view, config)  → the name of its picture, set up so: views/<view>/<name>.jpg
 //   USUAL      what a view shows until it is told: the defaults of its options
 //   shownAs(metric, view, config)  → which of the metric's `shown` that is, or null
 //
@@ -49,12 +51,38 @@ export const chartOf = {
   worklist: 'list',
 }
 
-/** what the treemap calls a metric it can be sized by */
-const SPLIT = { 'active-time': 'time', spend: 'spend', commits: 'commits' }
+/** what the treemap calls a metric it can be sized by: anything that can be counted, and so shared out */
+const SPLIT = {
+  'active-time': 'time',
+  ...Object.fromEntries(
+    [
+      'spend',
+      'commits',
+      'tool-calls',
+      'agent-runs',
+      'sessions',
+      'fleet-runs',
+      'lines-added',
+      'files-changed',
+      'test-runs',
+      'failed-steps',
+      'tasks-done',
+      'features-landed',
+    ].map((id) => [id, id]),
+  ),
+}
+/** a treemap of a period, or of now */
+const map = (by) => as('focus', { map: 'time', by })
 /** what Run density can hold a run to, beside its working time */
 const RUNS = ['tool-calls', 'tokens', 'spend', 'lines-added', 'files-changed', 'test-runs', 'failed-steps']
 /** what a view that takes a metric shows until it is told */
-export const USUAL = { chart: { kpi: 'spend' }, 'run-density': { measure: 'tool-calls' } }
+export const USUAL = {
+  chart: { kpi: 'spend' },
+  'run-density': { measure: 'tool-calls' },
+  focus: { map: 'time', by: 'time' },
+}
+/** the views that have a picture, and a card, for each metric they can show: the option that says which */
+const APART = { 'run-density': 'measure', focus: 'by' }
 /** the views, beside those that take any metric, that show this one */
 const MORE = {
   'tokens-rate': ['tokens'],
@@ -73,7 +101,7 @@ const TOKENS = {
   title: 'Tokens written',
   about: 'What agents and sessions wrote, in output tokens.',
   group: 'usage',
-  shown: [as('tokens'), as('token-heatmap'), as('focus', { by: 'tokens' }), as('run-density', { measure: 'tokens' })],
+  shown: [as('tokens'), as('token-heatmap'), map('tokens'), as('run-density', { measure: 'tokens' })],
 }
 const metric = ({ id, title, about, group }) => ({
   id,
@@ -83,7 +111,8 @@ const metric = ({ id, title, about, group }) => ({
   shown: [
     as('kpis', { kpis: id }),
     as('chart', { kpi: id }),
-    ...(SPLIT[id] ? [as('focus', { by: SPLIT[id] })] : []),
+    ...(SPLIT[id] ? [map(SPLIT[id])] : []),
+    ...(id === 'agents-now' ? [as('focus', { map: 'now' })] : []),
     ...(RUNS.includes(id) ? [as('run-density', { measure: id })] : []),
     ...(MORE[id] ?? []).map((view) => as(view)),
   ],
@@ -94,7 +123,7 @@ METRICS.splice(METRICS.findIndex((m) => m.id === 'tool-calls') + 1, 0, TOKENS)
 
 const set = (s) => Object.keys(s.config).length > 0
 const told = (s, view, config) =>
-  s.view === view && Object.entries(s.config).every(([k, v]) => String(config?.[k] ?? USUAL[view]?.[k] ?? '') === v)
+  s.view === view && Object.entries(s.config).every(([k, v]) => String(config?.[k] || USUAL[view]?.[k] || '') === v)
 export const shownAs = (m, view, config) => m?.shown.find((s) => told(s, view, config)) ?? null
 export const metricOf = (view, config) =>
   METRICS.find((m) => m.shown.some((s) => set(s) && told(s, view, config))) ??
@@ -102,3 +131,8 @@ export const metricOf = (view, config) =>
   null
 export const eachOf = (view) =>
   METRICS.flatMap((metric) => metric.shown.filter((s) => s.view === view && set(s)).map((shown) => ({ metric, shown })))
+export const apart = (view) => view in APART
+export const pictureOf = (view, config = {}) => {
+  const of = view === 'focus' && config.map === 'now' ? 'now' : config[APART[view]]
+  return of ? `thumb-${of}` : 'thumb'
+}

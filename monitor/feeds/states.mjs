@@ -33,7 +33,7 @@ export const STATES = {
   },
   'kpis:focus': {
     path: '/api/kpis/focus',
-    about: 'where the time, spend and commits went, for each period',
+    about: 'where the time, spend, tokens, lines, tool calls and the like went, for each period',
     keep: 20000,
     async make(db) {
       return focusOf(db, { commits: await commitsBy(db) })

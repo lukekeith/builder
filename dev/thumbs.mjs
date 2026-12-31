@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 // The picture each view has of itself, for choosing one: views/<name>/thumb.jpg, drawn from the invented records. Run
-// density has one for each metric it can show as well: thumb-<metric>.jpg.
+// density and the treemap have one for each metric they can show as well: thumb-<metric>.jpg.
 //   node dev/thumbs.mjs [<name>…]     all of them, or those named: again after a view's looks have changed
 import { spawn } from 'node:child_process'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { chromium } from 'playwright'
-import { eachOf } from '../app/schema/metrics.js'
+import { apart, eachOf, pictureOf } from '../app/schema/metrics.js'
 import { VIEWS } from '../app/views/index.js'
 import { freePort } from './parity/serve.mjs'
 
@@ -41,10 +41,12 @@ try {
   const b = await chromium.launch(),
     todo = names.flatMap((name) => [
       { name, to: '', file: 'thumb' },
-      ...(name === 'run-density' ? eachOf(name) : []).map(({ shown: { config } }) => ({
+      ...(apart(name) ? eachOf(name) : []).map(({ shown: { config } }) => ({
         name,
-        to: `?o.measure=${config.measure}`,
-        file: `thumb-${config.measure}`,
+        to: `?${Object.entries(config)
+          .map(([k, v]) => `o.${k}=${v}`)
+          .join('&')}`,
+        file: pictureOf(name, config),
       })),
     ])
   made = todo.length
