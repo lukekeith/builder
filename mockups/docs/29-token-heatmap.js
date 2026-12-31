@@ -1,4 +1,4 @@
-// 29-token-heatmap: its docs, as the catalog shows them (lib/catalog/docs.js). A field of data is named as lib/feeds.js names it.
+// 29-token-heatmap: its docs, as the catalog shows them (pages/catalog/docs.js). A field of data is named as lib/feeds.js names it.
 export default {
   answers: 'At which hours of which days tokens were written, and which days and hours come to the most.',
   use: ['Seeing the rhythm of the weeks', 'Finding the hours when most is used', 'A wide panel: time runs across it, the hours of the day down its side'],

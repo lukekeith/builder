@@ -21,6 +21,13 @@ const git = (...args) => execFileSync('git', ['-C', REPO, ...args], { maxBuffer:
 export const folder = (side) => join(WORK, side)
 export const tree = (side) => join(folder(side), 'tree')
 
+/** the catalog's Components tab is new (SPEC D13): the copy is made not to offer it, or every picture of the catalog would differ by it */
+function unlisted(at) {
+  const list = join(at, 'mockups', 'pages', 'catalog', 'list.js'), text = readFileSync(list, 'utf8'), left = text.replace("  ['components', 'Components'],\n", '')
+  if (left === text) throw new Error('the catalog does not list its Components tab on a line of its own')
+  writeFileSync(list, left)
+}
+
 function pinned() {
   const at = tree('pin'), mark = join(folder('pin'), 'commit')
   if (existsSync(mark) && readFileSync(mark, 'utf8') === BASE) return at // it never changes, so one copy serves every run
@@ -42,6 +49,7 @@ export function make(side, { change = null } = {}) {
   rmSync(at, { recursive: true, force: true })
   const files = git('ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', ...PARTS).toString().split('\0').filter(Boolean)
   for (const f of new Set(files)) if (existsSync(join(REPO, f))) cpSync(join(REPO, f), join(at, f))
+  unlisted(at)
   change?.(at)
   return at
 }

@@ -1,4 +1,4 @@
-// 26-focus: its docs, as the catalog shows them (lib/catalog/docs.js). A field of data is named as lib/feeds.js names it.
+// 26-focus: its docs, as the catalog shows them (pages/catalog/docs.js). A field of data is named as lib/feeds.js names it.
 export default {
   answers: 'Where the time, money, tokens or commits of a period went, and what took more than before; or, live, which agents are at work now and how much each is writing.',
   use: ['Seeing at a glance what takes the most', 'Working now, on a dashboard that watches agents', 'A panel near square; a narrow one becomes a list'],

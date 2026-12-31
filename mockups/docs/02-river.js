@@ -1,4 +1,4 @@
-// 02-river: its docs, as the catalog shows them (lib/catalog/docs.js). A field of data is named as lib/feeds.js names it.
+// 02-river: its docs, as the catalog shows them (pages/catalog/docs.js). A field of data is named as lib/feeds.js names it.
 export default {
   answers: 'Where every feature in the fleet is right now, stage by stage, and whether a stage is taking longer than it usually does.',
   use: [

@@ -1,6 +1,6 @@
 // The code a view is used with, made from what is on show in the catalog — so it is what you see, and never out of date.
 //   codeFor(scene, params, feeds) → [{ name, about, text }]
-import { FEEDS } from '../feeds.js'
+import { FEEDS } from '../../lib/feeds.js'
 
 const quote = (v) => `'${String(v).replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`
 export const literal = (o) => { const all = Object.entries(o); return all.length ? `{ ${all.map(([k, v]) => `${/^[a-z_]\w*$/i.test(k) ? k : quote(k)}: ${quote(v)}`).join(', ')} }` : '{}' }

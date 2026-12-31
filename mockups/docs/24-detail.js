@@ -1,4 +1,4 @@
-// 24-detail: its docs, as the catalog shows them (lib/catalog/docs.js). A field of data is named as lib/feeds.js names it.
+// 24-detail: its docs, as the catalog shows them (pages/catalog/docs.js). A field of data is named as lib/feeds.js names it.
 export default {
   answers: 'What a run did, step by step: files changed, commands run, agents sent out, commits made.',
   use: [

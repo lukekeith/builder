@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// Every view is drawn, goes, and is drawn again — two of it at once on one page — and holds on to nothing.
+// Every view is drawn, goes, and is drawn again — two of it at once on one page — and holds on to nothing. So is every
+// component, in all of its states at once, as the catalog shows it.
 //   node dev/parity/mounts.mjs [--only <text>]
 // What it leaves is counted after each round: timers, frames asked for, listeners on the page, observers, and what it put
 // on the page. What the first round sets up for good (the page's one connection to the records) is there after it; every
@@ -8,6 +9,7 @@ import { chromium } from 'playwright'
 import { start, seed } from './serve.mjs'
 import { make } from './trees.mjs'
 import { SCENES } from '../../mockups/lib/scenes.js'
+import { SHOWCASE } from '../../mockups/ui/showcase.js'
 
 const args = process.argv.slice(2), only = args.includes('--only') ? args[args.indexOf('--only') + 1] : ''
 seed(); make('next')
@@ -70,10 +72,31 @@ async function check(id, form) {
   return wrong
 }
 
+async function component(id) {
+  const context = await b.newContext({ viewport: { width: 1240, height: 640 } }), page = await context.newPage(), wrong = []
+  page.on('pageerror', (e) => wrong.push(e.message)); page.on('console', (m) => { if (m.type() === 'error') wrong.push(m.text()) })
+  await page.addInitScript(counting)
+  await page.route('**/blank.html*', (r) => r.fulfill({ contentType: 'text/html', body: BLANK }))
+  await page.goto(`${side.url}/blank.html`)
+  wrong.push(...await page.evaluate(async (id) => {
+    const { states } = await import('/pages/catalog/components.js'), shown = states(), out = [], rounds = []
+    document.body.append(shown.el)
+    for (let round = 0; round < 3; round++) {
+      shown.show(id); await new Promise((yes) => setTimeout(yes, 200))
+      for (const s of shown.el.querySelectorAll('section')) if (!s.lastElementChild.childElementCount) out.push(`${s.getAttribute('aria-label')}: it drew nothing`)
+      shown.leave(); rounds.push(await window.held())
+    }
+    for (const [i, now] of rounds.entries()) if (i) for (const [k, v] of Object.entries(now)) if (v !== rounds[i - 1][k]) out.push(`${k}: ${rounds[i - 1][k]} → ${v} after round ${i + 1}`)
+    return out
+  }, id))
+  await context.close()
+  return wrong
+}
+
 const ids = SCENES.map((v) => v.id)
-const jobs = ids.flatMap((id) => ['', 'widget'].map((form) => ({ id, form, name: `${id}${form ? ' · in a panel' : ''}` }))).filter((j) => j.name.includes(only))
+const jobs = ids.flatMap((id) => ['', 'widget'].map((form) => ({ id, form, name: `${id}${form ? ' · in a panel' : ''}` }))).concat(Object.keys(SHOWCASE).map((id) => ({ id, part: true, name: `component ${id}` }))).filter((j) => j.name.includes(only))
 let bad = 0
-await Promise.all(Array.from({ length: 4 }, async () => { for (let j; (j = jobs.shift());) { const wrong = await check(j.id, j.form).catch((e) => [e.message]); if (wrong.length) { bad++; console.log(`HOLDS ON  ${j.name}\n    ${[...new Set(wrong)].join('\n    ')}`) } } }))
-console.log(`every view drawn three times over, two at once: ${bad} of them left something behind`)
+await Promise.all(Array.from({ length: 4 }, async () => { for (let j; (j = jobs.shift());) { const wrong = await (j.part ? component(j.id) : check(j.id, j.form)).catch((e) => [e.message]); if (wrong.length) { bad++; console.log(`HOLDS ON  ${j.name}\n    ${[...new Set(wrong)].join('\n    ')}`) } } }))
+console.log(`every view and component drawn three times over: ${bad} of them left something behind`)
 await b.close(); await side.stop()
 process.exit(bad ? 1 : 0)

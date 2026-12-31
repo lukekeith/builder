@@ -1,6 +1,6 @@
 // What a panel can be set to, as a form: its title, its size, its title bar, its Live button, and the options of the view
 // in it (lib/scenes.js). A dashboard's panel settings (../dashboard/settings.js) and the catalog's Configure
-// (lib/catalog/configure.js) are both made of it, so what is tried in one is what is offered in the other.
+// (pages/catalog/configure.js) are both made of it, so what is tried in one is what is offered in the other.
 //
 // It is laid out as a design tool's side panel is: sections with a line between them, in each a grid two fields wide (four,
 // where there is room), a field's name small over it. A choice that can be drawn is an icon, one that is shown or not is a

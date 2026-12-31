@@ -1,17 +1,26 @@
-// The list down the side: every view, or every ready-made dashboard — as rows, or as cards with a large picture — found
+// The list down the side: every view, every ready-made dashboard, or every component — as rows, or as cards with a large picture — found
 // by words and by whether it is approved.
 //   catalogList({ onRecords }) → { el, show(state, { sample }), step(by) → the id beside the one on show, refresh() }
-import { SCENES } from '../scenes.js'
-import { GRIDS } from '../grids.js'
+import { SCENES } from '../../lib/scenes.js'
+import { GRIDS } from '../../lib/grids.js'
 import { scrollView } from '../../ui/layout/scrollview/scrollview.js'
-import { kept } from './state.js'
+import { SHOWCASE } from '../../ui/showcase.js'
+import { addressOf, kept } from './state.js'
 import { h } from '../../ui/el.js'
 import { tabs as choices } from '../../ui/primitive/tabs/tabs.js'
-import { esc } from '../text.js'
+import { esc } from '../../lib/text.js'
 
 const GROUPS = { machine: 'Whole machine', fleet: 'A fleet run', project: 'One project', feature: 'One feature' }
-const ABOUT = { viz: 'Where views are tried, read about and approved before they go on the <a href="/">dashboard</a>. ↑ ↓ to switch.', grids: 'Views laid out together, as ready-made dashboards. Drag the line between two to resize them.' }
-const row = (id, src, title, about, ok = false) => `<a href="#${id}" data-id="${id}"><span data-src="${src}"></span><b>${esc(title)}${ok ? ' <em title="approved for dashboards">✓</em>' : ''}</b><i>${esc(about)}</i></a>`
+const ABOUT = { viz: 'Where views are tried, read about and approved before they go on the <a href="/">dashboard</a>. ↑ ↓ to switch.', grids: 'Views laid out together, as ready-made dashboards. Drag the line between two to resize them.',
+  components: 'What every page is made of, each in every state it can be in.' }
+const PARTS = { primitive: 'Controls', layout: 'Layout', chart: 'Of a chart' }
+const FIRST = { viz: SCENES[0].id, grids: GRIDS[0].id, components: Object.keys(SHOWCASE)[0] }
+const TABS = [
+  ['viz', 'Views'],
+  ['grids', 'Dashboards'],
+  ['components', 'Components'],
+]
+const row = (id, src, title, about, ok = false) => `<a href="#${id}" data-id="${id}">${src ? `<span data-src="${src}"></span>` : ''}<b>${esc(title)}${ok ? ' <em title="approved for dashboards">✓</em>' : ''}</b><i>${esc(about)}</i></a>`
 
 const DRAWS = 3000 // ms a preview draws for before it holds still
 /** a preview holds still once it has drawn, and moves while its row is pointed at: a dozen views drawing at once would
@@ -30,7 +39,7 @@ export function catalogList({ onRecords, sample }) {
   const sv = scrollView(), el = h('nav', { class: 'list', 'aria-label': 'views' }, sv.el), rows = h('div', { class: 'list-rows' }), none = h('p', { class: 'list-none', hidden: true }, 'Nothing matches.'), about = h('p')
   const form = kept('form', 'list'), approved = kept('state', 'all')
   let state = null, tab = null, records = sample
-  const tabs = choices(null, { items: [['viz', 'Views'], ['grids', 'Dashboards']], value: 'viz', label: 'what is listed', onPick: (to) => { location.hash = to === 'viz' ? '#' + SCENES[0].id : '#grid:' + GRIDS[0].id } })
+  const tabs = choices(null, { items: TABS, value: 'viz', label: 'what is listed', onPick: (to) => { location.hash = '#' + addressOf(to, FIRST[to]) } })
   const whose = choices(null, { items: [['sample', 'Sample data'], ['mine', 'This machine']], value: records ? 'sample' : 'mine', label: 'which records the views are drawn from', onPick: (to) => { records = to === 'sample'; pictures(true); onRecords(records) } })
   const words = h('input', { type: 'search', placeholder: 'Filter by name or question…', 'aria-label': 'filter the list', autocomplete: 'off', spellcheck: 'false' })
   const states = choices(null, { items: [['all', 'All'], ['yes', 'Approved'], ['no', 'Not approved']], value: approved.get(), label: 'approved or not', group: 'state', onPick: (to) => { approved.set(to); filter() } })
@@ -64,16 +73,17 @@ export function catalogList({ onRecords, sample }) {
       x.hidden = !hit || (!!s && want !== 'all' && want !== is) // a dashboard is neither: only the words count for it
       if (!x.hidden) { any = true; if (head) head.hidden = false }
     }
-    states.el.hidden = tab === 'grids'; states.set({ counts: n }); none.hidden = any
+    states.el.hidden = tab !== 'viz'; whose.el.hidden = forms.el.hidden = tab === 'components'; states.set({ counts: n }); none.hidden = any
   }
   words.addEventListener('input', filter)
   words.addEventListener('keydown', (e) => { if (e.key === 'Escape') { words.value = ''; filter() } })
   function fill() {
-    rows.innerHTML = tab === 'grids' ? '<h2>Ready-made</h2>' + GRIDS.map((g) => row('grid:' + g.id, `grid.html?g=${g.id}`, g.title, g.about)).join('')
+    rows.innerHTML = tab === 'components' ? Object.entries(PARTS).map(([group, name]) => `<h2>${name}</h2>` + Object.entries(SHOWCASE).filter(([, c]) => c.group === group).map(([id, c]) => row(addressOf(tab, id), null, id, c.about)).join('')).join('')
+      : tab === 'grids' ? '<h2>Ready-made</h2>' + GRIDS.map((g) => row('grid:' + g.id, `grid.html?g=${g.id}`, g.title, g.about)).join('')
       : Object.entries(GROUPS).map(([scope, name]) => `<h2>${name}</h2>` + SCENES.filter((s) => s.scope === scope).map((s) => row(s.id, `view.html?m=${s.id}&embed`, s.title, s.question, s.approved)).join('')).join('')
-    about.innerHTML = ABOUT[tab]; rows.classList.toggle('cards', form.get() === 'cards'); filter(); pictures()
+    about.innerHTML = ABOUT[tab]; rows.classList.toggle('words', tab === 'components'); rows.classList.toggle('cards', tab !== 'components' && form.get() === 'cards'); filter(); pictures()
   }
-  const mark = () => { const id = state.tab === 'grids' ? 'grid:' + state.id : state.id; for (const a of rows.querySelectorAll('a')) { a.classList.toggle('on', a.dataset.id === id); if (a.dataset.id === id) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current') } }
+  const mark = () => { const id = addressOf(state.tab, state.id); for (const a of rows.querySelectorAll('a')) { a.classList.toggle('on', a.dataset.id === id); if (a.dataset.id === id) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current') } }
   return {
     el,
     show(s) {

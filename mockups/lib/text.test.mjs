@@ -19,7 +19,7 @@ const KEPT = [
 test('each format prints what its view printed', () => { for (const [fn, value, was] of KEPT) assert.equal(text[fn](value), was, `${fn}(${value})`) })
 test('a count and its word', () => assert.deepEqual([text.count(1, 'run'), text.count(1204, 'run'), text.count(2, 'reply', 'replies')], ['1 run', '1,204 runs', '2 replies']))
 
-// the catalog's sample of an address in a page (catalog/code.js) shows &amp; itself
+// the catalog's sample of an address in a page (pages/catalog/code.js) shows &amp; itself
 test('no view keeps an escape of its own', () => {
   const at = join(import.meta.dirname, '..')
   assert.deepEqual(readdirSync(at, { recursive: true }).filter((f) => /\.js$/.test(f) && !/vendor|lib\/text\.js|catalog\/code\.js/.test(f) && /&amp;/.test(readFileSync(join(at, f), 'utf8'))), [])

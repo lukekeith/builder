@@ -1,14 +1,10 @@
-/* The catalog (lib/catalog/): the looks its parts share. A part's own rules begin with its name. */
+/* The catalog (pages/catalog/): the looks its parts share. A part's own rules begin with its name. */
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--text); font: 13px/1.45 var(--sans); }
 [hidden] { display: none !important; }
 :focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
 
-/* shared: a button, and a group of them of which one is on */
-.btn { font: inherit; font-size: 12px; color: var(--text); background: none; border: 1px solid var(--rule); border-radius: 8px; padding: 5px 11px; cursor: pointer; white-space: nowrap; text-decoration: none; }
-.btn:hover { background: rgba(255, 255, 255, .06); } .btn.on { background: rgba(255, 255, 255, .12); } .btn:disabled { opacity: .5; cursor: default; }
-.btn.primary { background: #1f6fd0; border-color: #1f6fd0; color: var(--bright); font-weight: 600; } .btn.primary:hover { background: #2b7de0; }
-.btn.go { background: var(--text); border-color: var(--text); color: var(--bg); font-weight: 600; } .btn.go:hover { background: var(--bright); }
+/* shared: what opens under a button */
 .pop { position: absolute; z-index: 20; top: calc(100% + 6px); padding: 12px; border: 1px solid var(--rule-strong); border-radius: 10px; background: var(--pop); box-shadow: 0 8px 24px rgba(0, 0, 0, .5); }
 
 /* the page: the list, its edge, and the rest */
@@ -40,13 +36,15 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); c
 .list-rows.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(210px, 100%), 1fr)); gap: 6px; align-items: start; }
 .list-rows.cards a { grid-template-columns: 1fr; padding: 8px; } .list-rows.cards span { grid-row: auto; width: 100%; height: auto; aspect-ratio: 16 / 10; margin: 0 0 6px; border-radius: 6px; }
 .list-rows.cards iframe { width: 960px; height: 600px; transform: scale(var(--k, .2)); } .list-rows.cards i { grid-column: 1; }
+/* a component has no picture in the list: the stage shows it */
+.list-rows.words a { grid-template-columns: 1fr; } .list-rows.words i { grid-column: 1; }
 .list-none { margin: 22px 8px; color: var(--dim); }
 
 /* the top bar */
 .top { position: relative; z-index: 6; border-bottom: 1px solid var(--rule); background: var(--bg); }
 .top-row { display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 7px 14px; } .top-row + .top-row { min-height: 42px; padding-top: 0; }
 .top h2 { margin: 0; overflow: hidden; font-size: 15px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; } .top .sp { flex: 1 1 0; }
-.top-ok { position: relative; flex: none; } .top-ok .btn.on { color: #4cc75f; background: none; border-color: rgba(10, 172, 35, .5); } .top-ok .pop { right: 0; width: 290px; } .top-ok .pop p { margin: 0 0 10px; } .top-ok .pop div { display: flex; gap: 8px; }
+.top-ok { position: relative; flex: none; } .top-ok .button-on { color: #4cc75f; background: none; border-color: rgba(10, 172, 35, .5); } .top-ok .pop { right: 0; width: 290px; } .top-ok .pop p { margin: 0 0 10px; } .top-ok .pop div { display: flex; gap: 8px; }
 .top-sets { display: flex; flex: 1 1 0; min-width: 0; align-items: center; gap: 8px 14px; }
 .top label { display: flex; flex: none; align-items: center; gap: 6px; color: var(--dim); font-size: 11px; } .top label input { width: 76px; height: 27px; padding: 0 8px; border: 1px solid var(--rule); border-radius: 8px; background: var(--panel); color: var(--text); font: inherit; font-size: 12px; }
 .top-opts { display: flex; flex: none; align-items: center; gap: 14px; } .top-more { position: relative; flex: none; }
@@ -59,6 +57,13 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); c
 .stage-sizes { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 26px 28px; padding: 18px; }
 .stage-size { flex: none; max-width: 100%; } .stage-size > button { display: flex; gap: 8px; margin: 0 0 8px; padding: 2px 0; border: 0; background: none; color: var(--dim); font: inherit; font-size: 12px; cursor: pointer; } .stage-size > button b { color: var(--text); font-weight: 600; } .stage-size > button:hover b { text-decoration: underline; }
 .stage-size > button em { color: var(--warn); font-style: normal; } .stage-size > div { overflow: hidden; border: 1px solid var(--edge); background: var(--bg); } .stage-size iframe { display: block; border: 0; transform-origin: 0 0; }
+
+/* a component, in each of its states */
+.states { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 22px 24px; padding: 18px; } .states section { min-width: 0; } .states section.wide { grid-column: 1 / -1; }
+.states h3 { margin: 0 0 8px; font-size: 12px; font-weight: 600; } .states h3 span { margin-left: 8px; color: var(--dim); font-weight: 400; }
+/* what floats over a page floats over its own box here */
+.states section > div { position: relative; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px; padding: 16px; border: 1px solid var(--rule); border-radius: 8px; overflow: hidden; contain: layout; }
+.states section > div.high { display: block; height: 200px; padding: 0; }
 
 /* Configure: a panel to size, and its settings beside it, in the middle; either is dragged by its handle */
 .cfg-all { display: flex; flex: 1 1 0; min-width: 0; min-height: 0; } .cfg-list { flex: none; display: flex; width: 248px; border-right: 1px solid var(--rule); background: #0b0e13; }
@@ -82,7 +87,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); c
 .docs h3 { margin: 26px 0 8px; font-size: 13px; font-weight: 600; } .docs h3:first-child { margin-top: 0; } .docs p { margin: 0 0 10px; } .docs ul { margin: 0; padding: 0 0 0 18px; } .docs li { margin: 3px 0; } .docs .dim { color: var(--dim); }
 .docs h4 { margin: 14px 0 4px; font-size: 12px; font-weight: 600; } .docs h4 + p { margin: 0 0 8px; color: var(--dim); font-size: 12px; }
 .docs-ex { display: grid; gap: 6px; } .docs-ex button { padding: 8px 10px; border: 1px solid var(--rule); border-radius: 8px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; } .docs-ex button:hover { background: rgba(255, 255, 255, .05); } .docs-ex button.on { border-color: rgba(92, 200, 255, .45); background: rgba(92, 200, 255, .08); } .docs-ex b { display: block; font-weight: 600; } .docs-ex span { color: var(--dim); font-size: 12px; }
-.docs-code { position: relative; margin: 0 0 14px; } .docs-code pre { margin: 0; padding: 10px 64px 10px 12px; overflow-x: auto; border: 1px solid var(--rule); border-radius: 8px; background: var(--panel); font: 12px/1.55 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; } .docs-code .btn { position: absolute; top: 6px; right: 6px; padding: 2px 8px; font-size: 11px; background: var(--pop); }
+.docs-code { position: relative; margin: 0 0 14px; } .docs-code pre { margin: 0; padding: 10px 64px 10px 12px; overflow-x: auto; border: 1px solid var(--rule); border-radius: 8px; background: var(--panel); font: 12px/1.55 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; } .docs-code .button { position: absolute; top: 6px; right: 6px; padding: 2px 8px; font-size: 11px; background: var(--pop); }
 .docs table { width: 100%; border-collapse: collapse; font-size: 12px; } .docs td { padding: 6px 8px 6px 0; border-top: 1px solid var(--rule); vertical-align: top; } .docs td:last-child { padding-right: 0; text-align: right; white-space: nowrap; } .docs code { font: 11.5px/1.5 var(--mono); overflow-wrap: anywhere; } .docs td span { display: block; color: var(--dim); }
 .docs .met { color: #4cc75f; } .docs .missing, .docs .wrong { color: #ff6b6b; } .docs .none { color: var(--dim); }
 @media (max-width: 1000px) { .docs { position: absolute; z-index: 7; top: 0; right: 0; bottom: 0; width: min(440px, 80vw); background: var(--bg); } .shell-main { position: relative; } }

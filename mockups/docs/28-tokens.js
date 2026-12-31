@@ -1,4 +1,4 @@
-// 28-tokens: its docs, as the catalog shows them (lib/catalog/docs.js). A field of data is named as lib/feeds.js names it.
+// 28-tokens: its docs, as the catalog shows them (pages/catalog/docs.js). A field of data is named as lib/feeds.js names it.
 export default {
   answers: 'How fast tokens are being written right now, how that compares with the usual, and at which hours of which days they were.',
   use: ['Watching agents at work', 'Finding the hours when most is used', 'Any shape: the figures and the heatmap share a row, or stack in a tall panel'],

@@ -1,4 +1,4 @@
-// 22-session: its docs, as the catalog shows them (lib/catalog/docs.js). A field of data is named as lib/feeds.js names it.
+// 22-session: its docs, as the catalog shows them (pages/catalog/docs.js). A field of data is named as lib/feeds.js names it.
 export default {
   answers: 'What one session was asked, what it did for each request, and how long it took.',
   use: [

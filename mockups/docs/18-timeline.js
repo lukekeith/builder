@@ -1,4 +1,4 @@
-// 18-timeline: its docs, as the catalog shows them (lib/catalog/docs.js). A field of data is named as lib/feeds.js names it.
+// 18-timeline: its docs, as the catalog shows them (pages/catalog/docs.js). A field of data is named as lib/feeds.js names it.
 export default {
   answers: 'What moment every view on a dashboard is showing, and moves them all to another.',
   use: [

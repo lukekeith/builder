@@ -11,7 +11,7 @@ import { h } from '../../ui/el.js'
 import { button } from '../../ui/primitive/button/button.js'
 import { tabs } from '../../ui/primitive/tabs/tabs.js'
 import { FOR, LAYOUTS, layoutOf, offered, SIZES } from './layouts.js'
-import { GRIP, mark, MOVES } from './marks.js'
+import { GRIP, mark, motion } from './marks.js'
 import { open } from './over.js'
 
 const ICON = (d) => `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`
@@ -89,7 +89,7 @@ export function card(panel, anchor, k, { change, swap, remove, cancel, closed, p
   function draw() {
     const list = () => el.querySelector('.lay, .cust'), was = list()?.className, at = list()?.scrollTop ?? 0
     const kept = [el.querySelector('.grab') ?? h('div', { class: 'grab', title: 'drag to move this editor' }, h('h4', { html: GRIP }, c.title), h('p', {}, c.about))]
-    if (c.motion && !kept[0].querySelector('.mo')) kept[0].firstChild.insertAdjacentHTML('beforeend', MOVES)
+    if (c.motion && !kept[0].querySelector('.badge')) kept[0].firstChild.append(motion())
     el.replaceChildren(...kept, tabs(null, { look: 'line', paged: true, items: [['layout', 'Style'], ['custom', 'Customize']], value: tab, onPick: (v) => { tab = v; draw(); place() } }).el,
       ...(tab === 'layout' ? styles() : [levers()]),
       h('div', { class: 'foot' }, h('span', { class: 'ke-icons' }, act({ icon: TRASH, tone: 'danger', title: 'take this KPI off the panel', label: 'remove this KPI', onPress: away(remove) }), act({ icon: SWAP, title: 'swap it for another KPI, drawn the same way', label: 'swap for another KPI', onPress: away(swap) })), h('i'),

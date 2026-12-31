@@ -1,18 +1,18 @@
 // The docs of the view on show: what it answers, when to use it, its examples and options, the code it is used with, and
 // the data it needs — checked against the records it is being drawn from now.
-//   docsPanel({ onExample }) → { el, show(state, docs, { sample }) }
+//   docsPanel({ server, onExample }) → { el, show(state, docs, { sample }) }      server(sample): who is asked for the records
 import { scrollView } from '../../ui/layout/scrollview/scrollview.js'
-import { SCENES } from '../scenes.js'
-import { FEEDS, check } from '../feeds.js'
-import { domainOf } from '../../stores/root.js'
+import { button } from '../../ui/primitive/button/button.js'
+import { SCENES } from '../../lib/scenes.js'
+import { FEEDS, check } from '../../lib/feeds.js'
 import { codeFor } from './code.js'
 import { exampleOf } from './state.js'
 import { h } from '../../ui/el.js'
 
 const SAYS = { met: 'met', missing: 'missing', wrong: 'wrong type', none: 'nothing to check' }
 /** a feed's records, as the view gets them: { data } or { why } they are not to be had */
-async function records(id, sample) {
-  const feed = FEEDS[id], ask = async (path) => { const r = await domainOf(window, sample).server.read(path); if (!r.ok) throw new Error(r.error); return r.body }
+async function records(server, id, sample) {
+  const feed = FEEDS[id], ask = async (path) => { const r = await server(sample).read(path); if (!r.ok) throw new Error(r.error); return r.body }
   if (sample && feed.live) return { why: 'The sample figures are made up on the page. Choose This machine to check the monitor\'s.' }
   try {
     if (!feed.of) return { data: await ask(feed.path) }
@@ -21,20 +21,20 @@ async function records(id, sample) {
   } catch (e) { return { why: `Not checked: ${e.message}.` } }
 }
 
-export function docsPanel({ onExample }) {
+export function docsPanel({ server, onExample }) {
   const el = h('aside', { class: 'docs', 'aria-label': 'docs' }), sv = scrollView()
   el.append(sv.el)
   let turn = 0, was = ''
   const list = (items) => h('ul', {}, ...items.map((t) => h('li', {}, t)))
   function code({ name, about, text }) {
-    const copy = h('button', { class: 'btn', onclick: async () => { try { await navigator.clipboard.writeText(text); copy.textContent = 'Copied' } catch { getSelection().selectAllChildren(pre); copy.textContent = 'Selected' } setTimeout(() => (copy.textContent = 'Copy'), 1400) } }, 'Copy'), pre = h('pre', {}, text)
-    return [h('h4', {}, name), h('p', {}, about), h('div', { class: 'docs-code' }, pre, copy)]
+    const say = (t) => copy.set({ text: t }), copy = button(null, { text: 'Copy', onPress: async () => { try { await navigator.clipboard.writeText(text); say('Copied') } catch { getSelection().selectAllChildren(pre); say('Selected') } setTimeout(say, 1400, 'Copy') } }), pre = h('pre', {}, text)
+    return [h('h4', {}, name), h('p', {}, about), h('div', { class: 'docs-code' }, pre, copy.el)]
   }
   function need({ feed: id, fields }, sample, mine) {
     const feed = FEEDS[id], said = h('p', { class: 'dim' }, 'Checking the records on show…'), table = h('table')
     const draw = (rows) => table.replaceChildren(...rows.map((r) => h('tr', {}, h('td', {}, h('code', {}, r.at), h('span', {}, `${r.type}${r.optional ? ', when it has one' : ', required'}${r.nullable ? ', may be null' : ''}`)), h('td', {}, r.about), h('td', { class: r.state, title: r.got ? `it is ${r.got}` : r.gone ? `not on ${r.gone} of them` : null }, r.state ? SAYS[r.state] : ''))))
     draw(feed.fields.filter((f) => fields.includes(f.at)))
-    records(id, sample).then(({ data, why }) => {
+    records(server, id, sample).then(({ data, why }) => {
       if (mine !== turn) return
       if (why) { said.textContent = why; return }
       const rows = check(feed, data, fields), n = (s) => rows.filter((r) => r.state === s).length, bad = n('missing') + n('wrong')

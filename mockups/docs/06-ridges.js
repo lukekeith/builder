@@ -1,4 +1,4 @@
-// 06-ridges: its docs, as the catalog shows them (lib/catalog/docs.js). A field of data is named as lib/feeds.js names it.
+// 06-ridges: its docs, as the catalog shows them (pages/catalog/docs.js). A field of data is named as lib/feeds.js names it.
 export default {
   answers: 'Which kind of agent is costing money, and when.',
   use: [

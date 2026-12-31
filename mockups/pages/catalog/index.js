@@ -1,15 +1,16 @@
 // The catalog's page: the list, the edge between it and the rest, the bar on top, the stage, and the docs beside it.
 // What is shown is in the address (state.js); every part is told of it, and says what was chosen by changing it.
 //   mount(root)
-import { SCENES } from '../scenes.js'
+import { SCENES } from '../../lib/scenes.js'
 import { read, write, kept } from './state.js'
 import { catalogList } from './list.js'
 import { topBar } from './topbar.js'
 import { stage } from './stage.js'
 import { docsPanel } from './docs.js'
 import { meter } from './fps.js'
-import { presetsOf } from '../../pages/settings/presets.js'
+import { presetsOf } from '../settings/presets.js'
 import { h } from '../../ui/el.js'
+import { domainOf } from '../../stores/root.js'
 
 const FIRST = 340, LEAST = 240 // px: the list's width to begin with, and the narrowest it goes
 
@@ -32,8 +33,8 @@ export function mount(root) {
   const whose = kept('records', 'sample'), from = () => ({ sample: whose.get() !== 'mine' })
   const change = (c) => { const to = write({ ...state, ...c }); if (to !== location.hash) location.hash = to }
   const list = catalogList({ sample: from().sample, onRecords: (on) => { whose.set(on ? 'sample' : 'mine'); show() } })
-  const scene = stage({ onActions: (l) => bar.actions(l), onSize: (size) => change({ size }), onSet: change }), docs = docsPanel({ onExample: (params) => change({ params, preset: null }) })
-  const bar = topBar({ meter: meter(() => scene.frames()), onSet: change, onApprove: () => list.refresh() })
+  const scene = stage({ onActions: (l) => bar.actions(l), onSize: (size) => change({ size }), onSet: change }), docs = docsPanel({ server: (sample) => domainOf(window, sample).server, onExample: (params) => change({ params, preset: null }) })
+  const bar = topBar({ approvals: domainOf(window).approvals, meter: meter(() => scene.frames()), onSet: change, onApprove: () => list.refresh() })
   const shell = h('div', { class: 'shell' })
   shell.append(h('div', { class: 'shell-list' }, list.el, edge(shell)), h('main', { class: 'shell-main' }, bar.el, scene.el, docs.el))
   root.append(shell)
@@ -43,7 +44,7 @@ export function mount(root) {
     const s = state = read(location.hash), d = s.tab === 'viz' ? (await import(`../../docs/${s.id}.js`).catch((e) => { console.error(e); return { default: NONE } })).default : NONE
     const own = s.tab === 'viz' ? (await presetsOf(s.id)).mine : []
     if (s !== state) return // another was chosen while its docs were read
-    document.title = `${s.tab === 'viz' ? SCENES.find((x) => x.id === s.id).title : 'Dashboards'} — Builder viz catalog`
+    document.title = `${{ viz: SCENES.find((x) => x.id === s.id)?.title, grids: 'Dashboards', components: 'Components' }[s.tab]} — Builder viz catalog`
     list.show(s); bar.show(s, d, { ...from(), own }); scene.show(s, from())
     docs.el.hidden = !(s.docs && s.tab === 'viz'); if (!docs.el.hidden) docs.show(s, d, from())
   }

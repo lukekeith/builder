@@ -1,4 +1,4 @@
-// 19-agent-timeline: its docs, as the catalog shows them (lib/catalog/docs.js). A field of data is named as lib/feeds.js names it.
+// 19-agent-timeline: its docs, as the catalog shows them (pages/catalog/docs.js). A field of data is named as lib/feeds.js names it.
 export default {
   answers: 'When fleets and agents ran, over a day, a month or years.',
   use: [

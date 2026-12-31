@@ -1,4 +1,4 @@
-// 23-run: its docs, as the catalog shows them (lib/catalog/docs.js). A field of data is named as lib/feeds.js names it.
+// 23-run: its docs, as the catalog shows them (pages/catalog/docs.js). A field of data is named as lib/feeds.js names it.
 export default {
   answers: 'What happened in the run that is picked, drawn as its kind is: a fleet run as Fleet run, the rest as Session run.',
   use: ['The large panel beside a Work list'],

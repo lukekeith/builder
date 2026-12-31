@@ -1,4 +1,4 @@
-// 21-worklist: its docs, as the catalog shows them (lib/catalog/docs.js). A field of data is named as lib/feeds.js names it.
+// 21-worklist: its docs, as the catalog shows them (pages/catalog/docs.js). A field of data is named as lib/feeds.js names it.
 export default {
   answers: 'Which run built that, and when: every fleet run and agent run, newest first, to search and pick from.',
   use: [

@@ -2,13 +2,13 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { read, write, withParam, exampleOf } from './state.js'
 import { codeFor } from './code.js'
-import { SCENES } from '../scenes.js'
+import { SCENES } from '../../lib/scenes.js'
 
 const KPIS = SCENES.find((s) => s.id === '25-kpis')
 test('what is shown is kept in the address, and an old link still works', () => {
   assert.deepEqual(read('#25-kpis'), { tab: 'viz', id: '25-kpis', mode: 'full', size: null, docs: false, preset: null, params: {}, panel: {} })
-  for (const h of ['#25-kpis', '#25-kpis?mode=grid&docs&o.period=30&o.set=usage', '#16-run?mode=grid&size=tall', '#25-kpis?mode=configure&size=900x420&preset=1a2b3c4d&o.period=30&p.title=Mine&p.live=off&p.bar=bottom', '#grid:fleet-watch']) assert.equal(write(read(h)), h)
-  assert.equal(read('#nothing').id, '02-river'); assert.equal(read('').id, '02-river'); assert.equal(read('#grid:nothing').tab, 'grids')
+  for (const h of ['#25-kpis', '#25-kpis?mode=grid&docs&o.period=30&o.set=usage', '#16-run?mode=grid&size=tall', '#25-kpis?mode=configure&size=900x420&preset=1a2b3c4d&o.period=30&p.title=Mine&p.live=off&p.bar=bottom', '#grid:fleet-watch', '#components:button']) assert.equal(write(read(h)), h)
+  assert.equal(read('#nothing').id, '02-river'); assert.equal(read('').id, '02-river'); assert.equal(read('#grid:nothing').tab, 'grids'); assert.deepEqual([read('#components:nothing').tab, read('#components:nothing').id], ['components', 'badge'])
 })
 test('a setting that is the view\'s own default is not kept', () => {
   assert.deepEqual(withParam(KPIS, {}, 'period', '30'), { period: '30' }); assert.deepEqual(withParam(KPIS, { period: '30', set: 'usage' }, 'period', '7'), { set: 'usage' })

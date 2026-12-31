@@ -3,7 +3,7 @@
 //
 //   sizesFor(fit) → [{ id, name, w, h, suits }]
 const W = [120, 1600], H = [80, 900], SMALL = 40000, MEDIUM = 160000, LARGE = 480000 // px, px, square px
-import { clamp } from '../num.js'
+import { clamp } from '../../lib/num.js'
 
 /** a panel of about `area`, this many times as wide as it is high, kept to what a dashboard could hold */
 function box(area, shape) {

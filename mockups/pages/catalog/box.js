@@ -3,7 +3,7 @@
 export const EDGES = ['n', 'e', 's', 'w', 'ne', 'se', 'sw', 'nw']
 export const LEAST = { w: 120, h: 48 }, MARGIN = 24, HEAD = 44 // HEAD: above it there is a line that says its size
 
-import { clamp } from '../num.js'
+import { clamp } from '../../lib/num.js'
 const within = (v, lo, hi) => clamp(v, lo, Math.max(lo, hi)) // where there is no room, the least it may be
 /** a size put on the stage: no bigger than it, in the middle — or where it was, as far as it still fits there */
 export function placed({ w, h }, room, at = null) {

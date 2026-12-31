@@ -1,4 +1,4 @@
-// 25-kpis: its docs, as the catalog shows them (lib/catalog/docs.js). A field of data is named as lib/feeds.js names it.
+// 25-kpis: its docs, as the catalog shows them (pages/catalog/docs.js). A field of data is named as lib/feeds.js names it.
 export default {
   answers: 'How a period went, in figures: how much was done, what it cost, how well it went, and how each changed.',
   use: [

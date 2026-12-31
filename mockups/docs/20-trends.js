@@ -1,4 +1,4 @@
-// 20-trends: its docs, as the catalog shows them (lib/catalog/docs.js). A field of data is named as lib/feeds.js names it.
+// 20-trends: its docs, as the catalog shows them (pages/catalog/docs.js). A field of data is named as lib/feeds.js names it.
 export default {
   answers: 'Which kinds of work, or which projects, are growing, and which have gone quiet.',
   use: [

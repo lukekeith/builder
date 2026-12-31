@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { sizesFor } from './sizes.js'
-import { SCENES } from '../scenes.js'
+import { SCENES } from '../../lib/scenes.js'
 
 test('every view gets sizes a dashboard could hold, no two the same', () => {
   for (const s of SCENES) {
