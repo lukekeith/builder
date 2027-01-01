@@ -36,8 +36,9 @@ with recent time wider was drawn first and rejected by the owner: it bunches up 
 |---|---|---|---|
 | builder | ✅ | `app/`: a new view, Run's default, what a dashboard picks by itself, the work list's mark; `monitor/`: one field on the `sessions` feed | §builder |
 
-**Sequencing:** built after `2027-01-01-monitor-backend-structure` lands, since that moves `monitor/feeds/sessions.mjs`.
-The feed's field first, then the view, then Run and the dashboard.
+**Sequencing:** the feed's field first, then the view, then Run and the dashboard. Built beside
+`2027-01-01-monitor-backend-structure`, which moves `monitor/feeds/sessions.mjs` (the owner's choice, 2027-01-01): whichever
+lands second takes the field to where the file then is.
 
 **Backward compatibility:** the field is additive. Saved dashboards keep their panels; a Run panel on one shows the new
 view once it is approved (D3).
@@ -116,7 +117,8 @@ of its own gains `kind=all`, now the default. Its docs say so.
 **Lists** — `views/index.js`, `schema/metrics.js` (`timeline`), `schema/datasets.js`, `schema/names.json`,
 `dev/parity/bars.json`. One changeset: minor, a new view and a new default. `app/views/approved.js` is not touched.
 
-The look to match is the mockup, form 1: `.builder/running-now/mockup.html` (git-ignored, on the owner's machine).
+The look to match is the mockup beside this file, form 1 (`mockup.html?v=1&n=9`; `n=18` is a busy one, `names=below` the
+other setting). Its records are made up, and its forecast is a stand-in for `lib/forecast.js`.
 
 ## Testing
 
@@ -156,6 +158,6 @@ The look to match is the mockup, form 1: `.builder/running-now/mockup.html` (git
 |---|---|---|
 | F1 | Claude Code marks a session `waiting`, with `waitingFor`, while a question to the user is open, and `busy` again once it is answered (seen live, 2027-01-01). A permission prompt was not tried | build-time risk: the walk, step 4, tries both; where a permission does not say `waiting`, the row stays at work |
 | F2 | Today's views read one `session`; this reads one for each on show. On the sample records each is 1–8 KB and a few ms, but those sessions are short | build-time risk: the view's task measures it against the budget in §Testing first. Over it, the `session` feed takes `since=` and sends only the steps on screen |
-| F3 | A fleet is moving `monitor/feeds/` and `monitor/collect/` now | §Apps, Sequencing: built after it lands |
+| F3 | A fleet is moving `monitor/feeds/` and `monitor/collect/` now | §Apps, Sequencing: the two overlap in that one file and its test, and in comments in a few views; `monitor/` gets nothing more than the field here |
 | F4 | The sample records have no open sessions (`sessions`), so the catalog cannot show a session that asks | covered by tests of `rowsAt` and the walk, step 4 |
 | F5 | The user saw `needs you` and `failed` both offered for an ended row; a headless run's failure is not on record | D10: a failed feature is `needs you`; an ended run is `done` |
