@@ -56,3 +56,4 @@ asks for phase 1's run again, then goes on to task 5. Still slow: try the Develo
 - 2027-01-01 parked — a third phase run timed out; the open sessions' status lines found as the largest standing load
 - 2027-01-01 unparked by the fleet — automatic retry 2 of 2
 - 2027-01-01 parked — the setting was unchanged; one test file alone found to need over an hour at the present speed
+- 2027-01-01 unparked by a person — named to /builder:agent or /builder:fleet

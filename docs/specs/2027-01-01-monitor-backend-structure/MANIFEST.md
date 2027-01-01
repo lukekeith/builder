@@ -15,5 +15,5 @@ walk: none
 verify: none
 ready: none
 auto: on 2027-01-01
-blocked: "the tests can't finish on this Mac: each program start waits on a macOS check, and one test file alone would take over an hour — next: set statusLine.refreshInterval to 30 in ~/.claude/settings.json, then /builder:agent"
+blocked: none
 agent-walk: on 2027-01-01
