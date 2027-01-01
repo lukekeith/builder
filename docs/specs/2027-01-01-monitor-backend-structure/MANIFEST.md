@@ -1,7 +1,7 @@
 size: lg
-state: audited
+state: planned
 next: /builder:resume --path docs/specs/2027-01-01-monitor-backend-structure
-head: bcb40a9
+head: 1122618
 ticket: none
 branch: builder/2027-01-01-monitor-backend-structure
 pr: none
