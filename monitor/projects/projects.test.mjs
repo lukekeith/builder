@@ -4,7 +4,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync, realpathSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Store } from '../core/store.mjs'
-import { pass } from '../monitor.mjs'
+import { pass, readersOf } from '../monitor.mjs'
 import { ownersOf } from '../web/owners.mjs'
 import { Projects } from './index.mjs'
 import { normalRemote } from './projects.mjs'
@@ -62,8 +62,9 @@ test('a project is its remote, however it was cloned and wherever it sits', () =
 
 test("a project's first fleet is read before anything has landed", () => {
   const m = flying(),
-    db = new Store(':memory:')
-  assert.equal(pass(ownersOf(db), { ...m.opts, alive: () => true }).fleets, 1)
+    db = new Store(':memory:'),
+    owners = ownersOf(db)
+  assert.equal(pass(owners, readersOf(owners, { ...m.opts, alive: () => true }), m.opts).fleets, 1)
   assert.deepEqual(db.all('select name, open, status from feature'), [{ name: 'search', open: 1, status: 'building' }])
   assert.equal(db.get('select count(*) n from fleet_run where open = 1').n, 1)
   rmSync(m.base, { recursive: true, force: true })
