@@ -20,6 +20,12 @@ To fit in 15 minutes they must average under 4.5 s each; the 9 sampled averaged 
 - Third attempt, at 1caa3c0: the setting was still 2, so no phase run was asked for; the time went on the cause instead
   (below). Nothing was changed on the Mac: the status line is the owner's setting, outside this repo.
 
+- Fourth attempt, at a8c5b1a: the cause found, and it is not the status line. A program started by name is tried in each
+  folder of PATH, and macOS checks each try in one queue; eleven folders come before git's here. 30 runs of `git` made the
+  next `node` wait 1.1-1.5 s, and 0.01-0.1 s with git's folder first. With git's and node's folders first, one fleet test
+  took 2.6 s, not 8, and six at once 3.8 s, not 39. Put in `scripts/test/fixtures/quick-path.mjs`, and the fleet tests split
+  into 14 files: 200 of 200 passed in 147 s, and the other 1218 in 137 s.
+
 ## Evidence
 - Nine `fleet` tests spread over the file, up to four at a time: 29.0 s each by the clock, 1.9 s of processor time. At
   that rate the file takes about 97 minutes in turn, of which 6 are work. 8 passed; "a hung run with a grandchild holding
