@@ -69,11 +69,25 @@ process.channel?.unref() // listening for the time does not keep it alive
 // The monitor lets a port that is in use go by. Here that would leave the tool talking to somebody else's server: it
 // ends.
 const listen = net.Server.prototype.listen
+// Whoever started it is told when its first pass is done: its database then says when the last pass was, which a pass
+// writes after everything else, and which no seed holds
+const telling = () => {
+  const look = Interval(() => {
+    if (globalThis.parityDb?.meta('last_pass') == null) return
+    clear(look)
+    process.send({ passed: true })
+  }, 10)
+  look.unref()
+}
 net.Server.prototype.listen = function (...a) {
   this.prependListener('error', (e) => {
     if (e.code === 'EADDRINUSE') process.exit(98)
   })
-  this.once('listening', () => process.send?.({ listening: true }))
+  this.once('listening', () => {
+    if (!process.send) return
+    process.send({ listening: true })
+    telling()
+  })
   return listen.apply(this, a)
 }
 

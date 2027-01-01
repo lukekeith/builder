@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { createServer } from 'node:net'
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { REPO, WORK, folder } from './trees.mjs'
@@ -23,6 +23,26 @@ test('a side shows only the invented records, and its time moves when told to', 
     assert.deepEqual((await s.get('/api/projects')).map((p) => p.name).sort(), PROJECTS)
     await s.tick(60000)
     assert.equal(s.now(), T0 + 60000)
+  } finally {
+    await s.stop()
+  }
+})
+// the first pass is put off, so that a side handed over before it is done is caught every time
+const late = (at) => {
+  const f = join(at, 'monitor', 'serve.mjs'),
+    [first, ...rest] = readFileSync(f, 'utf8').split('\n'),
+    slow = 'const soon = setTimeout; globalThis.setTimeout = (fn, ms, ...a) => soon(fn, ms === 50 ? 1000 : ms, ...a)'
+  writeFileSync(f, [first, slow, ...rest].join('\n'))
+}
+test('a side is handed over only when its first pass is done', async () => {
+  const s = await start('next', { change: late })
+  try {
+    const db = new DatabaseSync(join(s.folder, 'config', 'builder', 'monitor.db'), { readOnly: true })
+    try {
+      assert.equal(db.prepare("select value from meta where key = 'last_pass'").get()?.value, String(T0))
+    } finally {
+      db.close()
+    }
   } finally {
     await s.stop()
   }

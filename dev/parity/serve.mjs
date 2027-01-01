@@ -3,7 +3,8 @@
 //   const side = await start('next')   → { url, at, tick(ms), get(path), stop(), log() }
 //
 // It cannot read a real record. Its environment is built from nothing, node itself refuses any file outside
-// its room (trees.mjs), and before it is handed over it must answer with the invented projects and no others.
+// its room (trees.mjs), and before it is handed over its first pass is done and it must answer with the invented
+// projects and no others: what is worked out is then the same whenever it is first asked for.
 import { spawn, execFileSync } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, rmSync } from 'node:fs'
 import { createServer } from 'node:net'
@@ -82,7 +83,7 @@ const taken = (port) =>
   })
 
 // fill(folder) is called in place of copying the seed, to write records the side then reads
-// names: the projects to wait for
+// names: the projects it must answer with
 export async function start(side, o = {}) {
   for (let i = 0; ; i++) {
     try {
@@ -142,9 +143,11 @@ async function begin(
   let log = '',
     now = T0,
     gone = null,
-    listening = false
+    listening = false,
+    passed = false
   child.on('message', (m) => {
     if (m?.listening) listening = true
+    if (m?.passed) passed = true
   })
   child.stdout.on('data', (d) => (log += d))
   child.stderr.on('data', (d) => (log += d))
@@ -173,15 +176,8 @@ async function begin(
           new Error(`${side} did not start (${gone}):\n${log}`),
           gone === 98 ? { code: 'TAKEN' } : null,
         )
-      try {
-        if (!listening) throw new Error('not listening yet')
-        const found = (await get('/api/projects')).map((p) => p.name)
-        // a side that reads its records itself answers before it has: wait, unless what it names was never invented
-        if (names.every((n) => found.includes(n)) || found.some((n) => !names.includes(n))) break
-        throw new Error('the records are not read yet')
-      } catch (e) {
-        if (i > 200) throw new Error(`${side} is not answering: ${e.message}\n${log}`)
-      }
+      if (listening && passed) break
+      if (i > 200) throw new Error(`${side} is not answering: ${listening ? 'no first pass' : 'not listening'}\n${log}`)
       await new Promise((yes) => setTimeout(yes, 50))
     }
     const answered = (await get('/api/projects')).map((p) => p.name).sort()
