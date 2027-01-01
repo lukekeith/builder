@@ -2,9 +2,9 @@
 // page hears one over the socket (live.mjs) — the whole of it on subscribing, then again when it has moved — and each
 // is also there to be read once, at its path of the API (api.mjs).
 //
-//   STATES { topic: { path, about, make(db): what it is, clock?: ms, parts?: the key whose entries are sent one by one
-//   } }
-//   statesOf(db)   the same of one database, each with make() and stale()
+//   STATES { topic: { path, about, make(db, from): what it is, clock?: ms, parts?: the key whose entries are
+//   sent one by one } }
+//   statesOf(db, { sessions })   the same of one database, each with make() and stale(); sessions(): those open now
 //       keep: ms it stands once worked out, whatever changes meanwhile: for one that takes a while
 //       clock: it moves with time alone, so it is worked out this often while anyone hears it; the rest when the
 //       records
@@ -19,7 +19,7 @@ import { waitsView } from './waits.mjs'
 import { problemsView } from './problems.mjs'
 
 /**
- * @type {Record<string, { path: string, about: string, make(db: any): any, clock?: number, keep?: number,
+ * @type {Record<string, { path: string, about: string, make(db: any, from?: any): any, clock?: number, keep?: number,
  *   parts?: string }>}
  */
 export const STATES = {
@@ -77,6 +77,12 @@ export const STATES = {
     clock: 1000,
     make: (db) => testsView(db),
   },
+  'sessions:now': {
+    path: '/api/sessions',
+    about: 'the Claude sessions open now, and which are at work',
+    clock: 2000,
+    make: (_, { sessions }) => sessions(),
+  },
   waits: { path: '/api/waits', about: 'what is waiting on a person, and its choices', make: (db) => waitsView(db) },
   problems: {
     path: '/api/problems',
@@ -86,7 +92,7 @@ export const STATES = {
   },
 }
 
-export function statesOf(db) {
+export function statesOf(db, { sessions = () => null } = {}) {
   /** @type {Record<string, any>} */
   const states = Object.fromEntries(Object.entries(STATES).map(([topic, s]) => [topic, { ...s }]))
   // built once for as long as nothing has changed, and never older than five seconds (a clock's: half a step)
@@ -101,7 +107,7 @@ export function statesOf(db) {
         now - had.at > (s.clock ? s.clock / 2 : (s.keep ?? 5000)) ||
         (!s.clock && !s.keep && had.seq !== seq)
       ) {
-        const made = (async () => make(db))()
+        const made = (async () => make(db, { sessions }))()
         had = { seq, at: now, made }
         made.catch(() => {
           had = null

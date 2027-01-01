@@ -73,7 +73,13 @@ and the KPIs, which come over the socket already. Making those cheaper does more
 **Build this when** the monitor is read from another machine, or the work takes over 150 ms to build, or the per-view
 copies are gone and the reading is what is left.
 
-## Instead, first
+## Instead, first (built 2026-12-31)
 
-1. Treemap totals and KPIs: work out again only the periods and projects a change touches.
-2. The Session view's check every two seconds goes on the socket.
+1. **Treemap totals: 308 ms to 165 ms.** Nearly half was one query that added up all 230,000 tool calls anew. What each
+   agent's came to is now kept, and read again only for agents whose calls were written (`feeds/calls.mjs`).
+2. **KPIs: 117 ms to 100 ms.** Working them out again by period or project would not help: the periods take 6 ms of it.
+   The rest is some fifteen small readings of the records, two of which were the same.
+3. **The Session view's check** is now a state the socket sends, `sessions:now`, when it has moved.
+
+Both totals were held to what the code before said, on a copy of the owner's records: the same, to the last digit, at
+four moments and after writes, deletions and the hourly tidying.

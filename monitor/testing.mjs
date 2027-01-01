@@ -131,7 +131,7 @@ export function seeded(path = ':memory:') {
   return db
 }
 /** the API and the socket on a port of their own; get(path), send(method, path, body) */
-export async function served(db = seeded()) {
+export async function served(db = seeded(), { states = undefined } = {}) {
   const handle = api(db, {
       vizzes: [
         {
@@ -140,8 +140,9 @@ export async function served(db = seeded()) {
           options: [{ key: 'rows', type: 'choice', values: ['auto', '4'], default: 'auto' }],
         },
       ],
+      ...(states ? { states } : null),
     }),
-    sockets = live(db, { limit: 3 })
+    sockets = live(db, { limit: 3, ...(states ? { states } : null) })
   const server = createServer(async (req, res) => {
     if ((await handle(req, res, new URL(req.url, 'http://x'))) === false) res.writeHead(404).end()
   })

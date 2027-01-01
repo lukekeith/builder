@@ -102,7 +102,6 @@ export function dataFor(panel, { domain, session, pin = null }) {
       return Object.create(o, { first: { value: still(o.first) } })
     },
     projects: () => still(from.read('projects')),
-    sessions: () => still(from.fresh('/api/sessions')), // the Claude sessions open now, and which are at work
     /** what one of the feeds holds now */
     read: (feed, params) => still(from.read(feed, params)),
     /** fn() when the records have changed: 'work' (any project's) or 'project' (the one this view is looking at) */

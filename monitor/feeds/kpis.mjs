@@ -40,9 +40,10 @@
 //   focusOf(db, { commits })     where the time, spend and commits went, by project and feature, for the Focus view
 import { execFile } from 'node:child_process'
 import { existsSync } from 'node:fs'
+import { callTimes } from './calls.mjs'
 import { stretches } from './waits.mjs'
 import { bucketsOf, startOf } from '../../app/lib/buckets.js'
-import { ACT, ACTS } from '../../app/lib/work.js'
+import { ACTS } from '../../app/lib/work.js'
 import { about, projectNames } from './tokens.mjs'
 import { atWork, pour } from './shares.mjs'
 import { THROWAWAY } from '../repo/work.mjs'
@@ -221,11 +222,16 @@ function kpis(db, now, commits, lasting) {
   // what comes from transcripts is whole only from here on
   const from = (t) => (t == null ? null : Math.max(t, first - KEPT))
   const earliest = (xs) => (xs.length ? xs.reduce((m, x) => Math.min(m, x[0]), Infinity) : null)
-  const spans = { session: [], work: [] }
-  for (const s of db.all('select a.kind, s.a, s.b from stretch s join agent a on a.id = s.agent_id'))
-    spans[s.kind === 'session' ? 'session' : 'work'].push([s.a, s.b])
+  const spans = { session: [], work: [] },
+    by = new Map() // project → its stretches
+  for (const s of db.all('select a.kind, a.project_id p, s.a, s.b from stretch s join agent a on a.id = s.agent_id')) {
+    const span = [s.a, s.b]
+    spans[s.kind === 'session' ? 'session' : 'work'].push(span)
+    ;(by.get(s.p) ?? by.set(s.p, []).get(s.p)).push(span)
+  }
   const every = [...spans.session, ...spans.work],
-    seen = from(earliest(every))
+    seen = from(earliest(every)),
+    busy = hours(every, true)
   const spend = db
     .all(
       "select s.step, sum(s.usd) usd from spend s join agent a on a.id = s.agent_id where a.kind != 'session' group by s.step order by s.step",
@@ -256,7 +262,7 @@ function kpis(db, now, commits, lasting) {
     all = counted(done.map(([t]) => [t, 1])),
     clean = counted(done.map(([t, k]) => [t, fixed.has(k) ? 0 : 1]))
   const out = {
-    'active-time': { sum: true, at: hours(every, true), since: seen },
+    'active-time': { sum: true, at: busy, since: seen },
     leverage: { at: ratio(hours(spans.work), hours(spans.session)), since: seen },
     spend: { sum: true, at: counted(spend), since: from(earliest(spend)) },
     'features-landed': { sum: true, at: counted(landed.map((f) => [f.t, 1])), since: landed[0]?.t ?? null },
@@ -267,7 +273,7 @@ function kpis(db, now, commits, lasting) {
     'tasks-done': { sum: true, at: all, since: from(earliest(done)) },
     'first-pass': { at: ratio(clean, all, 100), since: from(earliest(done)) },
   }
-  Object.assign(out, more(db, { now, from, earliest, spans, every, seen, landed, spare, tasks, all }))
+  Object.assign(out, more(db, { now, from, earliest, every, by, busy, seen, landed, spare, tasks, all }))
   // git has all of it
   if (commits) out.commits = { sum: true, at: counted(commits.map((t) => [t, 1])), since: now - 183 * DAY }
   if (lasting === 'reading') out['lasting-code'] = { at: () => null, since: null, reading: true }
@@ -278,7 +284,7 @@ function kpis(db, now, commits, lasting) {
   return out
 }
 /** the rest of them: see the list at the top */
-function more(db, { now, from, earliest, spans, every, seen, landed, spare, tasks, all }) {
+function more(db, { now, from, earliest, every, by, busy, seen, landed, spare, tasks, all }) {
   const ones = (rows) => counted(rows.map((r) => [r.t, r.n ?? 1])),
     inside = (r) => !spare.has(r.p)
   const started = db.all('select kind k, a t, project_id p from agent where a is not null order by a').filter(inside),
@@ -292,15 +298,9 @@ function more(db, { now, from, earliest, spans, every, seen, landed, spare, task
       return out
     })
     .sort((x, y) => x.t - y.t)
-  const busy = hours(every, true),
-    active = (a, b) => daysOf(a, b).filter(([x, y]) => busy(x, y) > 0).length
+  const active = (a, b) => daysOf(a, b).filter(([x, y]) => busy(x, y) > 0).length
   // by project, for where the attention went
-  const by = new Map()
-  for (const s of db
-    .all('select a.project_id p, s.a, s.b from stretch s join agent a on a.id = s.agent_id')
-    .filter(inside))
-    (by.get(s.p) ?? by.set(s.p, []).get(s.p)).push([s.a, s.b])
-  const each = [...by.values()].map((l) => hours(l, true)),
+  const each = [...by].filter(([p]) => !spare.has(p)).map(([, l]) => hours(l, true)),
     shares = (a, b) => each.map((h) => h(a, b)).filter((h) => h > 0)
   // what the fleet was paid for, and what it made
   const paid = db.all(
@@ -511,25 +511,10 @@ export function focusOf(db, { now = Date.now(), commits = null } = {}) {
     { event: events, whole: (key, i, x, n) => add(i, x, key, n) },
   )
   const { shared, own } = atWork(db, { who, cuts, now })
-  const calls = new Map() // agent → for each period, the time of its calls by what they were
-  for (const r of db.all(
-    `select agent_id id, band, ${spans.map((_, i) => `sum(case when at > ? then ms else 0 end) p${i}`).join(', ')} from call where at > ? group by 1, 2`,
-    ...spans.map((p) => p.a),
-    Math.min(...spans.map((p) => p.a)),
-  ))
-    if (ACT[r.band]) {
-      const c =
-        calls.get(r.id) ??
-        calls
-          .set(
-            r.id,
-            spans.map(() => new Array(ACTS.length).fill(0)),
-          )
-          .get(r.id)
-      spans.forEach((_, i) => {
-        c[i][ACT[r.band]] += r[`p${i}`]
-      })
-    }
+  const calls = callTimes(
+    db,
+    spans.map((p) => p.a),
+  )
   for (const [id, s] of shared)
     for (let i = 0; i < cuts.length; i++) {
       if (!s[i]) continue

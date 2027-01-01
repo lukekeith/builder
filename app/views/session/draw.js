@@ -64,8 +64,12 @@ export async function mount(panel) {
     )
   }
   const load = () => panel.data.read('session', { ids }) // from the page's records (lib/api.js), as every view's are
-  // OPEN: the sessions open now, and which are at work
-  let [D, OPEN] = await Promise.all([load(), panel.data.sessions()])
+  // OPEN: the sessions open now, and which are at work (null: not known), told as it changes
+  let OPEN = null
+  const told = panel.data.watch('sessions', (d) => {
+    OPEN = d
+  })
+  let [D] = await Promise.all([load(), told.first])
   if (!D) throw new Nothing('That session is no longer on record.')
 
   // ── what is drawn, worked out from the record (again each time the record changes) ──
@@ -632,10 +636,9 @@ export async function mount(panel) {
   }
   if (D.projectId) panel.data.on(`project:${D.projectId}`, again)
 
-  // what its session is doing changes without a record changing
-  panel.every(2000, async () => {
+  // what its session is doing changes without a record changing, and a run gone quiet has stopped
+  panel.every(2000, () => {
     if (document.hidden) return
-    OPEN = await panel.data.sessions()
     const was = GOING
     tell()
     if (GOING !== was) {

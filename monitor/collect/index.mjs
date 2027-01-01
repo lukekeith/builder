@@ -5,6 +5,7 @@ import { basename, join, sep } from 'node:path'
 import { tmpdir } from 'node:os'
 import { readTranscripts, readTitles, look } from './transcripts.mjs'
 import { trimLive, writeSessions } from '../feeds/pace.mjs'
+import { callsMoved } from '../feeds/calls.mjs'
 import { openSessions } from '../feeds/sessions.mjs'
 import { keep } from './tally.mjs'
 import { keepTokens, foldTokens } from './tokens.mjs'
@@ -132,7 +133,9 @@ export function rollup(db, days = +(db.meta('rollup_days') ?? 90), now = Date.no
             on conflict (agent_id, minute, band) do update set n = n + excluded.n, ms = ms + excluded.ms`,
       before,
     )
-    return db.run('delete from call where at < ?', before).changes
+    const gone = db.run('delete from call where at < ?', before).changes
+    if (gone) callsMoved(db)
+    return gone
   })
 }
 

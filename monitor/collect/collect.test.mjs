@@ -17,6 +17,7 @@ import { pass, rollup, tidy } from './index.mjs'
 import { normalRemote, projectFor } from './projects.mjs'
 import { stages, sizeOf } from './fleet.mjs'
 import { problemsView } from '../feeds/problems.mjs'
+import { callTimes } from '../feeds/calls.mjs'
 import { workView } from '../feeds/views.mjs'
 
 const T0 = Date.parse('2026-12-01T10:00:00.000Z'),
@@ -424,6 +425,36 @@ test('a project is its remote, however it was cloned and wherever it sits', () =
   assert.equal(a, b)
   assert.notEqual(a, c)
   assert.equal(db.get('select count(*) n from project_path where project_id = ?', a).n, 2)
+})
+
+test('what the calls of each agent came to is kept, and is what reading them all again says after every write', () => {
+  const m = machine(),
+    path = join(m.base, 'kept.db'),
+    db = open(path),
+    other = open(path),
+    starts = [T0, T0 + 11 * 60000, T0 + 41 * 60000]
+  const same = (why) => {
+    // what was kept is kept by database: a new one each time has nothing, and reads them all
+    const fresh = callTimes({ all: other.all, get: other.get }, starts)
+    assert.deepEqual(new Map([...callTimes(db, starts)].sort()), new Map([...fresh].sort()), why)
+    return fresh
+  }
+  const file = join(m.sess, 'aaaa0000-1.jsonl'),
+    took = () => same('read')?.get('aaaa0000-1')?.[0][1] ?? 0
+  pass(db, m.opts)
+  same('the first reading')
+  appendFileSync(file, line(41, m.proj, 'Bash', 'late'))
+  pass(db, m.opts)
+  const before = took()
+  appendFileSync(file, done(43, 'late'))
+  pass(db, m.opts)
+  assert.equal(took() - before, 120000, 'a call that was going is over: its row was written again')
+  other.run("insert into call (agent_id, at, band, ms) values ('aaaa0000-1', ?, 'shell', 7)", T0 + 50 * 60000)
+  assert.equal(took() - before, 120007, 'written by another program')
+  rollup(db, 1, NOW + 2 * 86400000)
+  assert.equal(same('let go of').size, 0)
+  db.close()
+  other.close()
 })
 
 test('old tool calls become counts per minute, and nothing is lost in the sum', () => {

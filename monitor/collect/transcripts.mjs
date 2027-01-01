@@ -15,6 +15,7 @@ import { readWork, workReader, projectOf, rootOf, titleOf } from './work.mjs'
 import { callReader, linesOf, roleOf } from './activity.mjs'
 import { readUsage, usageReader, split, rates, costAt, priceOf } from './spend.mjs'
 import { projectFor } from './projects.mjs'
+import { callsMoved } from '../feeds/calls.mjs'
 import { problem, solved } from '../feeds/problems.mjs'
 import { detailReader, writeSteps } from '../feeds/detail.mjs'
 import { paceReader, writeLive } from '../feeds/pace.mjs'
@@ -271,6 +272,7 @@ function store(db, id, row, r) {
   } else if (c) db.run('delete from call where agent_id = ? and at >= ?', id, c.from)
   for (const [t, band, ms] of c?.calls ?? [])
     db.run('insert into call (agent_id, at, band, ms) values (?, ?, ?, ?)', id, t, BANDS[band], ms)
+  if (r.x.first || c) callsMoved(db, id)
   writeTokens(db, id, r.x.f.tokens, r.x.first)
   if (r.did) {
     writeSteps(db, id, r.did, r.x.first ? 0 : at)

@@ -327,12 +327,6 @@ const RECORDS = [
     about: 'what there is to show: each dataset, the forms it comes in, and the charts that can show it',
     run: () => indexOf(),
   },
-  {
-    method: 'GET',
-    path: '/api/sessions',
-    about: 'the Claude sessions open now, and which are at work',
-    run: ({ sessions }) => sessions(),
-  },
   { method: 'GET', path: '/api/projects', about: 'every project, busiest first', run: ({ db }) => W.projects(db) },
   {
     method: 'GET',

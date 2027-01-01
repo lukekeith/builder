@@ -61,7 +61,7 @@ export const FEED = {
   session: { path: by('/api/view/session', 'ids', 'at'), on: () => 'work' },
   detail: { path: by('/api/view/detail', 'ids', 'fleet'), on: () => 'work' },
   projects: { path: () => '/api/projects', on: () => 'work' },
-  sessions: { path: () => '/api/sessions', on: () => 'work' },
+  sessions: { path: () => '/api/sessions', sent: 'sessions:now' },
   kpis: { path: () => '/api/kpis', sent: 'kpis' },
   pace: { path: () => '/api/kpis/now', sent: 'kpis:now' },
   focus: { path: () => '/api/kpis/focus', sent: 'kpis:focus' },

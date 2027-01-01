@@ -4,7 +4,8 @@ import assert from 'node:assert/strict'
 import { connect } from 'node:net'
 import { randomBytes } from 'node:crypto'
 import { accept } from './live.mjs'
-import { served } from './testing.mjs'
+import { statesOf } from './feeds/states.mjs'
+import { seeded, served } from './testing.mjs'
 
 /** a WebSocket page, by hand: frames in and out over a plain socket */
 function page(port) {
@@ -141,6 +142,38 @@ test('socket: each page hears the topics it asked for, and no others', async () 
     assert.equal(await blog.quiet(), 0)
   } finally {
     for (const p of [shop, blog, all]) p.end()
+    s.close()
+  }
+})
+
+test('socket: the open sessions are sent at once, known or not, and again only when one of them has moved', async () => {
+  let open = null
+  const db = seeded(),
+    states = statesOf(db, { sessions: () => open })
+  states['sessions:now'].clock = 40
+  const s = await served(db, { states }),
+    p = page(s.port)
+  const next = async () => {
+    for (;;) {
+      const m = await p.next()
+      if (m.topic === 'sessions:now') return m.state
+    }
+  }
+  try {
+    await p.next() // the hello
+    p.say({ sub: ['sessions:now'] })
+    assert.equal(await next(), null, 'not known: said so, not left unsaid')
+    open = { sessions: { a: { busy: true, since: 1 } } }
+    let got = await next()
+    while (!got) got = await next()
+    assert.deepEqual(got, open)
+    await p.quiet(100)
+    assert.equal(await p.quiet(200), 0, 'nothing moved')
+    open = { sessions: { a: { busy: false, since: 2 } } }
+    assert.deepEqual(await next(), open)
+    assert.deepEqual((await s.get('/api/sessions')).body, open)
+  } finally {
+    p.end()
     s.close()
   }
 })

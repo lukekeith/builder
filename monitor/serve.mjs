@@ -127,14 +127,13 @@ const listAgain = async () => {
   views = await listed(Date.now())
   vizzes.splice(0, vizzes.length, ...vizOf(views))
 }
-const states = statesOf(db),
+const states = statesOf(db, { sessions: () => openSessions(configDir()) }),
   sockets = live(db, { states }),
   handle = api(db, {
     misfit,
     vizzes,
     presets,
     allowed,
-    sessions: () => openSessions(configDir()),
     states,
     onState: sockets.push,
   })

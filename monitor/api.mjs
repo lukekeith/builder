@@ -50,7 +50,7 @@ const takes = (routes) => {
 
 /**
  * vizzes, presets: the views and the ready-made dashboards there are · allowed(viz): can a panel be given it? ·
- * sessions(): those open now · states, onState(topic): what is sent as it changes, and that one has · launch(command) ·
+ * states, onState(topic): what is sent as it changes, and that one has · launch(command) ·
  * misfit: settings that do not fit (misfits.mjs)
  */
 export function api(
@@ -59,7 +59,6 @@ export function api(
     vizzes = [],
     presets = [],
     allowed = () => true,
-    sessions = () => null,
     states = statesOf(db),
     launch = openTerminal,
     onState = () => {},
@@ -72,7 +71,6 @@ export function api(
       vizzes,
       presets,
       allowed,
-      sessions,
       states,
       launch,
       onState,
