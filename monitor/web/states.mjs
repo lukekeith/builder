@@ -9,11 +9,11 @@
 //       clock: it moves with time alone, so it is worked out this often while anyone hears it; the rest when the
 //       records
 //       change (at most every five seconds) and once a minute, for a period ends now, and now moves
-import { kpisView, commitsBy, focusOf } from './kpis.mjs'
-import { hoursOf } from './hours.mjs'
-import { lastingNow } from './lasting.mjs'
+import { kpisView, commitsBy, focusOf } from '../reports/kpis.mjs'
+import { hoursOf } from '../reports/hours.mjs'
+import { lastingNow } from '../reports/lasting.mjs'
 import { paceView, STEP } from '../agents/pace.mjs'
-import { tokensView, tokensNow, agentsNow } from './tokens.mjs'
+import { tokensView, tokensNow, agentsNow } from '../reports/tokens.mjs'
 import { testsView } from '../testruns/tests.mjs'
 import { waitsView } from '../fleets/waits.mjs'
 import { problemsView } from '../core/problems.mjs'

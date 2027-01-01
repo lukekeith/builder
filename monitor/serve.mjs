@@ -20,14 +20,14 @@ import { open, configDir } from './core/store.mjs'
 import { openSessions } from './agents/sessions.mjs'
 import { pass, watch } from './monitor.mjs'
 import { machineId } from './projects/projects.mjs'
-import { api } from './api.mjs'
-import { statesOf } from './feeds/states.mjs'
+import { api } from './web/api.mjs'
+import { statesOf } from './web/states.mjs'
 import { sampleDb } from './sample.mjs'
-import { live } from './live.mjs'
+import { live } from './web/live.mjs'
 import { ensureFirst } from './dashboards/dashboards.mjs'
 import { approve, listed, using } from './dashboards/approval.mjs'
 import { misfits } from './dashboards/misfits.mjs'
-import { ownPage } from './fleets/waits.mjs'
+import { ownPage } from './web/asks.mjs'
 
 const pages = join(import.meta.dirname, '..', 'app'),
   args = process.argv.slice(2),

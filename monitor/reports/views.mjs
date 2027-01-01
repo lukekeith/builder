@@ -7,7 +7,7 @@
 //   selectionView the same two for what is picked in the work list alone: some fleet runs, sessions and agent runs, as
 //   one
 //   spendView     what each kind of agent cost, by ten minutes and by run
-import { ALL, projectIds } from '../repo/work.mjs'
+import { ALL, projectIds } from './work.mjs'
 
 const ROLES = ['orchestrator', 'audit', 'implement', 'review', 'fix', 'walk', 'other']
 const BANDS = ['read', 'edit', 'shell', 'tests', 'agents', 'think'],

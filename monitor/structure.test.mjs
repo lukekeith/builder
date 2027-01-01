@@ -8,33 +8,10 @@ import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join, posix } from 'node:path'
 
-// where a file that has not moved yet is going
-const PLACE = Object.fromEntries(
-  Object.entries({
-    agents: ['feeds/detail.mjs'],
-    reports: [
-      'feeds/kpis.mjs',
-      'feeds/counts.mjs',
-      'feeds/hours.mjs',
-      'feeds/lasting.mjs',
-      'feeds/measures.mjs',
-      'feeds/shares.mjs',
-      'feeds/tokens.mjs',
-      'feeds/views.mjs',
-      'repo/work.mjs',
-    ],
-    web: ['api.mjs', 'routes.mjs', 'live.mjs', 'feeds/states.mjs'],
-  }).flatMap(([folder, files]) => files.map((f) => [f, folder])),
-)
-
 // each folder may import itself and those before it; the top files, any
 const FOLDERS = ['core', 'projects', 'agents', 'fleets', 'testruns', 'dashboards', 'reports', 'web']
 const TOP = ['monitor.mjs', 'serve.mjs', 'cli.mjs', 'banner.mjs']
-const rankOf = (f) => {
-  if (TOP.includes(f)) return FOLDERS.length
-  const first = f.split('/')[0]
-  return FOLDERS.indexOf(FOLDERS.includes(first) ? first : PLACE[f])
-}
+const rankOf = (f) => (TOP.includes(f) ? FOLDERS.length : FOLDERS.indexOf(f.split('/')[0]))
 
 const OWNS = {
   core: /^(meta|change|source_pos)$/,
@@ -120,7 +97,6 @@ const KNOWN = Object.entries({
   'agents/pace.mjs': ['writes a table whose name is put together'],
   'agents/tally.mjs': ['writes a table whose name is put together'],
   'agents/transcripts.mjs': ['writes source_pos'],
-  'feeds/kpis.mjs': ['writes meta'],
   'fleets/fleet.mjs': [
     'writes a table whose name is put together',
     'writes agent',
@@ -128,7 +104,13 @@ const KNOWN = Object.entries({
     'writes source_pos',
   ],
   'monitor.mjs': ['writes call', 'writes call_minute', 'writes change'],
+  'reports/kpis.mjs': ['writes meta'],
   'serve.mjs': ['imports node:http', 'imports sample.mjs'],
 }).flatMap(([f, all]) => all.map((x) => `${f} ${x}`))
 
 test('the monitor keeps to its order, but for what is listed', () => assert.deepEqual(breaches(FILES), KNOWN))
+
+test('every file is in a folder of its subject, or above them all', () => {
+  const above = Object.keys(FILES).filter((f) => !FOLDERS.includes(f.split('/')[0]))
+  assert.deepEqual(above.sort(), ['banner.mjs', 'cli.mjs', 'monitor.mjs', 'serve.mjs'])
+})

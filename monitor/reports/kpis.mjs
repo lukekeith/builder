@@ -46,7 +46,7 @@ import { bucketsOf, startOf } from '../../app/lib/buckets.js'
 import { ACTS } from '../../app/lib/work.js'
 import { about, projectNames } from './tokens.mjs'
 import { atWork, pour } from './shares.mjs'
-import { THROWAWAY } from '../repo/work.mjs'
+import { THROWAWAY } from './work.mjs'
 import { DAY, HOUR, PERIODS as LENGTHS } from '../../app/schema/units.js'
 
 const PERIODS = LENGTHS.map(([days]) => days)

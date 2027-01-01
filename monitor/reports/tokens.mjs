@@ -16,7 +16,7 @@ import { bucketsOf, startOf } from '../../app/lib/buckets.js'
 import { runKind, workOf } from '../../app/lib/work.js'
 import { modelOf } from '../agents/tokens.mjs'
 import { STEP, POINTS, aliveOf } from '../agents/pace.mjs'
-import { THROWAWAY } from '../repo/work.mjs'
+import { THROWAWAY } from './work.mjs'
 import { HOUR, MINUTE, PERIODS } from '../../app/schema/units.js'
 
 const DAYS = PERIODS.map(([days]) => days),

@@ -2,12 +2,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
-import { open } from './core/store.mjs'
+import { open } from '../core/store.mjs'
 import { api } from './api.mjs'
-import * as D from './dashboards/dashboards.mjs'
-import { listed } from './dashboards/approval.mjs'
-import { misfits } from './dashboards/misfits.mjs'
-import { seeded, served, viz } from './testing.mjs'
+import * as D from '../dashboards/dashboards.mjs'
+import { listed } from '../dashboards/approval.mjs'
+import { misfits } from '../dashboards/misfits.mjs'
+import { seeded, served, viz } from '../testing.mjs'
 
 test('dashboards: a ready-made one is planted whole on a blank dashboard, by its id', async () => {
   const ready = {

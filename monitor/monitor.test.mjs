@@ -18,7 +18,7 @@ import { normalRemote, projectFor } from './projects/projects.mjs'
 import { stages, sizeOf } from './fleets/fleet.mjs'
 import { problemsView } from './core/problems.mjs'
 import { callTimes } from './agents/calls.mjs'
-import { workView } from './feeds/views.mjs'
+import { workView } from './reports/views.mjs'
 
 const T0 = Date.parse('2026-12-01T10:00:00.000Z'),
   at = (min) => new Date(T0 + min * 60000).toISOString(),

@@ -1,8 +1,8 @@
 // What the tests of the API share: a small database, and a monitor that answers from it.
 import { createServer } from 'node:http'
 import { open } from './core/store.mjs'
-import { api } from './api.mjs'
-import { live } from './live.mjs'
+import { api } from './web/api.mjs'
+import { live } from './web/live.mjs'
 import { derive, link } from './fleets/fleet.mjs'
 import { listed } from './dashboards/approval.mjs'
 

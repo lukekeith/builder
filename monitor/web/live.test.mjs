@@ -4,8 +4,8 @@ import assert from 'node:assert/strict'
 import { connect } from 'node:net'
 import { randomBytes } from 'node:crypto'
 import { accept } from './live.mjs'
-import { statesOf } from './feeds/states.mjs'
-import { seeded, served } from './testing.mjs'
+import { statesOf } from './states.mjs'
+import { seeded, served } from '../testing.mjs'
 
 /** a WebSocket page, by hand: frames in and out over a plain socket */
 function page(port) {

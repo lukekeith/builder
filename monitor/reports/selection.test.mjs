@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { sampleDb } from '../sample.mjs'
 import { selectionView, activityView } from './views.mjs'
-import { projectOf } from '../repo/work.mjs'
+import { projectOf } from './work.mjs'
 
 test('what is picked, and only that, in the shapes of a fleet and its agents', () => {
   const now = Date.now(),

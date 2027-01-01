@@ -5,12 +5,10 @@
 //   waitsView(db)               { now, open: [wait], ignored: [wait], past: [[from, to]] }   past: when anything waited
 //   ignore(db, id, on)          leave a wait out of the count until it stops again · or count it again
 //   commandOf(db, id, n, says)  what choice n of a wait runs: { root, line }
-//   openTerminal({ root, line })  runs it where it can be seen and answered: a terminal window, in the project
 //
 // A page names a wait and the number of a choice, never a command: the command is worked out here, from the records.
-import { existsSync, readFileSync, writeFileSync, mkdtempSync } from 'node:fs'
-import { execFile, execFileSync } from 'node:child_process'
-import { tmpdir } from 'node:os'
+import { existsSync, readFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
 import { join } from 'node:path'
 import { configDir } from '../core/store.mjs'
 import { registryOf } from './fleet.mjs'
@@ -173,7 +171,7 @@ export function ignore(db, id, on = true, now = Date.now()) {
   return true
 }
 
-const quoted = (s) => `'${String(s).replaceAll("'", `'\\''`)}'`
+export const quoted = (s) => `'${String(s).replaceAll("'", `'\\''`)}'`
 /** where the builder this machine runs is installed; this checkout, when none is */
 function installed() {
   try {
@@ -201,28 +199,4 @@ export function commandOf(db, id, n, message = null, { builder = installed() } =
       .replace('<builder>/scripts/fleet.mjs', () => quoted(join(builder, 'scripts', 'fleet.mjs')))
       .replace('"<message>"', () => quoted(String(message).trim())),
   }
-}
-
-/** a terminal window in the project, running the line (macOS: a .command file opens in the terminal the person uses) */
-export function openTerminal({ root, line }) {
-  if (process.platform !== 'darwin')
-    return Promise.reject(new Error('opening a terminal works on macOS only — copy the command'))
-  const file = join(mkdtempSync(join(tmpdir(), 'builder-wait-')), 'builder.command')
-  writeFileSync(
-    file,
-    `#!/bin/zsh -l\nrm -f -- "$0"\ncd ${quoted(root)} || exit 1\necho ${quoted(`builder › ${line}`)}\n${line}\n`,
-    { mode: 0o700 },
-  )
-  return new Promise((/** @type {(v?: any) => void} */ done, fail) =>
-    execFile('open', [file], (e) => (e ? fail(e) : done())),
-  )
-}
-
-/** did a page of this monitor send this, and not another site through the browser? */
-export function ownPage(req) {
-  const host = req.headers.host ?? '',
-    local = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(host)
-  return (
-    local && req.headers.origin === `http://${host}` && /^application\/json\b/.test(req.headers['content-type'] ?? '')
-  )
 }

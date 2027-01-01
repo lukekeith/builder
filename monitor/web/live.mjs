@@ -10,7 +10,7 @@
 // Topics: 'work' (every project), 'project:<id>', 'dashboard:<id>', and the states: 'kpis', 'kpis:now', 'kpis:focus',
 // 'kpis:hours', 'kpis:agents', 'tokens', 'tokens:now', 'tests:now', 'sessions:now', 'waits', 'problems'.
 import { createHash } from 'node:crypto'
-import { wants } from './core/store.mjs'
+import { wants } from '../core/store.mjs'
 
 const GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11',
   MAX = 1 << 20

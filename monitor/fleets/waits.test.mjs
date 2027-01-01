@@ -5,7 +5,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { open } from '../core/store.mjs'
-import { api } from '../api.mjs'
+import { api } from '../web/api.mjs'
 import { waitsView, ignore, commandOf, recordOf } from './waits.mjs'
 
 const T0 = Date.parse('2026-12-01T10:00:00.000Z'),

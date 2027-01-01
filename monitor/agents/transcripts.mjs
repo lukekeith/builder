@@ -17,7 +17,7 @@ import { readUsage, usageReader, split, rates, costAt, priceOf } from './spend.m
 import { projectFor } from '../projects/projects.mjs'
 import { callsMoved } from './calls.mjs'
 import { problem, solved } from '../core/problems.mjs'
-import { detailReader, writeSteps } from '../feeds/detail.mjs'
+import { detailReader, writeSteps } from './detail.mjs'
 import { paceReader, writeLive } from './pace.mjs'
 import { writeTally } from './tally.mjs'
 import { tokenReader, writeTokens } from './tokens.mjs'

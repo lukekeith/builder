@@ -13,7 +13,7 @@
 import { execFile, spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { createInterface } from 'node:readline'
-import { THROWAWAY } from '../repo/work.mjs'
+import { THROWAWAY } from './work.mjs'
 import { DAY } from '../../app/schema/units.js'
 
 const LEAST = 20,
