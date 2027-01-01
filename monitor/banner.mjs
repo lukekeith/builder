@@ -98,15 +98,17 @@ const LOOK = {
   near: '38;5;141',
   back: '38;5;61',
   title: '38;5;141',
+  edge: '38;5;99',
   url: '4;38;5;141',
   dim: '38;5;245',
   glint: '1;38;5;231',
 }
-// the name in letters three rows high, half blocks making six of them
+// the name in letters three rows high, with an edge down their right and along their foot, which stands them off
 const TITLE = [
-  '██▀▀█▄ ██  ██ ██ ██    ██▀▀█▄ ██▀▀▀ ██▀▀█▄',
-  '██▀▀█▄ ██  ██ ██ ██    ██  ██ ██▀▀  ██▀██',
-  '██▄▄█▀ ▀█▄▄█▀ ██ ██▄▄▄ ██▄▄█▀ ██▄▄▄ ██  ██',
+  '██▀▀█▄╗ ██╗ ██╗ ██╗ ██╗    ██▀▀█▄╗ ██▀▀▀╗ ██▀▀█▄╗',
+  '██▀▀█▄╣ ██║ ██║ ██║ ██║    ██║ ██║ ██▀▀╔╝ ██▀██╔╝',
+  '██▄▄█▀║ ▀█▄▄█▀║ ██║ ██▄▄▄╗ ██▄▄█▀║ ██▄▄▄╗ ██║ ██╗',
+  '╚═════╝  ╚════╝ ╚═╝ ╚════╝ ╚═════╝ ╚════╝ ╚═╝ ╚═╝',
 ]
 /** the builder this monitor is part of; nothing, where its manifest cannot be read */
 const release = () => {
@@ -118,7 +120,7 @@ const release = () => {
 }
 /** the lines beside the mark, each in pieces: [text, its look] */
 const says = ({ url, db }) => [
-  ...TITLE.map((t) => [[t, 'title']]),
+  ...TITLE.map((t) => t.match(/[█▀▄]+|[^█▀▄]+/g).map((part) => [part, /[█▀▄]/.test(part) ? 'title' : 'edge'])),
   [[`Monitor${release()}`, 'dim']],
   [],
   [
