@@ -10,6 +10,7 @@ apps:
     commit: auto
 
 agent_walk:
+  claude_args: --permission-mode auto
   setup: npm --prefix dev ci
   driver: Playwright, headless Chromium, from the repo's own dev tools (dev/) where they exist
   reset: rm -rf .builder/walk && mkdir -p .builder/walk
