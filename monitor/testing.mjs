@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { Store } from './core/store.mjs'
 import { api } from './web/api.mjs'
 import { ownersOf } from './web/owners.mjs'
-import { live } from './web/live.mjs'
+import { SocketHub } from './web/live.mjs'
 import { listed } from './dashboards/approval.mjs'
 
 const views = await listed()
@@ -244,7 +244,8 @@ export async function served(db = seeded(), { states = undefined } = {}) {
       ],
       ...(states ? { states } : null),
     }),
-    sockets = live(db, { limit: 3, ...(states ? { states } : null) })
+    sockets = new SocketHub(db, states ?? {}, { limit: 3 })
+  sockets.start()
   const server = createServer(async (req, res) => {
     if ((await handle(req, res, new URL(req.url, 'http://x'))) === false) res.writeHead(404).end()
   })
@@ -267,7 +268,7 @@ export async function served(db = seeded(), { states = undefined } = {}) {
     get: (p) => send('GET', p),
     send,
     close: () => {
-      sockets.close()
+      sockets.stop()
       server.close()
       server.closeAllConnections?.()
     },

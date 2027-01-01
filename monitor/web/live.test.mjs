@@ -3,8 +3,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { connect } from 'node:net'
 import { randomBytes } from 'node:crypto'
-import { accept } from './live.mjs'
-import { statesOf } from './states.mjs'
+import { accept, SocketHub } from './live.mjs'
+import { feedsOf } from './states.mjs'
+import { Store } from '../core/store.mjs'
 import { ownersOf } from './owners.mjs'
 import { seeded, served } from '../testing.mjs'
 
@@ -150,7 +151,7 @@ test('socket: each page hears the topics it asked for, and no others', async () 
 test('socket: the open sessions are sent at once, known or not, and again only when one of them has moved', async () => {
   let open = null
   const db = seeded(),
-    states = statesOf(db, { agents: ownersOf(db).agents, sessions: () => open })
+    states = feedsOf(db, { agents: ownersOf(db).agents, sessions: () => open })
   states['sessions:now'].clock = 40
   const s = await served(db, { states }),
     p = page(s.port)
@@ -252,6 +253,52 @@ test('the change log can be read without a socket', async () => {
   } finally {
     s.close()
   }
+})
+
+test('a hub that is stopped holds nothing and says nothing', async () => {
+  const s = new Store(':memory:'),
+    sent = []
+  let made = 0
+  const hub = new SocketHub(s, { x: { make: async () => (made++, {}) } }, { settle: 0, minute: 20 })
+  hub.stop()
+  hub.start()
+  hub.conns.add({ topics: ['x'], send: (o) => sent.push(o), end: () => {} })
+  s.put('project', { id: 'p', identity: 'p', name: 'p' })
+  const going = hub.moved('x')
+  hub.stop()
+  await going
+  const was = made
+  await new Promise((r) => setTimeout(r, 400))
+  assert.deepEqual([s.listeners.size, made, sent.filter((o) => o.state)], [0, was, []])
+})
+
+test('a hub that stops closes each socket once and no longer looks again at what is being read', async () => {
+  const closed = []
+  let made = 0
+  const make = async () => (made++, { parts: { a: [0, { reading: true }] } })
+  const hub = new SocketHub(new Store(':memory:'), { x: { parts: 'parts', make } })
+  hub.start()
+  hub.conns.add({ topics: ['x'], send: () => {}, end: (code) => closed.push(code) })
+  await hub.moved('x')
+  hub.stop()
+  hub.stop()
+  assert.deepEqual([closed, hub.conns.size], [[1001], 0])
+  hub.start() // a look left from before would now be heard
+  hub.conns.add({ topics: ['x'], send: () => {}, end: () => {} })
+  await new Promise((r) => setTimeout(r, 3100)) // it looks again after 3 s
+  hub.stop()
+  assert.equal(made, 1)
+})
+
+test('a stopped hub takes no new socket', () => {
+  const hub = new SocketHub(new Store(':memory:'), {}),
+    wrote = []
+  let gone = false
+  hub.start()
+  hub.stop()
+  const socket = { write: (b) => wrote.push(b), destroy: () => (gone = true) }
+  const took = hub.upgrade({ headers: { upgrade: 'websocket', 'sec-websocket-key': 'k' } }, socket)
+  assert.deepEqual([took, gone, wrote], [false, true, []])
 })
 
 // ── moving machines ────────────────────────────────────────────────────────────────────────────────────────────

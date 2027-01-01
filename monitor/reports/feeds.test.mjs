@@ -7,7 +7,7 @@ import { projectOf, projects } from './work.mjs'
 import { focusOf } from './focus.mjs'
 import { kpisView } from './kpis/index.mjs'
 import { tokensView, tokensNow, agentsNow } from './tokens.mjs'
-import { statesOf } from '../web/states.mjs'
+import { feedsOf } from '../web/states.mjs'
 import { ownersOf } from '../web/owners.mjs'
 import { testsView } from '../testruns/tests.mjs'
 import { hoursOf } from './hours.mjs'
@@ -50,7 +50,7 @@ test('what the monitor sends is what its description says', async () => {
     ...bad('agents', agentsNow(db, now)),
     ...bad('tests', testsView(db, now)),
   )
-  const waits = await statesOf(db, { agents }).waits?.make?.()
+  const waits = await feedsOf(db, { agents }).waits?.make?.()
   if (waits) out.push(...bad('waits', waits))
   assert.deepEqual(out, [])
   const met = check(FEEDS.work, work).filter((r) => r.state === 'met').length

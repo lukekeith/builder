@@ -20,9 +20,9 @@ import { Store, configDir } from './core/store.mjs'
 import { pass, watch, readersOf } from './monitor.mjs'
 import { api } from './web/api.mjs'
 import { ownersOf } from './web/owners.mjs'
-import { statesOf } from './web/states.mjs'
+import { feedsOf } from './web/states.mjs'
 import { sampleDb } from './sample.mjs'
-import { live } from './web/live.mjs'
+import { SocketHub } from './web/live.mjs'
 import { approve, listed, using } from './dashboards/approval.mjs'
 import { misfits } from './dashboards/misfits.mjs'
 import { ownPage } from './web/asks.mjs'
@@ -127,8 +127,8 @@ const listAgain = async () => {
   vizzes.splice(0, vizzes.length, ...vizOf(views))
 }
 const readers = readersOf(owners, { configDir: configDir() })
-const states = statesOf(db, { agents: owners.agents, sessions: () => readers.sessions.now() }),
-  sockets = live(db, { states }),
+const states = feedsOf(db, { agents: owners.agents, sessions: () => readers.sessions.now() }),
+  sockets = new SocketHub(db, states),
   handle = api(owners, {
     misfit,
     vizzes,
@@ -136,8 +136,9 @@ const states = statesOf(db, { agents: owners.agents, sessions: () => readers.ses
     allowed,
     states,
     transcripts: readers.transcripts,
-    onState: sockets.push,
+    onState: sockets.moved.bind(sockets),
   })
+sockets.start()
 
 // --dev: every page is told of each file saved under app/, over one long answer that stays open (/dev/changes)
 const DEV = args.includes('--dev'),
@@ -355,7 +356,7 @@ for (const sig of ['SIGINT', 'SIGTERM'])
   process.on(sig, () => {
     try {
       for (const res of told) res.end()
-      sockets.close()
+      sockets.stop()
       db.close()
     } catch {}
     process.exit(0)

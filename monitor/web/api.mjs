@@ -1,6 +1,6 @@
 // The monitor's API: everything a page reads and saves, under /api, as JSON, on this machine only. What there is to ask
 // is in routes.mjs; this finds the route, reads what was sent and writes the answer.
-import { statesOf } from './states.mjs'
+import { feedsOf } from './states.mjs'
 import { ownPage } from './asks.mjs'
 import { openTerminal } from './terminal.mjs'
 import { Answer, ROUTES } from './routes.mjs'
@@ -60,7 +60,7 @@ export function api(
     vizzes = [],
     presets: ready = [],
     allowed = () => true,
-    states = statesOf(owners.store, { agents: owners.agents }),
+    states = feedsOf(owners.store, { agents: owners.agents }),
     launch = openTerminal,
     onState = () => {},
     misfit = null,

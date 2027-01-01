@@ -2,15 +2,14 @@
 // page hears one over the socket (live.mjs) — the whole of it on subscribing, then again when it has moved — and each
 // is also there to be read once, at its path of the API (api.mjs).
 //
-//   STATES { topic: { path, about, make(db, from): what it is, clock?: ms, parts?: the key whose entries are
-//   sent one by one } }
-//   statesOf(db, { agents, sessions })
-//       the same of one database, each with make() and stale(); agents: the one that writes them (agents/index.mjs);
-//       sessions(): those open now
+//   STATES { topic: { path, about, make(db, from): what it is, clock?: ms, keep?: ms, parts?: the key whose entries
+//   are sent one by one } }
+//   new Feed(STATES[topic], { store, agents, sessions })   that state of one database: make() and stale();
+//       agents: the one that writes them (agents/index.mjs); sessions(): those open now
+//   feedsOf(store, { agents, sessions })   topic → Feed, every one of STATES
 //       keep: ms it stands once worked out, whatever changes meanwhile: for one that takes a while
 //       clock: it moves with time alone, so it is worked out this often while anyone hears it; the rest when the
-//       records
-//       change (at most every five seconds) and once a minute, for a period ends now, and now moves
+//       records change (at most every five seconds) and once a minute, for a period ends now, and now moves
 import { commitsBy } from '../reports/commits.mjs'
 import { focusOf } from '../reports/focus.mjs'
 import { kpisView } from '../reports/kpis/index.mjs'
@@ -96,32 +95,56 @@ export const STATES = {
   },
 }
 
-export function statesOf(db, { agents, sessions = () => null }) {
-  /** @type {Record<string, any>} */
-  const states = Object.fromEntries(Object.entries(STATES).map(([topic, s]) => [topic, { ...s }]))
-  // built once for as long as nothing has changed, and never older than five seconds (a clock's: half a step)
-  for (const s of Object.values(states)) {
-    let had = null
-    const make = s.make
-    s.make = () => {
-      const seq = db.lastSeq(),
-        now = Date.now()
-      if (
-        !had ||
-        now - had.at > (s.clock ? s.clock / 2 : (s.keep ?? 5000)) ||
-        (!s.clock && !s.keep && had.seq !== seq)
-      ) {
-        const made = (async () => make(db, { agents, sessions }))()
-        had = { seq, at: now, made }
-        made.catch(() => {
-          had = null
-        })
-      }
-      return had.made
-    }
-    s.stale = () => {
-      had = null
-    }
+/** one state of one database, and the last answer it gave */
+export class Feed {
+  #def
+  #from
+  #had = null
+
+  /**
+   * @param {typeof STATES[string]} def
+   * @param {{ store: any, agents?: any, sessions?: () => any }} from
+   */
+  constructor(def, { store, agents, sessions = () => null }) {
+    this.#def = def
+    this.#from = { store, agents, sessions }
+    this.path = def.path
+    this.about = def.about
+    this.clock = def.clock
+    this.keep = def.keep
+    this.parts = def.parts
   }
-  return states
+
+  /** built once for as long as nothing has changed, and never older than five seconds (a clock's: half a step) */
+  make() {
+    const { store, agents, sessions } = this.#from,
+      seq = store.lastSeq(),
+      now = Date.now(),
+      had = this.#had
+    if (
+      !had ||
+      now - had.at > (this.clock ? this.clock / 2 : (this.keep ?? 5000)) ||
+      (!this.clock && !this.keep && had.seq !== seq)
+    ) {
+      const made = (async () => this.#def.make(store, { agents, sessions }))()
+      this.#had = { seq, at: now, made }
+      made.catch(() => {
+        this.#had = null
+      })
+      return made
+    }
+    return had.made
+  }
+
+  /** the next make() works it out again */
+  stale() {
+    this.#had = null
+  }
+}
+
+/** @returns {Record<string, Feed>} */
+export function feedsOf(store, { agents, sessions = () => null }) {
+  return Object.fromEntries(
+    Object.entries(STATES).map(([topic, def]) => [topic, new Feed(def, { store, agents, sessions })]),
+  )
 }
