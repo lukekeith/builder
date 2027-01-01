@@ -885,15 +885,20 @@ test('SIGTERM stops the case: its fleet, the fleet\'s session groups and the set
   const child = spawn('node', [CASE, 'c1', '--builder', REPO, '--out', out], { stdio: 'ignore', env: { ...process.env, BENCH_LOCAL: local, BENCH_TMP: join(tmp, 'clones'), BENCH_KEEP_CLONES: '1', BENCH_FLEET: HANG, BENCH_INSTALLED_PLUGINS: '/nonexistent', BENCH_CASE_KILL_GRACE_MS: '500', STUB_FLEET_PGIDS: '1', STUB_EXTRA_PGID: String(pgidOf(process.pid)) } })
   const exited = new Promise((res) => child.on('exit', res))
   const sessionFile = join(clone, '.builder', 'fleet', 'session.pid')
-  await waitFor(() => existsSync(sessionFile) && readFileSync(sessionFile, 'utf8').length > 0)
-  const session = Number(readFileSync(sessionFile, 'utf8'))
-  const fleetChild = Number(readFileSync(join(clone, '.builder', 'fleet', 'child.pid'), 'utf8'))
-  const setupSleep = Number(readFileSync(pidFile, 'utf8'))
-  child.kill('SIGTERM')
-  assert.equal(await exited, 0)
-  assert.equal(JSON.parse(readFileSync(join(out, 'result.json'), 'utf8')).status, 'failed: stopped')
-  assert.equal(readFileSync(join(tmp, 'teardown.txt'), 'utf8'), 'torn\n')
-  await waitFor(() => ![session, fleetChild, setupSleep].some(alive))
+  try {
+    await waitFor(() => existsSync(sessionFile) && readFileSync(sessionFile, 'utf8').length > 0, 60000)
+    const session = Number(readFileSync(sessionFile, 'utf8'))
+    const fleetChild = Number(readFileSync(join(clone, '.builder', 'fleet', 'child.pid'), 'utf8'))
+    const setupSleep = Number(readFileSync(pidFile, 'utf8'))
+    child.kill('SIGTERM')
+    assert.equal(await exited, 0)
+    assert.equal(JSON.parse(readFileSync(join(out, 'result.json'), 'utf8')).status, 'failed: stopped')
+    assert.equal(readFileSync(join(tmp, 'teardown.txt'), 'utf8'), 'torn\n')
+    await waitFor(() => ![session, fleetChild, setupSleep].some(alive))
+  } finally {
+    // Left running, it would keep this file, and the whole suite, from ever ending.
+    if (child.exitCode === null && child.signalCode === null) child.kill('SIGTERM')
+  }
 })
 
 /** A detached `sleep 60` — its own process group, nothing to do with any clone. */
