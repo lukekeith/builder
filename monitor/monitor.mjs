@@ -1,9 +1,21 @@
-// The collector: reads every source and writes what moved. One pass is safe to run again and again — a pass over
-// sources that have not changed writes nothing — and a source that is missing changes nothing either.
+// The monitor: it reads every source, writes what moved and serves it. One pass is safe to run again and again — a pass
+// over sources that have not changed writes nothing — and a source that is missing changes nothing either.
+//
+//   new Monitor({ path, configDir, port, dev, kept, temp, alive, say, onUp })   opens the database; nothing runs
+//     path, configDir: the database and Claude's folder · port, dev: the web server's · kept: the dashboard this
+//     machine had, { layout, from } · temp, alive: the fleet records' · say(line): what is printed · onUp(url): it
+//     listens
+//     start() → over when it listens; it then reads and keeps reading · stop() → ends all of it, and closes the
+//     database · pass(now) one reading of every source · url · store
 import { tmpdir } from 'node:os'
+import { Store, configDir as defaultConfigDir } from './core/store.mjs'
 import { Transcripts } from './agents/transcripts.mjs'
 import { OpenSessions } from './agents/sessions.mjs'
 import { FleetRecords } from './fleets/records.mjs'
+import { ownersOf } from './web/owners.mjs'
+import { feedsOf } from './web/states.mjs'
+import { SocketHub } from './web/live.mjs'
+import { Server, GRIDS } from './web/server.mjs'
 
 // tests make fleets there and leave them
 const TEMP = [tmpdir(), '/tmp', '/private/tmp', '/private/var/folders', '/var/folders']
@@ -61,52 +73,149 @@ export function tidy({ store: db, agents }, now = Date.now()) {
   agents.fold(now)
 }
 
-/**
- * Keep reading: each reader as its files move (a fleet folder's change makes a pass, at most one a second), and a pass
- * every `every` ms for what watching misses — progress is in a worktree, and a process that dies writes nothing.
- * Returns stop().
- * @param {ReturnType<typeof import('./web/owners.mjs').ownersOf>} owners
- * @param {ReturnType<typeof readersOf>} readers
- */
-export function watch(owners, readers, { every = 15000, onPass = /** @type {(done: any) => void} */ (() => {}) } = {}) {
-  const { fleets } = owners,
-    { transcripts, records, sessions } = readers
-  let timer = null,
-    busy = false,
-    again = false
-  const run = () => {
-    if (busy) {
-      again = true
-      return
+const OFF_AFTER = 90000,
+  OFF_KEPT = 200,
+  PASS_EVERY = 15000
+
+export class Monitor {
+  #store
+  #owners
+  #readers
+  #hub
+  #server
+  #kept
+  #say
+  #onUp
+  #starting = null
+  #stopping = null
+  // the first pass, the timed one, and the one a fleet folder's change sets off
+  #first = null
+  #every = null
+  #soon = null
+
+  constructor({
+    path = undefined,
+    configDir = defaultConfigDir(),
+    port = 4517,
+    dev = false,
+    kept = null,
+    temp = undefined,
+    alive = undefined,
+    say = console.log,
+    onUp = /** @type {(url: string) => any} */ (() => {}),
+  } = {}) {
+    this.#store = new Store(path)
+    const owners = (this.#owners = ownersOf(this.#store)),
+      readers = (this.#readers = readersOf(owners, { configDir, temp, alive }))
+    const feeds = feedsOf(this.#store, { agents: owners.agents, sessions: () => readers.sessions.now() })
+    this.#hub = new SocketHub(this.#store, feeds)
+    this.#server = new Server({ port, dev, owners, feeds, hub: this.#hub, transcripts: readers.transcripts })
+    this.#kept = kept
+    this.#say = say
+    this.#onUp = onUp
+  }
+
+  get store() {
+    return this.#store
+  }
+
+  get url() {
+    return this.#server.url
+  }
+
+  /** read everything that has changed (pass, above) */
+  pass(now = Date.now()) {
+    return pass(this.#owners, this.#readers, { now })
+  }
+
+  start() {
+    if (this.#stopping) return Promise.resolve()
+    return (this.#starting ??= this.#begin())
+  }
+
+  async #begin() {
+    const { projects, dashboards } = this.#owners,
+      kept = this.#kept
+    projects.machine // named before any dashboard is made: ids come in that order
+    if (dashboards.ensureFirst({ kept, start: GRIDS[0].layout }))
+      this.#say(
+        kept ? `the dashboard this machine had (${kept.from}) is now in the database` : 'made the first dashboard',
+      )
+    this.#hub.start()
+    const listening = await this.#server.start()
+    if (this.#stopping || !listening) return
+    this.#read() // not waited for: starting is quick
+  }
+
+  async #read() {
+    await this.#onUp(this.url)
+    if (this.#stopping) return
+    const db = this.#store,
+      first = !db.meta('last_pass'),
+      last = +db.meta('last_pass')
+    // a stretch it was not running for is written down, so a view can show what it does not know (a reading it never
+    // took)
+    if (last && Date.now() - last > OFF_AFTER) {
+      let off = []
+      try {
+        off = JSON.parse(db.meta('off') ?? '[]')
+      } catch {}
+      off.push([last, Date.now()])
+      db.meta('off', JSON.stringify(off.slice(-OFF_KEPT)))
     }
-    busy = true
+    if (first) this.#say('reading every transcript and fleet record for the first time: about a minute…')
+    this.#first = setTimeout(() => {
+      const r = this.pass()
+      if (first || r.changes)
+        this.#say(
+          `read ${r.read} sessions and ${r.fleets} projects' fleet records: ${r.changes} changes in ${(r.ms / 1000).toFixed(1)} s`,
+        )
+      this.#watch()
+    }, 50)
+  }
+
+  /**
+   * Keep reading: each reader as its files move (a fleet folder's change makes a pass, at most one a second), and a
+   * pass every so often for what watching misses — progress is in a worktree, and a process that dies writes nothing.
+   */
+  #watch() {
+    const { fleets } = this.#owners,
+      { transcripts, records, sessions } = this.#readers
+    // before the readers start: when both are due, the pass goes first
+    this.#every = setInterval(() => this.#again(), PASS_EVERY)
+    transcripts.start((id) => fleets.link(id, Date.now()))
+    sessions.start()
+    records.start(() => {
+      this.#soon ??= setTimeout(() => {
+        this.#soon = null
+        this.#again()
+      }, 1000)
+    })
+  }
+
+  #again() {
     try {
-      onPass(pass(owners, readers, { now: Date.now() }))
+      this.pass()
     } catch (e) {
       console.error('monitor: a pass failed —', e.message)
     }
-    records.folders()
-    busy = false
-    if (again) {
-      again = false
-      soon()
-    }
+    this.#readers.records.folders()
   }
-  const soon = () => {
-    timer ??= setTimeout(() => {
-      timer = null
-      run()
-    }, 1000)
+
+  stop() {
+    return (this.#stopping ??= this.#end())
   }
-  const tick = setInterval(run, every) // before the readers start: when both are due, the pass goes first
-  transcripts.start((id) => fleets.link(id, Date.now()))
-  sessions.start()
-  records.start(soon)
-  return () => {
-    clearInterval(tick)
-    clearTimeout(timer)
-    transcripts.stop()
-    sessions.stop()
+
+  async #end() {
+    clearTimeout(this.#first)
+    clearInterval(this.#every)
+    clearTimeout(this.#soon)
+    const { transcripts, records, sessions } = this.#readers
     records.stop()
+    sessions.stop()
+    transcripts.stop()
+    await this.#server.stop()
+    this.#hub.stop()
+    this.#store.close()
   }
 }

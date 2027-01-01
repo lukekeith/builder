@@ -7,8 +7,8 @@
 //   node monitor/cli.mjs rollup [days]     turn tool calls older than that into counts per minute now
 import { existsSync, statSync, copyFileSync, rmSync, mkdirSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
-import { Store, dbPath, configDir } from './core/store.mjs'
-import { pass, readersOf } from './monitor.mjs'
+import { Store, dbPath } from './core/store.mjs'
+import { Monitor } from './monitor.mjs'
 import { ownersOf } from './web/owners.mjs'
 
 const TABLES = [
@@ -96,13 +96,12 @@ if (import.meta.filename === resolve(process.argv[1] ?? '')) {
       const db = new Store()
       show(status(db))
     } else if (cmd === 'scan') {
-      const db = new Store(),
-        owners = ownersOf(db),
-        r = pass(owners, readersOf(owners, { configDir: configDir() }))
+      const monitor = new Monitor(),
+        r = monitor.pass()
       console.log(
         `read ${r.read} sessions and ${r.fleets} projects' fleet records: ${r.changes} changes in ${(r.ms / 1000).toFixed(1)} s`,
       )
-      show(status(db))
+      show(status(monitor.store))
     } else if (cmd === 'export' && args[0]) {
       const db = new Store()
       console.log(`exported → ${exportTo(db, args[0])}`)

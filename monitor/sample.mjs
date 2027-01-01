@@ -3,7 +3,7 @@
 // failed and waiting on someone, sessions going, agents out, money spent — whatever this machine happens to hold.
 //
 //   sampleDb(now)   a database in memory with the same tables, filled the same way every time (only the clock moves:
-//                   everything is placed back from `now`), served under /sample/api by serve.mjs
+//                   everything is placed back from `now`), served under /sample/api by web/server.mjs
 //
 // Nothing here is real: the projects, features, titles and file names are invented.
 import { Store } from './core/store.mjs'

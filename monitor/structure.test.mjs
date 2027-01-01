@@ -95,9 +95,7 @@ test('each check catches a planted break', () => {
   ])
 })
 
-const KNOWN = Object.entries({
-  'serve.mjs': ['imports node:http', 'imports sample.mjs'],
-}).flatMap(([f, all]) => all.map((x) => `${f} ${x}`))
+const KNOWN = []
 
 test('the monitor keeps to its order, but for what is listed', () => assert.deepEqual(breaches(FILES), KNOWN))
 

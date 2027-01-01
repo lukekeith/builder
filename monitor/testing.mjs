@@ -111,7 +111,16 @@ export function machine() {
     join(proj, '.builder', 'fleet', 'fleet.out'),
     `[${at(33).slice(0, 10)} ${at(33).slice(11, 16)}Z] ⛔ cart parked\n  why:  a decision is open\n  next: rule on it\n`,
   )
-  return { base, config, proj, sess, fleet, opts: { configDir: config, now: NOW, since: 0, temp: [] } }
+  return {
+    base,
+    config,
+    proj,
+    sess,
+    fleet,
+    opts: { configDir: config, now: NOW, since: 0, temp: [] },
+    // what a Monitor over these records is made with: a database beside them, and a port of its own
+    options: { path: join(base, 'monitor.db'), configDir: config, port: 0, temp: [], say: () => {} },
+  }
 }
 /**
  * a database with one project: a landed feature with two runs, a fleet session with an agent, its calls and its cost

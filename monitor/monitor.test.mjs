@@ -13,7 +13,7 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Store } from './core/store.mjs'
-import { pass, tidy, readersOf } from './monitor.mjs'
+import { Monitor, pass, tidy, readersOf } from './monitor.mjs'
 import { ownersOf } from './web/owners.mjs'
 import { T0, NOW, at, line, done, machine } from './testing.mjs'
 import { stages, sizeOf } from './fleets/fleet.mjs'
@@ -30,12 +30,16 @@ const passOver = (db, opts) => {
     transcripts = following.get(db) ?? following.set(db, readers.transcripts).get(db)
   return pass(owners(db), { ...readers, transcripts }, opts)
 }
+/** a monitor that is never started, over a database in memory, for one pass at a time */
+const monitorOf = (m) => new Monitor({ ...m.options, path: ':memory:' })
+
 const flying = (m, f) => writeFileSync(join(m.proj, '.builder', 'fleet', 'fleet.json'), JSON.stringify({ features: f }))
 
 test('a pass reads sessions, agents, fleet records and spend into rows', () => {
   const m = machine(),
-    db = new Store(':memory:'),
-    r = passOver(db, m.opts)
+    monitor = monitorOf(m),
+    db = monitor.store,
+    r = monitor.pass(NOW)
   assert.equal(r.read, 2)
   assert.equal(r.fleets, 1)
   const proj = db.all('select * from project')
@@ -110,18 +114,19 @@ test('a pass reads sessions, agents, fleet records and spend into rows', () => {
 
 test('a second pass over the same sources writes nothing', () => {
   const m = machine(),
-    db = new Store(':memory:')
-  passOver(db, m.opts)
-  const r = passOver(db, m.opts)
+    monitor = monitorOf(m)
+  monitor.pass(NOW)
+  const r = monitor.pass(NOW)
   assert.deepEqual([r.read, r.changes], [0, 0])
 })
 
 test('only what grew is read again', () => {
   const m = machine(),
-    db = new Store(':memory:')
-  passOver(db, m.opts)
+    monitor = monitorOf(m),
+    db = monitor.store
+  monitor.pass(NOW)
   appendFileSync(join(m.sess, 'aaaa0000-1.jsonl'), line(41, m.proj, 'Read'))
-  const r = passOver(db, m.opts)
+  const r = monitor.pass(NOW)
   assert.equal(r.read, 1)
   assert.equal(r.changes, 1)
   assert.equal(db.get("select calls from agent where id = 'aaaa0000-1'").calls, 4)
@@ -129,8 +134,9 @@ test('only what grew is read again', () => {
 
 test('a source that is gone removes nothing', () => {
   const m = machine(),
-    db = new Store(':memory:')
-  passOver(db, m.opts)
+    monitor = monitorOf(m),
+    db = monitor.store
+  monitor.pass(NOW)
   const count = () =>
     db.get(
       'select (select count(*) from agent) a, (select count(*) from feature) f, (select count(*) from run) r, (select count(*) from call) c, (select count(*) from fleet_run) fr',
@@ -138,7 +144,7 @@ test('a source that is gone removes nothing', () => {
   const before = count()
   rmSync(m.config, { recursive: true })
   rmSync(m.proj, { recursive: true })
-  const r = passOver(db, m.opts)
+  const r = monitor.pass(NOW)
   assert.equal(r.changes, 0)
   assert.deepEqual(count(), before)
 })
@@ -530,4 +536,73 @@ test('every reader is safe to stop before a start and twice, and watches no fold
   await new Promise((r) => setTimeout(r, 100))
   assert.equal(watching(), before)
   rmSync(m.base, { recursive: true, force: true })
+})
+
+/** what the process has under way, but for the terminal it may have been started from */
+const busy = () =>
+  process
+    .getActiveResourcesInfo()
+    .filter((r) => !/^(TTY|Pipe)Wrap$/.test(r))
+    .sort()
+/** wait up to 5 s for it to be as it was; fails if it does not come to that */
+const quiet = async (was) => {
+  for (let n = 0; n < 500 && String(busy()) !== String(was); n++) await new Promise((r) => setTimeout(r, 10))
+  assert.deepEqual(busy(), was)
+}
+const until = async (said) => {
+  for (let n = 0; n < 500 && !said(); n++) await new Promise((r) => setTimeout(r, 10))
+  assert.ok(said())
+}
+
+test('a monitor started and stopped, and another after it, leave nothing running', async () => {
+  const m = machine(),
+    was = busy(),
+    wrong = [],
+    heard = (e) => wrong.push(e)
+  process.on('unhandledRejection', heard)
+  for (let i = 0; i < 2; i++) {
+    const one = new Monitor(m.options)
+    await one.start()
+    await until(() => one.store.meta('last_pass'))
+    for (const p of ['/api/kpis', '/api/kpis/focus', '/sample/api/kpis'])
+      assert.equal((await fetch(one.url + p.slice(1))).status, 200)
+    await new Promise((r) => (new WebSocket(one.url.replace('http', 'ws') + 'api/live').onopen = r))
+    fetch(one.url + 'api/kpis').catch(() => {}) // still being worked out as it stops
+    await Promise.all([one.stop(), one.stop()])
+    await quiet(was)
+  }
+  process.off('unhandledRejection', heard)
+  assert.deepEqual(wrong, [])
+})
+
+test('one stopped while it is still starting never makes its first pass', async () => {
+  const m = machine(),
+    one = new Monitor(m.options),
+    up = one.start()
+  await one.stop()
+  await up
+  await new Promise((r) => setTimeout(r, 200))
+  const s = new Store(m.options.path)
+  assert.deepEqual([s.meta('last_pass'), s.get('select count(*) n from agent').n], [null, 0])
+  s.close()
+})
+
+test('a feed still being made when the monitor stops says nothing', async (t) => {
+  const m = machine(),
+    said = t.mock.method(console, 'error', () => {}),
+    one = new Monitor(m.options)
+  await one.start()
+  await until(() => one.store.meta('last_pass'))
+  const socket = new WebSocket(one.url.replace('http', 'ws') + 'api/live')
+  await new Promise((r) => (socket.onopen = r))
+  const asked = fetch(one.url + 'api/kpis').catch(() => {})
+  socket.send(JSON.stringify({ sub: ['kpis', 'kpis:focus', 'kpis:hours'] }))
+  await new Promise((r) => setTimeout(r, 20))
+  await one.stop()
+  await asked
+  await new Promise((r) => setTimeout(r, 300))
+  assert.deepEqual(
+    said.mock.calls.map((c) => c.arguments),
+    [],
+  )
 })
