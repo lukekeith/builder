@@ -1,6 +1,7 @@
 // What is happening this minute, for the real-time KPIs. The transcript reader puts the last minutes of every
 // transcript being written into the live_ tables as it reads them; the figures are worked out from those tables alone.
-// Only times, ids and token counts are kept, and only for as long as they can be shown.
+// Only times, ids and token counts are kept, and only for as long as they can be shown. What writes is the owner's
+// alone to call (index.mjs).
 //
 //   paceReader()                    a transcript, given a line at a time → what it did and when
 //   writeLive(db, id, r, usd, now)  keep the last minutes of it · writeSessions(db, open) which sessions are at work
@@ -88,8 +89,10 @@ export function paceReader() {
 /** usd(row): what a reply comes to in dollars */
 export function writeLive(db, id, r, usd, now) {
   r.trim(now - KEEP)
-  for (const t of ['live_reply', 'live_call', 'live_turn', 'live_step'])
-    db.run(`delete from ${t} where agent_id = ?`, id)
+  db.run('delete from live_reply where agent_id = ?', id)
+  db.run('delete from live_call where agent_id = ?', id)
+  db.run('delete from live_turn where agent_id = ?', id)
+  db.run('delete from live_step where agent_id = ?', id)
   if (r.last == null || now - r.last > FRESH) {
     db.run('delete from live_agent where id = ?', id)
     return
@@ -105,14 +108,11 @@ export function writeLive(db, id, r, usd, now) {
 }
 /** open: as openSessions gives it, or null where Claude Code keeps no such record */
 export function writeSessions(db, open) {
-  const text = JSON.stringify(open?.sessions ?? {})
-  if (db.toldSessions === text) return
   db.tx(() => {
     db.run('delete from live_session')
     for (const [id, s] of Object.entries(open?.sessions ?? {}))
       db.run('insert into live_session values (?, ?, ?)', id, s.busy ? 1 : 0, Math.round(s.since))
   })
-  db.toldSessions = text
 }
 /** what is too old to be shown is let go of */
 export function trimLive(db, now = Date.now()) {
@@ -124,7 +124,8 @@ export function trimLive(db, now = Date.now()) {
     now - FRESH,
   )
   for (const { id } of gone) {
-    for (const t of ['live_turn', 'live_step']) db.run(`delete from ${t} where agent_id = ?`, id)
+    db.run('delete from live_turn where agent_id = ?', id)
+    db.run('delete from live_step where agent_id = ?', id)
     db.run('delete from live_agent where id = ?', id)
   }
 }

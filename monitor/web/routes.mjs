@@ -65,11 +65,11 @@ const ids = (text) => (text ?? '').split(',').filter(Boolean).slice(0, 200)
  * what a run did is read into the database by the collector; one it has not read is read now, once: a transcript that
  * is gone stays as it is
  */
-const readNow = ({ db, projects }, seen, list) => {
+const readNow = ({ agents }, seen, list) => {
   for (const id of list)
     if (!seen.has(id) && seen.add(id)) {
       try {
-        detailOf(db, projects, id)
+        detailOf(agents, id)
       } catch {
         /* unreadable: what there is of it is still shown */
       }

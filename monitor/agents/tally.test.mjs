@@ -4,9 +4,9 @@ import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { Store } from '../core/store.mjs'
-import { Projects } from '../projects/index.mjs'
-import { readTranscripts } from './transcripts.mjs'
-import { tallyOf, keep } from './tally.mjs'
+import { ownersOf } from '../web/owners.mjs'
+import { readTranscripts, keep } from './transcripts.mjs'
+import { tallyOf } from './tally.mjs'
 
 const T = 600000 * 100
 test('steps, failures, test runs, lines and files by ten minutes', () => {
@@ -38,7 +38,7 @@ test('steps, failures, test runs, lines and files by ten minutes', () => {
 test('every transcript is read in full once, and what was read outlasts it', () => {
   const dir = mkdtempSync(join(homedir(), '.builder-keep-')),
     db = new Store(':memory:'),
-    projects = new Projects(db),
+    { agents } = ownersOf(db),
     p = join(dir, 'projects', '-home-me-shop'),
     now = Date.now(),
     at = now - 5 * 86400000
@@ -62,13 +62,13 @@ test('every transcript is read in full once, and what was read outlasts it', () 
       )
       utimesSync(join(p, `${id}.jsonl`), at / 1000, at / 1000)
     }
-    readTranscripts(db, projects, dir, { now })
+    readTranscripts(agents, dir, { now })
     assert.deepEqual(
       db.all('select steps from agent').map((r) => r.steps),
       [null, null],
     ) // a first reading is only of when they were at work
     rmSync(join(p, 'gone.jsonl'))
-    assert.equal(keep(db, projects, { ms: 5000 }), 0)
+    assert.equal(keep(agents, { ms: 5000 }), 0)
     const rows = () => [
       db.all('select id, steps, tallied, lost from agent order by id'),
       db.all('select steps, tests from tally'),
@@ -87,8 +87,8 @@ test('every transcript is read in full once, and what was read outlasts it', () 
     assert.deepEqual(rows(), want)
     rmSync(join(p, 's.jsonl'))
     db.meta('steps', 4) // deleted, and then the monitor learns a new way to read steps
-    readTranscripts(db, projects, dir, { now })
-    keep(db, projects, { ms: 5000 })
+    readTranscripts(agents, dir, { now })
+    keep(agents, { ms: 5000 })
     assert.deepEqual(rows(), want)
   } finally {
     db.close()

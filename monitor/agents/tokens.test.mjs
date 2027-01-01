@@ -3,11 +3,12 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { tokenReader, writeTokens, keepTokens, foldTokens, readTokens, modelOf } from './tokens.mjs'
+import { tokenReader, writeTokens, keepTokens, readTokens, modelOf } from './tokens.mjs'
 import { tokensView, tokensNow, agentsNow } from '../reports/tokens.mjs'
 import { paceView } from './pace.mjs'
 import { sampleDb } from '../sample.mjs'
 import { Store } from '../core/store.mjs'
+import { ownersOf } from '../web/owners.mjs'
 
 const M = 60000,
   NOW = Math.floor(Date.now() / M) * M
@@ -46,22 +47,23 @@ test('a reply on several lines counts once, by its minute and model', () => {
   assert.equal(modelOf('claude-opus-5-6[1m]'), 'opus-5-6')
 })
 test('only what changed is written again, and old minutes are kept by tens', () => {
-  const db = base()
+  const db = base(),
+    { agents } = ownersOf(db)
   try {
     const r = tokenReader(),
       old = NOW - 5 * 1440 * M
     r.take(reply(old, 'a', 10))
     r.take(reply(old + M, 'b', 20))
     r.take(reply(NOW - M, 'c', 30))
-    writeTokens(db, 's', r, true, NOW)
+    agents.counted('s', r, NOW)
     assert.equal(total(db), 60)
     r.take(reply(NOW, 'd', 40))
     writeTokens(db, 's', r, false, NOW)
     writeTokens(db, 's', r, false, NOW)
     assert.equal(total(db), 100)
     assert.ok(db.all('select minute m from tokens where minute < ?', NOW / M - 2880).every((x) => x.m % 10 === 0))
-    foldTokens(db, NOW + 3 * 1440 * M)
-    foldTokens(db, NOW + 3 * 1440 * M)
+    agents.fold(NOW + 3 * 1440 * M)
+    agents.fold(NOW + 3 * 1440 * M)
     assert.equal(total(db), 100)
     assert.ok(db.all('select minute m from tokens').every((x) => x.m % 10 === 0))
   } finally {
@@ -81,7 +83,7 @@ test('transcripts read before tokens were kept are read for them; one that is go
     db.run('insert into source_pos values (?, ?)', top, 'x')
     assert.equal(readTokens(top).cells()[0][2], 15)
     assert.equal(tokensView(db, NOW + 1).todo, 3)
-    assert.equal(keepTokens(db, { ms: 1e4, now: NOW }), 0)
+    assert.equal(keepTokens(ownersOf(db).agents, { ms: 1e4, now: NOW }), 0)
     assert.deepEqual(
       db.all('select id, counted c from agent order by id').map((a) => [a.id, a.c]),
       [

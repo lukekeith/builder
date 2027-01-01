@@ -1,6 +1,6 @@
 // What a session, an agent run or a fleet run did, step by step — for the detail view (app/views/detail/draw.js).
-// The transcript reader reads it out of a transcript (readDetail) and keeps it in the database (writeSteps: the step
-// table); the view is drawn from the database alone
+// The transcript reader reads it out of a transcript (readDetail) and the owner (index.mjs) keeps it in the database
+// (writeSteps: the step table); the view is drawn from the database alone
 // (reports/detail.mjs). A step says what was done, never what was written: a file changed is its path and how many
 // lines went in and out, a shell command is the line that describes it, a reply is its first few sentences with any
 // code left out.
@@ -287,7 +287,7 @@ function step(name, i, at, cwd) {
 }
 
 /**
- * keep what a transcript did in the database (the transcript reader does, for those it reads in detail): its steps —
+ * keep what a transcript did in the database (the owner does, for those read in detail): its steps —
  * from: only those from that one on have changed —, their number, its title
  */
 export function writeSteps(db, id, d, from = 0) {

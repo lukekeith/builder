@@ -3,12 +3,9 @@
 import { watch as fsWatch, existsSync } from 'node:fs'
 import { basename, join, sep } from 'node:path'
 import { tmpdir } from 'node:os'
-import { readTranscripts, readTitles, look } from './agents/transcripts.mjs'
-import { trimLive, writeSessions } from './agents/pace.mjs'
-import { callsMoved } from './agents/calls.mjs'
+import { readTranscripts, readTitles, look, keep } from './agents/transcripts.mjs'
 import { openSessions } from './agents/sessions.mjs'
-import { keep } from './agents/tally.mjs'
-import { keepTokens, foldTokens } from './agents/tokens.mjs'
+import { keepTokens } from './agents/tokens.mjs'
 import { fleetRoots } from './fleets/fleets.mjs'
 import { problem, solved } from './core/problems.mjs'
 
@@ -23,11 +20,11 @@ export function pass(
   owners,
   /** @type {any} */ { configDir, now = Date.now(), since = now - FIRST_DAYS * 86400000, temp = TEMP, alive } = {},
 ) {
-  const { store: db, projects, fleets } = owners,
+  const { store: db, projects, agents, fleets } = owners,
     began = Date.now(),
     from = db.lastSeq(),
     machine = projects.known // asked before the transcripts are read: they are what first asks for it
-  const { read, roots } = readTranscripts(db, projects, configDir, { since, now })
+  const { read, roots } = readTranscripts(agents, configDir, { since, now })
   // every folder a project of this machine is known to be in — not only the ones read just now
   const known = new Set([
     ...roots.keys(),
@@ -59,12 +56,12 @@ export function pass(
   }
   fleets.missing(kept, { now, temp })
   for (const p of db.all('select distinct project_id id from run')) fleets.link(p.id, now)
-  readTitles(db, { now }) // sessions read before titles were kept, a few each pass
-  db.meta('untallied', keep(db, projects)) // and those not read in full yet: Claude Code deletes a transcript after some weeks
-  keepTokens(db, { now })
-  trimLive(db, now)
-  writeSessions(db, openSessions(configDir)) // what the real-time KPIs are made of (agents/pace.mjs)
-  if (!(now - db.meta('tidied') < 3600000)) tidy(db, now)
+  readTitles(agents, { now }) // sessions read before titles were kept, a few each pass
+  db.meta('untallied', keep(agents)) // and those not read in full yet: Claude Code deletes a transcript after some weeks
+  keepTokens(agents, { now })
+  agents.trimLive(now)
+  agents.open(openSessions(configDir)) // what the real-time KPIs are made of (agents/pace.mjs)
+  if (!(now - db.meta('tidied') < 3600000)) tidy(owners, now)
   db.meta('last_pass', now)
   return { read, fleets: recorded, changes: db.lastSeq() - from, ms: Date.now() - began }
 }
@@ -73,31 +70,17 @@ export function pass(
 const LOG_DAYS = 2
 /**
  * what is only of use for a while is let go of, once an hour: old changes, and the exact time of old tool calls
- * (rollup)
+ * (the owner's rollup)
  */
-export function tidy(db, now = Date.now()) {
+export function tidy({ store: db, agents }, now = Date.now()) {
   db.tx(() => {
     // when the monitor began, which the log says no longer (reports/kpis.mjs)
     if (db.meta('first_read') == null) db.meta('first_read', db.get('select min(at) t from change')?.t ?? now)
     db.trimLog(now - LOG_DAYS * 86400000)
     db.meta('tidied', now)
   })
-  rollup(db, undefined, now)
-  foldTokens(db, now)
-}
-/** individual tool calls older than `days` become a count per minute; the calls themselves are let go */
-export function rollup(db, days = +(db.meta('rollup_days') ?? 90), now = Date.now()) {
-  const before = now - days * 86400000
-  return db.tx(() => {
-    db.run(
-      `insert into call_minute (agent_id, minute, band, n, ms) select agent_id, at / 60000, band, count(*), sum(ms) from call where at < ? group by 1, 2, 3
-            on conflict (agent_id, minute, band) do update set n = n + excluded.n, ms = ms + excluded.ms`,
-      before,
-    )
-    const gone = db.run('delete from call where at < ?', before).changes
-    if (gone) callsMoved(db)
-    return gone
-  })
+  agents.rollup(undefined, now)
+  agents.fold(now)
 }
 
 /**
@@ -107,7 +90,7 @@ export function rollup(db, days = +(db.meta('rollup_days') ?? 90), now = Date.no
  * Returns stop().
  */
 export function watch(owners, opts, { every = 15000, onPass = /** @type {(done: any) => void} */ (() => {}) } = {}) {
-  const { store: db, projects, fleets } = owners
+  const { store: db, agents, fleets } = owners
   let timer = null,
     busy = false,
     again = false
@@ -150,7 +133,7 @@ export function watch(owners, opts, { every = 15000, onPass = /** @type {(done: 
       wrote.clear()
       for (const top of tops) {
         try {
-          if (look(db, projects, top) && top.includes('-fleet-'))
+          if (look(agents, top) && top.includes('-fleet-'))
             grown.add(db.get('select project_id p from agent where id = ?', top.slice(top.lastIndexOf(sep) + 1, -6))?.p)
         } catch (e) {
           console.error('monitor: a transcript could not be read —', e.message)
@@ -161,7 +144,7 @@ export function watch(owners, opts, { every = 15000, onPass = /** @type {(done: 
   }
   const opened = () => {
     try {
-      writeSessions(db, openSessions(opts.configDir))
+      agents.open(openSessions(opts.configDir))
     } catch {
       /* the next pass */
     }
@@ -195,8 +178,8 @@ export function watch(owners, opts, { every = 15000, onPass = /** @type {(done: 
   const rest = setInterval(() => {
     try {
       if (db.get('select 1 x from agent where steps is null and lost is null and b is not null limit 1'))
-        db.meta('untallied', keep(db, projects, { ms: 200 }))
-      if (db.get('select 1 x from agent where counted is null limit 1')) keepTokens(db)
+        db.meta('untallied', keep(agents, { ms: 200 }))
+      if (db.get('select 1 x from agent where counted is null limit 1')) keepTokens(agents)
     } catch (e) {
       console.error('monitor: a transcript could not be read —', e.message)
     }

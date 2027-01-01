@@ -3,10 +3,10 @@ import assert from 'node:assert/strict'
 import { appendFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { paceReader, paceView, writeLive, writeSessions, trimLive, STEP, POINTS } from './pace.mjs'
+import { paceReader, paceView, STEP, POINTS } from './pace.mjs'
 import { look } from './transcripts.mjs'
 import { Store } from '../core/store.mjs'
-import { Projects } from '../projects/index.mjs'
+import { ownersOf } from '../web/owners.mjs'
 
 const NOW = Date.parse('2026-12-30T12:00:00.000Z'),
   S = 1000,
@@ -23,18 +23,19 @@ const reply = (s, id, out, content = [{ type: 'text', text: 'x' }], stop = 'tool
 const use = (id, name = 'Bash') => [{ type: 'tool_use', id, name }]
 /** the figures of transcripts { id: lines }; on: the open sessions, and whether each is busy */
 function figures(agents, on = null, now = NOW) {
-  const db = new Store(':memory:')
+  const db = new Store(':memory:'),
+    { agents: owner } = ownersOf(db)
   try {
     for (const [id, ls] of Object.entries(agents)) {
       const r = paceReader()
       for (const l of ls) r.take(JSON.parse(l))
-      writeLive(db, id, r, (row) => row[2] * 0.001, NOW)
+      owner.live(id, r, (row) => row[2] * 0.001, NOW)
     }
     if (on)
-      writeSessions(db, {
+      owner.open({
         sessions: Object.fromEntries(Object.entries(on).map(([id, busy]) => [id, { busy, since: 0 }])),
       })
-    trimLive(db, now)
+    owner.trimLive(now)
     return paceView(db, now)
   } finally {
     db.close()
@@ -87,8 +88,8 @@ test('a transcript is followed as it is written, half a line and all, and its ro
     t = (s) => new Date(now + s * S).toISOString(),
     grown = new Store(':memory:'),
     whole = new Store(':memory:'),
-    ofGrown = new Projects(grown),
-    ofWhole = new Projects(whole)
+    ofGrown = ownersOf(grown).agents,
+    ofWhole = ownersOf(whole).agents
   try {
     const p = join(dir, 'projects', '-home-me-shop'),
       file = join(p, 's.jsonl'),
@@ -109,9 +110,9 @@ test('a transcript is followed as it is written, half a line and all, and its ro
       said(-4, 'c', [{ type: 'tool_use', id: 'z', name: 'Read', input: { file_path: 'b.js' } }])
     for (let i = 0; i < text.length; i += 170) {
       appendFileSync(file, text.slice(i, i + 170))
-      look(grown, ofGrown, file, { now })
+      look(ofGrown, file, { now })
     }
-    look(whole, ofWhole, file, { now })
+    look(ofWhole, file, { now })
     for (const table of [
       'agent',
       'stretch',
@@ -132,7 +133,7 @@ test('a transcript is followed as it is written, half a line and all, and its ro
     }
     assert.equal(grown.all('select * from step').length, 3) // asked, the tests, and the two reads in a row as one
     assert.equal(paceView(grown, now).values['tokens-rate'].at(-1), 2)
-    assert.equal(look(grown, ofGrown, file, { now }), false) // nothing new: nothing read
+    assert.equal(look(ofGrown, file, { now }), false) // nothing new: nothing read
   } finally {
     grown.close()
     whole.close()

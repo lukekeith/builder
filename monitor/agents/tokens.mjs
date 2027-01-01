@@ -3,8 +3,9 @@
 //
 //   tokenReader()                 a transcript, given a line at a time → take(o) · cells(from) · fresh()
 //   writeTokens(db, id, r, all)   keep what it says; all: from its start, in place of what was kept
-//   keepTokens(db, { ms }) those read before tokens were kept, the latest first, while their transcripts are there
+//   keepTokens(agents, { ms }) those read before tokens were kept, the latest first, while their transcripts are there
 //   foldTokens(db, now)           minutes more than two days old become tens of minutes
+// The two that write are the owner's alone to call (index.mjs).
 import { openSync, readSync, closeSync, existsSync } from 'node:fs'
 import { join, sep } from 'node:path'
 import { MINUTE } from '../../app/schema/units.js'
@@ -111,8 +112,9 @@ export function readTokens(path) {
   return r
 }
 /** as many as fit in ms; returns how many are still to do */
-export function keepTokens(db, { ms = 200, now = Date.now() } = {}) {
-  const began = Date.now(),
+export function keepTokens(agents, { ms = 200, now = Date.now() } = {}) {
+  const db = agents.store,
+    began = Date.now(),
     todo = db.all('select id from agent where counted is null order by b desc')
   if (!todo.length) return 0
   const tops = new Map(
@@ -129,10 +131,7 @@ export function keepTokens(db, { ms = 200, now = Date.now() } = {}) {
     } catch {
       /* not to be read: as if it were gone */
     }
-    db.tx(() => {
-      if (r) writeTokens(db, id, r, true, now)
-      db.run('update agent set counted = coalesce(counted, 0) where id = ?', id)
-    })
+    agents.counted(id, r, now)
     n++
     if (Date.now() - began > ms) break
   }

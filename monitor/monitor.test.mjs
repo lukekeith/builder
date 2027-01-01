@@ -13,7 +13,7 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Store } from './core/store.mjs'
-import { pass, rollup, tidy } from './monitor.mjs'
+import { pass, tidy } from './monitor.mjs'
 import { ownersOf } from './web/owners.mjs'
 import { stages, sizeOf } from './fleets/fleet.mjs'
 import { problemsView } from './core/problems.mjs'
@@ -441,7 +441,7 @@ test('what the calls of each agent came to is kept, and is what reading them all
   assert.equal(took() - before, 120000, 'a call that was going is over: its row was written again')
   other.run("insert into call (agent_id, at, band, ms) values ('aaaa0000-1', ?, 'shell', 7)", T0 + 50 * 60000)
   assert.equal(took() - before, 120007, 'written by another program')
-  rollup(db, 1, NOW + 2 * 86400000)
+  owners(db).agents.rollup(1, NOW + 2 * 86400000)
   assert.equal(same('let go of').size, 0)
   db.close()
   other.close()
@@ -452,7 +452,7 @@ test('old tool calls become counts per minute, and nothing is lost in the sum', 
     db = new Store(':memory:')
   pass(owners(db), m.opts)
   const before = db.get('select count(*) n, sum(ms) ms from call')
-  assert.equal(rollup(db, 1, NOW + 2 * 86400000), before.n)
+  assert.equal(owners(db).agents.rollup(1, NOW + 2 * 86400000), before.n)
   assert.equal(db.get('select count(*) n from call').n, 0)
   assert.deepEqual({ ...db.get('select sum(n) n, sum(ms) ms from call_minute') }, { ...before })
 })
@@ -466,7 +466,7 @@ test('once an hour: old changes and old single calls are let go of, and a page a
     db.run("insert into call (agent_id, at, band, ms) values ('a', ?, 'read', 7)", at)
   db.run('update change set at = ?', NOW - 5 * DAY)
   const seq = db.lastSeq()
-  tidy(db, NOW)
+  tidy(owners(db), NOW)
   assert.deepEqual(
     [db.lastSeq(), db.get('select count(*) n from change').n, +db.meta('first_read')],
     [seq, 1, NOW - 5 * DAY],

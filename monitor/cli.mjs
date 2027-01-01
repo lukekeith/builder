@@ -8,7 +8,7 @@
 import { existsSync, statSync, copyFileSync, rmSync, mkdirSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { Store, dbPath, configDir } from './core/store.mjs'
-import { pass, rollup } from './monitor.mjs'
+import { pass } from './monitor.mjs'
 import { ownersOf } from './web/owners.mjs'
 
 const TABLES = [
@@ -110,7 +110,8 @@ if (import.meta.filename === resolve(process.argv[1] ?? '')) {
       console.log('imported. Projects are matched to their folders on this machine the next time the monitor reads.')
     } else if (cmd === 'rollup') {
       const db = new Store()
-      console.log(`${rollup(db, args[0] ? +args[0] : undefined)} tool calls rolled up into counts per minute`)
+      const gone = ownersOf(db).agents.rollup(args[0] ? +args[0] : undefined)
+      console.log(`${gone} tool calls rolled up into counts per minute`)
     } else {
       console.log(
         'usage: node monitor/cli.mjs status | scan | export <file> | import <file> [--replace] | rollup [days]',

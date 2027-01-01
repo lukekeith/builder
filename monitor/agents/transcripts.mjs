@@ -9,20 +9,20 @@
 // One read in detail is then followed: what it says is kept in memory for as long as it keeps being written to, only
 // the lines added since are read, each parsed once, and only the rows they change are written.
 // Nothing here is ever removed because a file is gone: the database is the copy that lasts.
+// What is read is handed to the owner (index.mjs), which writes it.
+//
+//   readTranscripts(agents, configDir) what has changed · look(agents, top) one session · detailOf(agents, sid) now
+//   readTitles(agents) · keep(agents, { ms }) read in full what was not, a little at a time, while it is still there
 import { readFileSync, readdirSync, statSync, existsSync, openSync, readSync, closeSync } from 'node:fs'
 import { join, sep } from 'node:path'
 import { readWork, workReader, projectOf, rootOf, titleOf } from './work.mjs'
 import { callReader, linesOf, roleOf } from './activity.mjs'
 import { readUsage, usageReader, split, rates, costAt, priceOf } from './spend.mjs'
-import { callsMoved } from './calls.mjs'
 import { problem, solved } from '../core/problems.mjs'
-import { detailReader, writeSteps } from './detail.mjs'
-import { paceReader, writeLive } from './pace.mjs'
-import { writeTally } from './tally.mjs'
-import { tokenReader, writeTokens } from './tokens.mjs'
+import { detailReader } from './detail.mjs'
+import { paceReader } from './pace.mjs'
+import { tokenReader } from './tokens.mjs'
 
-// as the database names them, in the order activity.mjs numbers them
-export const BANDS = ['read', 'edit', 'shell', 'tests', 'agents', 'think']
 const STEP = 600000,
   RECENT = 86400000
 const json = (file) => {
@@ -44,8 +44,9 @@ const stat = (file) => {
  * Read what has changed since last time. since: a transcript untouched since then that the database has never seen is
  * left out (a first read takes the last weeks, not years); a fleet's are always read. Returns { read, roots }.
  */
-export function readTranscripts(db, projects, configDir, { since = 0, now = Date.now() } = {}) {
-  const root = join(configDir, 'projects'),
+export function readTranscripts(agents, configDir, { since = 0, now = Date.now() } = {}) {
+  const db = agents.store,
+    root = join(configDir, 'projects'),
     roots = new Map()
   let read = 0
   if (!existsSync(root)) return { read, roots }
@@ -59,8 +60,7 @@ export function readTranscripts(db, projects, configDir, { since = 0, now = Date
     for (const { id } of db.all('select id from agent where steps is not null')) {
       const [sid, sub] = id.split('/'),
         top = tops.get(sid)
-      if (top && existsSync(sub ? join(top.slice(0, -6), 'subagents', `${sub}.jsonl`) : top))
-        db.run('update agent set steps = null where id = ?', id)
+      if (top && existsSync(sub ? join(top.slice(0, -6), 'subagents', `${sub}.jsonl`) : top)) agents.again(id)
     }
     db.meta('steps', 5)
   }
@@ -77,14 +77,15 @@ export function readTranscripts(db, projects, configDir, { since = 0, now = Date
     } catch {
       continue
     }
-    for (const file of files) if (look(db, projects, join(root, dir, file), { since, now, roots })) read++
+    for (const file of files) if (look(agents, join(root, dir, file), { since, now, roots })) read++
   }
   for (const [top, x] of followed(db)) if (now - x.at > KEPT) followed(db).delete(top)
   return { read, roots }
 }
 /** read one session, and the agents it sent out, if any of their files has changed: true if it did */
-export function look(db, projects, top, { since = 0, now = Date.now(), roots = new Map() } = {}) {
-  const [dir, file] = top.split(sep).slice(-2),
+export function look(agents, top, { since = 0, now = Date.now(), roots = new Map() } = {}) {
+  const db = agents.store,
+    [dir, file] = top.split(sep).slice(-2),
     at = dir.lastIndexOf('-fleet-'),
     fleet = at >= 0,
     named = fleet ? dir.slice(at + 7) : null,
@@ -106,7 +107,7 @@ export function look(db, projects, top, { since = 0, now = Date.now(), roots = n
   if (had === sig || (!had && !fleet && newest < since)) return false
   try {
     db.tx(() => {
-      session(db, projects, {
+      session(agents, {
         dir,
         top,
         sub,
@@ -190,13 +191,14 @@ function follow(files, path) {
  * Sessions and agent runs read before titles were kept: each one's title is read from its transcript, a few at a time
  * (most: how many in one go). Returns how many are still to do.
  */
-export function readTitles(db, { most = 40, now = Date.now() } = {}) {
-  const todo = db
-    .all(
-      "select id from agent where kind != 'agent' and fleet = 0 and title is null and b > ? order by b desc",
-      now - 60 * 86400000,
-    )
-    .filter((a) => !tried.has(a.id))
+export function readTitles(agents, { most = 40, now = Date.now() } = {}) {
+  const db = agents.store,
+    todo = db
+      .all(
+        "select id from agent where kind != 'agent' and fleet = 0 and title is null and b > ? order by b desc",
+        now - 60 * 86400000,
+      )
+      .filter((a) => !tried.has(a.id))
   for (const { id } of todo.slice(0, most)) {
     tried.add(id)
     const path = db.pathOf(id)
@@ -206,7 +208,7 @@ export function readTitles(db, { most = 40, now = Date.now() } = {}) {
     } catch {
       /* gone, or too big to hold */
     }
-    if (title) db.put('agent', { id, title })
+    if (title) agents.title(id, title)
   }
   return Math.max(0, todo.length - most)
 }
@@ -234,54 +236,13 @@ function one(file, files) {
     calls: w.stretches.reduce((n, s) => n + s.n, 0),
   }
 }
-function store(db, id, row, r) {
-  // what it is about: its own title, else (read in detail) the first thing it was asked
-  const title =
-    r.w.title ??
-    (r.did?.items
-      .find((it) => it.kind === 'ask' && it.text[0] !== '/')
-      ?.text.split('\n')[0]
-      .slice(0, 120) ||
-      null)
-  db.put('agent', { id, ...row, a: r.a, b: r.b, calls: r.calls, ...(title ? { title } : null) })
-  const from = r.x && !r.x.first ? r.x.f.work.fresh() : (r.x?.f.work.fresh(), 0)
-  db.run('delete from stretch where agent_id = ? and idx >= ?', id, from)
-  r.w.stretches
-    .slice(from)
-    .forEach((s, i) =>
-      db.run(
-        'insert into stretch (agent_id, idx, a, b, n, bins) values (?, ?, ?, ?, ?, ?)',
-        id,
-        from + i,
-        s.a,
-        s.b,
-        s.n,
-        JSON.stringify(s.bins),
-      ),
-    )
-  if (!r.x) return // the rest of it is read later (tally.mjs keep)
-  const c = r.x.f.call.fresh(),
-    at = r.x.f.did.fresh()
-  if (r.x.first) {
-    db.run('delete from call where agent_id = ?', id)
-    db.run('delete from call_minute where agent_id = ?', id)
-  } else if (c) db.run('delete from call where agent_id = ? and at >= ?', id, c.from)
-  for (const [t, band, ms] of c?.calls ?? [])
-    db.run('insert into call (agent_id, at, band, ms) values (?, ?, ?, ?)', id, t, BANDS[band], ms)
-  if (r.x.first || c) callsMoved(db, id)
-  writeTokens(db, id, r.x.f.tokens, r.x.first)
-  if (r.did) {
-    writeSteps(db, id, r.did, r.x.first ? 0 : at)
-    writeTally(db, id, r.did, r.x.first ? 0 : at)
-  } // what it did, step by step (detail.mjs), and what that comes to (tally.mjs)
-}
-
 /**
  * Read one session in detail now — it and the agents it sent out: its tool calls by kind, and what it cost if it says.
  * For a session read before only for its stretches of work. False if its transcript is no longer there.
  */
-export function detailOf(db, projects, sid, now = Date.now()) {
-  const top = db.pathOf(sid)
+export function detailOf(agents, sid, now = Date.now()) {
+  const db = agents.store,
+    top = db.pathOf(sid)
   if (!top || !existsSync(top)) return false
   const dir = top.slice(0, top.lastIndexOf('/')),
     name = dir.slice(dir.lastIndexOf('/') + 1),
@@ -296,7 +257,7 @@ export function detailOf(db, projects, sid, now = Date.now()) {
     /* it sent none out */
   }
   db.tx(() =>
-    session(db, projects, {
+    session(agents, {
       files: new Map(),
       dir: name,
       top,
@@ -313,10 +274,10 @@ export function detailOf(db, projects, sid, now = Date.now()) {
 }
 
 function session(
-  db,
-  projects,
+  agents,
   { files = null, dir, top, sub, subs, fleet, named, roots, now, detail = fleet, live = false },
 ) {
+  const { store: db, projects } = agents
   if (detail && !files) {
     const all = followed(db),
       x = all.get(top) ?? all.set(top, { files: new Map() }).get(top)
@@ -330,7 +291,7 @@ function session(
     if (live && s.x?.more) {
       const p = s.x.f.pace,
         rate = ratesFor(db, new Set(p.replies.filter((x) => x.at > now - 6e5).map((x) => x.row[1])), now)
-      writeLive(db, id, p, (row) => (rate[row[1]] ? priceOf(row, rate[row[1]]) : 0), now)
+      agents.live(id, p, (row) => (rate[row[1]] ? priceOf(row, rate[row[1]]) : 0), now)
     }
   }
   const cwd = r?.w.cwd ?? null,
@@ -343,8 +304,7 @@ function session(
   }
   const mine = r ? pid(cwd, project) : null
   if (r && (r.x?.more ?? true))
-    store(
-      db,
+    agents.save(
       sid,
       {
         project_id: mine,
@@ -374,8 +334,7 @@ function session(
       c = s.w.cwd ?? cwd,
       own = projectOf(c)
     const picked = (meta?.pickedEffortModel ?? '').replace('claude-', '') || null
-    store(
-      db,
+    agents.save(
       `${sid}/${f.slice(0, -6)}`,
       {
         project_id: pid(c, own.project),
@@ -397,26 +356,24 @@ function session(
   // what the session cost, by ten minutes, kind of agent and model: the total is the recorded one, only the split is
   // arithmetic
   if (!detail || !r?.usage?.rows.length) return
-  db.run('delete from spend where agent_id = ?', sid)
   // priced: 1, its cost is recorded · 2, a headless run that has not recorded one (it is still going): worked out from
   // its tokens · 0, neither
-  const rows = priced.flatMap((p) => p.rows),
-    rate = r.usage.cost || headless ? ratesFor(db, new Set(rows.map((x) => x[1])), now) : {},
-    cost = r.usage.cost ?? costAt(rows, rate)
-  if (!r.usage.cost && !Object.keys(cost).length) {
-    db.put('agent', { id: sid, priced: 0 })
-    return
-  }
-  const cell = new Map()
-  for (const [ts, role, model, usd] of split(priced, cost, rate)) {
-    const k = `${Math.floor(ts / STEP)}|${role}|${model.replace('claude-', '')}`
-    cell.set(k, (cell.get(k) ?? 0) + usd)
-  }
-  for (const [k, usd] of cell) {
-    const [step, role, model] = k.split('|')
-    db.run('insert into spend (agent_id, step, role, model, usd) values (?, ?, ?, ?, ?)', sid, +step, role, model, usd)
-  }
-  db.put('agent', { id: sid, priced: r.usage.cost ? 1 : 2 })
+  agents.spent(sid, () => {
+    const rows = priced.flatMap((p) => p.rows),
+      rate = r.usage.cost || headless ? ratesFor(db, new Set(rows.map((x) => x[1])), now) : {},
+      cost = r.usage.cost ?? costAt(rows, rate)
+    if (!r.usage.cost && !Object.keys(cost).length) return { cells: [], priced: 0 }
+    const cell = new Map()
+    for (const [ts, role, model, usd] of split(priced, cost, rate)) {
+      const k = `${Math.floor(ts / STEP)}|${role}|${model.replace('claude-', '')}`
+      cell.set(k, (cell.get(k) ?? 0) + usd)
+    }
+    const cells = [...cell].map(([k, usd]) => {
+      const [step, role, model] = k.split('|')
+      return [+step, role, model, usd]
+    })
+    return { cells, priced: r.usage.cost ? 1 : 2 }
+  })
   // it may say what a model with no rate yet comes to
   if (r.usage.cost) for (const [m, k] of known.get(db) ?? []) if (!k.rate) known.get(db).delete(m)
 }
@@ -460,4 +417,27 @@ export function ratesFor(db, models, now) {
     if (k.rate) out[m] = k.rate
   }
   return out
+}
+
+/**
+ * Sessions known only by when they were at work (a first reading takes no more than that, to be quick) are read in
+ * full: their steps, their cost and their tallies, so that nothing is lost when Claude Code deletes the transcript. The
+ * oldest first, for they go first. As many as fit in ms; returns how many agents have not been counted yet.
+ */
+export function keep(agents, { ms = 250 } = {}) {
+  const db = agents.store,
+    todo = db.all(
+      "select case when instr(id, '/') then substr(id, 1, instr(id, '/') - 1) else id end sid, max(b) t from agent where steps is null and lost is null and b is not null group by 1 order by t",
+    ),
+    began = Date.now()
+  for (const { sid } of todo) {
+    try {
+      detailOf(agents, sid)
+    } catch {
+      /* too big to hold, or not to be read: as if it were gone */
+    }
+    agents.lost(sid)
+    if (Date.now() - began > ms) break
+  }
+  return db.get('select count(*) n from agent where tallied is null and b is not null').n
 }
