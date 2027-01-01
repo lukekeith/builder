@@ -89,6 +89,15 @@ name files that move.
 | D13 | What is not a fleet's | `ownPage` and `openTerminal` go from `feeds/waits.mjs` to `web/`: one judges a request, the other opens a window | (assumed at intake) 2027-01-01 |
 | D14 | Who builds, and when it lands | The fleet, in its own worktree. It lands on `main` once, after all six phases and after the owner has tried it. Not phase by phase: the owner's monitor restarts on every change under `monitor/` | owner 2027-01-01 |
 | D15 | Changeset | None: nobody using builder or the monitor would notice. Not a patch for the record: the changelog is for what users see | (assumed at intake) 2027-01-01 |
+| D16 | What the structure test reads | Every `.mjs` under `monitor/` but `*.test.mjs`, `testing.mjs`, `sample.mjs` and `sample-tests.mjs`. Writes: `insert`, `update`, `delete` and `replace` in SQL, and `put('<table>'` and `del('<table>'`. A table's name put together (`delete from ${t}`) is a breach wherever it is but in `core/store.mjs`, so those in `tally`, `pace` and `fleet` are written out. Imports of types do not count. Connections (rule 5): only `web/` imports `node:http` or `node:net`. Until task 6 it goes by the table of where today's files go. Not by reading what runs: a path no test takes would pass | auto (recommended) 2027-01-01 |
+| D17 | What may be imported from `app/` | `app/lib` and `app/schema` by all; `app/views` by `dashboards/approval.mjs` alone, which reads the list of views. Not `app/views` by all: a view would become a part of the monitor | auto (recommended) 2027-01-01 |
+| D18 | `source_pos` and `meta` | `Store` gets `seen(path)`, `saw(path, sig)`, `forget(path)`, `pathOf(session)` and `trimLog(before)`, and keeps `meta(key, value)`, which any folder but `reports/` may call to write. Not a write of `source_pos` by each reader: that breaks rule 1 | auto (recommended) 2027-01-01 |
+| D19 | Opening a session in detail | The route asks `Transcripts.detail(id)`, which reads the file and writes through `Agents`. Not `Agents`: an owner would then need the reader that is made with it. Where there are no transcripts (the sample records) nothing is read, as now | auto (recommended) 2027-01-01 |
+| D20 | The order of a pass | `Monitor` keeps today's: transcripts, each project's fleet records, fleets not found, which run each agent belongs to, titles, those not read in full, tokens, old live records, open sessions, tidying, `last_pass`. So `Transcripts` has `read(now)` for the first and `rest(now)` for titles to tokens. A transcript of a fleet that grew is told to `Monitor`, which asks `Fleets` to link it. Not each reader at its own time: the change log would be in another order | auto (recommended) 2027-01-01 |
+| D21 | The web server | One more class, `Server` in `web/`: both addresses, routes, files, reload in development and the sample records, with `start()` and `stop()`. `monitor.mjs` opens no connection itself. Not inside `Monitor`: that breaks rule 5 | auto (recommended) 2027-01-01 |
+| D22 | What git is asked by the reports | `Store` has a `signal`, aborted as it closes; the git commands of `lasting` and of the commits are started with it, and what comes back after is dropped without a word. Not a class for them: they are calculations that keep an answer | auto (recommended) 2027-01-01 |
+| D23 | The order of the KPIs in the answer | As today, by a list of ids in `reports/kpis/index.mjs`; a KPI with nothing to say is left out as now. Not the order of the files: the answer's bytes would change | auto (recommended) 2027-01-01 |
+| D24 | Which documents follow the new paths | Comments in `app/`, `app/README.md`, `dev/`, and the monitor's own. Not `docs/specs/`, `docs/plans/` or `docs/research/`: they say what was so when written | auto (recommended) 2027-01-01 |
 
 ## Contract
 
@@ -122,8 +131,8 @@ No schema change (established 2027-01-01).
 
 ### Folders
 
-Each may import those above it. Any may import `app/lib` and `app/schema` (plain functions and lists), and builder's own
-`scripts/`, as the fleet records do now.
+Each may import those above it. Any may import `app/lib` and `app/schema` (plain functions and lists; `app/views`: D17),
+and builder's own `scripts/`, as the fleet records do now.
 
 | Folder | What it is | Writes |
 |---|---|---|
@@ -140,7 +149,7 @@ Above them all: `monitor.mjs` (the `Monitor`), `serve.mjs` and `cli.mjs` (the co
 `sample.mjs`, `sample-tests.mjs` and `testing.mjs` make up records, so they may write any table; only tests, `dev/` and,
 for the catalog's sample records, `web/` may use them.
 
-An agent's spend and tokens belong to `agents/`, not to an owner of their own: they are saved, replaced and deleted with
+An agent's spend and tokens belong to `agents/`, not to an owner of their own: they are saved and replaced with
 the agent, in one transaction, and one owner is what keeps that whole.
 
 ### Where today's files go
@@ -155,17 +164,24 @@ the agent, in one transaction, and one owner is what keeps that whole.
 | `repo/` `dashboards` `presets`; `misfits`, `approval` | `dashboards/` |
 | `feeds/` `kpis` `counts` `hours` `lasting` `measures` `shares` `tokens` `views`; `repo/work`; the showing half of `feeds/detail` | `reports/` |
 | `api`, `routes`, `live`, `feeds/states`; `ownPage` and `openTerminal`, out of `feeds/waits`; files and reload, out of `serve` | `web/` |
-| `collect/index` | the pass and the watching to `monitor.mjs`; the tidying to each owner |
+| `collect/index` | `monitor.mjs`, whole, in phase 2; then the tidying to each owner (phase 3), the watching to the readers (phase 5); `unseen` to `fleets/` |
+| `collect/collect.test` | `monitor.test.mjs`: it tests the pass |
+
+`migrations/` stays where it is. What is found by a file's own place is set right as it moves: the migrations (`store`),
+`../app` (`approval`, `serve`), the builder this is part of (`waits`), and the newest file under all of `monitor/` that a
+page compares itself with in development (`BOOT`). `serve.mjs` keeps reading the dashboard a machine had
+(`mockups/data/dashboard.json`) and hands it over: `app/imports.test.mjs` names it as the one file that may.
 
 ### The classes
 
 | Class | Holds | Does |
 |---|---|---|
-| `Store` | the database, its prepared statements, the change log | `all` `get` `tx` `log`, as now |
+| `Store` | the database, its prepared statements, the change log | `all` `get` `tx` `log` and the rest as now; D18 and D22 |
 | `Projects` `Agents` `Fleets` `Dashboards` `Presets` | the store, and the caches of their own data | the only writes to their tables; the reads others share |
 | `Transcripts` `FleetRecords` `OpenSessions` | how far each file was read, watchers, timers | `start()` `stop()` `read(now)` |
 | `Feed` | its last answer and when it goes stale | `make()` `stale()`: one for each of today's `STATES` |
 | `SocketHub` | connections and what each listens to | `start()` `stop()` `moved(topic)` |
+| `Server` | the two listening addresses, the pages listening for a saved file, the sample records | `start()` `stop()` (D21) |
 | `Monitor` | all of the above | `start()` `stop()`; stops in the reverse order of starting |
 
 The three readers share the contract `start` `stop` `read`, not a base class: they have no code in common yet. Each is
@@ -175,6 +191,10 @@ given the owner it writes through. An owner is made with a store, so a test make
     const projects = new Projects(store)
     const agents = new Agents(store, projects)
     const fleets = new Fleets(store, projects, agents)   // tells agents which run each belongs to: agents.ranIn(id, run)
+
+What is hung on the database today gets a place: `machine` and `roots` in `Projects` (`machine` is still made only when
+first needed, so `cli.mjs status` writes nothing and `scan` looks where it does now), `toldSessions` in `Agents`, and what
+is followed, tried and priced in `Transcripts`. The sample's `tests` and `commits` are given to its store when it is made.
 
 `agents.callTimes(starts)` takes the place of `callTimes` and `callsMoved`: no one outside has to say calls moved.
 `cli.mjs` is another process, so the owner still looks at SQLite's `data_version` before it trusts its cache.
@@ -197,12 +217,18 @@ Six phases. Each ends with the monitor working, every test passing, lint, format
 under Testing without a difference. One commit for each task.
 
 **1. Safety net**
-1. `monitor/structure.test.mjs`, with today's breaches listed by name. The list may only get shorter.
-2. `dev/parity/answers.mjs` takes a commit to compare with (D12), and `preload.mjs` finds the store at either place.
-   The commit is the one this work starts from.
+1. `monitor/structure.test.mjs` (D16), with today's breaches listed by name. The list may only get shorter.
+2. `dev/parity/answers.mjs` takes a commit to compare with (D12), and `preload.mjs` finds the store at either place, as
+   it is now and as a class. The commit is the one this work starts from. With one given: `trees`, `seed`, `serve` and
+   `ids` leave out what is only for the old base; both sides are asked in today's ids; and it also asks the routes the old
+   base had not (`/api/kpis/hours`, `/api/view/measure`, `/api/view/days`, `/api/datasets`, `/api/tests`), compares the
+   sample's answers whole, and compares what the socket sends: each topic on subscribing, after records are added, and
+   after time passes.
 3. A check in `dev/parity/` has both versions read the same invented transcripts and fleet records from nothing, then
-   again after they grow, and compares every table.
-4. Times written down: a first reading, a pass with nothing new, and each feed.
+   again after they grow, and compares every table but `meta`'s `first_read`. Both read at one and the same path, one
+   after the other, with the files' times set: paths and times are in the tables.
+4. Times taken by a tool in `dev/parity/`, the two versions in turn, the median of five: a first reading, a pass with
+   nothing new, and each feed. Written in the ledger and the report.
 
 **2. Folders: files move and split, nothing in them is rewritten**
 5. `core/` `projects/` `agents/` `fleets/` `testruns/` `dashboards/`, with their tests.
@@ -214,11 +240,12 @@ under Testing without a difference. One commit for each task.
 9. `Dashboards` and `Presets`.
 10. `Projects`.
 11. `Fleets`, with the waits left out of the count.
-12. `Agents`: a session saved or deleted with its spend, tokens, steps and live records in one transaction.
+12. `Agents`: a session saved with its spend, tokens, steps and live records in one transaction. Nothing deletes one.
 13. The tool-call cache inside `Agents` (D4).
 
 **4. KPIs**
-14. `reports/kpis/rows.mjs`: rows read once in a build; D10 and D11.
+14. `reports/kpis/rows.mjs`: rows read once in a build; D10 and D11. When the monitor began is one function there, used by
+    the KPIs and by `focusOf`, which today takes the present moment until the KPIs have been asked for.
 15. Each KPI a definition, in files by group. A test holds them to the list in `app/schema`, both ways.
 16. Measured again (D7).
 
@@ -251,12 +278,13 @@ owner directly, and the exact list of folders, are this design's own.
 - **builder.** The suites `monitor`, `pages` and `rules` pass after every task. Tests move with their files and change
   only what they import, except where a task makes a new class. New: the structure test; each owner over `:memory:`; the
   KPI definitions against `app/schema`; a `Monitor` started and stopped twice in one test, leaving no timer, watcher,
-  child process or socket.
+  child process or socket; and one stopped while it is still starting, which never makes its first pass.
 - **By hand at the end of each phase, not in CI:** the same answers (task 2's tool) and the same tables (task 3's).
 - **No slower:** the times of task 4, taken again at the end of phases 4 and 6. More than a tenth slower is a regression.
 - **The walk.** On a monitor of its own with a scratch `CLAUDE_CONFIG_DIR`: the dashboard opens with its starters; a
   panel is added, set and removed; a preset is saved and deleted; a session opens in the Session view; a transcript that
-  grows shows within about two seconds; the catalog's samples draw; stopping the monitor ends it at once.
+  grows shows within about two seconds; the catalog's samples draw; stopping the monitor ends it at once. Its folder is
+  empty to begin with: the walk writes invented transcripts under `projects/` in it first, and adds lines to one.
 - **The owner's look, before it lands:** the same steps, on the finished build in the fleet's worktree, started on a
   port of its own over invented records.
 
@@ -276,6 +304,14 @@ owner directly, and the exact list of folders, are this design's own.
 | F1 | `dev/parity/trees.mjs` edits files only its old base has, and `ids.mjs` maps that base's ids | D12; task 2 |
 | F2 | `monitor/feeds/kpis.mjs` writes `meta` while answering a page | D10; task 14 |
 | F3 | The rule for a done task is the same in two places, but what each leaves out before it is not | D11; task 14 |
-| F4 | Opening a session in detail writes what it read (`detailOf`), from a GET | It stays so; the route asks `Agents`. Task 12 |
+| F4 | Opening a session in detail writes what it read (`detailOf`), from a GET | It stays so; the route asks `Transcripts` (D19). Task 12, and 17 |
 | F5 | `Agents` is the largest owner | A folder of several files behind one class. Past 400 lines its live records are split off; the 800-line rule stands. Task 12 |
 | F6 | Other work in `monitor/` during phases 2 and 3 would conflict | The owner keeps other changes out until it lands |
+| F7 | `fleets/` writes two tables of others today: `agent.run_id` (`link`) and `project.untimed` (`derive`) | `agents.ranIn`, as designed, and `projects.untimed(id, n)`. Tasks 10 to 12 |
+| F8 | What is saved for several owners at once (a fleet's records, a transcript and how far it was read) is one transaction today | `store.tx` inside another joins it, as now; every owner writes through it. Tasks 8 to 12 |
+| F9 | A project first met in a transcript that then fails to be read is taken back, but `roots` still has its id; what follows in that project cannot be saved until the monitor starts again | A bug from before, kept as it is and told to the owner (Out of scope). Task 10 |
+| F10 | Left running by today's stop: the watching of `app/`, the two servers, the first pass's timer, the pass and its watchers, the sample's database, a topic asked for again after three seconds, and git | Each ended by the class that has it. Tasks 17 to 19 |
+| F11 | `app/imports.test.mjs` lists the files that may name `mockups` | `serve.mjs` keeps that line, so the test does not change. Task 19 |
+| F12 | CI runs `mounts`, `together` and `bars` through `preload.mjs`, which fails once the store moves | Task 2 is before task 5, and each is run at the end of phases 2 and 3 |
+| F13 | SQL without an `order by` gives rows in an order that a change of its text can change | Moved queries keep their text; one that has to change is held by tasks 2 and 3 · build-time risk: tasks 14 and 15 |
+| F14 | What is asked of git or worked out may still be under way when the store closes | D22; the test of stopping waits for it · build-time risk: task 19 |
