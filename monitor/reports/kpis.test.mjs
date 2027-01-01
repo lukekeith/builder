@@ -8,7 +8,8 @@ import { Store } from '../core/store.mjs'
 import { KPIS, GROUPS, SOURCES, TOPICS, UNITS } from '../../app/schema/kpi.js'
 import { paceView } from '../agents/pace.mjs'
 import { waitsView } from '../fleets/waits.mjs'
-import { counted, hours, figureOf, kpisView, commitsOf, commitsBy, focusOf, most } from './kpis.mjs'
+import { kpisView, commitsOf, commitsBy, focusOf } from './kpis.mjs'
+import { counted, hours, figureOf, most } from './kpis/math.mjs'
 import { ownersOf } from '../web/owners.mjs'
 
 process.env.TZ = 'UTC' // the buckets are of this machine's days

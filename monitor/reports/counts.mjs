@@ -14,6 +14,8 @@
 //                   adds up to how many there were
 //   tasks-done      a plan task once, for the agent that was last at it
 //   features-landed · fleet-runs   known by their project (and feature) alone
+import { doneTasks } from './kpis/rows.mjs'
+
 const TEN = 600000,
   TALLIED = { 'lines-added': 'added', 'test-runs': 'tests', 'failed-steps': 'failed' }
 const earliest = (list) => list.reduce((m, [, t]) => Math.min(m, t), Infinity)
@@ -52,14 +54,12 @@ export function countsOf(db, { who, names, cuts, now, from, fine = false, only =
       }),
     from(began),
   )
-  // the same task given to a second agent is still one; one just heard from may still be at it
-  const tasks = new Map()
-  if (wanted('tasks-done'))
-    for (const r of db.all(
+  add('tasks-done', () => {
+    const rows = db.all(
       "select id, project_id p, feature f, parent_id parent, task, b from agent where role = 'implement' and task is not null and b is not null order by b",
-    ))
-      if (now - r.b > 120000) tasks.set(`${r.p}|${r.f ?? r.parent}|${r.task}`, [r.id, r.b, 1])
-  add('tasks-done', () => [...tasks.values()])
+    )
+    return [...doneTasks(rows, now).values()].map((d) => [d.id, d.at, 1])
+  })
 
   const known = (key, sql) => {
     if (!wanted(key)) return

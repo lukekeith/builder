@@ -74,7 +74,7 @@ const LOG_DAYS = 2
  */
 export function tidy({ store: db, agents }, now = Date.now()) {
   db.tx(() => {
-    // when the monitor began, which the log says no longer (reports/kpis.mjs)
+    // when the monitor began, which the log says no longer (reports/kpis/rows.mjs beganAt)
     if (db.meta('first_read') == null) db.meta('first_read', db.get('select min(at) t from change')?.t ?? now)
     db.trimLog(now - LOG_DAYS * 86400000)
     db.meta('tidied', now)

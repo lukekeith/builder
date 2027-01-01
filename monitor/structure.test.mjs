@@ -96,7 +96,6 @@ test('each check catches a planted break', () => {
 })
 
 const KNOWN = Object.entries({
-  'reports/kpis.mjs': ['writes meta'],
   'serve.mjs': ['imports node:http', 'imports sample.mjs'],
 }).flatMap(([f, all]) => all.map((x) => `${f} ${x}`))
 
