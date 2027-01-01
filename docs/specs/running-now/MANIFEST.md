@@ -9,7 +9,8 @@ apps: builder
 contract: open
 hold: none
 go-ahead: none
-tests: none
+tests: walk=none review=end
+target: main
 walk: none
 verify: none
 ready: none
