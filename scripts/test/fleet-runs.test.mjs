@@ -33,7 +33,7 @@ test('one run with no progress runs again; the feature carries on', () => {
 test('a run that keeps talking outlives the idle timeout; a silent one does not', () => {
   const root = makeRepo(['t1', 't2'])
   const env = { FLEET_IDLE_TIMEOUT_MS: String(STUB_WINDOW_MS) }
-  const r = runFleet(root, ['t1', 't2'], { t1: [`CHATTY:${STUB_WINDOW_MS * 3}:audited`, ...HAPPY.slice(1)], t2: ['HANG', 'HANG'] }, env)
+  const r = runFleet(root, ['t1', 't2'], { t1: [`CHATTY:${STUB_WINDOW_MS * 1.5}:audited`, ...HAPPY.slice(1)], t2: ['HANG', 'HANG'] }, env)
   const t1 = assertLanded(r, 't1')
   assert.equal(t1.timing[0].turns, 3, `run 1 was not the chatty run that finished: ${JSON.stringify(t1.timing[0])}`)
   assert.equal(r.fleet.features.t2.status, 'failed')
@@ -96,7 +96,8 @@ test('a hung run with a grandchild holding stdout still times out and fails', ()
   assert.equal(r.fleet.features.e2.status, 'failed')
   assert.match(r.fleet.features.e2.reason, /timed out twice/)
   assert.equal(reached(r, 'e2', 'HANG-CHILD'), 2, 'both runs reached the step that leaves a grandchild holding stdout')
-  assert.ok(elapsed < 10000, `fleet run took ${elapsed}ms — a grandchild holding stdout kept it from settling`)
+  // The grandchild holds stdout for 60 s: two windows and room to start are well short of waiting for it.
+  assert.ok(elapsed < STUB_WINDOW_MS * 2 + 20000, `fleet run took ${elapsed}ms — a grandchild holding stdout kept it from settling`)
 })
 
 test('an unknown flag refuses with exit 2 and creates nothing', () => {

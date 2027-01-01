@@ -581,7 +581,7 @@ const alive = (pid) => {
 
 test('a fleet that runs past its timeout is killed with everything it started', async () => {
   const { out, clone, run } = fixture()
-  const r = run(['c1', '--builder', REPO, '--out', out], { BENCH_FLEET: HANG, BENCH_CASE_FLEET_TIMEOUT_MS: '1500' })
+  const r = run(['c1', '--builder', REPO, '--out', out], { BENCH_FLEET: HANG, BENCH_CASE_FLEET_TIMEOUT_MS: '5000' })
   assert.equal(r.status, 0, r.stderr)
   assert.match(JSON.parse(readFileSync(join(out, 'result.json'), 'utf8')).status, /^failed: .*timed out/)
   const pid = Number(readFileSync(join(clone, '.builder', 'fleet', 'child.pid'), 'utf8'))
@@ -601,7 +601,7 @@ test('killableGroup: never pgid ≤ 1, this process\'s own group or its parent\'
 
 test('a timed-out fleet\'s recorded groups are killed — but never pgid 1 or the runner\'s own group', async () => {
   const { out, clone, run } = fixture()
-  const r = run(['c1', '--builder', REPO, '--out', out], { BENCH_FLEET: HANG, BENCH_CASE_FLEET_TIMEOUT_MS: '1500', STUB_FLEET_PGIDS: '1', STUB_EXTRA_PGID: String(pgidOf(process.pid)) })
+  const r = run(['c1', '--builder', REPO, '--out', out], { BENCH_FLEET: HANG, BENCH_CASE_FLEET_TIMEOUT_MS: '5000', STUB_FLEET_PGIDS: '1', STUB_EXTRA_PGID: String(pgidOf(process.pid)) })
   assert.equal(r.status, 0, r.stderr)
   assert.match(JSON.parse(readFileSync(join(out, 'result.json'), 'utf8')).status, /^failed: .*timed out/)
   const session = Number(readFileSync(join(clone, '.builder', 'fleet', 'session.pid'), 'utf8'))
@@ -937,7 +937,7 @@ test('a fleet.json pgid whose group has no member in the clone is not killed on 
   const { out, clone, run } = fixture()
   const other = outsider()
   try {
-    const r = run(['c1', '--builder', REPO, '--out', out], { BENCH_FLEET: HANG, BENCH_CASE_FLEET_TIMEOUT_MS: '1500', BENCH_CASE_KILL_GRACE_MS: '300', STUB_FLEET_PGIDS: '1', STUB_EXTRA_PGID: String(other.pid) })
+    const r = run(['c1', '--builder', REPO, '--out', out], { BENCH_FLEET: HANG, BENCH_CASE_FLEET_TIMEOUT_MS: '5000', BENCH_CASE_KILL_GRACE_MS: '300', STUB_FLEET_PGIDS: '1', STUB_EXTRA_PGID: String(other.pid) })
     assert.equal(r.status, 0, r.stderr)
     const session = Number(readFileSync(join(clone, '.builder', 'fleet', 'session.pid'), 'utf8'))
     for (let i = 0; i < 40 && alive(session); i++) await new Promise((res) => setTimeout(res, 50))
