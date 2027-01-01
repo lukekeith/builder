@@ -1,5 +1,5 @@
 // What is on record, asked for as it is kept: projects, fleet runs, the agents that worked. The shapes the views draw
-// from are made in feeds/.
+// from are made in the files beside this one.
 const parse = (t, d = null) => {
   if (t == null) return d
   try {

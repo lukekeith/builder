@@ -1,5 +1,5 @@
 // The KPIs' figures, from the records (docs/specs/2026-12-29-kpi-panels-design.md). Those of this minute are
-// pace.mjs's.
+// agents/pace.mjs's.
 // A KPI that has none is shown with its sample figure, and the tile says so.
 //
 //   kpisView(db, { now, commits, lasting })   { now, buckets, kpis: { id: { since, 1: figure, 7: …, 30: …, 90: … } } }
@@ -27,7 +27,7 @@
 //   peak-agents · parallelism   sessions and agents at work at once: the most, and on average while anything was
 //   files-changed different files edited or created · lines-added · test-runs · failed-steps: from the transcripts'
 //   steps
-//                    (collect/tally.mjs). reading: they are still being counted for the first time
+//                    (agents/tally.mjs). reading: they are still being counted for the first time
 //   fix-rounds       fixes sent out for a task, for each task built · tasks-per-hour: tasks built, for each active hour
 //   waiting minutes features stood stopped (parked or failed), one waiting now up to now; ignored ones left out
 //   response         how long each stop had waited when the feature was taken up again: the median, in minutes
@@ -372,7 +372,7 @@ function more(db, { now, from, earliest, every, by, busy, seen, landed, spare, t
     },
     projects: { at: (a, b) => shares(a, b).length, over: 0, since: seen },
   }
-  // from the steps in the transcripts (collect/tally.mjs): the first time, all of them have to be read again for these
+  // from the steps in the transcripts (agents/tally.mjs): the first time, all of them have to be read again for these
   const steps = ['files-changed', 'lines-added', 'test-runs', 'failed-steps', 'switches']
   if (+(db.meta('untallied') ?? 0) > 0)
     return Object.assign(

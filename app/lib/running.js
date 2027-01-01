@@ -1,7 +1,7 @@
 // Is a run still going: what Claude Code says its session is doing (/api/sessions), or, where nothing says, how lately
 // it wrote.
 // ms: where nothing says what a session is doing, only when it last did something: quiet for this long, it has stopped
-// (as monitor/collect/work.mjs tells a stretch of work)
+// (as monitor/agents/work.mjs tells a stretch of work)
 export const QUIET = 10 * 60000
 // ms: an agent left working by a session that is itself idle is still at it while it wrote this lately
 const LAG = 2 * 60000

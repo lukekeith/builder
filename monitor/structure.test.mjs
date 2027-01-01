@@ -5,6 +5,7 @@
 // KNOWN is what breaks it today. It only gets shorter: a breach that is mended has its line taken out.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join, posix } from 'node:path'
 
@@ -66,6 +67,7 @@ function breaches(files) {
 }
 
 const MONITOR = import.meta.dirname
+const ROOT = join(MONITOR, '..')
 const FILES = Object.fromEntries(
   readdirSync(MONITOR, { recursive: true })
     .filter((f) => f.endsWith('.mjs') && !/\.test\.mjs$|(^|\/)(testing|sample|sample-tests)\.mjs$/.test(f))
@@ -113,4 +115,21 @@ test('the monitor keeps to its order, but for what is listed', () => assert.deep
 test('every file is in a folder of its subject, or above them all', () => {
   const above = Object.keys(FILES).filter((f) => !FOLDERS.includes(f.split('/')[0]))
   assert.deepEqual(above.sort(), ['banner.mjs', 'cli.mjs', 'monitor.mjs', 'serve.mjs'])
+})
+
+test('nothing names a file where it was', () => {
+  const was = '(collect|feeds|repo)/[a-z]+\\.mjs|monitor/(store|api|live|routes|misfits|approval)\\.mjs'
+  const r = spawnSync('git', [
+    '-C',
+    ROOT,
+    'grep',
+    '-nE',
+    was,
+    '--',
+    ':!docs',
+    ':!CHANGELOG.md',
+    ':!dev/parity',
+    ':!monitor/structure.test.mjs',
+  ])
+  assert.equal(String(r.stdout), '')
 })

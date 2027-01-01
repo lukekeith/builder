@@ -1,6 +1,6 @@
 // What the monitor sends: every feed the views draw from, its fields described once. The catalog shows them in a view's
-// docs and checks the records on screen against them; feeds.test.mjs checks the monitor's own answers, so a feed that
-// changes without its description fails a test.
+// docs and checks the records on screen against them; monitor/reports/feeds.test.mjs checks the monitor's own answers,
+// so a feed that changes without its description fails a test.
 //
 //   FEEDS[id] = { path, about, code, of?, fields: [{ at, type, about, optional, nullable, values }] }
 //     path   where it is asked for; of: it is about one run, whose id goes in the address (?ids=)

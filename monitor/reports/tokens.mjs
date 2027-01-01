@@ -1,5 +1,5 @@
 // Tokens written, for the token monitor (app/views/tokens/draw.js), and the agents at work now, for the treemap.
-// Output tokens, as the Tokens a second KPI counts them (pace.mjs): a reply counts when it is finished.
+// Output tokens, as the Tokens a second KPI counts them (agents/pace.mjs): a reply counts when it is finished.
 //
 //   about(db)               agent id → { project, feature, work, model, name } — what it is counted under
 //   tokensView(db, now)     { now, since, todo, periods: { hour, 1, 7, 30, 90 }, tens, hours }

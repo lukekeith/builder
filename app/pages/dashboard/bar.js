@@ -22,7 +22,7 @@ export function bar(top, { domain }) {
   return { tabs, logo }
 }
 /**
- * what the monitor could not read (monitor/feeds/problems.mjs): said while there is any, and pressed, what each one is
+ * what the monitor could not read (monitor/core/problems.mjs): said while there is any, and pressed, what each one is
  */
 function troubles(domain) {
   const button = h(

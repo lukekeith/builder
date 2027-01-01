@@ -8,9 +8,9 @@
 //
 //   tokens         what it wrote (output)
 //   spend          dollars. A session records its cost for itself and the agents it sent out, by kind of agent and
-//                  model (collect/spend.mjs); each kind's is shared out among its agents by the tokens each
+//                  model (agents/spend.mjs); each kind's is shared out among its agents by the tokens each
 //                  used. One at the keyboard records it only when it ends
-//   lines-added · test-runs   from the steps of its transcript (collect/tally.mjs)
+//   lines-added · test-runs   from the steps of its transcript (agents/tally.mjs)
 //   files-changed  different files. A session is a run for each spell of work: a file counts once in each
 import { ROLES } from '../agents/spend.mjs'
 

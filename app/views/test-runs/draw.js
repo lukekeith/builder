@@ -11,7 +11,7 @@
 //   · in a narrow panel the steps of testing are one column, and the step is a word beside the glob
 //
 // It is still nearly all of the time: it is drawn while something moves, and else once a second, for the time.
-// Records: panel.data.watch('tests') (monitor/feeds/tests.mjs). Always the present: it follows no clock.
+// Records: panel.data.watch('tests') (monitor/testruns/tests.mjs). Always the present: it follows no clock.
 import { canvas } from '../../ui/chart/canvas/canvas.js'
 import { projectColors } from '../../lib/projects.js'
 import { ALL } from '../../lib/context.js'

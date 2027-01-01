@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// The Builder monitor: one process that reads every source into the database (collect/), serves the dashboard and
-// the catalog (the pages under app/), the API (api.mjs) and the socket that pushes changes (live.mjs).
+// The Builder monitor: one process that reads every source into the database (monitor.mjs), serves the dashboard and
+// the catalog (the pages under app/), the API (web/api.mjs) and the socket that pushes changes (web/live.mjs).
 //   /            the dashboard · /d/<id> one of several · /catalog  the workshop the views are made in
 //   /api/…       what the pages read · /api/live  the socket
 //   npm run dev:all   (or: node monitor/serve.mjs [port])   start it, or say it is already running
@@ -9,7 +9,7 @@
 //                     a change under monitor/ starts it again and the open pages load again
 //   npm run dev:stop  (or: node monitor/serve.mjs --stop)   stop the one that is running
 // It listens on this machine only, and writes nowhere but its database (monitor/cli.mjs status says where that is). The
-// one thing it starts is a terminal window, for a choice pressed on something that is waiting (waits.mjs).
+// one thing it starts is a terminal window, for a choice pressed on something that is waiting (fleets/waits.mjs).
 import { banner } from './banner.mjs'
 import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
@@ -216,9 +216,9 @@ const sampled = () => {
   }
   return sample.handle
 }
-// Approving a view from the catalog (approval.mjs): asked for, how many panels have the view; sent by a page of this
-// monitor, the mark is written in views/approved.js — and the list read again at once, so a panel can be given the
-// view.
+// Approving a view from the catalog (dashboards/approval.mjs): asked for, how many panels have the view; sent by a page
+// of this monitor, the mark is written in views/approved.js — and the list read again at once, so a panel can be given
+// the view.
 async function approval(req, res, at) {
   const say = (status, d) =>
     res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify(d))

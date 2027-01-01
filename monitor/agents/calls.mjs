@@ -1,5 +1,5 @@
-// How long each agent's tool calls took, by what they were: for the treemap's shading (kpis.mjs focusOf). There are
-// hundreds of thousands of them and only the agents at work make more, so what each came to is kept, and worked out
+// How long each agent's tool calls took, by what they were: for the treemap's shading (reports/kpis.mjs focusOf). There
+// are hundreds of thousands of them and only the agents at work make more, so what each came to is kept, and worked out
 // again for those whose calls were written since.
 //
 //   callTimes(db, starts)   agent → for each of starts, ms after it in the order of ACTS (app/lib/work.js). Not to be

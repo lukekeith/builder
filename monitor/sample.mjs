@@ -644,11 +644,11 @@ export function sampleDb(now = Date.now()) {
       )
   })
   const ids = Object.fromEntries(PROJECTS.map((name) => [name, pid(name)]))
-  db.tests = (at) => sampleTests(ids, at) // in place of the test service's files (feeds/tests.mjs)
+  db.tests = (at) => sampleTests(ids, at) // in place of the test service's files (testruns/tests.mjs)
   db.commits = db
     .all(
       "select s.at, a.project_id p from step s join agent a on a.id = s.agent_id where s.kind = 'commit' order by s.at",
     )
-    .map((r) => [r.at, r.p]) // in place of asking git (kpis.mjs commitsBy)
+    .map((r) => [r.at, r.p]) // in place of asking git (reports/kpis.mjs commitsBy)
   return db
 }

@@ -1,5 +1,5 @@
 // What the monitor could not read, so that a page can say so: records that are there but cannot be read, and a fleet
-// that is at work while its records are nowhere to be found. Kept in memory: each pass (collect/index.mjs) says again
+// that is at work while its records are nowhere to be found. Kept in memory: each pass (monitor.mjs) says again
 // what is still wrong, and one that is not said again is gone.
 //
 //   problem(db, key, { kind, project, what, why }, now)   this is wrong · kind: 'fleet' | 'transcript' | 'missing'

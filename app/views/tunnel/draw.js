@@ -5,7 +5,7 @@
 // coil leaves the centre and travels outward past the viewer — flying down a tunnel that is being built at its far end.
 //
 // What is drawn is all the agent work on this machine (from the monitor, lib/api.js: every Claude transcript
-// under ~/.claude/projects — monitor/collect/work.mjs): the sessions you ran yourself, headless builder runs, and every
+// under ~/.claude/projects — monitor/agents/work.mjs): the sessions you ran yourself, headless builder runs, and every
 // agent either of them sent out, in every project. Every unit of work is an arc of its own, as long as it ran, in a
 // band of its own across the coil's thickness — so there is one band while one agent is working and ten while ten are,
 // and the arcs sit apart like the sessions on that helix instead of end to end like a bar. A band is a chart of its

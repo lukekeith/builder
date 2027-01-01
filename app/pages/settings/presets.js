@@ -3,7 +3,7 @@
 // list down its left side and the form in a panel of its own (split). A preset is made from what is set, saved again
 // after a change, and renamed, copied and deleted from the menu under its three dots. The ones that come with a view
 // are its docs' examples (views/<view>/docs.js); the person's own are in the monitor's database, never in a file
-// (monitor/repo/presets.mjs).
+// (monitor/dashboards/presets.mjs).
 //
 //   const p = presets({ read, use, shot, onPick, split }) p.el: the tabs, or (split) the form alone and p.list the
 //   list · p.form: where the form goes · p.tab('presets' | 'configure')

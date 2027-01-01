@@ -225,7 +225,7 @@ export function open(path = dbPath(), { migrations = MIGRATIONS() } = {}) {
     )
     return rows.filter((r) => wants(topics, r.topic)).map((r) => ({ ...r, data: r.data ? JSON.parse(r.data) : null }))
   }
-  /** is the log cut off after `seq`: were there changes since that it no longer has? (collect/index.mjs tidy) */
+  /** is the log cut off after `seq`: were there changes since that it no longer has? (monitor.mjs tidy) */
   db.cutOff = (seq) => seq < (db.get('select min(seq) n from change').n ?? 1) - 1
   return db
 }

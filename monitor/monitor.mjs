@@ -63,7 +63,7 @@ export function pass(
   db.meta('untallied', keep(db)) // and those not read in full yet: Claude Code deletes a transcript after some weeks
   keepTokens(db, { now })
   trimLive(db, now)
-  writeSessions(db, openSessions(configDir)) // what the real-time KPIs are made of (pace.mjs)
+  writeSessions(db, openSessions(configDir)) // what the real-time KPIs are made of (agents/pace.mjs)
   if (!(now - db.meta('tidied') < 3600000)) tidy(db, now)
   db.meta('last_pass', now)
   return { read, fleets, changes: db.lastSeq() - from, ms: Date.now() - began }
@@ -115,7 +115,7 @@ const LOG_DAYS = 2
  */
 export function tidy(db, now = Date.now()) {
   db.tx(() => {
-    // when the monitor began, which the log says no longer (kpis.mjs)
+    // when the monitor began, which the log says no longer (reports/kpis.mjs)
     if (db.meta('first_read') == null) db.meta('first_read', db.get('select min(at) t from change')?.t ?? now)
     // the last one is kept: its number is where the log is at
     db.run('delete from change where at < ? and seq < (select max(seq) from change)', now - LOG_DAYS * 86400000)

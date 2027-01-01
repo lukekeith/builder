@@ -608,7 +608,7 @@ export function selectionView(db, picks, now = Date.now()) {
 
 /**
  * What each kind of agent cost. cells: everything, of which guess is what is not recorded yet — a session writes down
- * its cost when it ends, so one still going is worked out from its tokens (collect/spend.mjs) until it does.
+ * its cost when it ends, so one still going is worked out from its tokens (agents/spend.mjs) until it does.
  * One project: its fleet's sessions. Every project: all there is a cost for, a headless run that is no fleet's under
  * 'other'.
  */

@@ -124,8 +124,8 @@ export function split(agents, cost, rate = {}) {
 
 /**
  * Every fleet transcript of a project → dollars per ten minutes, per kind of agent, per model. Given the fleet's
- * sessions (as views.mjs groups them), also dollars per fleet run per kind of agent — what a view needs to say what
- * an audit, a build or a walk usually costs an hour.
+ * sessions (as reports/views.mjs groups them), also dollars per fleet run per kind of agent — what a view needs to say
+ * what an audit, a build or a walk usually costs an hour.
  */
 export function collectSpend(projectPath, configDir, sessions = []) {
   const root = join(configDir, 'projects'),

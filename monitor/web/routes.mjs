@@ -222,7 +222,7 @@ const WAITS = [
   },
 ]
 const VIEWS = [
-  // the shapes the views draw from (feeds/)
+  // the shapes the views draw from (reports/)
   {
     method: 'GET',
     path: '/api/view/work',
@@ -314,7 +314,7 @@ const VIEWS = [
   })),
 ]
 const RECORDS = [
-  // what is on record, as it is kept (repo/work.mjs)
+  // what is on record, as it is kept (reports/work.mjs)
   {
     method: 'GET',
     path: '/api/vizzes',
@@ -416,7 +416,7 @@ const RECORDS = [
     },
   },
 ]
-/** what is also sent as it changes (feeds/states.mjs) */
+/** what is also sent as it changes (web/states.mjs) */
 const SENT = Object.entries(STATES).map(([topic, s]) => ({
   method: 'GET',
   path: s.path,
