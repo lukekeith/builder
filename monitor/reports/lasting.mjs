@@ -3,7 +3,8 @@
 //
 //   lastingOf(db) [[t, share], …] oldest first: a commit of the person's own, t when its 14 days were up, and the share
 //                     (0 to 1) of the lines it wrote that were still there; null if no project's git could be read.
-//                     Worked out again only for a repository that has moved on.
+//                     Worked out again only for a repository that has moved on. Its git ends as the database closes,
+//                     and the answer from then on is null.
 //   lastingNow(db) the same without waiting: what was last worked out, or 'reading' while it is read for the first time
 //                     (seconds, on a machine with much history), with a new reading begun when that is a minute old
 //
@@ -43,9 +44,9 @@ const PATHS = [
   ...['*.min.*', '*.generated.*', '*.gen.*', '*.pb.*'].map((x) => `:(exclude)${x}`),
 ]
 
-const git = (dir, ...args) =>
+const git = (signal, dir, ...args) =>
   new Promise((done) =>
-    execFile('git', ['--git-dir', dir, ...args], { timeout: 8000 }, (e, out) => done(e ? null : out.trim())),
+    execFile('git', ['--git-dir', dir, ...args], { timeout: 8000, signal }, (e, out) => done(e ? null : out.trim())),
   )
 
 /**
@@ -123,7 +124,7 @@ async function reading(input) {
 }
 
 /** a repository's main branch: the remote's own, else main or master, else what is checked out */
-async function mainOf(dir) {
+async function mainOf(signal, dir) {
   for (const ref of [
     'refs/remotes/origin/HEAD',
     'refs/remotes/origin/main',
@@ -132,12 +133,12 @@ async function mainOf(dir) {
     'refs/heads/master',
     'HEAD',
   ]) {
-    const sha = await git(dir, 'rev-parse', '--verify', '--quiet', `${ref}^{commit}`)
+    const sha = await git(signal, dir, 'rev-parse', '--verify', '--quiet', `${ref}^{commit}`)
     if (sha) return sha
   }
   return null
 }
-async function commitsIn(dir, sha, now) {
+async function commitsIn(signal, dir, sha, now) {
   const p = spawn(
     'git',
     [
@@ -163,7 +164,7 @@ async function commitsIn(dir, sha, now) {
       '--',
       ...PATHS,
     ],
-    { stdio: ['ignore', 'pipe', 'ignore'] },
+    { stdio: ['ignore', 'pipe', 'ignore'], signal },
   )
   p.stdout.setEncoding('utf8')
   const ended = new Promise((done) => p.on('error', () => done(1)).on('close', done)),
@@ -192,7 +193,7 @@ async function read(db, now) {
           execFile(
             'git',
             ['-C', r, 'rev-parse', '--path-format=absolute', '--git-common-dir'],
-            { timeout: 8000 },
+            { timeout: 8000, signal: db.signal },
             (e, out) => done(e ? null : out.trim()),
           ),
         ),
@@ -204,12 +205,12 @@ async function read(db, now) {
     left = [...dirs]
   let any = false
   const work = async () => {
-    for (let dir; (dir = left.pop());) {
-      const [sha, mail] = await Promise.all([mainOf(dir), git(dir, 'config', 'user.email')])
+    for (let dir; !db.signal.aborted && (dir = left.pop());) {
+      const [sha, mail] = await Promise.all([mainOf(db.signal, dir), git(db.signal, dir, 'config', 'user.email')])
       if (!sha || !mail) continue
       let had = kept.get(dir)
       if (had?.sha !== sha || had.day !== day) {
-        const commits = await commitsIn(dir, sha, now)
+        const commits = await commitsIn(db.signal, dir, sha, now)
         if (!commits) continue
         kept.set(dir, (had = { sha, day, commits }))
       }
@@ -224,13 +225,14 @@ async function read(db, now) {
   return any ? [...mine.values()].sort((a, b) => a[0] - b[0]) : null
 }
 export function lastingOf(db, now = Date.now()) {
+  if (db.signal.aborted) return Promise.resolve(null)
   const had = busy.get(db)
   if (had && (had.reading || now - had.at < 6e4)) return had.list
   const mark = { at: now, reading: true, last: had?.last }
   mark.list = read(db, now)
     .then(
-      (list) => (mark.last = list),
-      () => mark.last ?? null,
+      (list) => (db.signal.aborted ? null : (mark.last = list)),
+      () => (db.signal.aborted ? null : (mark.last ?? null)),
     )
     .finally(() => {
       mark.reading = false
@@ -239,6 +241,7 @@ export function lastingOf(db, now = Date.now()) {
   return mark.list
 }
 export function lastingNow(db, now = Date.now()) {
+  if (db.signal.aborted) return null
   lastingOf(db, now)
   return busy.get(db).last === undefined ? 'reading' : busy.get(db).last
 }

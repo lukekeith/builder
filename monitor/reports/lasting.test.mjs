@@ -1,4 +1,4 @@
-import test from 'node:test'
+import test, { after } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
@@ -6,13 +6,14 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { Store } from '../core/store.mjs'
 import { lastingOf, lastingNow, LASTS } from './lasting.mjs'
+import { commitsBy } from './commits.mjs'
 
 const DAY = 864e5,
   NOW = Date.parse('2026-12-29T12:00:00.000Z')
 const lines = (tag, n) => Array.from({ length: n }, (_, i) => `const ${tag}${i} = make('${tag}', ${i})`)
 
-/** a repository of its own, with commits made on the days asked for */
-async function repo(fn) {
+/** a store whose one project is a repository of its own, with commits made on the days asked for */
+function made() {
   const root = mkdtempSync(join(homedir(), '.builder-lasting-')),
     db = new Store(':memory:')
   const git = (args, env = {}) =>
@@ -33,6 +34,10 @@ async function repo(fn) {
       GIT_COMMITTER_DATE: at,
     })
   }
+  const drop = () => {
+    db.close()
+    rmSync(root, { recursive: true, force: true })
+  }
   try {
     git(['init', '-q', '-b', 'main'])
     git(['config', 'user.email', 'me@example.com'])
@@ -40,15 +45,32 @@ async function repo(fn) {
     git(['config', 'commit.gpgsign', 'false'])
     db.put('project', { id: 'p', identity: 'n:p', name: 'p' })
     db.run("insert into project_path values ('m', ?, 'p')", root)
+  } catch (e) {
+    drop()
+    throw e
+  }
+  return { db, git, commit, drop }
+}
+
+async function repo(fn) {
+  const { db, git, commit, drop } = made()
+  try {
     await fn({
       commit,
       git,
       read: async () => (await lastingOf(db, NOW)).map(([t, v]) => [Math.round((NOW - t) / DAY), +v.toFixed(3)]),
     })
   } finally {
-    db.close()
-    rmSync(root, { recursive: true, force: true })
+    drop()
   }
+}
+
+/** a store with one commit in its repository, dropped when the tests are over */
+function one() {
+  const { db, commit, drop } = made()
+  after(drop)
+  commit(1, { 'a.js': lines('a', 40) })
+  return db
 }
 
 test('the share of a commit still there 14 days on, dated when those are up', () =>
@@ -111,4 +133,19 @@ test('no repository to read: no figure', async () => {
   } finally {
     db.close()
   }
+})
+
+test('git ends with the store, without a word', async () => {
+  const s = await one() // a store whose one project is a repository, made as `repo` does
+  const all = [lastingOf(s), commitsBy(s)]
+  s.close()
+  assert.deepEqual(await Promise.all(all), [null, null])
+  assert.deepEqual(await Promise.all([lastingOf(s), commitsBy(s)]), [null, null])
+})
+
+test('a closed store that was never asked is asked nothing', async () => {
+  const s = one()
+  s.close()
+  assert.deepEqual(await Promise.all([lastingOf(s), commitsBy(s)]), [null, null])
+  assert.equal(lastingNow(s), null)
 })
