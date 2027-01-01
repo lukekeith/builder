@@ -366,7 +366,8 @@ export async function mount(panel) {
         `${Math.max(0, Math.floor((now - SES.a) / 3600000))} h ${String(Math.max(0, Math.floor(((now - SES.a) % 3600000) / MIN))).padStart(2, '0')} m`,
       ],
       ['agents working', String(busy)],
-      ['merged so far', `${S.MERGES.filter((m) => m <= now).length} of ${SES.features.length}`],
+      // of this run's own: the strip has every run's merges on it
+      ['merged so far', `${SES.features.filter((f) => !f.open && f.b <= now).length} of ${SES.features.length}`],
     ])
   })
 }
