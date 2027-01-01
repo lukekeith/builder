@@ -3,7 +3,7 @@
 //   const side = await start('next')   → { url, at, tick(ms), get(path), stop(), log() }
 //
 // It cannot read a real record. Its environment is built from nothing, node itself refuses any file outside
-// .builder/parity/, and before it is handed over it must answer with the invented projects and no others.
+// its room (trees.mjs), and before it is handed over it must answer with the invented projects and no others.
 import { spawn, execFileSync } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, rmSync } from 'node:fs'
 import { createServer } from 'node:net'
@@ -81,6 +81,8 @@ const taken = (port) =>
     s.listen(port, '127.0.0.1', () => s.close(() => yes(false)))
   })
 
+// fill(folder) is called in place of copying the seed, to write records the side then reads
+// names: the projects to wait for
 export async function start(side, o = {}) {
   for (let i = 0; ; i++) {
     try {
@@ -93,12 +95,24 @@ export async function start(side, o = {}) {
     }
   }
 }
-async function begin(side, { change = null, port = null, dev = false, git = false, fresh = true, own = side } = {}) {
+async function begin(
+  side,
+  {
+    change = null,
+    port = null,
+    dev = false,
+    git = false,
+    fresh = true,
+    own = side,
+    fill = null,
+    names = PROJECTS,
+  } = {},
+) {
   if (port === 4517) throw new Error('4517 is the real monitor')
   if (port && (await taken(port))) throw new Error(`port ${port} is in use`)
   port ??= await freePort()
   tools()
-  const kept = seed()
+  const kept = fill ? null : seed()
   let at = own === side ? make(side, { change }) : tree(side) // many of one side at once: the tree was made before them
   if (dev && own !== side) {
     cpSync(at, tree(own), { recursive: true })
@@ -109,9 +123,12 @@ async function begin(side, { change = null, port = null, dev = false, git = fals
       rmSync(join(folder(own), d), { recursive: true, force: true })
       mkdirSync(join(folder(own), d), { recursive: true })
     }
-    const db = join(folder(own), 'config', 'builder', 'monitor.db')
-    mkdirSync(dirname(db), { recursive: true })
-    cpSync(kept, db)
+    if (fill) fill(folder(own))
+    else {
+      const db = join(folder(own), 'config', 'builder', 'monitor.db')
+      mkdirSync(dirname(db), { recursive: true })
+      cpSync(kept, db)
+    }
   }
   const child = spawn(
     process.execPath,
@@ -158,15 +175,17 @@ async function begin(side, { change = null, port = null, dev = false, git = fals
         )
       try {
         if (!listening) throw new Error('not listening yet')
-        await get('/api/projects')
-        break
+        const found = (await get('/api/projects')).map((p) => p.name)
+        // a side that reads its records itself answers before it has: wait, unless what it names was never invented
+        if (names.every((n) => found.includes(n)) || found.some((n) => !names.includes(n))) break
+        throw new Error('the records are not read yet')
       } catch (e) {
         if (i > 200) throw new Error(`${side} is not answering: ${e.message}\n${log}`)
       }
       await new Promise((yes) => setTimeout(yes, 50))
     }
-    const names = (await get('/api/projects')).map((p) => p.name).sort()
-    if (names.join() !== PROJECTS.join())
+    const answered = (await get('/api/projects')).map((p) => p.name).sort()
+    if (answered.join() !== [...names].sort().join())
       throw new Error(`${side} answered with projects that were not invented here: stopped before any page was opened`)
   } catch (e) {
     await stop()
