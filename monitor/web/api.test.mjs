@@ -4,8 +4,7 @@ import { mkdtempSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Store } from '../core/store.mjs'
-import { derive, link } from '../fleets/fleet.mjs'
-import { Projects } from '../projects/index.mjs'
+import { ownersOf } from './owners.mjs'
 import { exportTo, importFrom, status } from '../cli.mjs'
 import { Dashboards } from '../dashboards/dashboards.mjs'
 import * as V from '../reports/views.mjs'
@@ -200,7 +199,7 @@ test('a feature in flight is given as open, its run ending now, with the progres
     Date.now() - 4 * MIN,
     Date.now() - MIN,
   )
-  derive(db, new Projects(db), 'p1')
+  ownersOf(db).fleets.derive('p1')
   const s = await served(db)
   try {
     const fleet = (await s.get('/api/view/fleet?project=p1')).body,
@@ -322,8 +321,9 @@ test('every project together: one answer, names told apart, what is estimated sa
     step,
     step,
   )
-  derive(db, new Projects(db), 'p2', T0 + 300 * MIN)
-  link(db, 'p2')
+  const { fleets } = ownersOf(db)
+  fleets.derive('p2', T0 + 300 * MIN)
+  fleets.link('p2')
   const s = await served(db)
   try {
     const all = (kind) => s.get(`/api/view/${kind}?project=*`).then((r) => r.body),

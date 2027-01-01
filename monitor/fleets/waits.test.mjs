@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { Store } from '../core/store.mjs'
 import { api } from '../web/api.mjs'
 import { ownersOf } from '../web/owners.mjs'
-import { waitsView, ignore, commandOf, recordOf } from './waits.mjs'
+import { waitsView, commandOf, recordOf } from './waits.mjs'
 
 const T0 = Date.parse('2026-12-01T10:00:00.000Z'),
   MIN = 60000
@@ -107,16 +107,17 @@ test('what is waiting: only what has stopped, with why, its record and the choic
 })
 
 test('one that is ignored is not counted, until it stops again', () => {
-  const { db, done } = seeded()
+  const { db, done } = seeded(),
+    { fleets } = ownersOf(db)
   try {
-    assert.equal(ignore(db, 'p1/cart', true, T0 + 40 * MIN), true)
-    assert.equal(ignore(db, 'p1/none'), false)
+    assert.equal(fleets.ignore('p1/cart', true, T0 + 40 * MIN), true)
+    assert.equal(fleets.ignore('p1/none'), false)
     const v = waitsView(db)
     assert.deepEqual([v.open.map((w) => w.feature), v.ignored.map((w) => w.feature)], [['tax'], ['cart']])
     db.put('stop', { id: 's3', project_id: 'p1', feature: 'cart', at: T0 + 50 * MIN, status: 'parked', why: 'again' })
     assert.deepEqual(waitsView(db).ignored, [])
-    ignore(db, 'p1/tax', true)
-    ignore(db, 'p1/tax', false)
+    fleets.ignore('p1/tax', true)
+    fleets.ignore('p1/tax', false)
     assert.equal(waitsView(db).open.length, 2)
   } finally {
     done()

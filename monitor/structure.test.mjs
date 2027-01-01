@@ -98,7 +98,6 @@ test('each check catches a planted break', () => {
 const KNOWN = Object.entries({
   'agents/pace.mjs': ['writes a table whose name is put together'],
   'agents/tally.mjs': ['writes a table whose name is put together'],
-  'fleets/fleet.mjs': ['writes a table whose name is put together', 'writes agent'],
   'monitor.mjs': ['writes call', 'writes call_minute'],
   'reports/kpis.mjs': ['writes meta'],
   'serve.mjs': ['imports node:http', 'imports sample.mjs'],

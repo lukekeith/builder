@@ -5,10 +5,10 @@
 //     run     what it answers: a value (or JSON already written), or no(status, why), or made(value). A HEAD is a GET
 //     own     only for a page of this monitor, not for any other site open in the browser: what is said to another
 //     aside   it is not named when another method is turned away
-//   ask: { db, projects, dashboards, presets, at, q, body, states, … } db: the store · projects, dashboards, presets:
-//     its owners · q: what follows the ? · body: what was sent, for one that changes something · ready: the
-//     ready-made dashboards · the rest is what api() was given · num(key) a number of q's: undefined where there is
-//     none, NaN where it is not one
+//   ask: { db, projects, fleets, dashboards, presets, at, q, body, states, … } db: the store · projects, fleets,
+//     dashboards, presets: its owners · q: what follows the ? · body: what was sent, for one that changes something ·
+//     ready: the ready-made dashboards · the rest is what api() was given · num(key) a number of q's: undefined where
+//     there is none, NaN where it is not one
 import { detailOf } from '../agents/transcripts.mjs'
 import { detailIds, detailView } from '../reports/detail.mjs'
 import { STATES } from './states.mjs'
@@ -16,7 +16,7 @@ import * as V from '../reports/views.mjs'
 import { MEASURES, measureView } from '../reports/measures.mjs'
 import { commitsBy } from '../reports/kpis.mjs'
 import { DAYS, daysView } from '../reports/shares.mjs'
-import { commandOf, ignore } from '../fleets/waits.mjs'
+import { commandOf } from '../fleets/waits.mjs'
 import * as W from '../reports/work.mjs'
 import { indexOf } from '../../app/schema/datasets.js'
 import { PERIODS } from '../../app/schema/units.js'
@@ -206,10 +206,10 @@ const WAITS = [
     own: 'only from the dashboard',
     aside: true,
     about: '{ do: ignore | count | run, id, choice, message } — the one thing here that starts something',
-    async run({ db, body: b, states, onState, launch }) {
+    async run({ db, fleets, body: b, states, onState, launch }) {
       const id = String(b.id ?? '')
       if (b.do === 'ignore' || b.do === 'count') {
-        const done = ignore(db, id, b.do === 'ignore')
+        const done = fleets.ignore(id, b.do === 'ignore')
         states.waits.stale()
         states.kpis.stale()
         if (done) onState('waits')

@@ -2,10 +2,8 @@
 import { createServer } from 'node:http'
 import { Store } from './core/store.mjs'
 import { api } from './web/api.mjs'
-import { Projects } from './projects/index.mjs'
 import { ownersOf } from './web/owners.mjs'
 import { live } from './web/live.mjs'
-import { derive, link } from './fleets/fleet.mjs'
 import { listed } from './dashboards/approval.mjs'
 
 const views = await listed()
@@ -128,8 +126,9 @@ export function seeded(path = ':memory:') {
     why: 'a decision is open',
     next: 'rule on it',
   })
-  derive(db, new Projects(db), 'p1', T0 + 100 * MIN)
-  link(db, 'p1')
+  const { fleets } = ownersOf(db)
+  fleets.derive('p1', T0 + 100 * MIN)
+  fleets.link('p1')
   return db
 }
 /** the API and the socket on a port of their own; get(path), send(method, path, body) */

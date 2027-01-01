@@ -3,7 +3,6 @@
 // out that builder does not have.
 //
 //   waitsView(db)               { now, open: [wait], ignored: [wait], past: [[from, to]] }   past: when anything waited
-//   ignore(db, id, on)          leave a wait out of the count until it stops again · or count it again
 //   commandOf(db, id, n, says)  what choice n of a wait runs: { root, line }
 //
 // A page names a wait and the number of a choice, never a command: the command is worked out here, from the records.
@@ -153,22 +152,6 @@ export function waitsView(db, now = Date.now()) {
     choices: choices.map((c) => ({ label: c.label, command: c.command, asks: c.command.includes('<message>') })),
   })
   return { now, open: open.map(shown), ignored: all.filter(off).map(shown), past: stretches(db, open) }
-}
-
-export function ignore(db, id, on = true, now = Date.now()) {
-  const f = db.get('select id, project_id, name, open, status from feature where id = ?', id)
-  if (!f) return false
-  db.tx(() => {
-    if (on)
-      db.run(
-        'insert into ignored (feature_id, at) values (?, ?) on conflict (feature_id) do update set at = excluded.at',
-        id,
-        now,
-      )
-    else db.run('delete from ignored where feature_id = ?', id)
-    db.log('feature', f, 'put', { id, ignored: on }) // every page that counts waits hears of it
-  })
-  return true
 }
 
 export const quoted = (s) => `'${String(s).replaceAll("'", `'\\''`)}'`

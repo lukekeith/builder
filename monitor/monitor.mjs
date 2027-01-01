@@ -9,9 +9,8 @@ import { callsMoved } from './agents/calls.mjs'
 import { openSessions } from './agents/sessions.mjs'
 import { keep } from './agents/tally.mjs'
 import { keepTokens, foldTokens } from './agents/tokens.mjs'
-import { readFleet, link } from './fleets/fleet.mjs'
 import { fleetRoots } from './fleets/fleets.mjs'
-import { problem, solved, only } from './core/problems.mjs'
+import { problem, solved } from './core/problems.mjs'
 
 // tests make fleets there and leave them
 const TEMP = [tmpdir(), '/tmp', '/private/tmp', '/private/var/folders', '/var/folders']
@@ -24,7 +23,7 @@ export function pass(
   owners,
   /** @type {any} */ { configDir, now = Date.now(), since = now - FIRST_DAYS * 86400000, temp = TEMP, alive } = {},
 ) {
-  const { store: db, projects } = owners,
+  const { store: db, projects, fleets } = owners,
     began = Date.now(),
     from = db.lastSeq(),
     machine = projects.known // asked before the transcripts are read: they are what first asks for it
@@ -37,11 +36,11 @@ export function pass(
       .map((r) => r.root),
   ])
   const real = [...known].filter((r) => r && !temp.some((t) => r.startsWith(t)) && existsSync(r))
-  let fleets = 0
+  let recorded = 0
   const kept = fleetRoots(real)
   for (const root of kept) {
     try {
-      if (readFleet(db, projects, root, { now, alive })) fleets++
+      if (fleets.read(root, { now, alive })) recorded++
       solved(db, root)
     } catch (e) {
       problem(
@@ -58,8 +57,8 @@ export function pass(
       if (process.env.MONITOR_DEBUG) console.error(root, e)
     }
   }
-  unseen(db, kept, { now, temp })
-  for (const p of db.all('select distinct project_id id from run')) link(db, p.id, now)
+  fleets.missing(kept, { now, temp })
+  for (const p of db.all('select distinct project_id id from run')) fleets.link(p.id, now)
   readTitles(db, { now }) // sessions read before titles were kept, a few each pass
   db.meta('untallied', keep(db, projects)) // and those not read in full yet: Claude Code deletes a transcript after some weeks
   keepTokens(db, { now })
@@ -67,42 +66,7 @@ export function pass(
   writeSessions(db, openSessions(configDir)) // what the real-time KPIs are made of (agents/pace.mjs)
   if (!(now - db.meta('tidied') < 3600000)) tidy(db, now)
   db.meta('last_pass', now)
-  return { read, fleets, changes: db.lastSeq() - from, ms: Date.now() - began }
-}
-
-const enc = (path) => path.replace(/[^a-zA-Z0-9]/g, '-'),
-  LATELY = 10 * 60000 // enc: a folder as Claude Code names its transcripts' folder
-/** a fleet at work — its agents' transcripts are being written — in a project none of whose fleet records were found */
-function unseen(db, kept, { now, temp }) {
-  const roots = kept.map((r) => enc(r) + '-fleet-'),
-    skip = temp.map(enc)
-  const busy = db.all(
-    'select coalesce(g.parent_id, g.id) sid, p.id, p.name from agent g join project p on p.id = g.project_id where g.fleet = 1 and g.feature is not null and g.b > ? group by 1',
-    now - LATELY,
-  )
-  const still = new Set()
-  for (const { sid, id, name } of busy) {
-    const path = db.pathOf(sid),
-      dir = path?.split(sep).at(-2)
-    if (!dir || skip.some((t) => dir.startsWith(t)) || roots.some((r) => dir.startsWith(r))) continue
-    const root = db
-      .all('select root from project_path where project_id = ?', id)
-      .map((r) => r.root)
-      .find((r) => dir.startsWith(enc(r) + '-fleet-'))
-    still.add(`missing:${id}`)
-    problem(
-      db,
-      `missing:${id}`,
-      {
-        kind: 'missing',
-        project: name,
-        what: `A fleet is running in ${name}, but its records weren't found`,
-        why: root ? `Looked in ${join(root, '.builder', 'fleet')}` : `Its transcripts are in ${dir}`,
-      },
-      now,
-    )
-  }
-  only(db, 'missing', still)
+  return { read, fleets: recorded, changes: db.lastSeq() - from, ms: Date.now() - began }
 }
 
 // the change log is there for a page that was away a while; one away for longer reads everything again
@@ -143,7 +107,7 @@ export function rollup(db, days = +(db.meta('rollup_days') ?? 90), now = Date.no
  * Returns stop().
  */
 export function watch(owners, opts, { every = 15000, onPass = /** @type {(done: any) => void} */ (() => {}) } = {}) {
-  const { store: db, projects } = owners
+  const { store: db, projects, fleets } = owners
   let timer = null,
     busy = false,
     again = false
@@ -182,19 +146,17 @@ export function watch(owners, opts, { every = 15000, onPass = /** @type {(done: 
     due ??= setTimeout(() => {
       due = null
       const tops = [...wrote],
-        fleets = new Set()
+        grown = new Set()
       wrote.clear()
       for (const top of tops) {
         try {
           if (look(db, projects, top) && top.includes('-fleet-'))
-            fleets.add(
-              db.get('select project_id p from agent where id = ?', top.slice(top.lastIndexOf(sep) + 1, -6))?.p,
-            )
+            grown.add(db.get('select project_id p from agent where id = ?', top.slice(top.lastIndexOf(sep) + 1, -6))?.p)
         } catch (e) {
           console.error('monitor: a transcript could not be read —', e.message)
         }
       }
-      for (const p of fleets) if (p) link(db, p, Date.now())
+      for (const p of grown) if (p) fleets.link(p, Date.now())
     }, 500)
   }
   const opened = () => {
