@@ -30,7 +30,7 @@ export function projectOf(db, key) {
     ) ?? null
   )
 }
-export function projects(db) {
+export function projects(db, machine = null) {
   return db
     .all(
       `select p.id, p.name, p.identity, p.untimed,
@@ -43,9 +43,9 @@ export function projects(db) {
       running: !!p.running,
       here: db
         .all(
-          'select root from project_path where project_id = ?' + (db.machine ? ' and machine = ?' : ''),
+          'select root from project_path where project_id = ?' + (machine ? ' and machine = ?' : ''),
           p.id,
-          ...(db.machine ? [db.machine] : []),
+          ...(machine ? [machine] : []),
         )
         .map((r) => r.root),
     }))

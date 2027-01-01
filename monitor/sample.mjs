@@ -9,6 +9,7 @@
 import { Store } from './core/store.mjs'
 import { sampleTests } from './sample-tests.mjs'
 import { derive, link } from './fleets/fleet.mjs'
+import { Projects } from './projects/index.mjs'
 import { DAY, HOUR, MINUTE as MIN } from '../app/schema/units.js'
 
 const PROJECTS = ['shop', 'blog', 'docs', 'billing', 'mobile']
@@ -579,7 +580,7 @@ export function sampleDb(now = Date.now()) {
     fleetRun('blog', FEATURES.blog.slice(2, 4), now - 5 * DAY)
     fleetRun('mobile', FEATURES.mobile, now - 7 * DAY)
     for (const name of ['shop', 'billing', 'blog', 'mobile']) {
-      derive(db, pid(name), now)
+      derive(db, new Projects(db), pid(name), now)
       link(db, pid(name), now)
     }
 

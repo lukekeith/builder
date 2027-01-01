@@ -14,7 +14,6 @@ import { join, sep } from 'node:path'
 import { readWork, workReader, projectOf, rootOf, titleOf } from './work.mjs'
 import { callReader, linesOf, roleOf } from './activity.mjs'
 import { readUsage, usageReader, split, rates, costAt, priceOf } from './spend.mjs'
-import { projectFor } from '../projects/projects.mjs'
 import { callsMoved } from './calls.mjs'
 import { problem, solved } from '../core/problems.mjs'
 import { detailReader, writeSteps } from './detail.mjs'
@@ -45,7 +44,7 @@ const stat = (file) => {
  * Read what has changed since last time. since: a transcript untouched since then that the database has never seen is
  * left out (a first read takes the last weeks, not years); a fleet's are always read. Returns { read, roots }.
  */
-export function readTranscripts(db, configDir, { since = 0, now = Date.now() } = {}) {
+export function readTranscripts(db, projects, configDir, { since = 0, now = Date.now() } = {}) {
   const root = join(configDir, 'projects'),
     roots = new Map()
   let read = 0
@@ -78,13 +77,13 @@ export function readTranscripts(db, configDir, { since = 0, now = Date.now() } =
     } catch {
       continue
     }
-    for (const file of files) if (look(db, join(root, dir, file), { since, now, roots })) read++
+    for (const file of files) if (look(db, projects, join(root, dir, file), { since, now, roots })) read++
   }
   for (const [top, x] of followed(db)) if (now - x.at > KEPT) followed(db).delete(top)
   return { read, roots }
 }
 /** read one session, and the agents it sent out, if any of their files has changed: true if it did */
-export function look(db, top, { since = 0, now = Date.now(), roots = new Map() } = {}) {
+export function look(db, projects, top, { since = 0, now = Date.now(), roots = new Map() } = {}) {
   const [dir, file] = top.split(sep).slice(-2),
     at = dir.lastIndexOf('-fleet-'),
     fleet = at >= 0,
@@ -107,7 +106,7 @@ export function look(db, top, { since = 0, now = Date.now(), roots = new Map() }
   if (had === sig || (!had && !fleet && newest < since)) return false
   try {
     db.tx(() => {
-      session(db, {
+      session(db, projects, {
         dir,
         top,
         sub,
@@ -281,7 +280,7 @@ function store(db, id, row, r) {
  * Read one session in detail now — it and the agents it sent out: its tool calls by kind, and what it cost if it says.
  * For a session read before only for its stretches of work. False if its transcript is no longer there.
  */
-export function detailOf(db, sid, now = Date.now()) {
+export function detailOf(db, projects, sid, now = Date.now()) {
   const top = db.pathOf(sid)
   if (!top || !existsSync(top)) return false
   const dir = top.slice(0, top.lastIndexOf('/')),
@@ -297,7 +296,7 @@ export function detailOf(db, sid, now = Date.now()) {
     /* it sent none out */
   }
   db.tx(() =>
-    session(db, {
+    session(db, projects, {
       files: new Map(),
       dir: name,
       top,
@@ -313,7 +312,11 @@ export function detailOf(db, sid, now = Date.now()) {
   return true
 }
 
-function session(db, { files = null, dir, top, sub, subs, fleet, named, roots, now, detail = fleet, live = false }) {
+function session(
+  db,
+  projects,
+  { files = null, dir, top, sub, subs, fleet, named, roots, now, detail = fleet, live = false },
+) {
   if (detail && !files) {
     const all = followed(db),
       x = all.get(top) ?? all.set(top, { files: new Map() }).get(top)
@@ -336,7 +339,7 @@ function session(db, { files = null, dir, top, sub, subs, fleet, named, roots, n
   const pid = (c, name) => {
     const at = rootOf(c)
     if (at && !roots.has(at)) roots.set(at, name)
-    return projectFor(db, at, name, now)
+    return projects.idOf(at, name, now)
   }
   const mine = r ? pid(cwd, project) : null
   if (r && (r.x?.more ?? true))

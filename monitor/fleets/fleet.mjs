@@ -8,7 +8,6 @@ import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs'
 import { join, basename } from 'node:path'
 import { openRun, fleetRuns } from './fleets.mjs'
 import { readStops } from '../agents/activity.mjs'
-import { projectFor } from '../projects/projects.mjs'
 import { rowProgress, fleetAlive } from '../../scripts/fleet-core.mjs'
 import { planSize } from '../../scripts/profile.mjs'
 
@@ -158,7 +157,7 @@ export function atWorkSince(root, inflight) {
  * one project's fleet records into the database. Returns false if it keeps none; throws, with nothing changed, if they
  * cannot be read.
  */
-export function readFleet(db, root, /** @type {any} */ { now = Date.now(), alive } = {}) {
+export function readFleet(db, projects, root, /** @type {any} */ { now = Date.now(), alive } = {}) {
   const archive = record(join(dir(root), 'archive.jsonl')),
     flying = record(join(dir(root), 'fleet.json')),
     out = join(dir(root), 'fleet.out')
@@ -173,7 +172,7 @@ export function readFleet(db, root, /** @type {any} */ { now = Date.now(), alive
       }
     })
     .join(',')
-  const pid = projectFor(db, root, basename(root), now)
+  const pid = projects.idOf(root, basename(root), now)
   let inflight = {}
   try {
     inflight = JSON.parse(flying ?? '{}')?.features ?? {}
@@ -344,7 +343,7 @@ export function readFleet(db, root, /** @type {any} */ { now = Date.now(), alive
         why: s.why,
         next: s.next,
       })
-    derive(db, pid, now, atWorkSince(root, inflight))
+    derive(db, projects, pid, now, atWorkSince(root, inflight))
     db.saw(dir(root), sig)
   })
   return true
@@ -354,7 +353,7 @@ export function readFleet(db, root, /** @type {any} */ { now = Date.now(), alive
  * a project's fleet runs, worked out from every run of it on record: stretches of them with no gap over twenty minutes.
  * since: when the fleet at work now was launched (atWorkSince)
  */
-export function derive(db, pid, now = Date.now(), since = null) {
+export function derive(db, projects, pid, now = Date.now(), since = null) {
   const feats = db.all('select id, name from feature where project_id = ?', pid),
     by = new Map(feats.map((f) => [f.id, { feature: f.name, timing: [] }]))
   for (const r of db.all('select feature_id, a, b, open from run where project_id = ?', pid))
@@ -383,7 +382,7 @@ export function derive(db, pid, now = Date.now(), since = null) {
   }
   for (const r of db.all('select id from fleet_run where project_id = ?', pid))
     if (!keep.has(r.id)) db.del('fleet_run', { id: r.id, project_id: pid })
-  db.put('project', { id: pid, untimed })
+  projects.untimed(pid, untimed)
 }
 
 /**

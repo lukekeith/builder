@@ -9,6 +9,7 @@ import { existsSync, statSync, copyFileSync, rmSync, mkdirSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { Store, dbPath, configDir } from './core/store.mjs'
 import { pass, rollup } from './monitor.mjs'
+import { ownersOf } from './web/owners.mjs'
 
 const TABLES = [
   'project',
@@ -96,7 +97,7 @@ if (import.meta.filename === resolve(process.argv[1] ?? '')) {
       show(status(db))
     } else if (cmd === 'scan') {
       const db = new Store(),
-        r = pass(db, { configDir: configDir() })
+        r = pass(ownersOf(db), { configDir: configDir() })
       console.log(
         `read ${r.read} sessions and ${r.fleets} projects' fleet records: ${r.changes} changes in ${(r.ms / 1000).toFixed(1)} s`,
       )

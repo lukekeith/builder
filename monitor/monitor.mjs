@@ -21,13 +21,14 @@ export const FIRST_DAYS = 35
  * read everything that has changed. Returns { read (transcripts), fleets (projects with fleet records), changes, ms }.
  */
 export function pass(
-  db,
+  owners,
   /** @type {any} */ { configDir, now = Date.now(), since = now - FIRST_DAYS * 86400000, temp = TEMP, alive } = {},
 ) {
-  const began = Date.now(),
+  const { store: db, projects } = owners,
+    began = Date.now(),
     from = db.lastSeq(),
-    machine = db.machine
-  const { read, roots } = readTranscripts(db, configDir, { since, now })
+    machine = projects.known // asked before the transcripts are read: they are what first asks for it
+  const { read, roots } = readTranscripts(db, projects, configDir, { since, now })
   // every folder a project of this machine is known to be in — not only the ones read just now
   const known = new Set([
     ...roots.keys(),
@@ -40,7 +41,7 @@ export function pass(
   const kept = fleetRoots(real)
   for (const root of kept) {
     try {
-      if (readFleet(db, root, { now, alive })) fleets++
+      if (readFleet(db, projects, root, { now, alive })) fleets++
       solved(db, root)
     } catch (e) {
       problem(
@@ -60,7 +61,7 @@ export function pass(
   unseen(db, kept, { now, temp })
   for (const p of db.all('select distinct project_id id from run')) link(db, p.id, now)
   readTitles(db, { now }) // sessions read before titles were kept, a few each pass
-  db.meta('untallied', keep(db)) // and those not read in full yet: Claude Code deletes a transcript after some weeks
+  db.meta('untallied', keep(db, projects)) // and those not read in full yet: Claude Code deletes a transcript after some weeks
   keepTokens(db, { now })
   trimLive(db, now)
   writeSessions(db, openSessions(configDir)) // what the real-time KPIs are made of (agents/pace.mjs)
@@ -141,7 +142,8 @@ export function rollup(db, days = +(db.meta('rollup_days') ?? 90), now = Date.no
  * process that dies writes nothing.
  * Returns stop().
  */
-export function watch(db, opts, { every = 15000, onPass = /** @type {(done: any) => void} */ (() => {}) } = {}) {
+export function watch(owners, opts, { every = 15000, onPass = /** @type {(done: any) => void} */ (() => {}) } = {}) {
+  const { store: db, projects } = owners
   let timer = null,
     busy = false,
     again = false
@@ -152,7 +154,7 @@ export function watch(db, opts, { every = 15000, onPass = /** @type {(done: any)
     }
     busy = true
     try {
-      onPass(pass(db, { ...opts, now: Date.now() }))
+      onPass(pass(owners, { ...opts, now: Date.now() }))
     } catch (e) {
       console.error('monitor: a pass failed —', e.message)
     }
@@ -184,7 +186,7 @@ export function watch(db, opts, { every = 15000, onPass = /** @type {(done: any)
       wrote.clear()
       for (const top of tops) {
         try {
-          if (look(db, top) && top.includes('-fleet-'))
+          if (look(db, projects, top) && top.includes('-fleet-'))
             fleets.add(
               db.get('select project_id p from agent where id = ?', top.slice(top.lastIndexOf(sep) + 1, -6))?.p,
             )
@@ -231,7 +233,7 @@ export function watch(db, opts, { every = 15000, onPass = /** @type {(done: any)
   const rest = setInterval(() => {
     try {
       if (db.get('select 1 x from agent where steps is null and lost is null and b is not null limit 1'))
-        db.meta('untallied', keep(db, { ms: 200 }))
+        db.meta('untallied', keep(db, projects, { ms: 200 }))
       if (db.get('select 1 x from agent where counted is null limit 1')) keepTokens(db)
     } catch (e) {
       console.error('monitor: a transcript could not be read —', e.message)

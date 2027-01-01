@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { paceReader, paceView, writeLive, writeSessions, trimLive, STEP, POINTS } from './pace.mjs'
 import { look } from './transcripts.mjs'
 import { Store } from '../core/store.mjs'
+import { Projects } from '../projects/index.mjs'
 
 const NOW = Date.parse('2026-12-30T12:00:00.000Z'),
   S = 1000,
@@ -85,7 +86,9 @@ test('a transcript is followed as it is written, half a line and all, and its ro
     now = Date.now(),
     t = (s) => new Date(now + s * S).toISOString(),
     grown = new Store(':memory:'),
-    whole = new Store(':memory:')
+    whole = new Store(':memory:'),
+    ofGrown = new Projects(grown),
+    ofWhole = new Projects(whole)
   try {
     const p = join(dir, 'projects', '-home-me-shop'),
       file = join(p, 's.jsonl'),
@@ -106,9 +109,9 @@ test('a transcript is followed as it is written, half a line and all, and its ro
       said(-4, 'c', [{ type: 'tool_use', id: 'z', name: 'Read', input: { file_path: 'b.js' } }])
     for (let i = 0; i < text.length; i += 170) {
       appendFileSync(file, text.slice(i, i + 170))
-      look(grown, file, { now })
+      look(grown, ofGrown, file, { now })
     }
-    look(whole, file, { now })
+    look(whole, ofWhole, file, { now })
     for (const table of [
       'agent',
       'stretch',
@@ -129,7 +132,7 @@ test('a transcript is followed as it is written, half a line and all, and its ro
     }
     assert.equal(grown.all('select * from step').length, 3) // asked, the tests, and the two reads in a row as one
     assert.equal(paceView(grown, now).values['tokens-rate'].at(-1), 2)
-    assert.equal(look(grown, file, { now }), false) // nothing new: nothing read
+    assert.equal(look(grown, ofGrown, file, { now }), false) // nothing new: nothing read
   } finally {
     grown.close()
     whole.close()

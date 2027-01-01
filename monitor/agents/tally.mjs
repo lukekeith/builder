@@ -6,7 +6,7 @@
 //   [at] }
 //   writeTally(db, id, did, from) keep it, in place of what was kept for that transcript; from: the first item that
 //   changed
-//   keep(db, { ms })            read in full what was not, a little at a time, while its transcript is still there
+//   keep(db, projects, { ms })  read in full what was not, a little at a time, while its transcript is still there
 import { detailOf } from './transcripts.mjs'
 
 const STEP = 600000,
@@ -66,14 +66,14 @@ export function writeTally(db, id, did, from = 0) {
  * their steps, their cost and these tallies, so that nothing is lost when Claude Code deletes the transcript. The
  * oldest first, for they go first. As many as fit in ms; returns how many agents have not been counted yet.
  */
-export function keep(db, { ms = 250 } = {}) {
+export function keep(db, projects, { ms = 250 } = {}) {
   const todo = db.all(
       "select case when instr(id, '/') then substr(id, 1, instr(id, '/') - 1) else id end sid, max(b) t from agent where steps is null and lost is null and b is not null group by 1 order by t",
     ),
     began = Date.now()
   for (const { sid } of todo) {
     try {
-      detailOf(db, sid)
+      detailOf(db, projects, sid)
     } catch {
       /* too big to hold, or not to be read: as if it were gone */
     }

@@ -5,10 +5,10 @@
 //     run     what it answers: a value (or JSON already written), or no(status, why), or made(value). A HEAD is a GET
 //     own     only for a page of this monitor, not for any other site open in the browser: what is said to another
 //     aside   it is not named when another method is turned away
-//   ask: { db, dashboards, presets, at, q, body, states, … } db: the store · dashboards, presets: their owners ·
-//     q: what follows the ? · body: what was sent, for one that changes something · ready: the ready-made
-//     dashboards · the rest is what api() was given · num(key) a number of q's: undefined where there is none, NaN
-//     where it is not one
+//   ask: { db, projects, dashboards, presets, at, q, body, states, … } db: the store · projects, dashboards, presets:
+//     its owners · q: what follows the ? · body: what was sent, for one that changes something · ready: the
+//     ready-made dashboards · the rest is what api() was given · num(key) a number of q's: undefined where there is
+//     none, NaN where it is not one
 import { detailOf } from '../agents/transcripts.mjs'
 import { detailIds, detailView } from '../reports/detail.mjs'
 import { STATES } from './states.mjs'
@@ -65,11 +65,11 @@ const ids = (text) => (text ?? '').split(',').filter(Boolean).slice(0, 200)
  * what a run did is read into the database by the collector; one it has not read is read now, once: a transcript that
  * is gone stays as it is
  */
-const readNow = (db, seen, list) => {
+const readNow = ({ db, projects }, seen, list) => {
   for (const id of list)
     if (!seen.has(id) && seen.add(id)) {
       try {
-        detailOf(db, id)
+        detailOf(db, projects, id)
       } catch {
         /* unreadable: what there is of it is still shown */
       }
@@ -263,10 +263,11 @@ const VIEWS = [
     path: '/api/view/detail',
     about:
       'what a session, an agent run or a fleet run did, step by step: ?ids=<agent id>[,…] or ?fleet=<fleet run id>',
-    run({ db, q, stepped }) {
-      const fleet = q.get('fleet'),
+    run(ask) {
+      const { db, q, stepped } = ask,
+        fleet = q.get('fleet'),
         of = fleet ? { fleetRun: fleet } : { ids: ids(q.get('ids')) }
-      readNow(db, stepped, detailIds(db, of))
+      readNow(ask, stepped, detailIds(db, of))
       return (fleet || of.ids.length ? detailView(db, of) : null) ?? no(404, 'no such run')
     },
   },
@@ -274,10 +275,11 @@ const VIEWS = [
     method: 'GET',
     path: '/api/view/session',
     about: 'one session or agent run over time, its work, the agents it sent, its spend: ?ids=<agent id>[,…]',
-    run({ db, q, detailed, cached }) {
-      const list = ids(q.get('ids'))
+    run(ask) {
+      const { db, q, detailed, cached } = ask,
+        list = ids(q.get('ids'))
       readNow(
-        db,
+        ask,
         detailed,
         list.filter((id) => db.get('select 1 x from agent where id = ? and steps is null', id)),
       )
@@ -302,15 +304,19 @@ const VIEWS = [
       return text === 'null' ? no(404, 'nothing of it is on record') : text
     },
   },
-  ...Object.entries({ fleet: V.fleetView, activity: V.activityView, spend: V.spendView }).map(([name, make]) => ({
+  ...Object.entries({
+    fleet: (db, p, machine) => V.fleetView(db, p, undefined, machine),
+    activity: (db, p) => V.activityView(db, p),
+    spend: (db, p) => V.spendView(db, p),
+  }).map(([name, make]) => ({
     method: 'GET',
     path: `/api/view/${name}`,
     about: `the ${name} of a project: ?project=, * for every one together`,
     run(ask) {
-      const { db, q, cached } = ask,
+      const { db, projects, q, cached } = ask,
         p = q.get('project') === W.ALL.id ? W.ALL : project(ask)
       return p
-        ? cached(`${name}:${p.id}`, () => make(db, p))
+        ? cached(`${name}:${p.id}`, () => make(db, p, projects.known))
         : no(404, q.get('project') ? 'no such project' : 'no fleet on record yet')
     },
   })),
@@ -329,7 +335,12 @@ const RECORDS = [
     about: 'what there is to show: each dataset, the forms it comes in, and the charts that can show it',
     run: () => indexOf(),
   },
-  { method: 'GET', path: '/api/projects', about: 'every project, busiest first', run: ({ db }) => W.projects(db) },
+  {
+    method: 'GET',
+    path: '/api/projects',
+    about: 'every project, busiest first',
+    run: ({ db, projects }) => W.projects(db, projects.known),
+  },
   {
     method: 'GET',
     path: '/api/focus',

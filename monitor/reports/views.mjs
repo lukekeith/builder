@@ -357,7 +357,7 @@ function sessionsOf(db, ids, now) {
 }
 const none = (project) => ({ project: project?.name ?? null, id: project?.id ?? null })
 
-export function fleetView(db, project, now = Date.now()) {
+export function fleetView(db, project, now = Date.now(), machine = null) {
   if (!project) return null
   const { sessions, skipped } = sessionsOf(db, idsOf(db, project), now)
   if (!sessions.length)
@@ -366,9 +366,9 @@ export function fleetView(db, project, now = Date.now()) {
     [...sessions].reverse().find((s) => s.features.length >= 3 && s.b - s.a >= 8 * 3600000) ?? sessions.at(-1)
   const root =
     db.get(
-      'select root from project_path where project_id = ?' + (db.machine ? ' and machine = ?' : ''),
+      'select root from project_path where project_id = ?' + (machine ? ' and machine = ?' : ''),
       project.id,
-      ...(db.machine ? [db.machine] : []),
+      ...(machine ? [machine] : []),
     )?.root ?? null
   // the stretches the monitor was not running: what happened in them was caught up from the sources, but nothing was
   // watched

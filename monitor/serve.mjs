@@ -19,7 +19,6 @@ import { execFileSync } from 'node:child_process'
 import { Store, configDir } from './core/store.mjs'
 import { openSessions } from './agents/sessions.mjs'
 import { pass, watch } from './monitor.mjs'
-import { machineId } from './projects/projects.mjs'
 import { api } from './web/api.mjs'
 import { ownersOf } from './web/owners.mjs'
 import { statesOf } from './web/states.mjs'
@@ -90,8 +89,8 @@ try {
   console.error(e.message)
   process.exit(1)
 }
-db.machine = machineId(db)
 const owners = ownersOf(db)
+owners.projects.machine // named before any dashboard is made: ids come in that order
 // by its address: named here, the type check would take every view for a part of the monitor (dev/tsconfig.json)
 const { GRIDS } = await import(new URL('../app/lib/grids.js', import.meta.url).href)
 let kept = null
@@ -343,12 +342,12 @@ async function start() {
   }
   if (first) console.log('reading every transcript and fleet record for the first time: about a minute…')
   setTimeout(() => {
-    const r = pass(db, { configDir: configDir() })
+    const r = pass(owners, { configDir: configDir() })
     if (first || r.changes)
       console.log(
         `read ${r.read} sessions and ${r.fleets} projects' fleet records: ${r.changes} changes in ${(r.ms / 1000).toFixed(1)} s`,
       )
-    watch(db, { configDir: configDir() })
+    watch(owners, { configDir: configDir() })
   }, 50)
 }
 for (const sig of ['SIGINT', 'SIGTERM'])

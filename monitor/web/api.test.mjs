@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Store } from '../core/store.mjs'
 import { derive, link } from '../fleets/fleet.mjs'
+import { Projects } from '../projects/index.mjs'
 import { exportTo, importFrom, status } from '../cli.mjs'
 import { Dashboards } from '../dashboards/dashboards.mjs'
 import * as V from '../reports/views.mjs'
@@ -199,7 +200,7 @@ test('a feature in flight is given as open, its run ending now, with the progres
     Date.now() - 4 * MIN,
     Date.now() - MIN,
   )
-  derive(db, 'p1')
+  derive(db, new Projects(db), 'p1')
   const s = await served(db)
   try {
     const fleet = (await s.get('/api/view/fleet?project=p1')).body,
@@ -321,7 +322,7 @@ test('every project together: one answer, names told apart, what is estimated sa
     step,
     step,
   )
-  derive(db, 'p2', T0 + 300 * MIN)
+  derive(db, new Projects(db), 'p2', T0 + 300 * MIN)
   link(db, 'p2')
   const s = await served(db)
   try {
@@ -353,5 +354,19 @@ test('every project together: one answer, names told apart, what is estimated sa
     assert.deepEqual([usd(one.cells), one.runs[0]], [4, 'cart'])
   } finally {
     s.close()
+  }
+})
+
+test("a project's views say when they were made", async () => {
+  const m = await served()
+  try {
+    for (const name of ['fleet', 'activity', 'spend']) {
+      const before = Date.now(),
+        { body } = await m.get(`/api/view/${name}?project=p1`),
+        made = Date.parse(body.exported)
+      assert.ok(made >= before && made <= Date.now(), `${name}: ${body.exported}`)
+    }
+  } finally {
+    m.close()
   }
 })

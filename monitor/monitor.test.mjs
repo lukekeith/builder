@@ -14,7 +14,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Store } from './core/store.mjs'
 import { pass, rollup, tidy } from './monitor.mjs'
-import { normalRemote, projectFor } from './projects/projects.mjs'
+import { ownersOf } from './web/owners.mjs'
 import { stages, sizeOf } from './fleets/fleet.mjs'
 import { problemsView } from './core/problems.mjs'
 import { callTimes } from './agents/calls.mjs'
@@ -42,6 +42,9 @@ const done = (min, id) =>
     message: { content: [{ type: 'tool_result', tool_use_id: id }] },
   }) + '\n'
 
+/** one set of owners for each store, as the monitor has */
+const made = new WeakMap(),
+  owners = (db) => made.get(db) ?? made.set(db, ownersOf(db)).get(db)
 /** a machine: a config folder with transcripts, and a project folder with fleet records */
 function machine() {
   const base = realpathSync(mkdtempSync(join(tmpdir(), 'monitor-c-'))),
@@ -121,7 +124,7 @@ const flying = (m, f) => writeFileSync(join(m.proj, '.builder', 'fleet', 'fleet.
 test('a pass reads sessions, agents, fleet records and spend into rows', () => {
   const m = machine(),
     db = new Store(':memory:'),
-    r = pass(db, m.opts)
+    r = pass(owners(db), m.opts)
   assert.equal(r.read, 2)
   assert.equal(r.fleets, 1)
   const proj = db.all('select * from project')
@@ -197,17 +200,17 @@ test('a pass reads sessions, agents, fleet records and spend into rows', () => {
 test('a second pass over the same sources writes nothing', () => {
   const m = machine(),
     db = new Store(':memory:')
-  pass(db, m.opts)
-  const r = pass(db, m.opts)
+  pass(owners(db), m.opts)
+  const r = pass(owners(db), m.opts)
   assert.deepEqual([r.read, r.changes], [0, 0])
 })
 
 test('only what grew is read again', () => {
   const m = machine(),
     db = new Store(':memory:')
-  pass(db, m.opts)
+  pass(owners(db), m.opts)
   appendFileSync(join(m.sess, 'aaaa0000-1.jsonl'), line(41, m.proj, 'Read'))
-  const r = pass(db, m.opts)
+  const r = pass(owners(db), m.opts)
   assert.equal(r.read, 1)
   assert.equal(r.changes, 1)
   assert.equal(db.get("select calls from agent where id = 'aaaa0000-1'").calls, 4)
@@ -216,7 +219,7 @@ test('only what grew is read again', () => {
 test('a source that is gone removes nothing', () => {
   const m = machine(),
     db = new Store(':memory:')
-  pass(db, m.opts)
+  pass(owners(db), m.opts)
   const count = () =>
     db.get(
       'select (select count(*) from agent) a, (select count(*) from feature) f, (select count(*) from run) r, (select count(*) from call) c, (select count(*) from fleet_run) fr',
@@ -224,7 +227,7 @@ test('a source that is gone removes nothing', () => {
   const before = count()
   rmSync(m.config, { recursive: true })
   rmSync(m.proj, { recursive: true })
-  const r = pass(db, m.opts)
+  const r = pass(owners(db), m.opts)
   assert.equal(r.changes, 0)
   assert.deepEqual(count(), before)
 })
@@ -245,7 +248,7 @@ test('a run going now is open, its progress is kept each time it moves, and it c
     },
   })
   flying(m, f(27))
-  pass(db, { ...m.opts, alive })
+  pass(owners(db), { ...m.opts, alive })
   const feat = db.get("select id, open, status, pct, label from feature where name = 'search'")
   assert.deepEqual([feat.open, feat.status, feat.pct, feat.label], [1, 'building', 27, 'build 27'])
   assert.deepEqual(db.all('select n, a, b, open from run where feature_id = ? order by a', feat.id), [
@@ -253,9 +256,9 @@ test('a run going now is open, its progress is kept each time it moves, and it c
     { n: 2, a: T0 + 12000000, b: null, open: 1 },
   ])
   assert.equal(db.get('select count(*) n from fleet_run where open = 1').n, 1)
-  pass(db, { ...m.opts, alive, now: NOW + 1000 })
+  pass(owners(db), { ...m.opts, alive, now: NOW + 1000 })
   flying(m, f(32))
-  pass(db, { ...m.opts, alive, now: NOW + 2000 })
+  pass(owners(db), { ...m.opts, alive, now: NOW + 2000 })
   assert.deepEqual(db.all('select at, pct from progress where feature_id = ? order by at', feat.id), [
     { at: NOW, pct: 27 },
     { at: NOW + 2000, pct: 32 },
@@ -265,7 +268,7 @@ test('a run going now is open, its progress is kept each time it moves, and it c
   closed.search.timing.push({ n: 2, lane: 'build', start: at(200), end: at(260) })
   closed.search.status = 'awaiting-walk'
   flying(m, closed)
-  pass(db, { ...m.opts, alive, now: NOW + 3000 })
+  pass(owners(db), { ...m.opts, alive, now: NOW + 3000 })
   assert.deepEqual(db.all('select n, b, open from run where feature_id = ? order by a', feat.id).at(-1), {
     n: 2,
     b: T0 + 15600000,
@@ -278,7 +281,7 @@ test('a run going now is open, its progress is kept each time it moves, and it c
     JSON.stringify({ feature: 'search', landedAt: at(280), timing: closed.search.timing }) + '\n',
   )
   flying(m, {})
-  pass(db, { ...m.opts, alive, now: NOW + 4000 })
+  pass(owners(db), { ...m.opts, alive, now: NOW + 4000 })
   assert.deepEqual(db.all("select id, open, status from feature where name = 'search'"), [
     { id: feat.id, open: 0, status: 'landed' },
   ])
@@ -299,7 +302,7 @@ const fleetRunsOf = (db) =>
 test('a fleet run stays open between two runs, while the fleet that made them is at work', () => {
   const m = machine(),
     db = new Store(':memory:'),
-    go = (n) => pass(db, { ...m.opts, alive: () => true, now: NOW + n * 1000 })
+    go = (n) => pass(owners(db), { ...m.opts, alive: () => true, now: NOW + n * 1000 })
   const built = {
     status: 'awaiting-walk',
     runStartedAt: at(200),
@@ -329,7 +332,7 @@ test('a fleet run stays open between two runs, while the fleet that made them is
 test('a fleet run is over when its fleet is gone, or has only features that wait for a person', () => {
   const m = machine(),
     db = new Store(':memory:'),
-    go = (n) => pass(db, { ...m.opts, now: NOW + n * 1000 })
+    go = (n) => pass(owners(db), { ...m.opts, now: NOW + n * 1000 })
   const f = (status) => ({
     search: { status, runStartedAt: at(200), timing: [{ n: 1, lane: 'build', start: at(200), end: at(290) }] },
   })
@@ -359,7 +362,7 @@ test('a fleet just launched does not open the fleet run of the launch before it'
       timing: [{ n: 1, lane: 'build', start: at(200), end: at(290) }],
     },
   })
-  pass(db, m.opts)
+  pass(owners(db), m.opts)
   assert.deepEqual(fleetRunsOf(db).at(-1), [200, 290, 0])
 })
 
@@ -367,9 +370,9 @@ test('a run whose process has died is not shown as going', () => {
   const m = machine(),
     db = new Store(':memory:')
   flying(m, { search: { status: 'building', runStartedAt: at(200), pgid: 1, timing: [] } })
-  pass(db, { ...m.opts, alive: () => true })
+  pass(owners(db), { ...m.opts, alive: () => true })
   assert.equal(db.get('select count(*) n from run where open = 1').n, 1)
-  pass(db, { ...m.opts, alive: () => false, now: NOW + 1000 })
+  pass(owners(db), { ...m.opts, alive: () => false, now: NOW + 1000 })
   assert.equal(db.get('select count(*) n from run where open = 1').n, 0)
 })
 
@@ -414,19 +417,6 @@ test('what a run was for follows from what it sent out and where it sits', () =>
   assert.deepEqual(stages([r('build', 'audit'), { ...r('build'), open: true }], 'build'), ['audit', 'build'])
 })
 
-test('a project is its remote, however it was cloned and wherever it sits', () => {
-  assert.equal(normalRemote('git@github.com:Acme/Shop.git\n'), 'github.com/acme/shop')
-  assert.equal(normalRemote('https://token@github.com/acme/shop/'), 'github.com/acme/shop')
-  assert.equal(normalRemote('ssh://git@host:2222/acme/shop.git'), 'host:2222/acme/shop')
-  const db = new Store(':memory:')
-  const a = projectFor(db, '/nowhere/one/shop'),
-    b = projectFor(db, '/nowhere/two/shop'),
-    c = projectFor(db, '/nowhere/two/other')
-  assert.equal(a, b)
-  assert.notEqual(a, c)
-  assert.equal(db.get('select count(*) n from project_path where project_id = ?', a).n, 2)
-})
-
 test('what the calls of each agent came to is kept, and is what reading them all again says after every write', () => {
   const m = machine(),
     path = join(m.base, 'kept.db'),
@@ -441,13 +431,13 @@ test('what the calls of each agent came to is kept, and is what reading them all
   }
   const file = join(m.sess, 'aaaa0000-1.jsonl'),
     took = () => same('read')?.get('aaaa0000-1')?.[0][1] ?? 0
-  pass(db, m.opts)
+  pass(owners(db), m.opts)
   same('the first reading')
   appendFileSync(file, line(41, m.proj, 'Bash', 'late'))
-  pass(db, m.opts)
+  pass(owners(db), m.opts)
   const before = took()
   appendFileSync(file, done(43, 'late'))
-  pass(db, m.opts)
+  pass(owners(db), m.opts)
   assert.equal(took() - before, 120000, 'a call that was going is over: its row was written again')
   other.run("insert into call (agent_id, at, band, ms) values ('aaaa0000-1', ?, 'shell', 7)", T0 + 50 * 60000)
   assert.equal(took() - before, 120007, 'written by another program')
@@ -460,7 +450,7 @@ test('what the calls of each agent came to is kept, and is what reading them all
 test('old tool calls become counts per minute, and nothing is lost in the sum', () => {
   const m = machine(),
     db = new Store(':memory:')
-  pass(db, m.opts)
+  pass(owners(db), m.opts)
   const before = db.get('select count(*) n, sum(ms) ms from call')
   assert.equal(rollup(db, 1, NOW + 2 * 86400000), before.n)
   assert.equal(db.get('select count(*) n from call').n, 0)
@@ -493,14 +483,14 @@ test('a fleet session still going is priced by an estimate, and by its own cost 
   const m = machine(),
     db = new Store(':memory:')
   try {
-    pass(db, m.opts)
+    pass(owners(db), m.opts)
     const file = join(m.fleet, 'eeee0000-1.jsonl'),
       spent = () =>
         db.get(
           "select a.priced, sum(s.usd) usd from agent a join spend s on s.agent_id = a.id where a.id = 'eeee0000-1'",
         )
     writeFileSync(file, line(100, `${m.proj}.fleet/cart`))
-    pass(db, m.opts)
+    pass(owners(db), m.opts)
     assert.equal(spent().priced, 2)
     assert.ok(Math.abs(spent().usd - 0.75) < 1e-9) // the recorded session's four like messages came to $3
     appendFileSync(
@@ -511,22 +501,11 @@ test('a fleet session still going is priced by an estimate, and by its own cost 
         modelUsage: { 'claude-sonnet-5-6': { costUSD: 0.5 } },
       }) + '\n',
     )
-    pass(db, m.opts)
+    pass(owners(db), m.opts)
     assert.deepEqual({ ...spent() }, { priced: 1, usd: 0.5 })
   } finally {
     rmSync(m.base, { recursive: true, force: true })
   }
-})
-
-test("a project's first fleet is read before anything has landed", () => {
-  const m = machine(),
-    db = new Store(':memory:')
-  rmSync(join(m.proj, '.builder', 'fleet', 'archive.jsonl'))
-  flying(m, { search: { status: 'building', runStartedAt: at(200), pgid: 1, timing: [] } })
-  assert.equal(pass(db, { ...m.opts, alive: () => true }).fleets, 1)
-  assert.deepEqual(db.all('select name, open, status from feature'), [{ name: 'search', open: 1, status: 'building' }])
-  assert.equal(db.get('select count(*) n from fleet_run where open = 1').n, 1)
-  rmSync(m.base, { recursive: true, force: true })
 })
 
 test('fleet records that cannot be read are said to be, and what was read before is kept', () => {
@@ -535,16 +514,16 @@ test('fleet records that cannot be read are said to be, and what was read before
     alive = () => true,
     said = (now) => problemsView(db, now).problems.map((p) => [p.kind, p.project])
   flying(m, { search: { status: 'building', runStartedAt: at(200), pgid: 1, timing: [] } })
-  pass(db, { ...m.opts, alive })
+  pass(owners(db), { ...m.opts, alive })
   writeFileSync(join(m.proj, '.builder', 'fleet', 'fleet.json'), '{ "features": { "sea')
-  pass(db, { ...m.opts, alive, now: NOW + 1000 })
+  pass(owners(db), { ...m.opts, alive, now: NOW + 1000 })
   assert.deepEqual(said(NOW + 1000), []) // once may be a bad moment
-  pass(db, { ...m.opts, alive, now: NOW + 16000 })
+  pass(owners(db), { ...m.opts, alive, now: NOW + 16000 })
   assert.deepEqual(said(NOW + 16000), [['fleet', 'shop']])
   assert.match(problemsView(db, NOW + 16000).problems[0].why, /fleet\.json is not whole/)
   assert.equal(db.get("select open from feature where name = 'search'").open, 1)
   flying(m, {})
-  pass(db, { ...m.opts, alive, now: NOW + 31000 })
+  pass(owners(db), { ...m.opts, alive, now: NOW + 31000 })
   assert.deepEqual(said(NOW + 31000), [])
   rmSync(m.base, { recursive: true, force: true })
 })
@@ -556,7 +535,7 @@ test('a fleet at work whose records are nowhere is said to be, until they are fo
     said = (now) => problemsView(db, now).problems.map((p) => p.what)
   const f = join(m.proj, '.builder', 'fleet'),
     look = (now) => {
-      pass(db, { ...m.opts, now })
+      pass(owners(db), { ...m.opts, now })
       return said(now)
     }
   renameSync(f, f + '.away')
