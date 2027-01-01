@@ -5,10 +5,10 @@
 //     run     what it answers: a value (or JSON already written), or no(status, why), or made(value). A HEAD is a GET
 //     own     only for a page of this monitor, not for any other site open in the browser: what is said to another
 //     aside   it is not named when another method is turned away
-//   ask: { db, at, q, body, views, states, … } q: what follows the ? · body: what was sent, for one that changes
-//   something ·
-//     the rest is what api() was given · num(key) a number of q's: undefined where there is none, NaN where it is not
-//     one
+//   ask: { db, dashboards, presets, at, q, body, states, … } db: the store · dashboards, presets: their owners ·
+//     q: what follows the ? · body: what was sent, for one that changes something · ready: the ready-made
+//     dashboards · the rest is what api() was given · num(key) a number of q's: undefined where there is none, NaN
+//     where it is not one
 import { detailOf } from '../agents/transcripts.mjs'
 import { detailIds, detailView } from '../reports/detail.mjs'
 import { STATES } from './states.mjs'
@@ -17,8 +17,6 @@ import { MEASURES, measureView } from '../reports/measures.mjs'
 import { commitsBy } from '../reports/kpis.mjs'
 import { DAYS, daysView } from '../reports/shares.mjs'
 import { commandOf, ignore } from '../fleets/waits.mjs'
-import * as D from '../dashboards/dashboards.mjs'
-import * as P from '../dashboards/presets.mjs'
 import * as W from '../reports/work.mjs'
 import { indexOf } from '../../app/schema/datasets.js'
 import { PERIODS } from '../../app/schema/units.js'
@@ -83,16 +81,16 @@ const DASHBOARDS = [
     method: 'GET',
     path: '/api/dashboards',
     about: 'every dashboard, in the order of the tabs',
-    run: ({ db }) => D.list(db),
+    run: ({ dashboards }) => dashboards.list(),
   },
   {
     method: 'POST',
     path: '/api/dashboards',
     about: 'a new one: { title, layout | from | blank }',
-    run({ db, body: b, allowed, misfit }) {
+    run({ dashboards, body: b, allowed, misfit }) {
       if (b.layout && !fits(b.layout, allowed)) return no(400, UNAPPROVED)
       misfit?.tree(b.layout, 'a new dashboard')
-      const d = D.create(db, { title: b.title, from: b.from, tree: b.layout, blank: b.blank === true, by: b.by })
+      const d = dashboards.create({ title: b.title, from: b.from, tree: b.layout, blank: b.blank === true, by: b.by })
       return d ? made(d) : no(404, 'no dashboard to copy')
     },
   },
@@ -100,26 +98,30 @@ const DASHBOARDS = [
     method: 'PATCH',
     path: '/api/dashboards',
     about: 'the order of the tabs: { order: [id, …] }',
-    run: ({ db, body }) => D.order(db, body.order) ?? no(400, 'order: the ids of the dashboards, first to last'),
+    run: ({ dashboards, body }) =>
+      dashboards.order(body.order) ?? no(400, 'order: the ids of the dashboards, first to last'),
   },
   {
     method: 'GET',
     path: '/api/dashboards/:id',
     about: 'one, with its panels',
-    run: ({ db, at }) => D.get(db, at.id) ?? no(404, 'no such dashboard'),
+    run: ({ dashboards, at }) => dashboards.get(at.id) ?? no(404, 'no such dashboard'),
   },
   ...['PATCH', 'POST'].map((method) => ({
     method,
     aside: method === 'POST',
     path: '/api/dashboards/:id',
     about: '{ title, layout, focus, rev | preset }',
-    run({ db, at, body, presets }) {
+    run({ dashboards, at, body, ready }) {
       // POST: a page on its way out can only send that
       // preset: a ready-made dashboard, by its id — its tree is ours, never the caller's
       const { tree, preset, ...rest } = body
-      const ready = preset == null ? null : presets.find((g) => g.id === preset)
-      if (preset != null && !ready) return no(404, 'no such ready-made dashboard')
-      const r = D.patch(db, at.id, ready ? { ...rest, tree: ready.layout, title: rest.title ?? ready.title } : rest)
+      const picked = preset == null ? null : ready.find((g) => g.id === preset)
+      if (preset != null && !picked) return no(404, 'no such ready-made dashboard')
+      const r = dashboards.patch(
+        at.id,
+        picked ? { ...rest, tree: picked.layout, title: rest.title ?? picked.title } : rest,
+      )
       return r === 'stale' ? no(409, 'the dashboard was changed elsewhere') : (r ?? no(404, 'no such dashboard'))
     },
   })),
@@ -127,8 +129,8 @@ const DASHBOARDS = [
     method: 'DELETE',
     path: '/api/dashboards/:id',
     about: 'gone, unless it is the last',
-    run({ db, at }) {
-      const r = D.remove(db, at.id)
+    run({ dashboards, at }) {
+      const r = dashboards.remove(at.id)
       return r === 'last' ? no(409, 'the last dashboard is kept') : r ? OK : no(404, 'no such dashboard')
     },
   },
@@ -137,14 +139,14 @@ const DASHBOARDS = [
     aside: method === 'POST',
     path: '/api/panels/:id',
     about: '{ viz, title, config, picks, memory, tags, pin, fixed, bar, live }: any of them',
-    run({ db, at, body: b, allowed, misfit }) {
-      const had = D.panel(db, at.id)
+    run({ dashboards, at, body: b, allowed, misfit }) {
+      const had = dashboards.panel(at.id)
       if (typeof b.viz === 'string' && /^[\w-]+$/.test(b.viz) && !allowed(b.viz) && had && had.viz !== b.viz)
         return no(400, UNAPPROVED) // the view a panel already has stays, approved or not
       const wrong = had && 'config' in b ? misfits({ misfit }, b.viz ?? had.viz, had.config, b.config) : null
       if (wrong) return wrong
       /** @type {any} */
-      const r = D.patchPanel(db, at.id, b)
+      const r = dashboards.patchPanel(at.id, b)
       if (r?.viz && ('config' in b || 'viz' in b)) misfit?.panel(r.viz, r.config, `panel ${at.id}`)
       return r === 'bad' ? no(400, 'no such kind of view') : (r ?? no(404, 'no such panel'))
     },
@@ -155,7 +157,7 @@ const PRESETS = [
     method: 'GET',
     path: '/api/presets',
     about: "a view's own presets, made on this machine: ?viz=",
-    run: ({ db, q }) => P.list(db, q.get('viz')),
+    run: ({ presets, q }) => presets.list(q.get('viz')),
   },
   {
     method: 'POST',
@@ -163,10 +165,10 @@ const PRESETS = [
     own: PAGE,
     about: '{ viz, name, config, look, memory }',
     run(ask) {
-      const { db, body: b, vizzes, misfit } = ask
+      const { presets, body: b, vizzes, misfit } = ask
       if (!b || typeof b !== 'object') return no(400, 'a preset')
       if (!vizzes.some((v) => v.id === b.viz)) return no(400, 'no such view')
-      return misfits(ask, b.viz, {}, b.config) ?? kept(P.create(db, b), misfit, made)
+      return misfits(ask, b.viz, {}, b.config) ?? kept(presets.create(b), misfit, made)
     },
   },
   {
@@ -175,12 +177,12 @@ const PRESETS = [
     own: PAGE,
     about: 'any of the same',
     run(ask) {
-      const { db, at, body: b, misfit } = ask,
-        had = P.get(db, at.id)
+      const { presets, at, body: b, misfit } = ask,
+        had = presets.get(at.id)
       if (!b || typeof b !== 'object') return no(400, 'a preset')
       return (
         (had && 'config' in b ? misfits(ask, had.viz, had.config, b.config) : null) ??
-        kept(P.patch(db, at.id, b), misfit)
+        kept(presets.patch(at.id, b), misfit)
       )
     },
   },
@@ -189,7 +191,7 @@ const PRESETS = [
     path: '/api/presets/:id',
     own: PAGE,
     about: 'gone; panels that took it keep what they have',
-    run: ({ db, at }) => (P.remove(db, at.id) ? OK : no(404, 'no such preset')),
+    run: ({ presets, at }) => (presets.remove(at.id) ? OK : no(404, 'no such preset')),
   },
 ]
 /** a preset that was saved, or why it was not */

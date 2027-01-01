@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
 import { Store } from '../core/store.mjs'
 import { api } from './api.mjs'
-import * as D from '../dashboards/dashboards.mjs'
+import { ownersOf } from './owners.mjs'
 import { listed } from '../dashboards/approval.mjs'
 import { misfits } from '../dashboards/misfits.mjs'
 import { seeded, served, viz } from '../testing.mjs'
@@ -23,7 +23,9 @@ test('dashboards: a ready-made one is planted whole on a blank dashboard, by its
     },
   }
   const db = seeded(),
-    handle = api(db, { presets: [ready] })
+    owners = ownersOf(db),
+    D = owners.dashboards,
+    handle = api(owners, { presets: [ready] })
   const server = createServer((req, res) => handle(req, res, new URL(req.url, 'http://x'))).listen(0)
   const at = `http://127.0.0.1:${server.address().port}`,
     send = async (m, p, b) => {
@@ -40,10 +42,10 @@ test('dashboards: a ready-made one is planted whole on a blank dashboard, by its
     assert.equal((await send('PATCH', `/api/dashboards/${made.id}`, { preset: 'nope', rev: made.rev })).status, 404)
     // a tree of the caller's own is not taken: only a ready-made one, by its id
     await send('PATCH', `/api/dashboards/${made.id}`, { tree: ready.layout, rev: made.rev })
-    assert.deepEqual(D.get(db, made.id).panels, {})
-    const rev = D.get(db, made.id).rev
+    assert.deepEqual(D.get(made.id).panels, {})
+    const rev = D.get(made.id).rev
     assert.equal((await send('PATCH', `/api/dashboards/${made.id}`, { preset: 'watch', rev })).status, 200)
-    const d = D.get(db, made.id),
+    const d = D.get(made.id),
       panels = Object.values(d.panels)
     assert.equal(d.title, 'Fleet watch')
     assert.deepEqual(panels.map((p) => p.viz).sort(), [viz('timeline'), viz('worklist')].sort())
@@ -187,7 +189,7 @@ test('a setting that does not fit is refused when it is new, and is no bar to an
   const said = [],
     views = await listed(),
     db = new Store(':memory:'),
-    handle = api(db, {
+    handle = api(ownersOf(db), {
       vizzes: views,
       misfit: misfits(
         () => views,
@@ -251,7 +253,9 @@ test('only an approved view can be given to a panel; the one it already has stay
   const said = [],
     views = await listed()
   const db = new Store(':memory:'),
-    handle = api(db, {
+    owners = ownersOf(db),
+    D = owners.dashboards,
+    handle = api(owners, {
       allowed: (v) => v === 'empty' || v === viz('fleet-run'),
       misfit: misfits(
         () => views,
@@ -269,14 +273,14 @@ test('only an approved view can be given to a panel; the one it already has stay
     return { status: r.status, body: await r.json() }
   }
   try {
-    const old = D.create(db, { title: 'Old', tree: { m: viz('timeline'), params: {} } }),
+    const old = D.create({ title: 'Old', tree: { m: viz('timeline'), params: {} } }),
       pid = Object.keys(old.panels)[0]
     const kept = await send('PATCH', `/api/panels/${pid}`, { viz: viz('timeline'), config: { span: '6h' } })
     assert.deepEqual([kept.status, kept.body.config, said], [200, { span: '6h' }, []])
     // it does not fit, and is not saved
     const odd = await send('PATCH', `/api/panels/${pid}`, { config: { span: 'long' } })
     assert.deepEqual([odd.status, odd.body.fields.map((f) => f.key), said.length], [400, ['span'], 0])
-    assert.deepEqual(D.panel(db, pid).config, { span: '6h' })
+    assert.deepEqual(D.panel(pid).config, { span: '6h' })
     assert.equal((await send('PATCH', `/api/panels/${pid}`, { viz: viz('focus') })).status, 400)
     assert.equal((await send('PATCH', `/api/panels/${pid}`, { viz: viz('fleet-run') })).status, 200)
     assert.equal((await send('PATCH', `/api/panels/${pid}`, { viz: viz('timeline') })).status, 400)
@@ -361,8 +365,9 @@ test('a dashboard added blank has no layout until one is designed; each panel of
   }
 })
 test('the first dashboard is the one this machine had, and only when there is none', () => {
-  const db = new Store(':memory:')
-  const first = D.ensureFirst(db, {
+  const db = new Store(':memory:'),
+    D = ownersOf(db).dashboards
+  const first = D.ensureFirst({
     kept: { layout: { m: viz('fleet-run'), params: {}, picks: { a: 'b' } } },
     start: { m: viz('river') },
   })
@@ -370,7 +375,7 @@ test('the first dashboard is the one this machine had, and only when there is no
     [first.title, Object.values(first.panels)[0].viz, Object.values(first.panels)[0].picks],
     ['Fleet watch', viz('fleet-run'), { a: 'b' }],
   )
-  assert.equal(D.ensureFirst(db, { start: { m: viz('river') } }), null)
+  assert.equal(D.ensureFirst({ start: { m: viz('river') } }), null)
   assert.equal(db.get('select count(*) n from dashboard').n, 1)
 })
 

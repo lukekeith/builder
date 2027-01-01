@@ -50,27 +50,29 @@ const takes = (routes) => {
 }
 
 /**
- * vizzes, presets: the views and the ready-made dashboards there are · allowed(viz): can a panel be given it? ·
- * states, onState(topic): what is sent as it changes, and that one has · launch(command) ·
- * misfit: settings that do not fit (dashboards/misfits.mjs)
+ * owners: those of one store (owners.mjs) · vizzes, presets: the views and the ready-made dashboards there are ·
+ * allowed(viz): can a panel be given it? · states, onState(topic): what is sent as it changes, and that one has ·
+ * launch(command) · misfit: settings that do not fit (dashboards/misfits.mjs)
  */
 export function api(
-  db,
+  owners,
   {
     vizzes = [],
-    presets = [],
+    presets: ready = [],
     allowed = () => true,
-    states = statesOf(db),
+    states = statesOf(owners.store),
     launch = openTerminal,
     onState = () => {},
     misfit = null,
   } = {},
 ) {
-  const cache = new Map(),
+  const { store: db, ...each } = owners,
+    cache = new Map(),
     given = {
+      ...each,
       db,
       vizzes,
-      presets,
+      ready,
       allowed,
       states,
       launch,

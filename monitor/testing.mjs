@@ -2,6 +2,7 @@
 import { createServer } from 'node:http'
 import { Store } from './core/store.mjs'
 import { api } from './web/api.mjs'
+import { ownersOf } from './web/owners.mjs'
 import { live } from './web/live.mjs'
 import { derive, link } from './fleets/fleet.mjs'
 import { listed } from './dashboards/approval.mjs'
@@ -132,7 +133,7 @@ export function seeded(path = ':memory:') {
 }
 /** the API and the socket on a port of their own; get(path), send(method, path, body) */
 export async function served(db = seeded(), { states = undefined } = {}) {
-  const handle = api(db, {
+  const handle = api(ownersOf(db), {
       vizzes: [
         {
           id: viz('fleet-run'),

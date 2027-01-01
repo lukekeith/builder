@@ -1,8 +1,8 @@
 // Presets: a view set up a way worth keeping, under a name. They are this machine's own, kept in the database — the
 // ones that come with a view are its docs' examples (app/views/<view>/docs.js). A panel given one takes a copy:
 // changing or deleting a preset later changes no panel.
-//   list(db, viz) · get(db, id) · create(db, { viz, name, config, look, memory }) · patch(db, id, { name, config, look,
-//   memory }) · remove(db, id)
+//   new Presets(store): list(viz) · get(id) · create({ viz, name, config, look, memory }) · patch(id, { name, config,
+//   look, memory }) · remove(id)
 //     → the preset; or { why } where it cannot be, or null where there is no such one
 import { randomUUID } from 'node:crypto'
 
@@ -47,24 +47,40 @@ function fields(db, viz, b, id = null) {
   if ('memory' in b) row.memory = b.memory ?? null
   return { row }
 }
-export const list = (db, viz = null) =>
-  db.all('select * from preset where ? is null or viz = ? order by created, name', viz, viz).map(PRESET)
-export const get = (db, id) => PRESET(db.get('select * from preset where id = ?', id))
-export const create = (db, b, now = Date.now()) =>
-  db.tx(() => {
-    const { row, why } = fields(db, b.viz, { config: {}, look: {}, ...b, name: b.name })
-    if (why) return { why }
-    const id = randomUUID().slice(0, 8)
-    db.put('preset', { id, viz: b.viz, ...row, created: now, updated: now }, { log: false })
-    return get(db, id)
-  })
-export const patch = (db, id, b, now = Date.now()) =>
-  db.tx(() => {
-    const had = get(db, id)
-    if (!had) return null
-    const { row, why } = fields(db, had.viz, b, id)
-    if (why) return { why }
-    db.put('preset', { id, ...row, updated: now }, { log: false })
-    return get(db, id)
-  })
-export const remove = (db, id) => db.del('preset', { id }, { log: false })
+/** the presets: the only writes to their table */
+export class Presets {
+  /** @param {import('../core/store.mjs').Store} store */
+  constructor(store) {
+    this.store = store
+  }
+  list(viz = null) {
+    return this.store
+      .all('select * from preset where ? is null or viz = ? order by created, name', viz, viz)
+      .map(PRESET)
+  }
+  get(id) {
+    return PRESET(this.store.get('select * from preset where id = ?', id))
+  }
+  create(b, now = Date.now()) {
+    return this.store.tx(() => {
+      const { row, why } = fields(this.store, b.viz, { config: {}, look: {}, ...b, name: b.name })
+      if (why) return { why }
+      const id = randomUUID().slice(0, 8)
+      this.store.put('preset', { id, viz: b.viz, ...row, created: now, updated: now }, { log: false })
+      return this.get(id)
+    })
+  }
+  patch(id, b, now = Date.now()) {
+    return this.store.tx(() => {
+      const had = this.get(id)
+      if (!had) return null
+      const { row, why } = fields(this.store, had.viz, b, id)
+      if (why) return { why }
+      this.store.put('preset', { id, ...row, updated: now }, { log: false })
+      return this.get(id)
+    })
+  }
+  remove(id) {
+    return this.store.del('preset', { id }, { log: false })
+  }
+}

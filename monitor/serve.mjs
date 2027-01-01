@@ -21,10 +21,10 @@ import { openSessions } from './agents/sessions.mjs'
 import { pass, watch } from './monitor.mjs'
 import { machineId } from './projects/projects.mjs'
 import { api } from './web/api.mjs'
+import { ownersOf } from './web/owners.mjs'
 import { statesOf } from './web/states.mjs'
 import { sampleDb } from './sample.mjs'
 import { live } from './web/live.mjs'
-import { ensureFirst } from './dashboards/dashboards.mjs'
 import { approve, listed, using } from './dashboards/approval.mjs'
 import { misfits } from './dashboards/misfits.mjs'
 import { ownPage } from './web/asks.mjs'
@@ -91,6 +91,7 @@ try {
   process.exit(1)
 }
 db.machine = machineId(db)
+const owners = ownersOf(db)
 // by its address: named here, the type check would take every view for a part of the monitor (dev/tsconfig.json)
 const { GRIDS } = await import(new URL('../app/lib/grids.js', import.meta.url).href)
 let kept = null
@@ -99,7 +100,7 @@ try {
 } catch {
   /* this machine kept none */
 }
-if (ensureFirst(db, { kept, start: GRIDS[0].layout }))
+if (owners.dashboards.ensureFirst({ kept, start: GRIDS[0].layout }))
   console.log(
     kept
       ? 'the dashboard this machine had (mockups/data/dashboard.json) is now in the database'
@@ -129,7 +130,7 @@ const listAgain = async () => {
 }
 const states = statesOf(db, { sessions: () => openSessions(configDir()) }),
   sockets = live(db, { states }),
-  handle = api(db, {
+  handle = api(owners, {
     misfit,
     vizzes,
     presets,
@@ -212,7 +213,7 @@ const sampled = () => {
       /* already closed */
     }
     const sdb = sampleDb()
-    sample = { at: Date.now(), db: sdb, handle: api(sdb, { vizzes, presets, allowed }) }
+    sample = { at: Date.now(), db: sdb, handle: api(ownersOf(sdb), { vizzes, presets, allowed }) }
   }
   return sample.handle
 }

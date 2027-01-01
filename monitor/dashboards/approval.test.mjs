@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { marked, approve, listed, using } from './approval.mjs'
 import { Store } from '../core/store.mjs'
-import * as D from './dashboards.mjs'
+import { Dashboards } from './dashboards.mjs'
 
 const LIST = join(import.meta.dirname, '..', '..', 'app', 'views', 'approved.js')
 const copy = () => {
@@ -58,8 +58,8 @@ test('a list it cannot read is left alone', async () => {
 })
 test('it counts the panels that have the view', () => {
   const db = new Store(':memory:')
-  D.create(db, { title: 'A', tree: { split: 'row', parts: [{ m: 'fleet-run' }, { m: 'fleet-run' }] } })
-  D.create(db, { title: 'B', tree: { m: 'fleet-run' } })
+  new Dashboards(db).create({ title: 'A', tree: { split: 'row', parts: [{ m: 'fleet-run' }, { m: 'fleet-run' }] } })
+  new Dashboards(db).create({ title: 'B', tree: { m: 'fleet-run' } })
   assert.deepEqual(
     [using(db, 'fleet-run'), using(db, 'tunnel')],
     [

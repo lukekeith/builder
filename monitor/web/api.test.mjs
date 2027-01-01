@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { Store } from '../core/store.mjs'
 import { derive, link } from '../fleets/fleet.mjs'
 import { exportTo, importFrom, status } from '../cli.mjs'
-import * as D from '../dashboards/dashboards.mjs'
+import { Dashboards } from '../dashboards/dashboards.mjs'
 import * as V from '../reports/views.mjs'
 import { ROUTES } from './routes.mjs'
 import { T0, MIN, seeded, served, viz } from '../testing.mjs'
@@ -256,7 +256,7 @@ test('a copy is exported whole, imported on another machine, and never written o
   const dir = mkdtempSync(join(tmpdir(), 'monitor-m-')),
     here = seeded(join(dir, 'here.db')),
     file = join(dir, 'out', 'copy.db')
-  D.create(here, { title: 'Mine', tree: { m: viz('fleet-run') } })
+  new Dashboards(here).create({ title: 'Mine', tree: { m: viz('fleet-run') } })
   exportTo(here, file)
   assert.ok(existsSync(file))
   assert.throws(() => exportTo(here, file), /already there/)

@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Store } from '../core/store.mjs'
 import { api } from '../web/api.mjs'
+import { ownersOf } from '../web/owners.mjs'
 import { waitsView, ignore, commandOf, recordOf } from './waits.mjs'
 
 const T0 = Date.parse('2026-12-01T10:00:00.000Z'),
@@ -144,7 +145,7 @@ test('a choice is a command made here: quoted, and only for something waiting', 
 test('over the API: only a page of the monitor can ignore a wait or run a choice', async () => {
   const { db, root, done } = seeded(),
     ran = [],
-    handle = api(db, {
+    handle = api(ownersOf(db), {
       launch: async (c) => {
         ran.push(c)
       },
