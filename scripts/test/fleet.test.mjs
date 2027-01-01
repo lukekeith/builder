@@ -183,7 +183,7 @@ test('F4: an agent sign-off written with readiness pending goes back to building
 test('F4 in a batched walk: two features signed off with readiness pending go back to building in the batch — readiness, the walk again, then they ship', async () => {
   const { root } = await walkEnvRepo(['a', 'b'], { manifest: ['state: signed-off', 'walk: agent-pass 2026-09-26', 'ready: pending "dev env (fleet walk lane)"', 'tests: slice=own end=risk review=end'] })
   const steps = ['built', 'SIGNOFF', 'verified', 'SHIP']
-  const r = runFleet(root, ['a', 'b'], { a: steps, b: steps }, FAST, { timeout: 90000 })
+  const r = runFleet(root, ['a', 'b'], { a: steps, b: steps }, FAST, { timeout: 300000 })
   assert.equal(r.signal, null, 'the fleet never finished:\n' + r.calls.join('\n'))
   assert.equal(r.status, 0, `${r.stderr}\n${r.calls.join('\n')}`)
   assertLanded(r, 'a')

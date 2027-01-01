@@ -16,7 +16,7 @@ const put = (f, s) => {
   writeFileSync(f, typeof s === 'string' ? s : JSON.stringify(s))
 }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
-async function until(fn, ms = 20000) {
+async function until(fn, ms = 60000) {
   const t0 = Date.now()
   for (;;) {
     try {

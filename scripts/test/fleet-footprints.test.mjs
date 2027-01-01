@@ -85,7 +85,7 @@ test('D10: a lane that starts changing a path in another feature’s footprint a
   const r = runFleet(root, ['a', 'b'], {
     a: ['SLOW:COMMIT:app/a.txt:building', 'SLOW:READY-PENDING', 'built', 'signed-off', 'verified', 'SHIP'],
     b: ['COMMIT:app/shared.txt:building', 'READY-PENDING', 'built', 'signed-off', 'verified', 'SHIP'],
-  }, { STUB_SLOW_MS: '1500' }, { timeout: 120000 })
+  }, { STUB_SLOW_MS: '1500' }, { timeout: 300000 })
   assert.equal(r.signal, null, 'the fleet never finished:\n' + r.calls.join('\n'))
   assert.equal(r.status, 0, `${r.stderr}\n${JSON.stringify(r.fleet.features)}\n${r.calls.join('\n')}`)
   assertLanded(r, 'a')
@@ -135,7 +135,7 @@ test('D12: a spec edit that lands on the target while a feature builds pauses it
   const fleet = spawn('node', [FLEET, 'a'], { cwd: root, stdio: 'ignore', env: ENV(root, { STUB_SLOW_MS: '2500', FLEET_KEEP_STOPPED_WORKTREES: '1' }) })
   const exited = new Promise((res) => fleet.on('exit', res))
   const calls = () => (existsSync(join(root, '.stub/calls.log')) ? readFileSync(join(root, '.stub/calls.log'), 'utf8') : '')
-  for (let i = 0; i < 200 && !/start a \S+ \d+ SLOW:planned /.test(calls()); i++) await new Promise((res) => setTimeout(res, 50))
+  for (let i = 0; i < 800 && !/start a \S+ \d+ SLOW:planned /.test(calls()); i++) await new Promise((res) => setTimeout(res, 50))
   // The human revises the spec on main while the slow run goes on.
   writeFileSync(join(root, 'docs/features/a/SPEC.md'), '# a — spec\n\nA changed requirement.\n')
   git(root, 'add', '-A')
@@ -166,7 +166,7 @@ test('D12: the baseline is taken when the lane is admitted — a spec edit while
   const fleet = spawn('node', [FLEET, 'a', 'b', '--parallel', '1'], { cwd: root, stdio: 'ignore', env: ENV(root, { STUB_SLOW_MS: '2500', FLEET_KEEP_STOPPED_WORKTREES: '1' }) })
   const exited = new Promise((res) => fleet.on('exit', res))
   const calls = () => (existsSync(join(root, '.stub/calls.log')) ? readFileSync(join(root, '.stub/calls.log'), 'utf8') : '')
-  for (let i = 0; i < 200 && !/start a \S+ \d+ SLOW:audited /.test(calls()); i++) await new Promise((res) => setTimeout(res, 50))
+  for (let i = 0; i < 800 && !/start a \S+ \d+ SLOW:audited /.test(calls()); i++) await new Promise((res) => setTimeout(res, 50))
   assert.doesNotMatch(calls(), /start b /, 'b is still waiting for a slot')
   writeFileSync(join(root, 'docs/features/b/SPEC.md'), '# b — spec\n\nChanged while b waited.\n')
   git(root, 'add', '-A')

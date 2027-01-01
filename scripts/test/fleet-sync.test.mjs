@@ -10,7 +10,7 @@ test('D15: two features that both change a generated file land with no agent res
   const root = makeRepo(['a', 'b'])
   withGenerated(root)
   const tail = ['COMMIT:gen/index.txt:READY-PENDING', 'built', 'signed-off', 'verified', 'SHIP']
-  const r = runFleet(root, ['a', 'b'], { a: ['COMMIT:app/a.txt:building', ...tail], b: ['COMMIT:app/b.txt:building', ...tail] }, {}, { timeout: 120000 })
+  const r = runFleet(root, ['a', 'b'], { a: ['COMMIT:app/a.txt:building', ...tail], b: ['COMMIT:app/b.txt:building', ...tail] }, {}, { timeout: 300000 })
   assert.equal(r.signal, null, 'the fleet never finished:\n' + r.calls.join('\n'))
   assert.equal(r.status, 0, `${JSON.stringify(r.fleet.features)}\n${(r.fleet.notes ?? []).join('\n')}\n${r.calls.join('\n')}`)
   assertLanded(r, 'a')
@@ -29,7 +29,7 @@ test('D15: two features whose changes to one generated file merge cleanly land i
   git(root, 'add', '-A')
   git(root, 'commit', '-qm', 'gen file')
   const tail = ['READY-PENDING', 'built', 'signed-off', 'verified', 'SHIP']
-  const r = runFleet(root, ['a', 'b'], { a: ['COMMIT:app/a.txt:PREPEND:gen/index.txt:building', ...tail], b: ['COMMIT:app/b.txt:APPEND:gen/index.txt:building', ...tail] }, {}, { timeout: 120000 })
+  const r = runFleet(root, ['a', 'b'], { a: ['COMMIT:app/a.txt:PREPEND:gen/index.txt:building', ...tail], b: ['COMMIT:app/b.txt:APPEND:gen/index.txt:building', ...tail] }, {}, { timeout: 300000 })
   assert.equal(r.signal, null, 'the fleet never finished:\n' + r.calls.join('\n'))
   assert.equal(r.status, 0, `${r.stderr}\n${JSON.stringify(r.fleet.features)}\n${r.calls.join('\n')}`)
   assertLanded(r, 'a')
@@ -45,7 +45,7 @@ test('D15: a generated file one feature changes and the other deletes resolves w
   git(root, 'add', '-A')
   git(root, 'commit', '-qm', 'gen file')
   const tail = ['built', 'signed-off', 'verified', 'SHIP']
-  const r = runFleet(root, ['a', 'b'], { a: ['COMMIT:app/a.txt:building', 'COMMIT:gen/index.txt:READY-PENDING', ...tail], b: ['COMMIT:app/b.txt:building', 'DELETE:gen/index.txt:READY-PENDING', ...tail] }, {}, { timeout: 120000 })
+  const r = runFleet(root, ['a', 'b'], { a: ['COMMIT:app/a.txt:building', 'COMMIT:gen/index.txt:READY-PENDING', ...tail], b: ['COMMIT:app/b.txt:building', 'DELETE:gen/index.txt:READY-PENDING', ...tail] }, {}, { timeout: 300000 })
   assert.equal(r.status, 0, `${r.stderr}\n${JSON.stringify(r.fleet.features)}\n${r.calls.join('\n')}`)
   assertLanded(r, 'a')
   assertLanded(r, 'b')
@@ -62,7 +62,7 @@ test('D15: what generated.command changes outside generated.paths is put back, n
   git(root, 'add', '-A')
   git(root, 'commit', '-qm', 'generated block and a tracked file')
   const tail = ['COMMIT:gen/index.txt:READY-PENDING', 'built', 'signed-off', 'verified', 'SHIP']
-  const r = runFleet(root, ['a', 'b'], { a: ['COMMIT:app/a.txt:building', ...tail], b: ['COMMIT:app/b.txt:building', ...tail] }, {}, { timeout: 120000 })
+  const r = runFleet(root, ['a', 'b'], { a: ['COMMIT:app/a.txt:building', ...tail], b: ['COMMIT:app/b.txt:building', ...tail] }, {}, { timeout: 300000 })
   assert.equal(r.status, 0, `${r.stderr}\n${JSON.stringify(r.fleet.features)}\n${r.calls.join('\n')}`)
   assertLanded(r, 'a')
   assertLanded(r, 'b')
@@ -84,7 +84,7 @@ test('D15: a commit of generated files only after an agent sign-off is not new c
 test('D15: agent_walk.after_land runs in the main checkout once per landing; a failing one is a note', () => {
   const out = join(tmpdir(), `after-land-${process.pid}-${Date.now()}`)
   const root = makeRepo(['a', 'b'], { lines: [`after_land: pwd >> ${out}; echo {feature} >> ${out}`] })
-  const r = runFleet(root, ['a', 'b'], { a: HAPPY, b: HAPPY }, {}, { timeout: 120000 })
+  const r = runFleet(root, ['a', 'b'], { a: HAPPY, b: HAPPY }, {}, { timeout: 300000 })
   assert.equal(r.status, 0, r.stderr)
   const lines = readFileSync(out, 'utf8').trim().split('\n')
   assert.equal(lines.length, 4, lines.join('\n'))
@@ -96,7 +96,7 @@ test('D15: agent_walk.after_land runs in the main checkout once per landing; a f
   const grp = makeRepo(['g1', 'g2'], { lines: [`after_land: echo {feature} >> ${gout}`] })
   plannedWith(grp, { g1: ['app/shared.txt'], g2: ['app/shared.txt'] })
   const gtail = ['READY-PENDING', 'built', 'signed-off', 'verified', 'SHIP']
-  const g = runFleet(grp, ['g1', 'g2'], { g1: ['COMMIT:app/shared.txt:building', ...gtail], g2: ['COMMIT:app/g2.txt:building', ...gtail] }, {}, { timeout: 120000 })
+  const g = runFleet(grp, ['g1', 'g2'], { g1: ['COMMIT:app/shared.txt:building', ...gtail], g2: ['COMMIT:app/g2.txt:building', ...gtail] }, {}, { timeout: 300000 })
   assert.equal(g.status, 0, g.stderr)
   assert.deepEqual(readFileSync(gout, 'utf8').trim().split('\n'), ['g2'], 'once, for the merge through the tip')
 

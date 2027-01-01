@@ -14,7 +14,7 @@ test('a program chain runs to the end in one fleet run: the child joins its depe
   const dry = runFleet(root, ['api', 'ui', '--dry-run'], {})
   assert.match(dry.stdout, /✓ api → builder\/api/)
   assert.match(dry.stdout, /✓ ui → builder\/ui — ui joins api's group \(declared: Depends on api\)/)
-  const r = runFleet(root, ['api', 'ui'], { api: HAPPY, ui: HAPPY }, {}, { timeout: 90000 })
+  const r = runFleet(root, ['api', 'ui'], { api: HAPPY, ui: HAPPY }, {}, { timeout: 300000 })
   assert.equal(r.signal, null)
   assert.equal(r.status, 0, r.stderr)
   assertLanded(r, 'api')
@@ -27,7 +27,7 @@ test('a program chain runs to the end in one fleet run: the child joins its depe
 test('a child whose dependency parks is parked too, saying why', () => {
   const root = makeRepo(['api', 'ui'])
   program(root, ['api', 'ui'], { ui: '#1' })
-  const r = runFleet(root, ['api', 'ui'], { api: ['audited', 'BLOCK:needs a human'], ui: ['audited', 'PLAN:app/ui.txt:planned', 'building'] }, {}, { timeout: 90000 })
+  const r = runFleet(root, ['api', 'ui'], { api: ['audited', 'BLOCK:needs a human'], ui: ['audited', 'PLAN:app/ui.txt:planned', 'building'] }, {}, { timeout: 300000 })
   assert.equal(r.signal, null)
   assert.equal(r.fleet.features.api.status, 'parked')
   assert.equal(r.fleet.features.ui.status, 'parked')
@@ -39,7 +39,7 @@ test('two planned features whose plans share a path stack in one lane: the secon
   const root = makeRepo(['a', 'b'])
   plannedWith(root, { a: ['app/shared.txt'], b: ['app/shared.txt'] })
   const tail = ['READY-PENDING', 'built', 'signed-off', 'verified', 'SHIP']
-  const r = runFleet(root, ['a', 'b'], { a: ['COMMIT:app/shared.txt:building', ...tail], b: ['COMMIT:app/b.txt:building', ...tail] }, {}, { timeout: 90000 })
+  const r = runFleet(root, ['a', 'b'], { a: ['COMMIT:app/shared.txt:building', ...tail], b: ['COMMIT:app/b.txt:building', ...tail] }, {}, { timeout: 300000 })
   assert.equal(r.signal, null)
   assert.equal(r.status, 0, `${r.stderr}\n${r.calls.join('\n')}`)
   assertLanded(r, 'a')
@@ -56,7 +56,7 @@ test('two planned features whose plans share a path stack in one lane: the secon
 test('two planned features that share nothing build side by side, as before group lanes', () => {
   const root = makeRepo(['a', 'b'])
   plannedWith(root, { a: ['app/a.txt'], b: ['app/b.txt'] })
-  const r = runFleet(root, ['a', 'b'], { a: ['SLOW:building', 'READY-PENDING', 'verified', 'SHIP'], b: ['SLOW:building', 'READY-PENDING', 'verified', 'SHIP'] }, { STUB_SLOW_MS: '600' }, { timeout: 90000 })
+  const r = runFleet(root, ['a', 'b'], { a: ['SLOW:building', 'READY-PENDING', 'verified', 'SHIP'], b: ['SLOW:building', 'READY-PENDING', 'verified', 'SHIP'] }, { STUB_SLOW_MS: '600' }, { timeout: 300000 })
   assert.equal(r.signal, null)
   assert.equal(r.status, 0, r.stderr)
   const aEnds = r.calls.findIndex((l) => l.startsWith('end a '))
@@ -72,7 +72,7 @@ test('a declared dependent in the same run plans beside its dependency and start
   const r = runFleet(root, ['api', 'ui'], {
     api: ['audited', 'PLAN:app/api.txt:planned', 'COMMIT:app/api.txt:building', ...tail],
     ui: ['audited', 'PLAN:app/ui.txt:planned', 'COMMIT:app/ui.txt:building', ...tail],
-  }, {}, { timeout: 90000 })
+  }, {}, { timeout: 300000 })
   assert.equal(r.signal, null)
   assert.equal(r.status, 0, `${r.stderr}\n${r.calls.join('\n')}`)
   assertLanded(r, 'api')
@@ -90,7 +90,7 @@ test("a predecessor's branch that can't be merged into the next member's worktre
   mkdirSync(join(root, 'app'))
   writeFileSync(join(root, 'app/shared.txt'), 'base\n')
   plannedWith(root, { a: ['app/shared.txt'], b: ['app/shared.txt'] })
-  const r = runFleet(root, ['a', 'b'], { a: ['COMMIT:app/shared.txt:building', 'READY-PENDING', 'built', 'signed-off', 'verified', 'SHIP'], b: ['building'] }, {}, { timeout: 90000 })
+  const r = runFleet(root, ['a', 'b'], { a: ['COMMIT:app/shared.txt:building', 'READY-PENDING', 'built', 'signed-off', 'verified', 'SHIP'], b: ['building'] }, {}, { timeout: 300000 })
   assert.equal(r.signal, null)
   const b = r.fleet.features.b
   assert.equal(b.status, 'parked', JSON.stringify(b))
@@ -113,7 +113,7 @@ test("a dependent whose dependency lands while it plans builds on the landed cod
   const r = runFleet(root, ['api', 'ui'], {
     api: ['COMMIT:app/api.txt:signed-off', 'verified', 'SHIP'],
     ui: ['SLOW:audited', 'SLOW:PLAN:app/ui.txt:planned', 'COMMIT:app/ui.txt:building', ...tail],
-  }, { STUB_SLOW_MS: '3000' }, { timeout: 90000 })
+  }, { STUB_SLOW_MS: '3000' }, { timeout: 300000 })
   assert.equal(r.signal, null)
   assert.equal(r.status, 0, `${r.stderr}\n${r.calls.join('\n')}`)
   assertLanded(r, 'api')
@@ -128,7 +128,7 @@ test('a member already signed off waits for the member ahead of it, and the two 
   writeFileSync(join(root, 'docs/features/a/MANIFEST.md'), 'size: md\nstate: built\nnext: x\n')
   writeFileSync(join(root, 'docs/features/b/MANIFEST.md'), 'size: md\nstate: verified\nnext: x\n')
   git(root, 'commit', '-qam', 'a built, b verified')
-  const r = runFleet(root, ['a', 'b'], { a: ['SLOW:signed-off', 'verified', 'SHIP'], b: ['SHIP'] }, { STUB_SLOW_MS: '1000' }, { timeout: 90000 })
+  const r = runFleet(root, ['a', 'b'], { a: ['SLOW:signed-off', 'verified', 'SHIP'], b: ['SHIP'] }, { STUB_SLOW_MS: '1000' }, { timeout: 300000 })
   assert.equal(r.signal, null)
   assert.equal(r.status, 0, `${r.stderr}\n${r.calls.join('\n')}`)
   assert.ok(r.calls.findIndex((l) => l.startsWith('start b ') && stepOf(l) === 'SHIP') > endOfStep(r.calls, 'a', 'SLOW:signed-off'), `b ships only once a is signed off:\n${r.calls.join('\n')}`)

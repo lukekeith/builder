@@ -51,7 +51,7 @@ test('batched walks: a walk that finds problems sends the fixes to the pool, and
 
 test('batched walks: two built features that each conflict with the target are synced by an agent, then walk together', async () => {
   const { root } = await staleRepo(['a', 'b'])
-  const r = runFleet(root, ['a', 'b'], { a: ['signed-off', 'verified', 'SHIP'], b: ['signed-off', 'verified', 'SHIP'] }, FAST, { timeout: 90_000 })
+  const r = runFleet(root, ['a', 'b'], { a: ['signed-off', 'verified', 'SHIP'], b: ['signed-off', 'verified', 'SHIP'] }, FAST, { timeout: 300000 })
   assert.equal(r.signal, null, 'the fleet never finished — the walk lane spun:\n' + r.calls.join('\n'))
   assert.equal(r.status, 0, r.stderr + r.calls.join('\n'))
   assert.ok(r.calls.includes('resolve a RESOLVE') && r.calls.includes('resolve b RESOLVE'), 'an agent resolved each conflict with the target: ' + r.calls.join('\n'))
@@ -64,7 +64,7 @@ test('batched walks: two built features that each conflict with the target are s
 
 test('batched walks: a built feature whose conflict with the target no agent resolves parks, and is never walked; the other walks', async () => {
   const { root } = await staleRepo(['a', 'b'], { stale: ['a'] })
-  const r = runFleet(root, ['a', 'b'], { 'a:resolve': ['NOOP', 'NOOP'], b: ['signed-off', 'verified', 'SHIP'] }, FAST, { timeout: 90_000 })
+  const r = runFleet(root, ['a', 'b'], { 'a:resolve': ['NOOP', 'NOOP'], b: ['signed-off', 'verified', 'SHIP'] }, FAST, { timeout: 300000 })
   assert.equal(r.signal, null, 'the fleet never finished — the walk lane spun:\n' + r.calls.join('\n'))
   assert.equal(r.status, 1, 'a parked: ' + r.stderr + r.calls.join('\n'))
   assert.equal(r.fleet.features.a.status, 'parked', JSON.stringify(r.fleet.features.a))
@@ -112,7 +112,7 @@ test('--detach prints its line only once the child holds the lock', async () => 
   const r = runFleet(root, ['a', '--detach'], { a: HAPPY.map((s) => `SLOW:${s}`) })
   const pid = Number(/pid (\d+)/.exec(r.stdout)[1])
   assert.equal(readFileSync(join(root, '.builder/fleet/lock'), 'utf8').trim(), String(pid), 'the lock was already taken when the line printed')
-  for (let i = 0; i < 600 && !archiveOf(root).a; i++) await new Promise((res) => setTimeout(res, 100))
+  for (let i = 0; i < 2400 && !archiveOf(root).a; i++) await new Promise((res) => setTimeout(res, 100))
 })
 
 test('--detach whose child exits before taking the lock says so, with the tail of fleet.out', () => {

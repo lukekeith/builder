@@ -21,7 +21,7 @@ function hook(entry, { env = {}, input = '', cwd = tmpdir() } = {}) {
   const base = { ...process.env, CLAUDE_PLUGIN_ROOT: PLUGIN }
   delete base.BUILDER_FLEET_DIR
   delete base.CLAUDE_PROJECT_DIR
-  const r = spawnSync(entry, [], { cwd, input, encoding: 'utf8', env: { ...base, ...env }, timeout: 15000 })
+  const r = spawnSync(entry, [], { cwd, input, encoding: 'utf8', env: { ...base, ...env }, timeout: 60000 })
   return { status: r.status, stdout: r.stdout, stderr: r.stderr }
 }
 

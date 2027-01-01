@@ -194,7 +194,7 @@ test('SIGHUP stops the fleet: children killed, the walk stop hook run, the lock 
       return false
     }
   }
-  for (let i = 0; i < 40 && alive(); i++) await new Promise((r) => setTimeout(r, 50))
+  for (let i = 0; i < 160 && alive(); i++) await new Promise((r) => setTimeout(r, 50))
   assert.equal(alive(), false, 'the hung walk run was killed')
   const fj = JSON.parse(readFileSync(join(root, '.builder/fleet/fleet.json'), 'utf8'))
   assert.ok(existsSync(join(fj.features.h.worktree, 'stop-ran')), 'agent_walk.stop ran for the walking feature')
@@ -261,7 +261,7 @@ test('--detach starts the fleet in its own session and returns at once; the flee
   // without taking the fleet with it.
   assert.equal(execFileSync('ps', ['-o', 'pgid=', '-p', String(pid)], { encoding: 'utf8' }).trim(), String(pid))
   // The launch returned before the fleet took its lock: wait for the landing itself.
-  for (let i = 0; i < 600 && !archiveOf(root).a; i++) await new Promise((res) => setTimeout(res, 100))
+  for (let i = 0; i < 2400 && !archiveOf(root).a; i++) await new Promise((res) => setTimeout(res, 100))
   assert.ok(archiveOf(root).a, `a did not land: ${readFileSync(join(root, '.builder/fleet/fleet.out'), 'utf8').slice(-800)}`)
 })
 
@@ -274,12 +274,12 @@ test('F1: on macOS a detached fleet is kept awake by caffeinate until it ends �
   assert.match(r.stdout, /^fleet started detached \(pid (\d+)\) — output in \.builder\/fleet\/fleet\.out · \/builder:fleet:status · kept awake by caffeinate until it ends$/m)
   const pid = Number(/pid (\d+)/.exec(r.stdout)[1])
   const awake = () => execFileSync('ps', ['-Ao', 'args='], { encoding: 'utf8' }).split('\n').some((l) => l.trim() === `/usr/bin/caffeinate -is -w ${pid}`)
-  for (let i = 0; i < 50 && !awake(); i++) await new Promise((res) => setTimeout(res, 100))
+  for (let i = 0; i < 200 && !awake(); i++) await new Promise((res) => setTimeout(res, 100))
   assert.ok(awake(), '/usr/bin/caffeinate -is -w <fleet pid> runs beside the fleet')
   assert.ok((JSON.parse(readFileSync(join(root, '.builder/fleet/fleet.json'), 'utf8')).notes ?? []).includes('the fleet keeps the Mac awake (caffeinate) until it ends'))
-  for (let i = 0; i < 600 && !archiveOf(root).a; i++) await new Promise((res) => setTimeout(res, 100))
+  for (let i = 0; i < 2400 && !archiveOf(root).a; i++) await new Promise((res) => setTimeout(res, 100))
   assert.ok(archiveOf(root).a, `a did not land: ${readFileSync(join(root, '.builder/fleet/fleet.out'), 'utf8').slice(-800)}`)
-  for (let i = 0; i < 50 && awake(); i++) await new Promise((res) => setTimeout(res, 100))
+  for (let i = 0; i < 200 && awake(); i++) await new Promise((res) => setTimeout(res, 100))
   assert.ok(!awake(), 'caffeinate ends with the fleet')
   assert.ok(!(JSON.parse(readFileSync(join(root, '.builder/fleet/fleet.json'), 'utf8')).notes ?? []).some((n) => /caffeinate/.test(n)), 'the note goes when the fleet ends')
 

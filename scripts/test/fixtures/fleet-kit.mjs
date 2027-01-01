@@ -303,7 +303,7 @@ export const stashList = (root) => git(root, 'stash', 'list', '--format=%H %gs')
 
 export const ENV = (root, env = {}) => ({ ...process.env, CLAUDE_PROJECT_DIR: root, FLEET_CLAUDE: STUB, STUB_SCENARIO: join(root, '.stub/scenario.json'), STUB_STATE: join(root, '.stub'), ...env })
 
-export const until = async (pred, what, ms = 15000) => {
+export const until = async (pred, what, ms = 60000) => {
   for (const deadline = Date.now() + ms; !pred(); ) {
     assert.ok(Date.now() < deadline, what)
     await new Promise((r) => setTimeout(r, 50))

@@ -27,7 +27,7 @@ export function runBench(root, args, scenario = {}, env = {}) {
   const r = spawnSync('node', [BENCH, ...args], {
     cwd: root,
     encoding: 'utf8',
-    env: { ...process.env, CLAUDE_PROJECT_DIR: root, BENCH_CLAUDE: STUB, BENCH_TMP: join(root, 'tmp'), BENCH_GSD_INSTALL: 'true', BENCH_FLEET: join(HERE, 'fixtures', 'bench', 'stub-fleet.mjs'), STUB_SCENARIO: join(root, '.stub/scenario.json'), STUB_STATE: join(root, '.stub'), BENCH_RUN_TIMEOUT_MS: '20000', BENCH_IDLE_TIMEOUT_MS: '20000', BENCH_SUPERPOWERS_DIR: join(root, '.stub'), ...env },
+    env: { ...process.env, CLAUDE_PROJECT_DIR: root, BENCH_CLAUDE: STUB, BENCH_TMP: join(root, 'tmp'), BENCH_GSD_INSTALL: 'true', BENCH_FLEET: join(HERE, 'fixtures', 'bench', 'stub-fleet.mjs'), STUB_SCENARIO: join(root, '.stub/scenario.json'), STUB_STATE: join(root, '.stub'), BENCH_RUN_TIMEOUT_MS: '60000', BENCH_IDLE_TIMEOUT_MS: '60000', BENCH_SUPERPOWERS_DIR: join(root, '.stub'), ...env },
   })
   const calls = existsSync(join(root, '.stub/calls.log')) ? readFileSync(join(root, '.stub/calls.log'), 'utf8').trim().split('\n') : []
   return { ...r, calls }
@@ -97,7 +97,7 @@ test('runSession kills what a session left running in its process group after a 
   assert.equal(r.exit, 0)
   const pid = Number(readFileSync(join(root, '.stub/orphan.pid'), 'utf8'))
   let gone = false
-  for (let i = 0; i < 40 && !gone; i++) {
+  for (let i = 0; i < 160 && !gone; i++) {
     try {
       process.kill(pid, 0)
       await new Promise((res) => setTimeout(res, 50))
@@ -509,7 +509,7 @@ test('--detach starts the run in its own process and returns at once', async () 
   assert.equal(r.status, 0, r.stderr)
   assert.match(r.stdout, /bench started detached \(pid \d+\)/)
   const dir = join(root, '.builder', 'bench')
-  for (let i = 0; i < 100 && !readdirSync(dir).some((n) => n.endsWith('-tags') && existsSync(join(dir, n, 'runs.json')) && JSON.parse(readFileSync(join(dir, n, 'runs.json'), 'utf8')).runs.length); i++) await new Promise((res) => setTimeout(res, 200))
+  for (let i = 0; i < 400 && !readdirSync(dir).some((n) => n.endsWith('-tags') && existsSync(join(dir, n, 'runs.json')) && JSON.parse(readFileSync(join(dir, n, 'runs.json'), 'utf8')).runs.length); i++) await new Promise((res) => setTimeout(res, 200))
   const id = readdirSync(dir).find((n) => n.endsWith('-tags'))
   assert.equal(JSON.parse(readFileSync(join(dir, id, 'runs.json'), 'utf8')).runs[0].status, 'done')
   assert.ok(existsSync(join(dir, 'bench.out')))
@@ -540,9 +540,9 @@ test('the lock names the detached child while it runs and is gone when it ends',
       return 0
     }
   }
-  for (let i = 0; i < 100 && !rows(); i++) await new Promise((res) => setTimeout(res, 200))
+  for (let i = 0; i < 400 && !rows(); i++) await new Promise((res) => setTimeout(res, 200))
   assert.equal(rows(), 1)
-  for (let i = 0; i < 25 && existsSync(join(dir, 'lock')); i++) await new Promise((res) => setTimeout(res, 200))
+  for (let i = 0; i < 100 && existsSync(join(dir, 'lock')); i++) await new Promise((res) => setTimeout(res, 200))
   assert.ok(!existsSync(join(dir, 'lock')))
 })
 

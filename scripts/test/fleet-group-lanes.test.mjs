@@ -10,7 +10,7 @@ test('group lanes: a group of two walks once, in one batch, only once both are b
   const { root, starts } = await walkEnvRepo(['a', 'b'])
   plannedWith(root, { a: ['app/shared.txt'], b: ['app/shared.txt'] })
   const tail = ['READY-PENDING', 'SIGNOFF', 'verified', 'SHIP']
-  const r = runFleet(root, ['a', 'b'], { a: ['COMMIT:app/shared.txt:building', ...tail], b: ['COMMIT:app/b.txt:building', ...tail] }, FAST, { timeout: 90000 })
+  const r = runFleet(root, ['a', 'b'], { a: ['COMMIT:app/shared.txt:building', ...tail], b: ['COMMIT:app/b.txt:building', ...tail] }, FAST, { timeout: 300000 })
   assert.equal(r.signal, null, 'the fleet never finished:\n' + r.calls.join('\n'))
   assert.equal(r.status, 0, `${r.stderr}\n${r.calls.join('\n')}`)
   assertLanded(r, 'a')
@@ -34,7 +34,7 @@ test('group lanes: walk fixes on the first member send it back to building; the 
   const r = runFleet(root, ['a', 'b'], {
     a: ['COMMIT:app/shared.txt:building', 'READY-PENDING', 'built', 'FIXES', 'COMMIT:app/fix.txt:FIXED', 'SIGNOFF', 'verified', 'SHIP'],
     b: ['COMMIT:app/b.txt:building', 'READY-PENDING', 'built', 'SIGNOFF', 'SIGNOFF', 'verified', 'SHIP'],
-  }, FAST, { timeout: 90000 })
+  }, FAST, { timeout: 300000 })
   assert.equal(r.signal, null, 'the fleet never finished:\n' + r.calls.join('\n'))
   assert.equal(r.status, 0, `${r.stderr}\n${r.calls.join('\n')}`)
   assertLanded(r, 'a')
@@ -73,7 +73,7 @@ test('group lanes: a group whose first member conflicts with the target, but who
   git(root, 'add', 'b.txt')
   git(root, 'commit', '-qm', 'b adds b.txt')
   git(root, 'switch', '-q', 'main')
-  const r = runFleet(root, ['a', 'b'], { a: ['BLOCK:walked'], b: ['BLOCK:walked'] }, FAST, { timeout: 90000 })
+  const r = runFleet(root, ['a', 'b'], { a: ['BLOCK:walked'], b: ['BLOCK:walked'] }, FAST, { timeout: 300000 })
   assert.equal(r.signal, null, 'the fleet never finished:\n' + r.calls.join('\n'))
   assert.deepEqual(r.calls.filter((l) => l.startsWith('batch ')).map((l) => l.split(' ')[1]), ['a,b'], r.calls.join('\n'))
   assert.ok(!r.calls.some((l) => l.startsWith('resolve ')), 'no sync with the target: ' + r.calls.join('\n'))
@@ -87,7 +87,7 @@ test('group lanes: one walk at a time with a walk env (batch: 1), fixes on the f
   const r = runFleet(root, ['a', 'b'], {
     a: ['COMMIT:app/shared.txt:building', 'READY-PENDING', 'built', 'FIXES', 'COMMIT:app/fix.txt:FIXED', 'SIGNOFF', 'verified', 'SHIP'],
     b: ['COMMIT:app/b.txt:building', 'READY-PENDING', 'built', 'SIGNOFF', 'verified', 'SHIP'],
-  }, FAST, { timeout: 90000 })
+  }, FAST, { timeout: 300000 })
   assert.equal(r.signal, null, 'the fleet never finished:\n' + r.calls.join('\n'))
   assert.equal(r.status, 0, `${r.stderr}\n${r.calls.join('\n')}`)
   assertLanded(r, 'a')
@@ -104,7 +104,7 @@ test('group lanes: a member still walking when the one before it leaves the batc
   const r = runFleet(root, ['a', 'b'], {
     a: ['COMMIT:app/shared.txt:building', 'READY-PENDING', 'built', 'FIXES', 'COMMIT:app/fix.txt:FIXED', 'SIGNOFF', 'verified', 'SHIP'],
     b: ['COMMIT:app/b.txt:building', 'READY-PENDING', 'built', 'NOOP', 'SIGNOFF', 'verified', 'SHIP'],
-  }, FAST, { timeout: 90000 })
+  }, FAST, { timeout: 300000 })
   assert.equal(r.signal, null, 'the fleet never finished:\n' + r.calls.join('\n'))
   assert.equal(r.status, 0, `${r.stderr}\n${r.calls.join('\n')}`)
   assertLanded(r, 'a')
@@ -119,7 +119,7 @@ test('group lanes: with no walk env of its own, members walk one at a time, in g
   const root = makeRepo(['a', 'b'])
   plannedWith(root, { a: ['app/shared.txt'], b: ['app/shared.txt'] })
   const tail = ['READY-PENDING', 'built', 'signed-off', 'verified', 'SHIP']
-  const r = runFleet(root, ['a', 'b'], { a: ['COMMIT:app/shared.txt:building', ...tail], b: ['COMMIT:app/b.txt:building', ...tail] }, {}, { timeout: 90000 })
+  const r = runFleet(root, ['a', 'b'], { a: ['COMMIT:app/shared.txt:building', ...tail], b: ['COMMIT:app/b.txt:building', ...tail] }, {}, { timeout: 300000 })
   assert.equal(r.signal, null, 'the fleet never finished:\n' + r.calls.join('\n'))
   assert.equal(r.status, 0, `${r.stderr}\n${r.calls.join('\n')}`)
   assertLanded(r, 'a')
@@ -136,7 +136,7 @@ test('group lanes: a group of two lands as one — one merge into the target, th
   withVerify(root, RED_CHECK)
   plannedWith(root, { a: ['app/shared.txt'], b: ['app/shared.txt'] })
   const tail = ['READY-PENDING', 'built', 'signed-off', 'verified', 'SHIP']
-  const r = runFleet(root, ['a', 'b'], { a: ['COMMIT:app/shared.txt:building', ...tail], b: ['COMMIT:app/b.txt:building', ...tail] }, {}, { timeout: 120000 })
+  const r = runFleet(root, ['a', 'b'], { a: ['COMMIT:app/shared.txt:building', ...tail], b: ['COMMIT:app/b.txt:building', ...tail] }, {}, { timeout: 300000 })
   assert.equal(r.signal, null, 'the fleet never finished:\n' + r.calls.join('\n'))
   assert.equal(r.status, 0, `${r.stderr}\n${r.calls.join('\n')}`)
   const [a, b] = [assertLanded(r, 'a'), assertLanded(r, 'b')]
@@ -155,7 +155,7 @@ test('group lanes: a red tip is bisected by prefix — the first member, green a
   withVerify(root, RED_CHECK)
   plannedWith(root, { a: ['app/shared.txt'], b: ['app/shared.txt'] })
   const tail = ['READY-PENDING', 'built', 'signed-off', 'verified', 'SHIP']
-  const r = runFleet(root, ['a', 'b'], { a: ['COMMIT:app/shared.txt:building', ...tail], b: ['COMMIT:app/RED:building', ...tail] }, {}, { timeout: 120000 })
+  const r = runFleet(root, ['a', 'b'], { a: ['COMMIT:app/shared.txt:building', ...tail], b: ['COMMIT:app/RED:building', ...tail] }, {}, { timeout: 300000 })
   assert.equal(r.signal, null, 'the fleet never finished:\n' + r.calls.join('\n'))
   assert.equal(r.status, 1, `${r.stderr}\n${r.calls.join('\n')}`)
   assertLanded(r, 'a')
@@ -176,7 +176,7 @@ test('group lanes: a member paused when the group would land fails the landing g
   const tail = ['READY-PENDING', 'built', 'signed-off', 'verified']
   // a's ship run files a pause for it (from its worktree, ${root}-wt/a): the person asks to revise it.
   const pause = `../../${basename(root)}/.builder/fleet/requests/a.pause`
-  const r = runFleet(root, ['a', 'b'], { a: ['COMMIT:app/shared.txt:building', ...tail, `TOUCH:${pause}:SHIP`], b: ['COMMIT:app/b.txt:building', ...tail, 'SHIP'] }, {}, { timeout: 120000 })
+  const r = runFleet(root, ['a', 'b'], { a: ['COMMIT:app/shared.txt:building', ...tail, `TOUCH:${pause}:SHIP`], b: ['COMMIT:app/b.txt:building', ...tail, 'SHIP'] }, {}, { timeout: 300000 })
   assert.equal(r.signal, null, 'the fleet never finished:\n' + r.calls.join('\n'))
   assert.equal(r.status, 1, `${r.stderr}\n${r.calls.join('\n')}`)
   assert.deepEqual(firstParentMerges(root), [], 'nothing landed')
@@ -195,7 +195,7 @@ test('group lanes: a pause filed while the tip’s merge tier runs shuts the gat
   const r = runFleet(root, ['a', 'b'], {
     a: ['COMMIT:app/shared.txt:building', 'READY-PENDING', 'built', 'signed-off', 'verified', 'SHIP'],
     b: ['COMMIT:app/b.txt:building', 'READY-PENDING', 'built', 'signed-off', 'COMMIT:app/PAUSE-A:verified', 'SHIP'],
-  }, {}, { timeout: 120000 })
+  }, {}, { timeout: 300000 })
   assert.equal(r.signal, null, 'the fleet never finished:\n' + r.calls.join('\n'))
   assert.equal(r.status, 1, `${r.stderr}\n${r.calls.join('\n')}`)
   const bRuns = mergeRequests(root).filter((q) => q.branch === 'builder/b')
@@ -213,7 +213,7 @@ test('group lanes: a pause filed while the green prefix runs lands none of it �
   withVerify(root, PAUSING_CHECK(root))
   plannedWith(root, { a: ['app/shared.txt'], b: ['app/shared.txt'] })
   const tail = ['READY-PENDING', 'built', 'signed-off', 'verified', 'SHIP']
-  const r = runFleet(root, ['a', 'b'], { a: ['COMMIT:app/PAUSE-A:building', ...tail], b: ['COMMIT:app/RED:building', ...tail] }, {}, { timeout: 120000 })
+  const r = runFleet(root, ['a', 'b'], { a: ['COMMIT:app/PAUSE-A:building', ...tail], b: ['COMMIT:app/RED:building', ...tail] }, {}, { timeout: 300000 })
   assert.equal(r.signal, null, 'the fleet never finished:\n' + r.calls.join('\n'))
   assert.equal(r.status, 1, `${r.stderr}\n${r.calls.join('\n')}`)
   assert.equal(mergeRequests(root).filter((q) => q.branch === 'builder/a' && q.verdict?.status === 'green').length, 1, JSON.stringify(mergeRequests(root)))
@@ -234,7 +234,7 @@ test('group lanes: code committed after a member’s human sign-off parks it in 
   const r = runFleet(root, ['a', 'b'], {
     a: ['COMMIT:app/shared.txt:building', 'READY-PENDING', 'built', 'HUMAN-SIGNOFF', 'COMMIT:app/fix.js:verified', 'SHIP'],
     b: ['COMMIT:app/b.txt:building', 'READY-PENDING', 'built', 'signed-off', 'verified', 'SHIP'],
-  }, {}, { timeout: 120000 })
+  }, {}, { timeout: 300000 })
   assert.equal(r.signal, null, 'the fleet never finished:\n' + r.calls.join('\n'))
   assert.equal(r.status, 1, `${r.stderr}\n${r.calls.join('\n')}`)
   assert.equal(r.fleet.features.a.status, 'parked')

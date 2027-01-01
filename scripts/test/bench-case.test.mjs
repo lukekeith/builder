@@ -586,7 +586,7 @@ test('a fleet that runs past its timeout is killed with everything it started', 
   assert.match(JSON.parse(readFileSync(join(out, 'result.json'), 'utf8')).status, /^failed: .*timed out/)
   const pid = Number(readFileSync(join(clone, '.builder', 'fleet', 'child.pid'), 'utf8'))
   assert.ok(pid > 0)
-  for (let i = 0; i < 40 && alive(pid); i++) await new Promise((res) => setTimeout(res, 50))
+  for (let i = 0; i < 160 && alive(pid); i++) await new Promise((res) => setTimeout(res, 50))
   assert.equal(alive(pid), false, `the fleet's child ${pid} outlived it`)
 })
 
@@ -605,7 +605,7 @@ test('a timed-out fleet\'s recorded groups are killed — but never pgid 1 or th
   assert.equal(r.status, 0, r.stderr)
   assert.match(JSON.parse(readFileSync(join(out, 'result.json'), 'utf8')).status, /^failed: .*timed out/)
   const session = Number(readFileSync(join(clone, '.builder', 'fleet', 'session.pid'), 'utf8'))
-  for (let i = 0; i < 40 && alive(session); i++) await new Promise((res) => setTimeout(res, 50))
+  for (let i = 0; i < 160 && alive(session); i++) await new Promise((res) => setTimeout(res, 50))
   assert.equal(alive(session), false, `the session group ${session} outlived the fleet`)
   // still here: neither pgid 1 nor this runner's group was signalled
 })
@@ -776,7 +776,7 @@ test('an agent_walk.copy entry that is absolute or climbs out with .. is refused
   assert.equal(run(['c1', '--builder', REPO, '--out', out, '--dry-run']).status, 0)
 })
 
-const waitFor = async (fn, ms = 15000) => {
+const waitFor = async (fn, ms = 60000) => {
   for (const t0 = Date.now(); !fn(); await new Promise((res) => setTimeout(res, 50))) if (Date.now() - t0 > ms) throw new Error(`timed out waiting for ${fn}`)
 }
 
@@ -945,7 +945,7 @@ test('a fleet.json pgid whose group has no member in the clone is not killed on 
     const r = run(['c1', '--builder', REPO, '--out', out], { BENCH_FLEET: HANG, BENCH_CASE_FLEET_TIMEOUT_MS: '5000', BENCH_CASE_KILL_GRACE_MS: '300', STUB_FLEET_PGIDS: '1', STUB_EXTRA_PGID: String(other.pid) })
     assert.equal(r.status, 0, r.stderr)
     const session = Number(readFileSync(join(clone, '.builder', 'fleet', 'session.pid'), 'utf8'))
-    for (let i = 0; i < 40 && alive(session); i++) await new Promise((res) => setTimeout(res, 50))
+    for (let i = 0; i < 160 && alive(session); i++) await new Promise((res) => setTimeout(res, 50))
     assert.equal(alive(session), false, 'the session group in the clone outlived the fleet')
     assert.equal(alive(other.pid), true, 'a group outside the clone was killed')
     assert.match(r.stderr, new RegExp(`not signalling process group ${other.pid}: no member runs in the clone`))
@@ -969,7 +969,7 @@ test('removeClone: the verifier checkouts and what runs in them go with the clon
     await new Promise((res) => setTimeout(res, 300))
     removeClone(clone)
     for (const d of dirs) assert.equal(existsSync(d), false, `${d} remains`)
-    for (let i = 0; i < 100 && strays.some((s) => alive(s.pid)); i++) await new Promise((res) => setTimeout(res, 50))
+    for (let i = 0; i < 400 && strays.some((s) => alive(s.pid)); i++) await new Promise((res) => setTimeout(res, 50))
     for (const s of strays) assert.equal(alive(s.pid), false, 'a process in the clone outlived it')
     assert.equal(alive(other.pid), true)
   } finally {

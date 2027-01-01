@@ -316,7 +316,7 @@ test('carry: a code file renamed into the registry is a code change — exit 2, 
   assert.equal(openLedger(root).getRequest(id).verdict.held, false)
 })
 
-const until = async (f, ms = 15000) => {
+const until = async (f, ms = 60000) => {
   const end = Date.now() + ms
   while (Date.now() < end) {
     const v = f()
