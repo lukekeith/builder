@@ -41,7 +41,8 @@ export const flags = (git = false) => [
   '--import',
   PRELOAD,
 ]
-const tools = () => {
+/** what a side loads from its room */
+export const tools = () => {
   mkdirSync(WORK, { recursive: true })
   for (const f of ['preload.mjs', 'hold.mjs', 'seed.mjs']) cpSync(join(import.meta.dirname, f), join(WORK, f))
 }

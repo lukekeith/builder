@@ -32,13 +32,14 @@ const ROOM =
     [join(import.meta.dirname, 'speed.mjs')]: 'speed',
     [join(import.meta.dirname, 'planted.mjs')]: 'planted',
     [join(import.meta.dirname, 'reading.mjs')]: 'reading',
+    [join(import.meta.dirname, 'times.mjs')]: 'times',
   }[process.argv[1]] ?? 'tests'
 /**
- * where a repository's rooms are. The records of a reading are found by their paths, and one inside a worktree says the
- * project the worktree is of: run from a worktree, its room is outside it
+ * where a repository's rooms are. Invented records that are read (reading, times) are found by their paths, and one
+ * inside a worktree says the project the worktree is of: run from a worktree, their rooms are outside it
  */
 export const roomsFor = (repo, room) =>
-  room === 'reading' && /\/[^/]+\.fleet\/|\/\.(claude\/)?worktrees\//.test(repo)
+  ['reading', 'times'].includes(room) && /\/[^/]+\.fleet\/|\/\.(claude\/)?worktrees\//.test(repo)
     ? join(homedir(), '.cache', 'builder-parity', createHash('sha1').update(repo).digest('hex').slice(0, 12))
     : join(repo, '.builder', 'parity')
 export const WORK = join(roomsFor(REPO, ROOM), AGAINST ? `${ROOM}-${PIN}` : ROOM)

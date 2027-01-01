@@ -69,3 +69,6 @@ browser (`dev/parity/`).
 
 `npm --prefix dev run behavior`, `pictures` and `answers` compare the monitor with what it was before its restructure, at
 one commit. They are for another change that must alter nothing, run by hand: what was changed on purpose since differs.
+
+For a change to the backend alone, `npm --prefix dev run same` compares its answers and its tables with a later commit,
+and `times` how long its readings and feeds take; `npm --prefix dev run check` is lint, format and types together.
