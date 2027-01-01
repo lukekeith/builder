@@ -7,6 +7,7 @@ import { projectOf, projects } from './work.mjs'
 import { kpisView, focusOf } from './kpis.mjs'
 import { tokensView, tokensNow, agentsNow } from './tokens.mjs'
 import { statesOf } from '../web/states.mjs'
+import { ownersOf } from '../web/owners.mjs'
 import { testsView } from '../testruns/tests.mjs'
 import { hoursOf } from './hours.mjs'
 import { MEASURES, measureView } from './measures.mjs'
@@ -20,6 +21,7 @@ const bad = (id, data) => {
 }
 test('what the monitor sends is what its description says', async () => {
   const db = sampleDb(),
+    { agents } = ownersOf(db),
     work = V.workView(db),
     fleets = projects(db).filter((p) => p.fleet_runs),
     out = []
@@ -38,7 +40,7 @@ test('what the monitor sends is what its description says', async () => {
   const now = Date.now()
   out.push(
     ...bad('kpis', kpisView(db, { now, commits: [now - 1000] })),
-    ...bad('focus', focusOf(db, { now, commits: db.commits })),
+    ...bad('focus', focusOf(db, { agents, now, commits: db.commits })),
     ...bad('tokens', tokensView(db, now)),
     ...bad('tokensNow', tokensNow(db, now)),
     ...MEASURES.flatMap((of) => bad('measure', measureView(db, of, { now }))),
@@ -47,7 +49,7 @@ test('what the monitor sends is what its description says', async () => {
     ...bad('agents', agentsNow(db, now)),
     ...bad('tests', testsView(db, now)),
   )
-  const waits = await statesOf(db).waits?.make?.()
+  const waits = await statesOf(db, { agents }).waits?.make?.()
   if (waits) out.push(...bad('waits', waits))
   assert.deepEqual(out, [])
   const met = check(FEEDS.work, work).filter((r) => r.state === 'met').length

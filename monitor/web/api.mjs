@@ -60,7 +60,7 @@ export function api(
     vizzes = [],
     presets: ready = [],
     allowed = () => true,
-    states = statesOf(owners.store),
+    states = statesOf(owners.store, { agents: owners.agents }),
     launch = openTerminal,
     onState = () => {},
     misfit = null,

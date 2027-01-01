@@ -4,7 +4,9 @@
 //
 //   STATES { topic: { path, about, make(db, from): what it is, clock?: ms, parts?: the key whose entries are
 //   sent one by one } }
-//   statesOf(db, { sessions })   the same of one database, each with make() and stale(); sessions(): those open now
+//   statesOf(db, { agents, sessions })
+//       the same of one database, each with make() and stale(); agents: the one that writes them (agents/index.mjs);
+//       sessions(): those open now
 //       keep: ms it stands once worked out, whatever changes meanwhile: for one that takes a while
 //       clock: it moves with time alone, so it is worked out this often while anyone hears it; the rest when the
 //       records
@@ -36,8 +38,8 @@ export const STATES = {
     path: '/api/kpis/focus',
     about: 'where the time, spend, tokens, lines, tool calls and the like went, for each period',
     keep: 20000,
-    async make(db) {
-      return focusOf(db, { commits: await commitsBy(db) })
+    async make(db, { agents }) {
+      return focusOf(db, { agents, commits: await commitsBy(db) })
     },
   },
   'kpis:hours': {
@@ -92,7 +94,7 @@ export const STATES = {
   },
 }
 
-export function statesOf(db, { sessions = () => null } = {}) {
+export function statesOf(db, { agents, sessions = () => null }) {
   /** @type {Record<string, any>} */
   const states = Object.fromEntries(Object.entries(STATES).map(([topic, s]) => [topic, { ...s }]))
   // built once for as long as nothing has changed, and never older than five seconds (a clock's: half a step)
@@ -107,7 +109,7 @@ export function statesOf(db, { sessions = () => null } = {}) {
         now - had.at > (s.clock ? s.clock / 2 : (s.keep ?? 5000)) ||
         (!s.clock && !s.keep && had.seq !== seq)
       ) {
-        const made = (async () => make(db, { sessions }))()
+        const made = (async () => make(db, { agents, sessions }))()
         had = { seq, at: now, made }
         made.catch(() => {
           had = null

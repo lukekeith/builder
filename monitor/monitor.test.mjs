@@ -17,7 +17,6 @@ import { pass, tidy } from './monitor.mjs'
 import { ownersOf } from './web/owners.mjs'
 import { stages, sizeOf } from './fleets/fleet.mjs'
 import { problemsView } from './core/problems.mjs'
-import { callTimes } from './agents/calls.mjs'
 import { workView } from './reports/views.mjs'
 
 const T0 = Date.parse('2026-12-01T10:00:00.000Z'),
@@ -424,9 +423,9 @@ test('what the calls of each agent came to is kept, and is what reading them all
     other = new Store(path),
     starts = [T0, T0 + 11 * 60000, T0 + 41 * 60000]
   const same = (why) => {
-    // what was kept is kept by database: a new one each time has nothing, and reads them all
-    const fresh = callTimes({ all: other.all.bind(other), get: other.get.bind(other) }, starts)
-    assert.deepEqual(new Map([...callTimes(db, starts)].sort()), new Map([...fresh].sort()), why)
+    // what was kept is kept by its owner: a new one each time has nothing, and reads them all
+    const fresh = ownersOf(other).agents.callTimes(starts)
+    assert.deepEqual(new Map([...owners(db).agents.callTimes(starts)].sort()), new Map([...fresh].sort()), why)
     return fresh
   }
   const file = join(m.sess, 'aaaa0000-1.jsonl'),

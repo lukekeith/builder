@@ -1,6 +1,6 @@
 // The agents: transcripts and open sessions as they are kept. Others ask here for what is to be written of them: this
 // is the one that writes an agent and all that is kept of it. Nothing here deletes an agent.
-import { callsMoved } from './calls.mjs'
+import { readCalls } from './calls.mjs'
 import { writeSteps } from './detail.mjs'
 import { writeLive, writeSessions, trimLive } from './pace.mjs'
 import { writeTally } from './tally.mjs'
@@ -8,10 +8,13 @@ import { writeTokens, foldTokens } from './tokens.mjs'
 
 // as the database names them, in the order activity.mjs numbers them
 const BANDS = ['read', 'edit', 'shell', 'tests', 'agents', 'think']
+const MANY = 300 // agents moved at once: reading all of them again is quicker
 
 export class Agents {
   /** the open sessions as they were last written */
   #told = null
+  /** what the calls came to, and whose were written since: { key, version, moved: Set, times }, or null */
+  #calls = null
 
   /**
    * @param {import('../core/store.mjs').Store} store
@@ -72,7 +75,7 @@ export class Agents {
       } else if (c) store.run('delete from call where agent_id = ? and at >= ?', id, c.from)
       for (const [t, band, ms] of c?.calls ?? [])
         store.run('insert into call (agent_id, at, band, ms) values (?, ?, ?, ?)', id, t, BANDS[band], ms)
-      if (r.x.first || c) callsMoved(store, id)
+      if (r.x.first || c) this.#calls?.moved.add(id)
       writeTokens(store, id, r.x.f.tokens, r.x.first)
       if (r.did) {
         writeSteps(store, id, r.did, r.x.first ? 0 : at)
@@ -106,6 +109,30 @@ export class Agents {
   /** the last minutes of a transcript being written · pace: its reader · usd(row): what a reply comes to */
   live(id, pace, usd, now) {
     this.store.tx(() => writeLive(this.store, id, pace, usd, now))
+  }
+
+  /**
+   * how long each agent's tool calls took: agent → for each of starts, ms after it in the order of ACTS. There are
+   * hundreds of thousands of calls and only the agents at work make more, so what they came to is kept. Not to be
+   * changed: it is the one that is kept
+   */
+  callTimes(starts) {
+    const { store } = this,
+      key = starts.join(),
+      // another program writing to the same database (cli.mjs) is noticed by SQLite's own count of that
+      version = store.get('pragma data_version')?.data_version,
+      had = this.#calls
+    if (had && had.key === key && had.version === version && had.moved.size <= MANY) {
+      for (const id of had.moved) {
+        had.times.delete(id)
+        readCalls(store, starts, had.times, id)
+      }
+      had.moved.clear()
+      return had.times
+    }
+    const times = readCalls(store, starts)
+    this.#calls = { key, version, moved: new Set(), times }
+    return times
   }
 
   title(id, title) {
@@ -165,7 +192,7 @@ export class Agents {
         before,
       )
       const gone = store.run('delete from call where at < ?', before).changes
-      if (gone) callsMoved(store)
+      if (gone) this.#calls = null
       return gone
     })
   }

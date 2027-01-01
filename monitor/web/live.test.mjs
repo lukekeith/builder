@@ -5,6 +5,7 @@ import { connect } from 'node:net'
 import { randomBytes } from 'node:crypto'
 import { accept } from './live.mjs'
 import { statesOf } from './states.mjs'
+import { ownersOf } from './owners.mjs'
 import { seeded, served } from '../testing.mjs'
 
 /** a WebSocket page, by hand: frames in and out over a plain socket */
@@ -149,7 +150,7 @@ test('socket: each page hears the topics it asked for, and no others', async () 
 test('socket: the open sessions are sent at once, known or not, and again only when one of them has moved', async () => {
   let open = null
   const db = seeded(),
-    states = statesOf(db, { sessions: () => open })
+    states = statesOf(db, { agents: ownersOf(db).agents, sessions: () => open })
   states['sessions:now'].clock = 40
   const s = await served(db, { states }),
     p = page(s.port)

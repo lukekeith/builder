@@ -37,10 +37,9 @@
 //   focus-share · projects   active time by project: the share of the one with the most, and how many had any
 //   switches times what a person asked for was in another project than what they asked for before it: the median day
 //
-//   focusOf(db, { commits })     where the time, spend and commits went, by project and feature, for the Focus view
+//   focusOf(db, { agents, commits }) where the time, spend and commits went, by project and feature, for the Focus view
 import { execFile } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { callTimes } from '../agents/calls.mjs'
 import { stretches } from '../fleets/waits.mjs'
 import { bucketsOf, startOf } from '../../app/lib/buckets.js'
 import { ACTS } from '../../app/lib/work.js'
@@ -473,7 +472,7 @@ function forecasts(db) {
  * counted (tool calls, lines, files…) is counts.mjs's, by the names of the KPIs; reading: those of them still being
  * counted for the first time.
  */
-export function focusOf(db, { now = Date.now(), commits = null } = {}) {
+export function focusOf(db, { agents, now = Date.now(), commits = null }) {
   const who = about(db),
     names = projectNames(db),
     first = +(db.meta('first_read') ?? now) - KEPT
@@ -511,10 +510,7 @@ export function focusOf(db, { now = Date.now(), commits = null } = {}) {
     { event: events, whole: (key, i, x, n) => add(i, x, key, n) },
   )
   const { shared, own } = atWork(db, { who, cuts, now })
-  const calls = callTimes(
-    db,
-    spans.map((p) => p.a),
-  )
+  const calls = agents.callTimes(spans.map((p) => p.a))
   for (const [id, s] of shared)
     for (let i = 0; i < cuts.length; i++) {
       if (!s[i]) continue

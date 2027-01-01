@@ -9,6 +9,7 @@ import { KPIS, GROUPS, SOURCES, TOPICS, UNITS } from '../../app/schema/kpi.js'
 import { paceView } from '../agents/pace.mjs'
 import { waitsView } from '../fleets/waits.mjs'
 import { counted, hours, figureOf, kpisView, commitsOf, commitsBy, focusOf, most } from './kpis.mjs'
+import { ownersOf } from '../web/owners.mjs'
 
 process.env.TZ = 'UTC' // the buckets are of this machine's days
 const H = 36e5,
@@ -251,7 +252,7 @@ test('the KPIs of the fleet, of steps and of attention', () => {
     }
     assert.deepEqual(Object.fromEntries(Object.keys(want).map((id) => [id, cur(id)])), want)
     assert.equal(k.forecast[1].cur, null) // nothing had landed before it to go by
-    const f = focusOf(db, { now: NOW, commits: [[NOW - H, 'q']] })[1]
+    const f = focusOf(db, { agents: ownersOf(db).agents, now: NOW, commits: [[NOW - H, 'q']] })[1]
     // three hours in all: for one of them both projects were at work, half of it each's; the rows of any grouping add
     // up to it
     const sum = (key, of) => {
@@ -276,7 +277,7 @@ test('the KPIs of the fleet, of steps and of attention', () => {
     ])
       assert.ok(Math.abs(f.rows.reduce((n, r) => n + (r[id] ?? 0), 0) - cur(id)) < 0.01, id)
     db.meta('untallied', 3)
-    const early = focusOf(db, { now: NOW })
+    const early = focusOf(db, { agents: ownersOf(db).agents, now: NOW })
     assert.ok(early.reading.includes('lines-added') && !early[1].rows.some((r) => r['lines-added']))
     const again = kpisView(db, { now: NOW }).kpis
     // still being counted: said so, never nought

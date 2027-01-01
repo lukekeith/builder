@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { sampleDb } from '../sample.mjs'
+import { ownersOf } from '../web/owners.mjs'
 import { focusOf } from './kpis.mjs'
 import { DAYS, daysView } from './shares.mjs'
 
@@ -9,7 +10,7 @@ const NOW = Date.now(),
   whole = (d, dim) => sum(d.rows[dim].flatMap((r) => r.v))
 test('the bars of a period add up to what the treemap says of it, however they are split', () => {
   const db = sampleDb(NOW),
-    map = focusOf(db, { now: NOW, commits: db.commits })
+    map = focusOf(db, { agents: ownersOf(db).agents, now: NOW, commits: db.commits })
   for (const days of [1, 7, 30, 90])
     for (const id of DAYS) {
       const d = daysView(db, id, { days, now: NOW, commits: db.commits }),
