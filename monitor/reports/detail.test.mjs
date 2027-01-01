@@ -15,10 +15,10 @@ const back = (s, id, result, extra = {}) =>
 const use = (id, name, input) => ({ type: 'tool_use', id, name, input })
 
 test('steps are kept in the database and the view is drawn from it alone', async () => {
-  const { open } = await import('../core/store.mjs')
+  const { Store } = await import('../core/store.mjs')
   const { writeSteps } = await import('../agents/detail.mjs'),
     { detailView, detailIds } = await import('./detail.mjs')
-  const db = open(':memory:'),
+  const db = new Store(':memory:'),
     now = T0 + 60000
   db.put('project', { id: 'p1', identity: 'shop', name: 'shop', first_seen: T0, last_seen: T0 })
   db.put('agent', { id: 's1', project_id: 'p1', kind: 'session', a: T0, b: T0 + 50000, calls: 3 })
@@ -132,10 +132,10 @@ test('the sample records fill every view the catalog draws, and nothing in them 
 })
 
 test('a commit in a session is sized by what was changed since the one before it', async () => {
-  const { open } = await import('../core/store.mjs'),
+  const { Store } = await import('../core/store.mjs'),
     { writeSteps } = await import('../agents/detail.mjs'),
     { sessionView } = await import('./views.mjs')
-  const db = open(':memory:')
+  const db = new Store(':memory:')
   db.put('project', { id: 'p1', identity: 'shop', name: 'shop', first_seen: T0, last_seen: T0 })
   db.put('agent', { id: 's1', project_id: 'p1', kind: 'session', a: T0, b: T0 + 60000, calls: 4 })
   const edit = (t, id, f, hunk) => [

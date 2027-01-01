@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { open } from '../core/store.mjs'
+import { Store } from '../core/store.mjs'
 import { lastingOf, lastingNow, LASTS } from './lasting.mjs'
 
 const DAY = 864e5,
@@ -14,7 +14,7 @@ const lines = (tag, n) => Array.from({ length: n }, (_, i) => `const ${tag}${i} 
 /** a repository of its own, with commits made on the days asked for */
 async function repo(fn) {
   const root = mkdtempSync(join(homedir(), '.builder-lasting-')),
-    db = open(':memory:')
+    db = new Store(':memory:')
   const git = (args, env = {}) =>
     execFileSync('git', ['-C', root, ...args], {
       env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', ...env },
@@ -103,7 +103,7 @@ test("only the person's own commits, of twenty lines or more, of code", () =>
   }))
 
 test('no repository to read: no figure', async () => {
-  const db = open(':memory:')
+  const db = new Store(':memory:')
   try {
     assert.equal(lastingNow(db, NOW), 'reading')
     assert.equal(await lastingOf(db, NOW), null)

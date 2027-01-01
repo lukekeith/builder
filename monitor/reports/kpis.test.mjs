@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { open } from '../core/store.mjs'
+import { Store } from '../core/store.mjs'
 import { KPIS, GROUPS, SOURCES, TOPICS, UNITS } from '../../app/schema/kpi.js'
 import { paceView } from '../agents/pace.mjs'
 import { waitsView } from '../fleets/waits.mjs'
@@ -83,7 +83,7 @@ test('a figure: the period before only where the records reach back over all of 
 })
 
 test('the KPIs from the records', () => {
-  const db = open(':memory:')
+  const db = new Store(':memory:')
   try {
     for (const [id, root] of [
       ['p', '/home/me/shop'],
@@ -154,7 +154,7 @@ test('the KPIs from the records', () => {
 
 test("commits: the person's own, on every branch, one picked onto another counted once", async () => {
   const root = mkdtempSync(join(homedir(), '.builder-kpis-')),
-    db = open(':memory:')
+    db = new Store(':memory:')
   const git = (args, env = {}) =>
     execFileSync('git', ['-C', root, ...args], {
       env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', ...env },
@@ -179,7 +179,7 @@ test("commits: the person's own, on every branch, one picked onto another counte
       (await commitsBy(db)).map((c) => c[1]),
       ['p', 'p'],
     )
-    const none = open(':memory:')
+    const none = new Store(':memory:')
     assert.equal(await commitsOf(none), null)
     none.close()
   } finally {
@@ -189,7 +189,7 @@ test("commits: the person's own, on every branch, one picked onto another counte
 })
 
 test('the KPIs of the fleet, of steps and of attention', () => {
-  const db = open(':memory:')
+  const db = new Store(':memory:')
   try {
     for (const p of ['p', 'q']) db.put('project', { id: p, identity: `n:${p}`, name: p })
     db.meta('first_read', NOW - 60 * DAY)
@@ -287,7 +287,7 @@ test('the KPIs of the fleet, of steps and of attention', () => {
 })
 
 test('forecasts: made from what had landed by then, the shorter time over the longer', () => {
-  const db = open(':memory:')
+  const db = new Store(':memory:')
   try {
     db.put('project', { id: 'p', identity: 'n:p', name: 'p' })
     const f = (id, a, took, tasks, build) => {
@@ -330,7 +330,7 @@ test('the most at once', () => {
 
 test('every KPI has a figure from its source, and there is no figure without a KPI', () => {
   const dir = mkdtempSync(join(homedir(), '.kpi-all-')),
-    db = open(join(dir, 'm.db'))
+    db = new Store(join(dir, 'm.db'))
   try {
     const from = {
       kpis: kpisView(db, { now: NOW, commits: [], lasting: [] }).kpis,

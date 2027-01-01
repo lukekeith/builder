@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { open } from '../core/store.mjs'
+import { Store } from '../core/store.mjs'
 import { derive, link } from '../fleets/fleet.mjs'
 import { exportTo, importFrom, status } from '../cli.mjs'
 import * as D from '../dashboards/dashboards.mjs'
@@ -265,7 +265,7 @@ test('a copy is exported whole, imported on another machine, and never written o
   assert.deepEqual(got.rows, status(here).rows)
   assert.throws(() => importFrom(file, there), /already has data/)
   importFrom(file, there, { replace: true })
-  const db = open(there)
+  const db = new Store(there)
   assert.equal(db.get('select title from dashboard').title, 'Mine')
   assert.equal(db.get("select count(*) n from run where project_id = 'p1'").n, 2)
   assert.throws(() => importFrom(join(dir, 'nope.db'), there), /no file/)

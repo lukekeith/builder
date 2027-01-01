@@ -7,7 +7,7 @@ import { tokenReader, writeTokens, keepTokens, foldTokens, readTokens, modelOf }
 import { tokensView, tokensNow, agentsNow } from '../reports/tokens.mjs'
 import { paceView } from './pace.mjs'
 import { sampleDb } from '../sample.mjs'
-import { open } from '../core/store.mjs'
+import { Store } from '../core/store.mjs'
 
 const M = 60000,
   NOW = Math.floor(Date.now() / M) * M
@@ -21,7 +21,7 @@ const reply = (at, id, out, model = 'claude-opus-5-6') => ({
   },
 })
 const base = () => {
-  const db = open(':memory:')
+  const db = new Store(':memory:')
   db.put('project', { id: 'p', identity: 'n:p', name: 'p' })
   db.put('agent', { id: 's', project_id: 'p', kind: 'session', a: NOW - 9 * M, b: NOW })
   return db

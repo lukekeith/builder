@@ -182,7 +182,7 @@ export function readFleet(db, root, /** @type {any} */ { now = Date.now(), alive
   } // the fleet puts it in place in one go, so it is never half written
   const going = Object.values(inflight).some((f) => f?.status && !['done', 'parked', 'failed'].includes(f.status))
   // nothing has changed and nothing is in flight: there is nothing new to read
-  if (!going && db.get('select sig from source_pos where path = ?', dir(root))?.sig === sig) return true
+  if (!going && db.seen(dir(root)) === sig) return true
   db.tx(() => {
     const landed = (archive ?? '')
       .split('\n')
@@ -345,7 +345,7 @@ export function readFleet(db, root, /** @type {any} */ { now = Date.now(), alive
         next: s.next,
       })
     derive(db, pid, now, atWorkSince(root, inflight))
-    db.run('insert or replace into source_pos (path, sig) values (?, ?)', dir(root), sig)
+    db.saw(dir(root), sig)
   })
   return true
 }

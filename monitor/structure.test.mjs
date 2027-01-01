@@ -98,14 +98,8 @@ test('each check catches a planted break', () => {
 const KNOWN = Object.entries({
   'agents/pace.mjs': ['writes a table whose name is put together'],
   'agents/tally.mjs': ['writes a table whose name is put together'],
-  'agents/transcripts.mjs': ['writes source_pos'],
-  'fleets/fleet.mjs': [
-    'writes a table whose name is put together',
-    'writes agent',
-    'writes project',
-    'writes source_pos',
-  ],
-  'monitor.mjs': ['writes call', 'writes call_minute', 'writes change'],
+  'fleets/fleet.mjs': ['writes a table whose name is put together', 'writes agent', 'writes project'],
+  'monitor.mjs': ['writes call', 'writes call_minute'],
   'reports/kpis.mjs': ['writes meta'],
   'serve.mjs': ['imports node:http', 'imports sample.mjs'],
 }).flatMap(([f, all]) => all.map((x) => `${f} ${x}`))

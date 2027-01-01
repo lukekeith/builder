@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync, utimesSync, readdirSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { open } from '../core/store.mjs'
+import { Store } from '../core/store.mjs'
 import { FEEDS, check } from '../../app/lib/feeds.js'
 import { sampleTests } from '../sample-tests.mjs'
 import { testsView, viewOf, KEEP } from './tests.mjs'
@@ -86,7 +86,7 @@ test('one over for long is counted for its day and is the last there was, but is
 test('from the files: read once when it is over, again while it is not, and nothing there is written', () => {
   const root = mkdtempSync(join(tmpdir(), 'tests-')),
     dir = join(root, '.builder', 'verify'),
-    db = open(':memory:')
+    db = new Store(':memory:')
   mkdirSync(join(dir, 'requests'), { recursive: true })
   mkdirSync(join(dir, 'running'))
   db.put('project', { id: 'p', identity: 'name:shop', name: 'shop', first_seen: 1, last_seen: 1 })

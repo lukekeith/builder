@@ -81,10 +81,7 @@ function unseen(db, kept, { now, temp }) {
   )
   const still = new Set()
   for (const { sid, id, name } of busy) {
-    const path = db.get(
-        "select path from source_pos where path like ? escape '\\'",
-        `%/${sid.replace(/[\\%_]/g, '\\$&')}.jsonl`,
-      )?.path,
+    const path = db.pathOf(sid),
       dir = path?.split(sep).at(-2)
     if (!dir || skip.some((t) => dir.startsWith(t)) || roots.some((r) => dir.startsWith(r))) continue
     const root = db
@@ -117,8 +114,7 @@ export function tidy(db, now = Date.now()) {
   db.tx(() => {
     // when the monitor began, which the log says no longer (reports/kpis.mjs)
     if (db.meta('first_read') == null) db.meta('first_read', db.get('select min(at) t from change')?.t ?? now)
-    // the last one is kept: its number is where the log is at
-    db.run('delete from change where at < ? and seq < (select max(seq) from change)', now - LOG_DAYS * 86400000)
+    db.trimLog(now - LOG_DAYS * 86400000)
     db.meta('tidied', now)
   })
   rollup(db, undefined, now)

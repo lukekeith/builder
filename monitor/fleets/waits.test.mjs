@@ -4,7 +4,7 @@ import { createServer } from 'node:http'
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { open } from '../core/store.mjs'
+import { Store } from '../core/store.mjs'
 import { api } from '../web/api.mjs'
 import { waitsView, ignore, commandOf, recordOf } from './waits.mjs'
 
@@ -13,7 +13,7 @@ const T0 = Date.parse('2026-12-01T10:00:00.000Z'),
 const OVERLAP = 'needs you: your uncommitted changes overlap this feature — 1 file: a.js — next: /builder:fleet:status'
 function seeded() {
   const root = mkdtempSync(join(tmpdir(), "monitor-it's-")),
-    db = open(':memory:')
+    db = new Store(':memory:')
   mkdirSync(join(root, '.builder', 'fleet'), { recursive: true })
   mkdirSync(join(root, 'docs', 'features', 'cart'), { recursive: true })
   writeFileSync(join(root, 'docs/features/cart/MANIFEST.md'), '# cart\n')

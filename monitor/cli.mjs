@@ -7,7 +7,7 @@
 //   node monitor/cli.mjs rollup [days]     turn tool calls older than that into counts per minute now
 import { existsSync, statSync, copyFileSync, rmSync, mkdirSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
-import { open, dbPath, configDir } from './core/store.mjs'
+import { Store, dbPath, configDir } from './core/store.mjs'
 import { pass, rollup } from './monitor.mjs'
 
 const TABLES = [
@@ -60,7 +60,7 @@ export function importFrom(file, target = dbPath(), { replace = false } = {}) {
   file = resolve(file)
   if (!existsSync(file)) throw new Error(`no file at ${file}`)
   if (existsSync(target)) {
-    const had = open(target),
+    const had = new Store(target),
       n = had.get(
         'select (select count(*) from agent) + (select count(*) from feature) + (select count(*) from dashboard) n',
       ).n
@@ -70,7 +70,7 @@ export function importFrom(file, target = dbPath(), { replace = false } = {}) {
   mkdirSync(dirname(target), { recursive: true })
   for (const tail of ['', '-wal', '-shm']) rmSync(target + tail, { force: true })
   copyFileSync(file, target)
-  const db = open(target) // brought up to this code's schema, or refused if it is newer
+  const db = new Store(target) // brought up to this code's schema, or refused if it is newer
   const out = status(db)
   db.close()
   return out
@@ -92,23 +92,23 @@ if (import.meta.filename === resolve(process.argv[1] ?? '')) {
   }
   try {
     if (cmd === 'status') {
-      const db = open()
+      const db = new Store()
       show(status(db))
     } else if (cmd === 'scan') {
-      const db = open(),
+      const db = new Store(),
         r = pass(db, { configDir: configDir() })
       console.log(
         `read ${r.read} sessions and ${r.fleets} projects' fleet records: ${r.changes} changes in ${(r.ms / 1000).toFixed(1)} s`,
       )
       show(status(db))
     } else if (cmd === 'export' && args[0]) {
-      const db = open()
+      const db = new Store()
       console.log(`exported → ${exportTo(db, args[0])}`)
     } else if (cmd === 'import' && args[0]) {
       show(importFrom(args[0], dbPath(), { replace: flags.includes('--replace') }))
       console.log('imported. Projects are matched to their folders on this machine the next time the monitor reads.')
     } else if (cmd === 'rollup') {
-      const db = open()
+      const db = new Store()
       console.log(`${rollup(db, args[0] ? +args[0] : undefined)} tool calls rolled up into counts per minute`)
     } else {
       console.log(

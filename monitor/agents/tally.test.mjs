@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { open } from '../core/store.mjs'
+import { Store } from '../core/store.mjs'
 import { readTranscripts } from './transcripts.mjs'
 import { tallyOf, keep } from './tally.mjs'
 
@@ -36,7 +36,7 @@ test('steps, failures, test runs, lines and files by ten minutes', () => {
 
 test('every transcript is read in full once, and what was read outlasts it', () => {
   const dir = mkdtempSync(join(homedir(), '.builder-keep-')),
-    db = open(':memory:'),
+    db = new Store(':memory:'),
     p = join(dir, 'projects', '-home-me-shop'),
     now = Date.now(),
     at = now - 5 * 86400000

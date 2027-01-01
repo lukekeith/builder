@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { open, MIGRATIONS, wants } from './store.mjs'
+import { Store, MIGRATIONS, wants } from './store.mjs'
 
 const tmp = () => join(mkdtempSync(join(tmpdir(), 'monitor-')), 'monitor.db')
 const seed = (db) => {
@@ -12,7 +12,7 @@ const seed = (db) => {
 
 test('an empty file gets every table, and opening it again changes nothing', () => {
   const at = tmp(),
-    db = open(at)
+    db = new Store(at)
   const tables = db.all("select name from sqlite_master where type = 'table'").map((r) => r.name)
   for (const t of [
     'meta',
@@ -37,30 +37,32 @@ test('an empty file gets every table, and opening it again changes nothing', () 
     assert.ok(tables.includes(t), t)
   assert.equal(db.schema, MIGRATIONS().at(-1).n)
   db.close()
-  const again = open(at)
+  const again = new Store(at)
   assert.equal(again.meta('schema'), String(MIGRATIONS().at(-1).n))
   again.close()
 })
 
 test('a database newer than the code is refused', () => {
   const at = tmp(),
-    db = open(at)
+    db = new Store(at)
   db.meta('schema', 99)
   db.close()
-  assert.throws(() => open(at), /newer than this code/)
+  assert.throws(() => new Store(at), /newer than this code/)
 })
 
 test('a later migration is run on a database that is behind', () => {
   const at = tmp()
-  open(at).close()
+  new Store(at).close()
   const next = MIGRATIONS().at(-1).n + 1
-  const db = open(at, { migrations: [...MIGRATIONS(), { n: next, sql: 'create table extra (x integer) strict;' }] })
+  const db = new Store(at, {
+    migrations: [...MIGRATIONS(), { n: next, sql: 'create table extra (x integer) strict;' }],
+  })
   assert.equal(db.meta('schema'), String(next))
   assert.deepEqual(db.all('select * from extra'), [])
 })
 
 test('put writes a row once, and logs one change each time it differs', () => {
-  const db = open(':memory:')
+  const db = new Store(':memory:')
   seed(db)
   const before = db.lastSeq()
   assert.equal(db.put('feature', { id: 'p/f', project_id: 'p', name: 'f', open: true, size: { tasks: 3 } }), true)
@@ -76,7 +78,7 @@ test('put writes a row once, and logs one change each time it differs', () => {
 })
 
 test('a transaction that fails leaves neither the row nor its change', () => {
-  const db = open(':memory:')
+  const db = new Store(':memory:')
   seed(db)
   const before = db.lastSeq(),
     heard = []
@@ -95,7 +97,7 @@ test('a transaction that fails leaves neither the row nor its change', () => {
 })
 
 test('the fixed lists are held by the database', () => {
-  const db = open(':memory:')
+  const db = new Store(':memory:')
   seed(db)
   db.put('feature', { id: 'p/f', project_id: 'p', name: 'f' })
   assert.throws(() => db.put('run', { id: 'r', feature_id: 'p/f', project_id: 'p', lane: 'sideways', a: 1 }))
@@ -119,7 +121,7 @@ test('topics: a project listener hears its project, a work listener every projec
 
 test('a panel keeps its title bar when the marks for it become one: none stays none, the rest are at the top', () => {
   const at = join(mkdtempSync(join(tmpdir(), 'mon-')), 'monitor.db'),
-    old = open(at, { migrations: MIGRATIONS().filter((m) => m.n < 10) })
+    old = new Store(at, { migrations: MIGRATIONS().filter((m) => m.n < 10) })
   old.run(
     "insert into dashboard (id, title, position, layout, created, updated, rev) values ('d', 'D', 0, '{}', 1, 1, 1)",
   )
@@ -145,7 +147,7 @@ test('a panel keeps its title bar when the marks for it become one: none stays n
       JSON.stringify({ bar, live: false }),
     )
   old.close()
-  const db = open(at)
+  const db = new Store(at)
   assert.deepEqual(
     db.all('select id, bar from panel order by id').map((p) => p.bar),
     ['top', 'top', 'none'],
@@ -161,7 +163,7 @@ test('a panel keeps its title bar when the marks for it become one: none stays n
 })
 test('what kept a view by the name of its folder has it by its id', async () => {
   const at = join(mkdtempSync(join(tmpdir(), 'mon-')), 'monitor.db'),
-    old = open(at, { migrations: MIGRATIONS().filter((m) => m.n < 12) }),
+    old = new Store(at, { migrations: MIGRATIONS().filter((m) => m.n < 12) }),
     were = [
       ...MIGRATIONS()
         .find((m) => m.n === 12)
@@ -175,7 +177,7 @@ test('what kept a view by the name of its folder has it by its id', async () => 
     old.run("insert into preset (id, viz, name, created, updated) values (?, ?, 'Mine', 1, 1)", viz, viz)
   }
   old.close()
-  const db = open(at),
+  const db = new Store(at),
     { VIEWS } = await import('../../app/views/index.js'),
     named = (was) => VIEWS[was === '16-run' ? 'fleet-run' : was.slice(3)]?.id
   assert.equal(were.length, 18)
@@ -183,4 +185,55 @@ test('what kept a view by the name of its folder has it by its id', async () => 
     for (const { id, viz } of db.all(`select id, viz from ${table}`))
       assert.equal(viz, named(id) ?? id, `${table} ${id}`)
   db.close()
+})
+test('what has been read so far is kept by path, and found by session', () => {
+  const s = new Store(':memory:')
+  assert.equal(s.seen('/c/projects/-a/s_1.jsonl'), null)
+  s.saw('/c/projects/-a/sx1.jsonl', '6:1')
+  s.saw('/c/projects/-a/s_1.jsonl', '7:2')
+  assert.equal(s.seen('/c/projects/-a/s_1.jsonl'), '7:2')
+  assert.equal(s.pathOf('s_1'), '/c/projects/-a/s_1.jsonl')
+  s.forget('/c/projects/-a/s_1.jsonl')
+  assert.deepEqual([s.pathOf('s_1'), s.pathOf('sx1')], [null, '/c/projects/-a/sx1.jsonl'])
+})
+test('closing says so to what is under way, and is safe twice', () => {
+  const s = new Store(':memory:')
+  let open = null
+  s.signal.addEventListener('abort', () => (open = s.get('select 1 x').x))
+  s.close()
+  s.close()
+  assert.deepEqual([s.signal.aborted, open], [true, 1])
+})
+test('a transaction inside another joins it, and listeners are told once, after the outermost', () => {
+  const s = new Store(':memory:'),
+    told = []
+  s.listeners.add((c) => told.push(c.map((x) => x.id)))
+  s.tx(() => {
+    s.tx(() => seed(s))
+    s.put('project', { id: 'q', identity: 'q', name: 'q' })
+    assert.deepEqual(told, [])
+  })
+  assert.deepEqual(told, [['p', 'q']])
+})
+test('the log is trimmed of what is older than the time given, but for the last line', () => {
+  const s = new Store(':memory:')
+  seed(s)
+  s.put('project', { id: 'q', identity: 'q', name: 'q' })
+  s.trimLog(0)
+  assert.equal(s.changesSince(0).length, 2)
+  s.trimLog(Date.now() + 1000)
+  assert.deepEqual(
+    s.changesSince(0).map((c) => c.id),
+    ['q'],
+  )
+})
+test("the sample's tests and commits are given as the store is made, the commits worked out once", () => {
+  const plain = new Store(':memory:')
+  assert.deepEqual([plain.tests, plain.commits], [undefined, undefined])
+  let asked = 0
+  const tests = () => [],
+    s = new Store(':memory:', { tests, commits: (db) => [++asked, db.lastSeq()] })
+  assert.equal(asked, 0)
+  assert.equal(s.tests, tests)
+  assert.deepEqual([s.commits, s.commits, asked], [[1, 0], [1, 0], 1])
 })

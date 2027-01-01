@@ -2,7 +2,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
-import { open } from '../core/store.mjs'
+import { Store } from '../core/store.mjs'
 import { api } from './api.mjs'
 import * as D from '../dashboards/dashboards.mjs'
 import { listed } from '../dashboards/approval.mjs'
@@ -186,7 +186,7 @@ test('dashboards: made, copied, changed with a revision, and the last one is kep
 test('a setting that does not fit is refused when it is new, and is no bar to any other change when it is not', async () => {
   const said = [],
     views = await listed(),
-    db = open(':memory:'),
+    db = new Store(':memory:'),
     handle = api(db, {
       vizzes: views,
       misfit: misfits(
@@ -250,7 +250,7 @@ test('a setting that does not fit is refused when it is new, and is no bar to an
 test('only an approved view can be given to a panel; the one it already has stays', async () => {
   const said = [],
     views = await listed()
-  const db = open(':memory:'),
+  const db = new Store(':memory:'),
     handle = api(db, {
       allowed: (v) => v === 'empty' || v === viz('fleet-run'),
       misfit: misfits(
@@ -361,7 +361,7 @@ test('a dashboard added blank has no layout until one is designed; each panel of
   }
 })
 test('the first dashboard is the one this machine had, and only when there is none', () => {
-  const db = open(':memory:')
+  const db = new Store(':memory:')
   const first = D.ensureFirst(db, {
     kept: { layout: { m: viz('fleet-run'), params: {}, picks: { a: 'b' } } },
     start: { m: viz('river') },

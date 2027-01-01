@@ -5,7 +5,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { paceReader, paceView, writeLive, writeSessions, trimLive, STEP, POINTS } from './pace.mjs'
 import { look } from './transcripts.mjs'
-import { open } from '../core/store.mjs'
+import { Store } from '../core/store.mjs'
 
 const NOW = Date.parse('2026-12-30T12:00:00.000Z'),
   S = 1000,
@@ -22,7 +22,7 @@ const reply = (s, id, out, content = [{ type: 'text', text: 'x' }], stop = 'tool
 const use = (id, name = 'Bash') => [{ type: 'tool_use', id, name }]
 /** the figures of transcripts { id: lines }; on: the open sessions, and whether each is busy */
 function figures(agents, on = null, now = NOW) {
-  const db = open(':memory:')
+  const db = new Store(':memory:')
   try {
     for (const [id, ls] of Object.entries(agents)) {
       const r = paceReader()
@@ -84,8 +84,8 @@ test('a transcript is followed as it is written, half a line and all, and its ro
   const dir = mkdtempSync(join(homedir(), '.builder-pace-')),
     now = Date.now(),
     t = (s) => new Date(now + s * S).toISOString(),
-    grown = open(':memory:'),
-    whole = open(':memory:')
+    grown = new Store(':memory:'),
+    whole = new Store(':memory:')
   try {
     const p = join(dir, 'projects', '-home-me-shop'),
       file = join(p, 's.jsonl'),

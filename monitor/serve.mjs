@@ -16,7 +16,7 @@ import { readFile } from 'node:fs/promises'
 import { readFileSync, statSync, readdirSync, watch as watchFiles } from 'node:fs'
 import { join, normalize, extname } from 'node:path'
 import { execFileSync } from 'node:child_process'
-import { open, configDir } from './core/store.mjs'
+import { Store, configDir } from './core/store.mjs'
 import { openSessions } from './agents/sessions.mjs'
 import { pass, watch } from './monitor.mjs'
 import { machineId } from './projects/projects.mjs'
@@ -85,7 +85,7 @@ if (holder().length) {
 
 let db
 try {
-  db = open()
+  db = new Store()
 } catch (e) {
   console.error(e.message)
   process.exit(1)

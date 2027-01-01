@@ -68,7 +68,7 @@ export function readTranscripts(db, configDir, { since = 0, now = Date.now() } =
   // runs read before a running one's cost was estimated: read again, though nothing in them has changed
   if (db.meta('estimates') !== '1') {
     for (const { id } of db.all("select id from agent where kind = 'run' and parent_id is null and priced = 0"))
-      db.run("delete from source_pos where path like ? escape '\\'", `%/${id.replace(/[\\%_]/g, '\\$&')}.jsonl`)
+      for (let path; (path = db.pathOf(id));) db.forget(path)
     db.meta('estimates', 1)
   }
   for (const dir of readdirSync(root)) {
@@ -103,7 +103,7 @@ export function look(db, top, { since = 0, now = Date.now(), roots = new Map() }
   const stats = subs.map((f) => stat(join(sub, f))),
     newest = Math.max(st.mtimeMs, ...stats.map((s) => s?.mtimeMs ?? 0))
   const sig = [st, ...stats].map((s) => (s ? `${s.size}:${Math.round(s.mtimeMs)}` : '-')).join(',')
-  const had = db.get('select sig from source_pos where path = ?', top)?.sig
+  const had = db.seen(top)
   if (had === sig || (!had && !fleet && newest < since)) return false
   try {
     db.tx(() => {
@@ -119,7 +119,7 @@ export function look(db, top, { since = 0, now = Date.now(), roots = new Map() }
         detail: fleet || !!had || newest > now - RECENT,
         live: !THROWAWAY.test(dir),
       })
-      db.run('insert or replace into source_pos (path, sig) values (?, ?)', top, sig)
+      db.saw(top, sig)
     })
     solved(db, top)
     return true
@@ -200,10 +200,7 @@ export function readTitles(db, { most = 40, now = Date.now() } = {}) {
     .filter((a) => !tried.has(a.id))
   for (const { id } of todo.slice(0, most)) {
     tried.add(id)
-    const path = db.get(
-      "select path from source_pos where path like ? escape '\\'",
-      `%/${id.replace(/[\\%_]/g, '\\$&')}.jsonl`,
-    )?.path
+    const path = db.pathOf(id)
     let title = null
     try {
       if (path) title = titleOf(readFileSync(path))
@@ -285,10 +282,7 @@ function store(db, id, row, r) {
  * For a session read before only for its stretches of work. False if its transcript is no longer there.
  */
 export function detailOf(db, sid, now = Date.now()) {
-  const top = db.get(
-    "select path from source_pos where path like ? escape '\\'",
-    `%/${sid.replace(/[\\%_]/g, '\\$&')}.jsonl`,
-  )?.path
+  const top = db.pathOf(sid)
   if (!top || !existsSync(top)) return false
   const dir = top.slice(0, top.lastIndexOf('/')),
     name = dir.slice(dir.lastIndexOf('/') + 1),
@@ -438,10 +432,7 @@ export function ratesFor(db, models, now) {
         'select a.id from agent a where a.priced = 1 and a.parent_id is null and exists (select 1 from spend s where s.agent_id = a.id and s.model = ?) order by a.b desc limit 6',
         m.replace('claude-', ''),
       )) {
-        const top = db.get(
-          "select path from source_pos where path like ? escape '\\'",
-          `%/${id.replace(/[\\%_]/g, '\\$&')}.jsonl`,
-        )?.path
+        const top = db.pathOf(id)
         try {
           const t = readUsage(readFileSync(top, 'utf8')),
             sub = join(top.slice(0, -6), 'subagents')

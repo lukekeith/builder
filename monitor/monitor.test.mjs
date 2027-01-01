@@ -12,7 +12,7 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { open } from './core/store.mjs'
+import { Store } from './core/store.mjs'
 import { pass, rollup, tidy } from './monitor.mjs'
 import { normalRemote, projectFor } from './projects/projects.mjs'
 import { stages, sizeOf } from './fleets/fleet.mjs'
@@ -120,7 +120,7 @@ const flying = (m, f) => writeFileSync(join(m.proj, '.builder', 'fleet', 'fleet.
 
 test('a pass reads sessions, agents, fleet records and spend into rows', () => {
   const m = machine(),
-    db = open(':memory:'),
+    db = new Store(':memory:'),
     r = pass(db, m.opts)
   assert.equal(r.read, 2)
   assert.equal(r.fleets, 1)
@@ -196,7 +196,7 @@ test('a pass reads sessions, agents, fleet records and spend into rows', () => {
 
 test('a second pass over the same sources writes nothing', () => {
   const m = machine(),
-    db = open(':memory:')
+    db = new Store(':memory:')
   pass(db, m.opts)
   const r = pass(db, m.opts)
   assert.deepEqual([r.read, r.changes], [0, 0])
@@ -204,7 +204,7 @@ test('a second pass over the same sources writes nothing', () => {
 
 test('only what grew is read again', () => {
   const m = machine(),
-    db = open(':memory:')
+    db = new Store(':memory:')
   pass(db, m.opts)
   appendFileSync(join(m.sess, 'aaaa0000-1.jsonl'), line(41, m.proj, 'Read'))
   const r = pass(db, m.opts)
@@ -215,7 +215,7 @@ test('only what grew is read again', () => {
 
 test('a source that is gone removes nothing', () => {
   const m = machine(),
-    db = open(':memory:')
+    db = new Store(':memory:')
   pass(db, m.opts)
   const count = () =>
     db.get(
@@ -231,7 +231,7 @@ test('a source that is gone removes nothing', () => {
 
 test('a run going now is open, its progress is kept each time it moves, and it closes when the fleet writes it down', () => {
   const m = machine(),
-    db = open(':memory:'),
+    db = new Store(':memory:'),
     alive = () => true
   const f = (pct, extra = {}) => ({
     search: {
@@ -298,7 +298,7 @@ const fleetRunsOf = (db) =>
 
 test('a fleet run stays open between two runs, while the fleet that made them is at work', () => {
   const m = machine(),
-    db = open(':memory:'),
+    db = new Store(':memory:'),
     go = (n) => pass(db, { ...m.opts, alive: () => true, now: NOW + n * 1000 })
   const built = {
     status: 'awaiting-walk',
@@ -328,7 +328,7 @@ test('a fleet run stays open between two runs, while the fleet that made them is
 
 test('a fleet run is over when its fleet is gone, or has only features that wait for a person', () => {
   const m = machine(),
-    db = open(':memory:'),
+    db = new Store(':memory:'),
     go = (n) => pass(db, { ...m.opts, now: NOW + n * 1000 })
   const f = (status) => ({
     search: { status, runStartedAt: at(200), timing: [{ n: 1, lane: 'build', start: at(200), end: at(290) }] },
@@ -350,7 +350,7 @@ test('a fleet run is over when its fleet is gone, or has only features that wait
 
 test('a fleet just launched does not open the fleet run of the launch before it', () => {
   const m = machine(),
-    db = open(':memory:')
+    db = new Store(':memory:')
   locked(m, 295)
   flying(m, {
     search: {
@@ -365,7 +365,7 @@ test('a fleet just launched does not open the fleet run of the launch before it'
 
 test('a run whose process has died is not shown as going', () => {
   const m = machine(),
-    db = open(':memory:')
+    db = new Store(':memory:')
   flying(m, { search: { status: 'building', runStartedAt: at(200), pgid: 1, timing: [] } })
   pass(db, { ...m.opts, alive: () => true })
   assert.equal(db.get('select count(*) n from run where open = 1').n, 1)
@@ -418,7 +418,7 @@ test('a project is its remote, however it was cloned and wherever it sits', () =
   assert.equal(normalRemote('git@github.com:Acme/Shop.git\n'), 'github.com/acme/shop')
   assert.equal(normalRemote('https://token@github.com/acme/shop/'), 'github.com/acme/shop')
   assert.equal(normalRemote('ssh://git@host:2222/acme/shop.git'), 'host:2222/acme/shop')
-  const db = open(':memory:')
+  const db = new Store(':memory:')
   const a = projectFor(db, '/nowhere/one/shop'),
     b = projectFor(db, '/nowhere/two/shop'),
     c = projectFor(db, '/nowhere/two/other')
@@ -430,12 +430,12 @@ test('a project is its remote, however it was cloned and wherever it sits', () =
 test('what the calls of each agent came to is kept, and is what reading them all again says after every write', () => {
   const m = machine(),
     path = join(m.base, 'kept.db'),
-    db = open(path),
-    other = open(path),
+    db = new Store(path),
+    other = new Store(path),
     starts = [T0, T0 + 11 * 60000, T0 + 41 * 60000]
   const same = (why) => {
     // what was kept is kept by database: a new one each time has nothing, and reads them all
-    const fresh = callTimes({ all: other.all, get: other.get }, starts)
+    const fresh = callTimes({ all: other.all.bind(other), get: other.get.bind(other) }, starts)
     assert.deepEqual(new Map([...callTimes(db, starts)].sort()), new Map([...fresh].sort()), why)
     return fresh
   }
@@ -459,7 +459,7 @@ test('what the calls of each agent came to is kept, and is what reading them all
 
 test('old tool calls become counts per minute, and nothing is lost in the sum', () => {
   const m = machine(),
-    db = open(':memory:')
+    db = new Store(':memory:')
   pass(db, m.opts)
   const before = db.get('select count(*) n, sum(ms) ms from call')
   assert.equal(rollup(db, 1, NOW + 2 * 86400000), before.n)
@@ -468,7 +468,7 @@ test('old tool calls become counts per minute, and nothing is lost in the sum', 
 })
 
 test('once an hour: old changes and old single calls are let go of, and a page away for longer than the log is told', () => {
-  const db = open(':memory:'),
+  const db = new Store(':memory:'),
     DAY = 86400000
   db.put('project', { id: 'p', identity: 'n:p', name: 'p' })
   db.put('agent', { id: 'a', project_id: 'p', kind: 'session', a: NOW, b: NOW })
@@ -491,7 +491,7 @@ test('once an hour: old changes and old single calls are let go of, and a page a
 
 test('a fleet session still going is priced by an estimate, and by its own cost once it records one', () => {
   const m = machine(),
-    db = open(':memory:')
+    db = new Store(':memory:')
   try {
     pass(db, m.opts)
     const file = join(m.fleet, 'eeee0000-1.jsonl'),
@@ -520,7 +520,7 @@ test('a fleet session still going is priced by an estimate, and by its own cost 
 
 test("a project's first fleet is read before anything has landed", () => {
   const m = machine(),
-    db = open(':memory:')
+    db = new Store(':memory:')
   rmSync(join(m.proj, '.builder', 'fleet', 'archive.jsonl'))
   flying(m, { search: { status: 'building', runStartedAt: at(200), pgid: 1, timing: [] } })
   assert.equal(pass(db, { ...m.opts, alive: () => true }).fleets, 1)
@@ -531,7 +531,7 @@ test("a project's first fleet is read before anything has landed", () => {
 
 test('fleet records that cannot be read are said to be, and what was read before is kept', () => {
   const m = machine(),
-    db = open(':memory:'),
+    db = new Store(':memory:'),
     alive = () => true,
     said = (now) => problemsView(db, now).problems.map((p) => [p.kind, p.project])
   flying(m, { search: { status: 'building', runStartedAt: at(200), pgid: 1, timing: [] } })
@@ -551,7 +551,7 @@ test('fleet records that cannot be read are said to be, and what was read before
 
 test('a fleet at work whose records are nowhere is said to be, until they are found or it stops', () => {
   const m = machine(),
-    db = open(':memory:'),
+    db = new Store(':memory:'),
     T = T0 + 22 * 60000,
     said = (now) => problemsView(db, now).problems.map((p) => p.what)
   const f = join(m.proj, '.builder', 'fleet'),

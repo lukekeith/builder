@@ -1,6 +1,6 @@
 // What the tests of the API share: a small database, and a monitor that answers from it.
 import { createServer } from 'node:http'
-import { open } from './core/store.mjs'
+import { Store } from './core/store.mjs'
 import { api } from './web/api.mjs'
 import { live } from './web/live.mjs'
 import { derive, link } from './fleets/fleet.mjs'
@@ -16,7 +16,7 @@ export const T0 = Date.parse('2026-12-01T10:00:00.000Z'),
  * a database with one project: a landed feature with two runs, a fleet session with an agent, its calls and its cost
  */
 export function seeded(path = ':memory:') {
-  const db = open(path)
+  const db = new Store(path)
   db.put('project', { id: 'p1', identity: 'name:shop', name: 'shop' })
   db.put('project', { id: 'p2', identity: 'name:blog', name: 'blog' })
   db.put('feature', {
