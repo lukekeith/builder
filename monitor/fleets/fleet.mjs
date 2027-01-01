@@ -1,5 +1,5 @@
-// What reads a project's fleet records, for their owner (index.mjs) to keep: each feature's plan, its size, how far along
-// the fleet says it is, what each run was for, and whether a fleet is at work.
+// What reads a project's fleet records, for their owner (index.mjs) to keep: each feature's plan and its size, how far
+// along the fleet says it is, what each run was for, and whether a fleet is at work.
 //   <project>/.builder/fleet/archive.jsonl   one row per landed feature
 //   <project>/.builder/fleet/fleet.json      the features in flight, and the run going now
 //   <project>/.builder/fleet/fleet.out       when and why a feature parked or failed
