@@ -1,5 +1,5 @@
-// What can be counted and is not time, money or tokens, for the treemap (kpis.mjs focusOf): what each thing was,
-// when, and whose. Over a period it comes to what its KPI says (kpis.mjs), but for the failed steps, whose KPI is a
+// What can be counted and is not time, money or tokens, for the treemap (focus.mjs): what each thing was,
+// when, and whose. Over a period it comes to what its KPI says (kpis/), but for the failed steps, whose KPI is a
 // share.
 //
 //   countsOf(db, { who, names, cuts, now, from, fine, only })  → { events, whole, since, reading }

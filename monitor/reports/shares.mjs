@@ -1,4 +1,4 @@
-// What things came to and whose they were, over any stretches of time: for the treemap (kpis.mjs focusOf) and for the
+// What things came to and whose they were, over any stretches of time: for the treemap (focus.mjs) and for the
 // bars by the day (daysView). Both say the same of the same time.
 //
 //   cuts  the stretches [a, b], from just after a up to b · who, names: tokens.mjs about, projectNames

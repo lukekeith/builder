@@ -5,11 +5,16 @@
 //   taskKey(r)  a row → its plan's task
 //   doneTasks(rows, now)   rows { id, p, f, parent, task, role, b } → Map taskKey → { id, at }: the tasks built
 //   beganAt(db, now)       when the monitor began
+//   KEPT                   how far before that a transcript can still say anything
 //
 // The KPIs leave throwaway projects out of these; counts.mjs, which uses doneTasks, leaves none out.
 import { stretches } from '../../fleets/waits.mjs'
 import { THROWAWAY } from '../work.mjs'
-import { middle } from './math.mjs'
+import { counted, earliest, hours, middle } from './math.mjs'
+import { DAY } from '../../../app/schema/units.js'
+
+// how long Claude Code keeps a transcript: before the monitor's first reading there is no more than this
+export const KEPT = 30 * DAY
 
 // the same task given to a second agent is still one
 export const taskKey = (r) => `${r.p}|${r.f ?? r.parent}|${r.task}`
@@ -39,8 +44,35 @@ export function rowsOf(db, { now, commits = null, lasting = null }) {
 }
 
 export const ROWS = {
+  now: ({ now }) => now,
+  /** what comes from transcripts is whole only from here on: a moment → it, or that if it is later */
+  from: ({ db, now }) => {
+    const first = beganAt(db, now)
+    return (t) => (t == null ? null : Math.max(t, first - KEPT))
+  },
   stretches: ({ db }) =>
     db.all('select a.kind, a.project_id p, s.a, s.b from stretch s join agent a on a.id = s.agent_id'),
+  /**
+   * The stretches, as the KPIs of time want them: spans { session, work } and every [a, b], by: project → its own,
+   * busy: the hours anything was at work, seen: from when they are on record
+   */
+  work: ({ of }) => {
+    const spans = { session: [], work: [] },
+      by = new Map()
+    for (const s of of('stretches')) {
+      const span = [s.a, s.b]
+      spans[s.kind === 'session' ? 'session' : 'work'].push(span)
+      ;(by.get(s.p) ?? by.set(s.p, []).get(s.p)).push(span)
+    }
+    const every = [...spans.session, ...spans.work]
+    return { spans, every, by, busy: hours(every, true), seen: of('from')(earliest(every)) }
+  },
+  /** where the attention went: the hours of each project that had any in a stretch */
+  shares: ({ of }) => {
+    const spare = of('spare'),
+      each = [...of('work').by].filter(([p]) => !spare.has(p)).map(([, l]) => hours(l, true))
+    return (a, b) => each.map((h) => h(a, b)).filter((h) => h > 0)
+  },
   /** what headless runs cost, [t, usd] */
   spend: ({ db }) =>
     db
@@ -57,7 +89,8 @@ export const ROWS = {
     for (const r of paths) if (!THROWAWAY.test(r.root)) spare.delete(r.p)
     return spare
   },
-  tasks: ({ db, of, now }) =>
+  /** the tasks built, Map taskKey → { id, at } (doneTasks) */
+  done: ({ db, of, now }) =>
     doneTasks(
       db
         .all(
@@ -66,13 +99,23 @@ export const ROWS = {
         .filter((r) => !of('spare').has(r.p)),
       now,
     ),
+  /** how many tasks were built in a stretch, all and those no fix was sent out for, and from when they are on record */
+  tasks: ({ of }) => {
+    const done = [...of('done')].map(([k, d]) => [d.at, k]).sort((a, b) => a[0] - b[0]),
+      fixed = new Set(of('fixes').map(taskKey))
+    return {
+      all: counted(done.map(([t]) => [t, 1])),
+      clean: counted(done.map(([t, k]) => [t, fixed.has(k) ? 0 : 1])),
+      since: of('from')(earliest(done)),
+    }
+  },
   /** the fixes sent out for a task that was built: it did not pass at once */
   fixes: ({ db, of }) =>
     db
       .all(
         "select project_id p, feature f, parent_id parent, task, b t from agent where role = 'fix' and task is not null and b is not null order by b",
       )
-      .filter((r) => !of('spare').has(r.p) && of('tasks').has(taskKey(r))),
+      .filter((r) => !of('spare').has(r.p) && of('done').has(taskKey(r))),
   started: ({ db, of }) =>
     db
       .all('select kind k, a t, project_id p from agent where a is not null order by a')
@@ -103,7 +146,7 @@ export const ROWS = {
         )
         .map((r) => [taskKey(r), `${r.p}|${r.f}`]),
     )
-    const made = [...of('tasks')]
+    const made = [...of('done')]
       .filter(([k]) => fleet.has(k))
       .map(([k, d]) => ({ t: d.at, k, f: fleet.get(k), held: false }))
       .sort((x, y) => x.t - y.t)
@@ -153,6 +196,8 @@ export const ROWS = {
     db.all(
       'select step * 600000 t, sum(steps) steps, sum(failed) failed, sum(tests) tests, sum(added) added from tally group by 1 order by 1',
     ),
+  /** from when the steps are on record */
+  talliedFrom: ({ of }) => of('from')(of('tally')[0]?.t ?? null),
   files: ({ db }) =>
     db.all(
       "select t.step * 600000 t, a.project_id || '|' || t.file k from touched t join agent a on a.id = t.agent_id order by t.step",

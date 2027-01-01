@@ -1,6 +1,8 @@
 // The sums the KPIs are made with, over lists already in hand: nothing here reads a record.
 //
-//   counted, hours, most     what a stretch of time (a, b] holds of events and of stretches
+//   counted, ones, hours, most   what a stretch of time (a, b] holds of events and of stretches
+//   earliest, firstAfter     the first moment of some rows; where in a list of moments those after one begin
+//   READING                  a KPI still being counted for the first time: said so, never nought
 //   ratio, median, middle    a rate of two of those, and the middle of some values
 //   midnight, daysOf         the days a stretch of time is made of
 //   figureOf(k, days, now)   a KPI over a period: its figure, the one before, and their lines
@@ -12,18 +14,24 @@ export function counted(events) {
   const ts = events.map((e) => e[0]),
     sums = [0]
   for (const [, v] of events) sums.push(sums.at(-1) + v)
-  const upTo = (t) => {
-    let lo = 0,
-      hi = ts.length
-    while (lo < hi) {
-      const m = (lo + hi) >> 1
-      if (ts[m] <= t) lo = m + 1
-      else hi = m
-    }
-    return lo
-  }
-  return (a, b) => sums[upTo(b)] - sums[upTo(a)]
+  return (a, b) => sums[firstAfter(ts, b)] - sums[firstAfter(ts, a)]
 }
+/** how many of the moments, in order, are at or before t: where those after it begin */
+export function firstAfter(ts, t) {
+  let lo = 0,
+    hi = ts.length
+  while (lo < hi) {
+    const m = (lo + hi) >> 1
+    if (ts[m] <= t) lo = m + 1
+    else hi = m
+  }
+  return lo
+}
+/** events { t, n } → what they add up to in a stretch; one without an n counts once */
+export const ones = (list) => counted(list.map((r) => [r.t, r.n ?? 1]))
+/** the first moment of rows [t, …]; null when there are none */
+export const earliest = (xs) => (xs.length ? xs.reduce((m, x) => Math.min(m, x[0]), Infinity) : null)
+export const READING = { at: () => null, since: null, reading: true }
 /** stretches [a, b] → how many hours of them fall in a stretch; once: where they overlap they count once */
 export function hours(spans, once = false) {
   let xs = spans.filter(([a, b]) => b > a).sort((p, q) => p[0] - q[0])

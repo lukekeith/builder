@@ -1,5 +1,5 @@
 // The kinds of work an agent does, named once: the monitor sorts its records by them (monitor/reports/tokens.mjs,
-// reports/kpis.mjs) and the views colour them by them. What an agent sent out was sent to do is recorded; what a fleet
+// reports/focus.mjs) and the views colour them by them. What an agent sent out was sent to do is recorded; what a fleet
 // run itself does is the stage it began in; a session of the person's own has no kind but that, and neither has a
 // headless run started outside a fleet.
 //

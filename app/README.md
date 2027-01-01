@@ -49,8 +49,9 @@ A component is told everything: it imports no store, view or page.
 ## Adding a KPI
 
 1. Add it to `KPIS` in `schema/kpi.js`: what it is called, what it counts, which way is better, and its `source`.
-2. Give it its figure at that source: `monitor/reports/kpis.mjs`, or `monitor/agents/pace.mjs` for one that moves by the
-   second.
+2. Give it its figure at that source: a definition in the file of its group in `monitor/reports/kpis/` (`{ id, reads,
+   make }`, with the rows it reads in `rows.mjs`) and its id in `ORDER` there, or `monitor/agents/pace.mjs` for one that
+   moves by the second.
 3. Give it a made-up one in `lib/kpi-sample.js`, for the catalog.
 
 It is then offered in both KPI panels. A test fails while a KPI has no figure.

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { sampleDb } from '../sample.mjs'
 import { bucketsOf } from '../../app/lib/buckets.js'
 import { hoursOf, WHEN } from './hours.mjs'
-import { kpisView } from './kpis.mjs'
+import { kpisView } from './kpis/index.mjs'
 
 const NOW = Date.now(),
   sum = (l) => l.flat().reduce((a, b) => a + b, 0)

@@ -132,7 +132,7 @@ export function sampleDb(now = Date.now()) {
   const db = new Store(':memory:', {
       // in place of the test service's files (testruns/tests.mjs)
       tests: (at) => sampleTests(Object.fromEntries(PROJECTS.map((name) => [name, pid(name)])), at),
-      // in place of asking git (reports/kpis.mjs commitsBy)
+      // in place of asking git (reports/commits.mjs commitsBy)
       commits: (s) =>
         s
           .all(

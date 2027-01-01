@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { sampleDb } from '../sample.mjs'
 import { ownersOf } from '../web/owners.mjs'
-import { focusOf } from './kpis.mjs'
+import { focusOf } from './focus.mjs'
 import { DAYS, daysView } from './shares.mjs'
 
 const NOW = Date.now(),

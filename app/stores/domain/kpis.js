@@ -1,4 +1,4 @@
-// The KPIs' figures: the monitor's (monitor/reports/kpis.mjs, agents/pace.mjs, fleets/waits.mjs), and a sample one for
+// The KPIs' figures: the monitor's (monitor/reports/kpis/, agents/pace.mjs, fleets/waits.mjs), and a sample one for
 // a KPI it has none for.
 //
 //   figure(id, days)   what it is for a period (observed: it is drawn again when the monitor sends another)

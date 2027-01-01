@@ -2,7 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Store } from '../../core/store.mjs'
 import { ownersOf } from '../../web/owners.mjs'
-import { focusOf, kpisView } from '../kpis.mjs'
+import { focusOf } from '../focus.mjs'
+import { kpisView } from './index.mjs'
 import { ROWS, rowsOf, doneTasks, beganAt } from './rows.mjs'
 
 test('rows are read when first asked, and once in a build', () => {

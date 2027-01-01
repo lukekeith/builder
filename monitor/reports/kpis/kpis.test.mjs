@@ -4,13 +4,16 @@ import { execFileSync } from 'node:child_process'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { Store } from '../core/store.mjs'
-import { KPIS, GROUPS, SOURCES, TOPICS, UNITS } from '../../app/schema/kpi.js'
-import { paceView } from '../agents/pace.mjs'
-import { waitsView } from '../fleets/waits.mjs'
-import { kpisView, commitsOf, commitsBy, focusOf } from './kpis.mjs'
-import { counted, hours, figureOf, most } from './kpis/math.mjs'
-import { ownersOf } from '../web/owners.mjs'
+import { Store } from '../../core/store.mjs'
+import { KPIS, GROUPS, SOURCES, TOPICS, UNITS } from '../../../app/schema/kpi.js'
+import { paceView } from '../../agents/pace.mjs'
+import { waitsView } from '../../fleets/waits.mjs'
+import { commitsOf, commitsBy } from '../commits.mjs'
+import { focusOf } from '../focus.mjs'
+import { DEFINITIONS, ORDER, kpisView } from './index.mjs'
+import { counted, hours, figureOf, most } from './math.mjs'
+import { ROWS } from './rows.mjs'
+import { ownersOf } from '../../web/owners.mjs'
 
 process.env.TZ = 'UTC' // the buckets are of this machine's days
 const H = 36e5,
@@ -369,4 +372,22 @@ test('every KPI says all that is asked of it, in words that are known', () => {
     assert.ok(k.topics.length && k.topics.every((t) => TOPICS.includes(t)), k.id)
     assert.equal(!!k.motion, k.source === 'now', k.id)
   }
+})
+
+test('one KPI can be worked out by itself', () => {
+  const k = DEFINITIONS.find((d) => d.id === 'first-pass'),
+    made = k.make({ tasks: { all: () => 4, clean: () => 3, since: 9 } })
+  assert.deepEqual([k.reads, made.at(0, 1), made.since], [['tasks'], 75, 9])
+})
+test('the definitions are the KPIs there are, both ways, and read rows there are', () => {
+  const ids = DEFINITIONS.map((d) => d.id).sort()
+  assert.deepEqual(
+    ids,
+    KPIS.filter((k) => k.source === 'kpis')
+      .map((k) => k.id)
+      .sort(),
+  )
+  assert.deepEqual([...ORDER].sort(), ids)
+  for (const d of DEFINITIONS)
+    for (const name of d.reads) assert.equal(typeof ROWS[name], 'function', `${d.id}: ${name}`)
 })

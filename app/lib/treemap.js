@@ -2,7 +2,7 @@
 //
 //   MAPS                    the ready-made maps: what each is grouped by, sized by and coloured by
 //   KNOWN                   what a figure is known by, where that is not everything
-//   pivot(rows, how) the monitor's rows (monitor/reports/kpis.mjs focusOf) put together → [{ key,
+//   pivot(rows, how) the monitor's rows (monitor/reports/focus.mjs) put together → [{ key,
 //                           name, value, prev, work, parts: [the same] }]
 //   agentsBy(agents, dim)   the agents at work now, the same way: a block each
 //   steady(was, items) the order to lay blocks in: as before, while that is still nearly by

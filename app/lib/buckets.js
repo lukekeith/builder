@@ -1,6 +1,6 @@
 // The buckets a period is broken down into for a KPI's chart, on the clock and the calendar of this machine: 24 hours
 // by the hour, 7 and 30 days by the day, 90 days by the week (from Monday). The last one is the hour, day or week it is
-// now, and is not over. The monitor works the figures out by them (monitor/reports/kpis.mjs) and the charts name them,
+// now, and is not over. The monitor works the figures out by them (monitor/reports/kpis/) and the charts name them,
 // so both agree.
 //
 //   bucketsOf(days, now) { by: 'hour' | 'day' | 'week', at: [start, …], end: now, before: [start, …] } before: as many
