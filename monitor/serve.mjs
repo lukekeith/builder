@@ -17,8 +17,7 @@ import { readFileSync, statSync, readdirSync, watch as watchFiles } from 'node:f
 import { join, normalize, extname } from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { Store, configDir } from './core/store.mjs'
-import { openSessions } from './agents/sessions.mjs'
-import { pass, watch } from './monitor.mjs'
+import { pass, watch, readersOf } from './monitor.mjs'
 import { api } from './web/api.mjs'
 import { ownersOf } from './web/owners.mjs'
 import { statesOf } from './web/states.mjs'
@@ -127,7 +126,8 @@ const listAgain = async () => {
   views = await listed(Date.now())
   vizzes.splice(0, vizzes.length, ...vizOf(views))
 }
-const states = statesOf(db, { agents: owners.agents, sessions: () => openSessions(configDir()) }),
+const readers = readersOf(owners, { configDir: configDir() })
+const states = statesOf(db, { agents: owners.agents, sessions: () => readers.sessions.now() }),
   sockets = live(db, { states }),
   handle = api(owners, {
     misfit,
@@ -135,6 +135,7 @@ const states = statesOf(db, { agents: owners.agents, sessions: () => openSession
     presets,
     allowed,
     states,
+    transcripts: readers.transcripts,
     onState: sockets.push,
   })
 
@@ -342,12 +343,12 @@ async function start() {
   }
   if (first) console.log('reading every transcript and fleet record for the first time: about a minute…')
   setTimeout(() => {
-    const r = pass(owners, { configDir: configDir() })
+    const r = pass(owners, readers)
     if (first || r.changes)
       console.log(
         `read ${r.read} sessions and ${r.fleets} projects' fleet records: ${r.changes} changes in ${(r.ms / 1000).toFixed(1)} s`,
       )
-    watch(owners, { configDir: configDir() })
+    watch(owners, readers)
   }, 50)
 }
 for (const sig of ['SIGINT', 'SIGTERM'])

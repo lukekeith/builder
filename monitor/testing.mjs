@@ -1,5 +1,8 @@
-// What the tests of the API share: a small database, and a monitor that answers from it.
+// What the tests share: a small database, a monitor that answers from it, and an invented machine to read.
 import { createServer } from 'node:http'
+import { mkdtempSync, mkdirSync, writeFileSync, realpathSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { Store } from './core/store.mjs'
 import { api } from './web/api.mjs'
 import { ownersOf } from './web/owners.mjs'
@@ -12,6 +15,104 @@ export const viz = (/** @type {string} */ name) => views.find((v) => v.name === 
 
 export const T0 = Date.parse('2026-12-01T10:00:00.000Z'),
   MIN = 60000
+/** a time, that many minutes after T0, as a transcript writes it */
+export const at = (min) => new Date(T0 + min * MIN).toISOString(),
+  NOW = T0 + 300 * MIN
+/** a transcript's line: a reply with one tool call */
+export const line = (min, cwd, name = 'Read', id = `t${min}`) =>
+  JSON.stringify({
+    timestamp: at(min),
+    type: 'assistant',
+    cwd,
+    message: {
+      id: `m${min}`,
+      model: 'claude-sonnet-5-6',
+      content: [{ type: 'tool_use', id, name, input: {} }],
+      usage: { input_tokens: 10, output_tokens: 5 },
+    },
+  }) + '\n'
+/** the line that ends that call */
+export const done = (min, id) =>
+  JSON.stringify({
+    timestamp: at(min),
+    type: 'user',
+    message: { content: [{ type: 'tool_result', tool_use_id: id }] },
+  }) + '\n'
+
+/** a machine: a config folder with transcripts, and a project folder with fleet records */
+export function machine() {
+  const base = realpathSync(mkdtempSync(join(tmpdir(), 'monitor-c-'))),
+    config = join(base, 'claude'),
+    www = join(base, 'www'),
+    proj = join(www, 'shop')
+  const enc = (p) => p.replace(/[/.]/g, '-'),
+    sess = join(config, 'projects', enc(proj)),
+    fleet = join(config, 'projects', enc(proj) + '-fleet-cart')
+  for (const d of [sess, join(fleet, 'ffff0000-1', 'subagents'), join(proj, '.builder', 'fleet')])
+    mkdirSync(d, { recursive: true })
+  writeFileSync(join(sess, 'aaaa0000-1.jsonl'), line(0, proj) + line(1, proj, 'Edit') + line(40, proj, 'Bash'))
+  const wt = `${proj}.fleet/cart`
+  writeFileSync(
+    join(fleet, 'ffff0000-1.jsonl'),
+    line(10, wt, 'Agent', 'c1') +
+      done(12, 'c1') +
+      line(20, wt) +
+      JSON.stringify({ type: 'cost-state', timestamp: at(21), modelUsage: { 'claude-sonnet-5-6': { costUSD: 3 } } }) +
+      '\n',
+  )
+  writeFileSync(join(fleet, 'ffff0000-1', 'subagents', 'agent-b1.jsonl'), line(11, wt, 'Edit') + line(12, wt, 'Bash'))
+  writeFileSync(
+    join(fleet, 'ffff0000-1', 'subagents', 'agent-b1.meta.json'),
+    JSON.stringify({
+      agentType: 'builder:implementer',
+      description: 'Task 2: the basket',
+      pickedEffortModel: 'claude-haiku-5-5',
+    }),
+  )
+  const timing = [
+    {
+      n: 1,
+      lane: 'build',
+      start: at(5),
+      end: at(30),
+      turns: 9,
+      tokens: { costUsd: 3 },
+      meter: {
+        dispatches: [
+          {
+            kind: 'implement',
+            task: 'T2',
+            ms: 60000,
+            model: 'claude-haiku-5-5',
+            description: 'Task 2',
+            toolUses: 2,
+            testRuns: 0,
+          },
+        ],
+      },
+    },
+    { n: 1, lane: 'walk', start: at(35), end: at(50) },
+  ]
+  writeFileSync(
+    join(proj, '.builder', 'fleet', 'archive.jsonl'),
+    JSON.stringify({
+      feature: 'cart',
+      landedAt: at(60),
+      size: { tasks: 3, phases: 1, apps: 1 },
+      costUsd: 3,
+      timing,
+      parks: 1,
+    }) +
+      '\n' +
+      JSON.stringify({ feature: 'old-one', landedAt: at(-5000) }) +
+      '\n',
+  )
+  writeFileSync(
+    join(proj, '.builder', 'fleet', 'fleet.out'),
+    `[${at(33).slice(0, 10)} ${at(33).slice(11, 16)}Z] ⛔ cart parked\n  why:  a decision is open\n  next: rule on it\n`,
+  )
+  return { base, config, proj, sess, fleet, opts: { configDir: config, now: NOW, since: 0, temp: [] } }
+}
 /**
  * a database with one project: a landed feature with two runs, a fleet session with an agent, its calls and its cost
  */

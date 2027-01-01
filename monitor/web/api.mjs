@@ -64,6 +64,7 @@ export function api(
     launch = openTerminal,
     onState = () => {},
     misfit = null,
+    transcripts = null,
   } = {},
 ) {
   const { store: db, ...each } = owners,
@@ -78,6 +79,7 @@ export function api(
       launch,
       onState,
       misfit,
+      transcripts,
       cached,
       detailed: new Set(),
       stepped: new Set(),

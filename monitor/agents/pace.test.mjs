@@ -4,7 +4,7 @@ import { appendFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { paceReader, paceView, STEP, POINTS } from './pace.mjs'
-import { look } from './transcripts.mjs'
+import { Transcripts } from './transcripts.mjs'
 import { Store } from '../core/store.mjs'
 import { ownersOf } from '../web/owners.mjs'
 
@@ -88,8 +88,9 @@ test('a transcript is followed as it is written, half a line and all, and its ro
     t = (s) => new Date(now + s * S).toISOString(),
     grown = new Store(':memory:'),
     whole = new Store(':memory:'),
-    ofGrown = ownersOf(grown).agents,
-    ofWhole = ownersOf(whole).agents
+    reading = (db) => new Transcripts(ownersOf(db), { configDir: dir }),
+    ofGrown = reading(grown),
+    ofWhole = reading(whole)
   try {
     const p = join(dir, 'projects', '-home-me-shop'),
       file = join(p, 's.jsonl'),
@@ -110,9 +111,9 @@ test('a transcript is followed as it is written, half a line and all, and its ro
       said(-4, 'c', [{ type: 'tool_use', id: 'z', name: 'Read', input: { file_path: 'b.js' } }])
     for (let i = 0; i < text.length; i += 170) {
       appendFileSync(file, text.slice(i, i + 170))
-      look(ofGrown, file, { now })
+      ofGrown.look(file, { now })
     }
-    look(ofWhole, file, { now })
+    ofWhole.look(file, { now })
     for (const table of [
       'agent',
       'stretch',
@@ -133,7 +134,7 @@ test('a transcript is followed as it is written, half a line and all, and its ro
     }
     assert.equal(grown.all('select * from step').length, 3) // asked, the tests, and the two reads in a row as one
     assert.equal(paceView(grown, now).values['tokens-rate'].at(-1), 2)
-    assert.equal(look(ofGrown, file, { now }), false) // nothing new: nothing read
+    assert.equal(ofGrown.look(file, { now }), false) // nothing new: nothing read
   } finally {
     grown.close()
     whole.close()
