@@ -4,12 +4,14 @@
 // each particle, from the peaks themselves, so nothing here is made again as they move.
 // They all go at one speed over the land itself, uphill and down: a row that goes over a peak is a longer way, so where
 // each part of the way is has been worked out for every row (ways).
+// A peak that rises makes its rows longer, and everything along them has another place to be. They are brought there a
+// little with each frame (EASE), or a peak that changes quickly would throw them about.
 //
 //   const f = flow({ peaks, high, mid, far, apart, tails, been, uniforms })
-//     → { points, been, run(by), bend(next) }   run: they all go so far on · been: how much of its way each row has
+//     → { points, been, run(by), bend(next, now) }  run: they all go so far on · been: how much of its way each row has
 //       gone, for the next to go on from · bend: the peaks are of another height; a third of the rows are told of it a
-//       time. next: they stand elsewhere too, or are others. The particles are the same ones all along: to make them
-//       again takes long enough to be seen as a skip
+//       time. next: they stand elsewhere too, or are others · now: what flows is there at once, where nothing runs.
+//       The particles are the same ones all along: to make them again takes long enough to be seen as a skip
 //     peaks: as land.js has them · high: () the tallest · apart: from one row to the next
 import * as THREE from '../../vendor/three.module.min.js'
 import { LAND, part } from './land.js'
@@ -17,6 +19,7 @@ import { LAND, part } from './land.js'
 const TRAIN = 480, // from the head of one stream to the head of the next behind it, on the whole
   PARTS = 512, // that the way of a row is known in
   LONG = 0.92, // how much of that has particles in it
+  EASE = 0.2, // how much faster or slower one may go, to come to where its row has it now
   EVEN = 0.7 // how bright one of an even sheet is, where the head of a stream is 1
 
 const VERTEX = `
@@ -85,8 +88,11 @@ export function flow({ peaks, high, mid, far, apart, tails, been = null, uniform
     // as an even sheet they are as far apart one way as the other
     wide = tails ? apart * 1.2 : apart,
     rows = Math.floor((2 * far) / wide) + 1,
-    ways = new Float32Array(rows * PARTS),
+    ways = new Float32Array(rows * PARTS), // as they are drawn
+    aims = new Float32Array(rows * PARTS), // and as the peaks have them now
     longs = [],
+    toward = [], // how long each row is to be
+    easing = new Set(), // the rows that are not there yet
     over = [], // for each row, the peaks it goes over, and how much of each there is along it
     ys = new Float32Array(PARTS),
     sofar = new Float32Array(PARTS)
@@ -94,7 +100,19 @@ export function flow({ peaks, high, mid, far, apart, tails, been = null, uniform
   const lay = (j) => {
     ys.fill(0)
     for (const { p, v } of over[j]) for (let i = 0, up = p.up * high(); i < PARTS; i++) ys[i] += v[i] * up
-    longs[j] = wayOf(ys, { mid, far }, sofar, ways, j * PARTS)
+    toward[j] = wayOf(ys, { mid, far }, sofar, aims, j * PARTS)
+    easing.add(j)
+  }
+  /** a row's way, by so much nearer to what it is to be. All keep their order, however different the two are */
+  const ease = (j, by) => {
+    const near = (from, to) => (Math.abs(to - from) <= by ? to : from + Math.sign(to - from) * by)
+    let there = true
+    for (let i = j * PARTS; i < (j + 1) * PARTS; i++) {
+      ways[i] = near(ways[i], aims[i])
+      if (ways[i] !== aims[i]) there = false
+    }
+    longs[j] = near(longs[j], toward[j])
+    if (there && longs[j] === toward[j]) easing.delete(j)
   }
   /** which peaks a row goes over, where they stand now */
   const cross = (j, peaks) => {
@@ -112,6 +130,8 @@ export function flow({ peaks, high, mid, far, apart, tails, been = null, uniform
     const at = -far + j * wide
     cross(j, peaks)
     lay(j)
+    longs[j] = toward[j]
+    ease(j, Infinity)
     const long = longs[j],
       add = (x, head) => {
         z.push(0, 0, at)
@@ -164,13 +184,17 @@ export function flow({ peaks, high, mid, far, apart, tails, been = null, uniform
     run(by) {
       for (let j = 0; j < rows; j++) shown[j] = gone[j] = (gone[j] + by / longs[j]) % 1
       run.needsUpdate = true
+      if (!easing.size || !by) return
+      for (const j of easing) ease(j, by * EASE)
+      way.needsUpdate = true
     },
-    bend(next = null) {
+    bend(next = null, now = false) {
       turn = (turn + 1) % 3
       for (let j = turn; j < rows; j += 3) {
         const had = over[j].length
         if (next) cross(j, next)
         if (had || over[j].length) lay(j)
+        if (now) ease(j, Infinity)
       }
       way.needsUpdate = true
     },
