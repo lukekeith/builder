@@ -1,9 +1,9 @@
 size: md
-state: spec
+state: audited
 next: /builder:resume --path docs/specs/running-now
-head: 653b8e9
+head: 7ef991d
 ticket: none
-branch: main
+branch: builder/running-now
 pr: none
 apps: builder
 contract: open
@@ -14,5 +14,6 @@ target: main
 walk: none
 verify: none
 ready: none
-auto: off
+auto: on 2027-01-01
 blocked: none
+agent-walk: on 2027-01-01
