@@ -34,10 +34,10 @@ function engine() {
 }
 
 export const MIGRATIONS = () =>
-  readdirSync(join(HERE, 'migrations'))
+  readdirSync(join(HERE, '..', 'migrations'))
     .filter((f) => /^\d+-.*\.sql$/.test(f))
     .sort()
-    .map((f) => ({ n: parseInt(f, 10), sql: readFileSync(join(HERE, 'migrations', f), 'utf8') }))
+    .map((f) => ({ n: parseInt(f, 10), sql: readFileSync(join(HERE, '..', 'migrations', f), 'utf8') }))
 
 const flat = (v) =>
   v === undefined ? null : typeof v === 'boolean' ? +v : v !== null && typeof v === 'object' ? JSON.stringify(v) : v

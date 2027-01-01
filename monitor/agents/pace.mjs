@@ -17,7 +17,7 @@
 //   longest-step minutes the oldest tool call still without a result has been going. One that waits on a person or on
 //   an
 //                  agent it sent out is not a step: that agent's own steps are
-import { weigh } from '../collect/spend.mjs'
+import { weigh } from './spend.mjs'
 import { MINUTE } from '../../app/schema/units.js'
 
 export const STEP = 2000,

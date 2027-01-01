@@ -1,10 +1,10 @@
 // What the tests of the API share: a small database, and a monitor that answers from it.
 import { createServer } from 'node:http'
-import { open } from './store.mjs'
+import { open } from './core/store.mjs'
 import { api } from './api.mjs'
 import { live } from './live.mjs'
-import { derive, link } from './collect/fleet.mjs'
-import { listed } from './approval.mjs'
+import { derive, link } from './fleets/fleet.mjs'
+import { listed } from './dashboards/approval.mjs'
 
 const views = await listed()
 /** a view's id, by its name */

@@ -14,7 +14,7 @@
 //     failed: true when the step came back as an error · running: true while it waits on its result in a run still
 //     going
 import { relative, isAbsolute } from 'node:path'
-import { band, linesOf } from '../collect/activity.mjs'
+import { band, linesOf } from '../agents/activity.mjs'
 
 const SAY = 700,
   ASK = 1200,

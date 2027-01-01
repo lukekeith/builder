@@ -176,7 +176,7 @@ test('what kept a view by the name of its folder has it by its id', async () => 
   }
   old.close()
   const db = open(at),
-    { VIEWS } = await import('../app/views/index.js'),
+    { VIEWS } = await import('../../app/views/index.js'),
     named = (was) => VIEWS[was === '16-run' ? 'fleet-run' : was.slice(3)]?.id
   assert.equal(were.length, 18)
   for (const table of ['panel', 'preset'])

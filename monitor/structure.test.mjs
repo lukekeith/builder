@@ -11,23 +11,7 @@ import { join, posix } from 'node:path'
 // where a file that has not moved yet is going
 const PLACE = Object.fromEntries(
   Object.entries({
-    core: ['store.mjs', 'feeds/problems.mjs'],
-    projects: ['collect/projects.mjs'],
-    agents: [
-      'collect/transcripts.mjs',
-      'collect/work.mjs',
-      'collect/activity.mjs',
-      'collect/spend.mjs',
-      'collect/tally.mjs',
-      'collect/tokens.mjs',
-      'feeds/sessions.mjs',
-      'feeds/pace.mjs',
-      'feeds/calls.mjs',
-      'feeds/detail.mjs',
-    ],
-    fleets: ['collect/fleet.mjs', 'collect/fleets.mjs', 'feeds/waits.mjs'],
-    testruns: ['feeds/tests.mjs'],
-    dashboards: ['repo/dashboards.mjs', 'repo/presets.mjs', 'misfits.mjs', 'approval.mjs'],
+    agents: ['feeds/detail.mjs'],
     reports: [
       'feeds/kpis.mjs',
       'feeds/counts.mjs',
@@ -45,7 +29,7 @@ const PLACE = Object.fromEntries(
 
 // each folder may import itself and those before it; the top files, any
 const FOLDERS = ['core', 'projects', 'agents', 'fleets', 'testruns', 'dashboards', 'reports', 'web']
-const TOP = ['monitor.mjs', 'serve.mjs', 'cli.mjs', 'banner.mjs', 'collect/index.mjs']
+const TOP = ['monitor.mjs', 'serve.mjs', 'cli.mjs', 'banner.mjs']
 const rankOf = (f) => {
   if (TOP.includes(f)) return FOLDERS.length
   const first = f.split('/')[0]
@@ -133,17 +117,17 @@ test('each check catches a planted break', () => {
 })
 
 const KNOWN = Object.entries({
-  'collect/fleet.mjs': [
+  'agents/pace.mjs': ['writes a table whose name is put together'],
+  'agents/tally.mjs': ['writes a table whose name is put together'],
+  'agents/transcripts.mjs': ['writes source_pos'],
+  'feeds/kpis.mjs': ['writes meta'],
+  'fleets/fleet.mjs': [
     'writes a table whose name is put together',
     'writes agent',
     'writes project',
     'writes source_pos',
   ],
-  'collect/index.mjs': ['writes call', 'writes call_minute', 'writes change'],
-  'collect/tally.mjs': ['writes a table whose name is put together'],
-  'collect/transcripts.mjs': ['writes source_pos'],
-  'feeds/kpis.mjs': ['writes meta'],
-  'feeds/pace.mjs': ['writes a table whose name is put together'],
+  'monitor.mjs': ['writes call', 'writes call_minute', 'writes change'],
   'serve.mjs': ['imports node:http', 'imports sample.mjs'],
 }).flatMap(([f, all]) => all.map((x) => `${f} ${x}`))
 

@@ -15,7 +15,7 @@ import { bucketsOf } from '../../app/lib/buckets.js'
 import { workOf } from '../../app/lib/work.js'
 import { having } from '../../app/schema/datasets.js'
 import { HOUR, MINUTE } from '../../app/schema/units.js'
-import { modelOf } from '../collect/tokens.mjs'
+import { modelOf } from '../agents/tokens.mjs'
 import { countsOf } from './counts.mjs'
 import { about, place, projectNames, sums } from './tokens.mjs'
 

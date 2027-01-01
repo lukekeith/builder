@@ -12,13 +12,13 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { open } from '../store.mjs'
-import { pass, rollup, tidy } from './index.mjs'
-import { normalRemote, projectFor } from './projects.mjs'
-import { stages, sizeOf } from './fleet.mjs'
-import { problemsView } from '../feeds/problems.mjs'
-import { callTimes } from '../feeds/calls.mjs'
-import { workView } from '../feeds/views.mjs'
+import { open } from './core/store.mjs'
+import { pass, rollup, tidy } from './monitor.mjs'
+import { normalRemote, projectFor } from './projects/projects.mjs'
+import { stages, sizeOf } from './fleets/fleet.mjs'
+import { problemsView } from './core/problems.mjs'
+import { callTimes } from './agents/calls.mjs'
+import { workView } from './feeds/views.mjs'
 
 const T0 = Date.parse('2026-12-01T10:00:00.000Z'),
   at = (min) => new Date(T0 + min * 60000).toISOString(),

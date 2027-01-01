@@ -4,10 +4,10 @@ import { copyFileSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } f
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { marked, approve, listed, using } from './approval.mjs'
-import { open } from './store.mjs'
-import * as D from './repo/dashboards.mjs'
+import { open } from '../core/store.mjs'
+import * as D from './dashboards.mjs'
 
-const LIST = join(import.meta.dirname, '..', 'app', 'views', 'approved.js')
+const LIST = join(import.meta.dirname, '..', '..', 'app', 'views', 'approved.js')
 const copy = () => {
   const dir = mkdtempSync(join(tmpdir(), 'approval-')),
     file = join(dir, 'approved.js')

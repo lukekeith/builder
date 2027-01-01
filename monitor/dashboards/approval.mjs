@@ -12,7 +12,7 @@ import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 export async function listed(at = null) {
-  const from = async (path) => import(`../app/views/${path}${at == null ? '' : `?at=${at}`}`)
+  const from = async (path) => import(`../../app/views/${path}${at == null ? '' : `?at=${at}`}`)
   const { VIEWS } = await from('index.js'),
     { approved } = await from('approved.js')
   return Promise.all(

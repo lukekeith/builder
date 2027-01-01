@@ -12,11 +12,11 @@
 import { kpisView, commitsBy, focusOf } from './kpis.mjs'
 import { hoursOf } from './hours.mjs'
 import { lastingNow } from './lasting.mjs'
-import { paceView, STEP } from './pace.mjs'
+import { paceView, STEP } from '../agents/pace.mjs'
 import { tokensView, tokensNow, agentsNow } from './tokens.mjs'
-import { testsView } from './tests.mjs'
-import { waitsView } from './waits.mjs'
-import { problemsView } from './problems.mjs'
+import { testsView } from '../testruns/tests.mjs'
+import { waitsView } from '../fleets/waits.mjs'
+import { problemsView } from '../core/problems.mjs'
 
 /**
  * @type {Record<string, { path: string, about: string, make(db: any, from?: any): any, clock?: number, keep?: number,

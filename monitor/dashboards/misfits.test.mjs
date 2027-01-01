@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { misfits } from './misfits.mjs'
 import { listed } from './approval.mjs'
-import { viz } from './testing.mjs'
+import { viz } from '../testing.mjs'
 
 const VIEWS = await listed(),
   of = () => {

@@ -7,8 +7,8 @@
 //   node monitor/cli.mjs rollup [days]     turn tool calls older than that into counts per minute now
 import { existsSync, statSync, copyFileSync, rmSync, mkdirSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
-import { open, dbPath, configDir } from './store.mjs'
-import { pass, rollup } from './collect/index.mjs'
+import { open, dbPath, configDir } from './core/store.mjs'
+import { pass, rollup } from './monitor.mjs'
 
 const TABLES = [
   'project',

@@ -4,10 +4,10 @@ import { execFileSync } from 'node:child_process'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { open } from '../store.mjs'
+import { open } from '../core/store.mjs'
 import { KPIS, GROUPS, SOURCES, TOPICS, UNITS } from '../../app/schema/kpi.js'
-import { paceView } from './pace.mjs'
-import { waitsView } from './waits.mjs'
+import { paceView } from '../agents/pace.mjs'
+import { waitsView } from '../fleets/waits.mjs'
 import { counted, hours, figureOf, kpisView, commitsOf, commitsBy, focusOf, most } from './kpis.mjs'
 
 process.env.TZ = 'UTC' // the buckets are of this machine's days

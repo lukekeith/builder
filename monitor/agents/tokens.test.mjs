@@ -5,9 +5,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { tokenReader, writeTokens, keepTokens, foldTokens, readTokens, modelOf } from './tokens.mjs'
 import { tokensView, tokensNow, agentsNow } from '../feeds/tokens.mjs'
-import { paceView } from '../feeds/pace.mjs'
+import { paceView } from './pace.mjs'
 import { sampleDb } from '../sample.mjs'
-import { open } from '../store.mjs'
+import { open } from '../core/store.mjs'
 
 const M = 60000,
   NOW = Math.floor(Date.now() / M) * M

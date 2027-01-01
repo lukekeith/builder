@@ -9,16 +9,16 @@
 //   something ·
 //     the rest is what api() was given · num(key) a number of q's: undefined where there is none, NaN where it is not
 //     one
-import { detailOf } from './collect/transcripts.mjs'
+import { detailOf } from './agents/transcripts.mjs'
 import { detailIds, detailView } from './feeds/detail.mjs'
 import { STATES } from './feeds/states.mjs'
 import * as V from './feeds/views.mjs'
 import { MEASURES, measureView } from './feeds/measures.mjs'
 import { commitsBy } from './feeds/kpis.mjs'
 import { DAYS, daysView } from './feeds/shares.mjs'
-import { commandOf, ignore } from './feeds/waits.mjs'
-import * as D from './repo/dashboards.mjs'
-import * as P from './repo/presets.mjs'
+import { commandOf, ignore } from './fleets/waits.mjs'
+import * as D from './dashboards/dashboards.mjs'
+import * as P from './dashboards/presets.mjs'
 import * as W from './repo/work.mjs'
 import { indexOf } from '../app/schema/datasets.js'
 import { PERIODS } from '../app/schema/units.js'

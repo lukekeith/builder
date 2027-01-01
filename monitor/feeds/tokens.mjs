@@ -14,8 +14,8 @@
 //   ten minutes · run: as in runs
 import { bucketsOf, startOf } from '../../app/lib/buckets.js'
 import { runKind, workOf } from '../../app/lib/work.js'
-import { modelOf } from '../collect/tokens.mjs'
-import { STEP, POINTS, aliveOf } from './pace.mjs'
+import { modelOf } from '../agents/tokens.mjs'
+import { STEP, POINTS, aliveOf } from '../agents/pace.mjs'
 import { THROWAWAY } from '../repo/work.mjs'
 import { HOUR, MINUTE, PERIODS } from '../../app/schema/units.js'
 

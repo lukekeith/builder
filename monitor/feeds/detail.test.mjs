@@ -108,7 +108,7 @@ test('a command that only mentions a commit is not one', () => {
 })
 
 test('steps are kept in the database and the view is drawn from it alone', async () => {
-  const { open } = await import('../store.mjs')
+  const { open } = await import('../core/store.mjs')
   const { writeSteps, detailView, detailIds } = await import('./detail.mjs')
   const db = open(':memory:'),
     now = T0 + 60000
@@ -224,7 +224,7 @@ test('the sample records fill every view the catalog draws, and nothing in them 
 })
 
 test('a commit in a session is sized by what was changed since the one before it', async () => {
-  const { open } = await import('../store.mjs'),
+  const { open } = await import('../core/store.mjs'),
     { writeSteps } = await import('./detail.mjs'),
     { sessionView } = await import('./views.mjs')
   const db = open(':memory:')

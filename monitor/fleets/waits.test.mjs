@@ -4,7 +4,7 @@ import { createServer } from 'node:http'
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { open } from '../store.mjs'
+import { open } from '../core/store.mjs'
 import { api } from '../api.mjs'
 import { waitsView, ignore, commandOf, recordOf } from './waits.mjs'
 

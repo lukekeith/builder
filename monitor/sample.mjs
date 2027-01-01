@@ -6,9 +6,9 @@
 //                   everything is placed back from `now`), served under /sample/api by serve.mjs
 //
 // Nothing here is real: the projects, features, titles and file names are invented.
-import { open } from './store.mjs'
+import { open } from './core/store.mjs'
 import { sampleTests } from './sample-tests.mjs'
-import { derive, link } from './collect/fleet.mjs'
+import { derive, link } from './fleets/fleet.mjs'
 import { DAY, HOUR, MINUTE as MIN } from '../app/schema/units.js'
 
 const PROJECTS = ['shop', 'blog', 'docs', 'billing', 'mobile']

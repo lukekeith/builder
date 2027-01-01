@@ -12,7 +12,7 @@
 //                  used. One at the keyboard records it only when it ends
 //   lines-added · test-runs   from the steps of its transcript (collect/tally.mjs)
 //   files-changed  different files. A session is a run for each spell of work: a file counts once in each
-import { ROLES } from '../collect/spend.mjs'
+import { ROLES } from '../agents/spend.mjs'
 
 export const STEP = 600000
 const DAY = 86400000,

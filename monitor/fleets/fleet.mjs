@@ -7,8 +7,8 @@
 import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs'
 import { join, basename } from 'node:path'
 import { openRun, fleetRuns } from './fleets.mjs'
-import { readStops } from './activity.mjs'
-import { projectFor } from './projects.mjs'
+import { readStops } from '../agents/activity.mjs'
+import { projectFor } from '../projects/projects.mjs'
 import { rowProgress, fleetAlive } from '../../scripts/fleet-core.mjs'
 import { planSize } from '../../scripts/profile.mjs'
 

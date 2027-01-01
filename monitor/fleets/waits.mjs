@@ -12,8 +12,8 @@ import { existsSync, readFileSync, writeFileSync, mkdtempSync } from 'node:fs'
 import { execFile, execFileSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { configDir } from '../store.mjs'
-import { registryOf } from '../collect/fleet.mjs'
+import { configDir } from '../core/store.mjs'
+import { registryOf } from './fleet.mjs'
 import { stopChoices, parkParts } from '../../scripts/fleet-core.mjs'
 
 const STOPPED = "('parked', 'failed')"

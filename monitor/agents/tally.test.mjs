@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { open } from '../store.mjs'
+import { open } from '../core/store.mjs'
 import { readTranscripts } from './transcripts.mjs'
 import { tallyOf, keep } from './tally.mjs'
 

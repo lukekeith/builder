@@ -40,8 +40,8 @@
 //   focusOf(db, { commits })     where the time, spend and commits went, by project and feature, for the Focus view
 import { execFile } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { callTimes } from './calls.mjs'
-import { stretches } from './waits.mjs'
+import { callTimes } from '../agents/calls.mjs'
+import { stretches } from '../fleets/waits.mjs'
 import { bucketsOf, startOf } from '../../app/lib/buckets.js'
 import { ACTS } from '../../app/lib/work.js'
 import { about, projectNames } from './tokens.mjs'
