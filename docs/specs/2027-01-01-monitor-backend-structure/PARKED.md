@@ -50,3 +50,4 @@ Check the setting took effect in the open sessions (new processes a second shoul
 - 2027-01-01 parked — the scripts suite timed out in two phase runs
 - 2027-01-01 unparked by the fleet — automatic retry 1 of 2
 - 2027-01-01 parked — a third phase run timed out; the open sessions' status lines found as the largest standing load
+- 2027-01-01 unparked by the fleet — automatic retry 2 of 2
