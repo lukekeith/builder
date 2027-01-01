@@ -603,7 +603,7 @@
 .pm .about[hidden] {
   display: none;
 }
-.pm .about button {
+.pm .about :is(.what > button, .ways button) {
   all: unset;
   box-sizing: border-box;
   cursor: pointer;
@@ -612,7 +612,10 @@
   display: flex;
   justify-content: space-between;
 }
-.pm .about .what button {
+.pm .about .what .field {
+  flex: 1;
+}
+.pm .about .what > button {
   color: var(--sky-strong);
 }
 .pm .about .ways {

@@ -13,7 +13,7 @@ import { ALL } from '../../lib/context.js'
 import { readSize, resize, savedOf, sizesOf } from '../../lib/layout.js'
 import { presets } from '../settings/presets.js'
 import { preview as drawView } from '../settings/preview.js'
-import { metricOf, shownAs } from '../../schema/metrics.js'
+import { eachOf, GROUPS, metricOf, shownAs, toldBy } from '../../schema/metrics.js'
 import { ownConfig, usualBar } from '../../lib/setup.js'
 import { esc } from '../../lib/text.js'
 import { timelinesIn } from '../../lib/timelines.js'
@@ -21,6 +21,7 @@ import { settled } from '../../schema/picks.js'
 import { dialog, FADE } from '../../ui/layout/dialog/dialog.js'
 import { button } from '../../ui/primitive/button/button.js'
 import { field, textBox } from '../../ui/primitive/field/field.js'
+import { select } from '../../ui/primitive/select/select.js'
 
 let shown = null // closes the one that is open
 
@@ -138,7 +139,15 @@ export function panelSettings(
     return { w: one('row', PW), h: one('col', PH) }
   }
   let again = 0
+  /** what the panel shows now: it may have been set in the form, or by a preset */
+  const metricNow = () => {
+    const { name } = view()
+    return !toldBy(name) || shownAs(metric, name, draft.config) || (name === 'kpis' && draft.memory?.kpis != null)
+      ? metric
+      : metricOf(name, draft.config)
+  }
   const preview = (wait = 0) => {
+    if (metricNow() !== metric) return draw()
     pre.changed()
     clearTimeout(again)
     again = setTimeout(() => {
@@ -153,6 +162,36 @@ export function panelSettings(
         })
     }, wait)
   }
+  /** the metrics the view can show: another is shown in the same chart, which stays as it is set up */
+  function dataOf(v) {
+    const key = toldBy(v.name),
+      all = eachOf(v.name),
+      order = Object.keys(GROUPS)
+    const menu = select(null, {
+      mode: 'dropdown',
+      look: 'form',
+      title: 'Data: what the chart shows',
+      options: all
+        .map(({ metric: m }) => ({ id: m.id, name: m.title, group: GROUPS[m.group] }))
+        .sort((a, b) => order.findIndex((g) => GROUPS[g] === a.group) - order.findIndex((g) => GROUPS[g] === b.group)),
+      value: metric.id,
+      onPick(id) {
+        const to = all.find((x) => x.metric.id === id),
+          config = { ...draft.config }
+        for (const k of Object.keys(shownAs(metric, v.name, config)?.config ?? {})) delete config[k]
+        Object.assign(config, to.shown.config)
+        // a tile stays the kind of tile it is. So many tokens is no target for commits, and what is good of one is
+        // not of the other
+        const kind = v.name === 'kpis' && /^[\w-]+(:[^,]*)?$/.exec(draft.config[key] ?? '')?.[1]
+        if (kind) config[key] += kind.replace(/:(b-t|g-)[^:]*/g, '')
+        for (const o of v.options) if (o.type === 'amount') delete config[o.key]
+        draft.config = config
+        metric = to.metric
+        draw()
+      },
+    })
+    return field(null, { label: 'Data', control: menu.el }).el
+  }
   /** the metric the panel shows, and the other ways to show it: over the presets and the form */
   function about() {
     const box = one('.set .about'),
@@ -162,7 +201,8 @@ export function panelSettings(
       others = metric?.shown.filter((s) => ranked.some((x) => x.v.name === s.view)) ?? []
     box.hidden = !metric
     if (!metric) return
-    box.innerHTML = `<div class=what><b>${esc(metric.title)}</b><button type=button data-do=back>Change</button></div>${
+    const told = toldBy(v.name)
+    box.innerHTML = `<div class=what>${told ? '' : `<b>${esc(metric.title)}</b><button type=button data-do=back>Change</button>`}</div>${
       others.length > 1
         ? `<div class=ways role=group aria-label="shown as">${others
             .map(
@@ -172,6 +212,7 @@ export function panelSettings(
             .join('')}</div>`
         : ''
     }`
+    if (told) box.querySelector('.what').append(dataOf(v))
     for (const b of box.querySelectorAll('[data-way]'))
       b.onclick = () => {
         const a = others[+b.dataset.way]
@@ -232,6 +273,7 @@ export function panelSettings(
     const v = view(),
       body = pre.form
     body.replaceChildren()
+    metric = metricNow()
     about()
     cap.innerHTML = `<p>${esc(v.question ?? '')}</p><span>Preview · not interactive</span>`
     preview()
@@ -264,7 +306,8 @@ export function panelSettings(
     const withFleets = projects.filter((p) => p.fleet_runs)
     body.append(
       panelSection(v, draft, on, size),
-      ...optionSections(v, draft, on),
+      // what it shows is chosen over the form
+      ...optionSections(v, draft, { ...on, without: metric && v.name !== 'kpis' ? toldBy(v.name) : null }),
       section('Looks at', [
         choose({
           label: 'Project',
@@ -363,6 +406,7 @@ export function panelSettings(
   const onKey = (e) => {
     if (e.target.closest?.('.prs-name, .menu')) return
     if (e.key === 'Escape') {
+      if (document.querySelector('.select-menu')) return // it closes that, and not the settings under it
       e.stopPropagation()
       close()
     } else if (e.key === 'Enter' && e.target.tagName === 'INPUT' && e.target.type !== 'checkbox' && !go.hidden) apply()

@@ -8,6 +8,7 @@
 //   metricOf(view, config)  → the metric a view set up so shows: the one it was told to, else the first that has it;
 //              null for a view that is about no metric (a list, a pipeline, one run)
 //   eachOf(view)  → [{ metric, shown }] every metric a view can be told to show, once each
+//   toldBy(view)  the option that says which metric it shows, for a view that can be told
 //   apart(view)  is it offered once for each of them, with its kind of chart picked?
 //   pictureOf(view, config)  → the name of its picture, set up so: views/<view>/<name>.jpg
 //   USUAL      what a view shows until it is told: the defaults of its options
@@ -182,6 +183,7 @@ export const metricOf = (view, config) =>
 export const eachOf = (view) =>
   METRICS.flatMap((metric) => metric.shown.filter((s) => s.view === view && set(s)).map((shown) => ({ metric, shown })))
 export const apart = (view) => view in APART
+export const toldBy = (view) => APART[view] ?? null
 for (const view of Object.keys(APART))
   eachOf(view)
     .filter((x) => x.shown.config.map !== 'now')

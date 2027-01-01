@@ -208,6 +208,45 @@ export default [
     },
   },
   {
+    name: 'other data picked in the settings: the same chart shows it, set up as it was',
+    covers: 'C10',
+    now: true,
+    async run(w) {
+      const id = await w.board(2),
+        panel = Object.keys((await w.get(`/api/dashboards/${id}`)).panels)[1],
+        must = (ok, what) => {
+          if (!ok) throw new Error(what)
+        },
+        set = { measure: 'tokens', drawn: 'flow', by: 'project' }
+      await w.send('PATCH', `/api/panels/${panel}`, { viz: SPREAD.id, config: set })
+      await w.go({ board: 2 })
+      await w.a.gear(w.page, 1).click()
+      await w.pass(800)
+      const d = w.a.dialog(w.page),
+        data = d.getByRole('group', { name: 'Data', exact: true }),
+        menu = w.page.locator('.select-menu')
+      must((await data.innerText()).includes('Tokens written'), 'it says what is shown')
+      await data.getByRole('button').click()
+      must((await menu.locator('button').count()) === 7, 'everything Spread can show')
+      await w.shot('data')
+      await w.page.keyboard.press('Escape')
+      must((await menu.count()) === 0 && (await d.isVisible()), 'Escape closes the menu alone')
+      await data.getByRole('button').click()
+      await menu.getByRole('button', { name: 'Lines added' }).click()
+      await w.pass(800)
+      must((await data.innerText()).includes('Lines added'), 'it says what is shown now')
+      await d.getByRole('button', { name: 'Apply' }).click()
+      await w.pass(2500)
+      const now = (await w.get(`/api/dashboards/${id}`)).panels[panel]
+      must(
+        now.viz === SPREAD.id &&
+          Object.keys(now.config).length === 3 &&
+          Object.entries({ ...set, measure: 'lines-added' }).every(([k, v]) => now.config[k] === v),
+        `kept: ${JSON.stringify(now)}`,
+      )
+    },
+  },
+  {
     name: 'what was picked in a title bar is what its settings open with, and what is applied there is shown',
     covers: 'C10',
     now: true,

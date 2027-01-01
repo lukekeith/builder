@@ -128,6 +128,17 @@
   color: var(--text);
   background: var(--bright-a09);
 }
+/* the heading over some of them */
+.select-menu h5 {
+  margin: 0;
+  padding: 10px 10px 4px;
+  font: inherit;
+  font-size: 11px;
+  color: var(--dim);
+}
+.select-menu h5:first-child {
+  padding-top: 4px;
+}
 
 /* in a form: a track the chosen one is set into, or a box with an arrow */
 .select.select-form {

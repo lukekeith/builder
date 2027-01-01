@@ -9,8 +9,8 @@
 //   panelSection(v, draft, on, size) title, size, title bar, live button draft: { title, bar: 'top'|'bottom'|'none',
 //   live }
 //                                      size: the fields of its width and height, which each page has its own way with
-//   optionSections(v, draft, on) the view's options, by their `section` draft: { config, timelines: the dashboard's
-//   other ones }
+//   optionSections(v, draft, on) the view's options, by their `section`, but for on.without, a key:
+//   draft: { config, timelines: the dashboard's other ones }
 //     → elements for a .pform on: { change(wait) — the draft was changed; show it, after so many ms · redraw() — the
 //                                  form is another one now: what is offered depends on what was set }
 //   section(title, fields) · choose({ … })
@@ -155,8 +155,8 @@ export function panelSection(v, draft, { change, redraw }, size = []) {
 
 /** a choice of shown or hidden, on or off */
 const yesNo = (o) => o.type === 'flag'
-export function optionSections(v, draft, { change, redraw }) {
-  const all = v.options ?? [],
+export function optionSections(v, draft, { change, redraw, without = null }) {
+  const all = (v.options ?? []).filter((o) => o.key !== without),
     leads = new Set(all.flatMap((o) => [...Object.keys(o.when ?? {}), ...(o.of ? [o.of] : [])])),
     groups = new Map() // leads: options others depend on: the form is drawn again when one is set
   const set = (o, to, wait) => {
