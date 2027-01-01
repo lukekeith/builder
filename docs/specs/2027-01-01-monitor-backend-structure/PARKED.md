@@ -36,3 +36,4 @@ by asking for phase 1's run again, then task 5. Check first that `node -e 0` tak
 
 ## History
 - 2027-01-01 parked — the scripts suite timed out in two phase runs
+- 2027-01-01 unparked by the fleet — automatic retry 1 of 2

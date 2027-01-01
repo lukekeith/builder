@@ -15,5 +15,5 @@ walk: none
 verify: none
 ready: none
 auto: on 2027-01-01
-blocked: "tests can't finish on this Mac: starting a program takes seconds while builder's own scripts tests run, so they pass the 15-minute limit — next: restart the Mac, then /builder:agent --path docs/specs/2027-01-01-monitor-backend-structure"
+blocked: none
 agent-walk: on 2027-01-01
