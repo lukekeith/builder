@@ -104,6 +104,9 @@ export function strips(
       over = null,
       held = null,
       near = null,
+      // drawn: what the strip was drawn for last
+      drawn = '',
+      says0 = '',
       // over: where the pointer is · held: what is being dragged · near: what is under the pointer · rowH: the rows'
       // height on screen, eased so it does not jump as the window moves
       rowH = 0
@@ -116,6 +119,7 @@ export function strips(
       onSize(w, h) {
         W = w
         H = h
+        drawn = '' // it has been wiped
         if (long) long.hidden = H < 30
       },
     })
@@ -407,7 +411,12 @@ export function strips(
       { passive: false },
     )
 
-    let was = null // the window and whether the playhead was in it, a frame ago
+    /** on a page of its own, the run is over; a grid's clock runs on, live */
+    const ended = () => {
+      if (!panel.clock.shared && panel.clock.playing && panel.clock.now() >= B) panel.clock.pause()
+    }
+    let settling = false, // the rows are on their way to another height: drawn on, until they have it
+      was = null // the window and whether the playhead was in it, a frame ago
     return () => {
       spring()
       if (over && !held && !SHOWN) {
@@ -437,14 +446,36 @@ export function strips(
       if (when) {
         // left: the playhead's moment, and how far behind now it is; right: now
         const lag = Math.round((panel.clock.live() - at) / MIN)
-        when.innerHTML = `<b>${monthDay(at)} ${clockSeconds(at)}</b>${lag >= 1 ? ` <span>−${lag >= 60 ? Math.floor(lag / 60) + ' h ' + String(lag % 60).padStart(2, '0') + ' m' : lag + ' min'}</span>` : ''}`
-        nowis.textContent = `now ${monthDay(last())} ${clockSeconds(last())}`
+        const moment = `<b>${monthDay(at)} ${clockSeconds(at)}</b>${lag >= 1 ? ` <span>−${lag >= 60 ? Math.floor(lag / 60) + ' h ' + String(lag % 60).padStart(2, '0') + ' m' : lag + ' min'}</span>` : ''}`
+        if (moment !== says0) when.innerHTML = says0 = moment
+        const is = `now ${monthDay(last())} ${clockSeconds(last())}`
+        if (nowis.textContent !== is) nowis.textContent = is
         live.classList.toggle('on', atNow) // lit while the playhead is at now
         // speeds are for replaying what is behind now; at now there is only real time
         speeds?.classList.toggle('off', atNow)
       }
       // a fast replay that catches up with now carries on at real time
       if (!SHOWN && atNow && panel.clock.pace !== 1) panel.clock.setPace(1)
+      // A strip at now moves a pixel in half a minute, or in half an hour. Drawn again each frame all the same, its
+      // thousands of bars keep the graphics card from what does move on the page: so, only once there is another
+      // picture to be seen — something a quarter of a pixel away from where it was, or any other thing that is drawn.
+      const wins = shown()
+          .map(box)
+          .filter((w) => !w.off),
+        q = (v) => Math.round(v * 4),
+        picture = JSON.stringify([
+          S.TAKEN,
+          me.span,
+          q((t0 / me.span) * W),
+          at >= t0 && at <= t1 + 1500 ? q(x(Math.min(at, t1))) : null,
+          wins.map((w) => [nameOf(w.t), q(w.x0), q(w.w), panel.timelines.pointed === w.t.id]),
+          hover == null || held || near?.id ? null : [q(hoverX), atEnd],
+          panel.timelines.pointed === id && !near && panel.timelines.list.length > 1,
+          long?.textContent,
+        ])
+      if (picture === drawn && !settling) return ended()
+      drawn = picture
+      settling = false
       ctx.clearRect(0, 0, W, H)
       ctx.fillStyle = fade(INK.bright, 0.05)
       ctx.fillRect(0, 0, W, H)
@@ -460,7 +491,8 @@ export function strips(
         for (let i = 0; i < S.UNITS.length && S.UNITS[i].a < t1; i++)
           if (S.UNITS[i].b > t0) used = Math.max(used, row[i] + 1)
         const want = Math.min(14, room / Math.max(1, used))
-        rowH = rowH ? rowH + (want - rowH) * 0.25 : want
+        rowH = rowH && Math.abs(want - rowH) > 0.02 ? rowH + (want - rowH) * 0.25 : want
+        settling = rowH !== want
         const gap = rowH >= 5 ? 1 : 0
         ctx.globalAlpha = used >= cap ? 0.6 : 0.85
         for (let i = 0; i < S.UNITS.length && S.UNITS[i].a < t1; i++) {
@@ -532,9 +564,6 @@ export function strips(
           if (m <= t1 && m >= t0) ctx.fillRect(Math.round(x(m)) - 1, 0, me.span > 2 * DAY ? 1 : 2, H)
       }
       // the windows of the shorter timelines: what is outside the longest is set back, and each is outlined and named
-      const wins = shown()
-        .map(box)
-        .filter((w) => !w.off)
       if (wins.length) {
         const w = wins[0]
         ctx.fillStyle = fade(INK.bg, 0.45)
@@ -596,8 +625,7 @@ export function strips(
         ctx.lineWidth = 1
         ctx.strokeRect(0.5, 0.5, W - 1, H - 1)
       } // its window is under the pointer, on a longer one
-      // on a page of its own, the run is over; a grid's clock runs on, live
-      if (!panel.clock.shared && panel.clock.playing && panel.clock.now() >= B) panel.clock.pause()
+      ended()
     }
   }
 

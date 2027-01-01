@@ -15,7 +15,9 @@ export const MOST = 8 // peaks, at the most
 /** a round summit whose sides run out level, so it has no foot to see */
 export function part(p, x, z) {
   const dx = x - p.at,
-    d = Math.hypot(dx / (dx < 0 ? p.l : p.r), (z - p.z) / p.deep)
+    a = dx / (dx < 0 ? p.l : p.r),
+    b = (z - p.z) / p.deep,
+    d = Math.sqrt(a * a + b * b) // not hypot: it is asked for some hundred thousand places a frame, and that is slow
   return d > 3.2 ? 0 : Math.exp(-(Math.sqrt(d * d * 9 + 0.55) - Math.sqrt(0.55)))
 }
 /** they are heaped on one another where they meet: a neighbor's side is taken off a summit's own */

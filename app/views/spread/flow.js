@@ -6,8 +6,10 @@
 // each part of the way is has been worked out for every row (ways).
 //
 //   const f = flow({ peaks, high, mid, far, apart, tails, been, uniforms })
-//     → { points, been, run(by), bend() }   run: they all go so far on · been: how much of its way each row has gone,
-//       for the next to go on from · bend: the peaks are of another height; a third of the rows are told of it a time
+//     → { points, been, run(by), bend(next) }   run: they all go so far on · been: how much of its way each row has
+//       gone, for the next to go on from · bend: the peaks are of another height; a third of the rows are told of it a
+//       time. next: they stand elsewhere too, or are others. The particles are the same ones all along: to make them
+//       again takes long enough to be seen as a skip
 //     peaks: as land.js has them · high: () the tallest · apart: from one row to the next
 import * as THREE from '../../vendor/three.module.min.js'
 import { LAND, part } from './land.js'
@@ -94,16 +96,21 @@ export function flow({ peaks, high, mid, far, apart, tails, been = null, uniform
     for (const { p, v } of over[j]) for (let i = 0, up = p.up * high(); i < PARTS; i++) ys[i] += v[i] * up
     longs[j] = wayOf(ys, { mid, far }, sofar, ways, j * PARTS)
   }
+  /** which peaks a row goes over, where they stand now */
+  const cross = (j, peaks) => {
+    const at = -far + j * wide,
+      had = over[j] ?? []
+    over[j] = peaks
+      .filter((p) => Math.abs(at - p.z) < p.deep * 3.2)
+      .map((p, n) => {
+        const v = had[n]?.v ?? new Float32Array(PARTS)
+        for (let i = 0; i < PARTS; i++) v[i] = part(p, mid - far + (2 * far * i) / (PARTS - 1), at)
+        return { p, v }
+      })
+  }
   for (let j = 0; j < rows; j++) {
     const at = -far + j * wide
-    over.push(
-      peaks
-        .filter((p) => Math.abs(at - p.z) < p.deep * 3.2)
-        .map((p) => ({
-          p,
-          v: Float32Array.from({ length: PARTS }, (_, i) => part(p, mid - far + (2 * far * i) / (PARTS - 1), at)),
-        })),
-    )
+    cross(j, peaks)
     lay(j)
     const long = longs[j],
       add = (x, head) => {
@@ -158,9 +165,13 @@ export function flow({ peaks, high, mid, far, apart, tails, been = null, uniform
       for (let j = 0; j < rows; j++) shown[j] = gone[j] = (gone[j] + by / longs[j]) % 1
       run.needsUpdate = true
     },
-    bend() {
+    bend(next = null) {
       turn = (turn + 1) % 3
-      for (let j = turn; j < rows; j += 3) if (over[j].length) lay(j)
+      for (let j = turn; j < rows; j += 3) {
+        const had = over[j].length
+        if (next) cross(j, next)
+        if (had || over[j].length) lay(j)
+      }
       way.needsUpdate = true
     },
   }

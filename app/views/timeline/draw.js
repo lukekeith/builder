@@ -74,6 +74,7 @@ export async function mount(panel) {
     S.UNITS = RUNS.map((u) => ({ a: u.a, b: Math.max(u.b, u.a + 30000), p: u.p })).sort((p, n) => p.a - n.a)
     S.PCOL = projectColors(work).color
     packs.clear()
+    S.TAKEN = (S.TAKEN ?? 0) + 1 // the strips are to be drawn anew
   }
   take(DATA, ACT, WORK)
   const busyAt = (ms) => S.BUSY[Math.floor(ms / MIN) - S.M0] ?? 0

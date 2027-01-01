@@ -131,6 +131,7 @@ export function scene(el) {
     stream = null, // what runs over it (flow.js)
     been = null, // and how much of its way each row has gone
     stale = 0, // how often it is still to be told of other heights
+    moving = 0, // and how often of where the peaks stand
     made = '', // what the sheet was made for
     apart = APART[2], // from one particle to the next
     asked = apart, // as it was asked for: in a small panel they are further apart, or they run together
@@ -234,14 +235,17 @@ export function scene(el) {
   }
   /** what the peaks take up on the screen: their summits, `high` of each up, and where their sides run out */
   const outline = (up) =>
-    peaks.flatMap((p) => [
-      [p.at, p[up] * high, p.z],
-      ...Array.from({ length: 8 }, (_, i) => {
-        const c = Math.cos((i * Math.PI) / 4),
-          s = Math.sin((i * Math.PI) / 4)
-        return [p.at + c * (c < 0 ? p.l : p.r) * 0.6, 0, p.z + s * p.deep * 0.6]
-      }),
-    ])
+    peaks.flatMap((peak) => {
+      const p = up === 'most' ? peak.goal : peak // it is framed for where they are to stand
+      return [
+        [p.at, peak[up] * high, p.z],
+        ...Array.from({ length: 8 }, (_, i) => {
+          const c = Math.cos((i * Math.PI) / 4),
+            s = Math.sin((i * Math.PI) / 4)
+          return [p.at + c * (c < 0 ? p.l : p.r) * 0.6, 0, p.z + s * p.deep * 0.6]
+        }),
+      ]
+    })
   /** how much an outline takes up in a whole turn, seen from so far, and where the middle of it is on the whole */
   function taken(shape, far) {
     let out = 0,
@@ -314,12 +318,14 @@ export function scene(el) {
     const px = (aim * size.h) / (2 * Math.tan((camera.fov * Math.PI) / 360) * framed.far)
     return Math.max(asked, 2.9 / px)
   }
+  /** what the sheet is made for: while that stays, other figures only move what there is */
+  const key = () => `${drawn} ${apart} ${drawn === 'flow' ? `${trailing} ${mid}` : ''}`
   /** as many of them as there is room for now, where that is not what there is */
   function refill() {
     const wide = spaced()
     if (!made || drawn === 'surface' || Math.abs(wide / apart - 1) < 0.15) return
     apart = wide
-    made = `${drawn} ${apart}`
+    made = key()
     make()
   }
   /** they are of other heights */
@@ -342,26 +348,31 @@ export function scene(el) {
       peaks = list.map((p, i) => {
         const l = Math.max(130, p.left * W * 1.5),
           r = Math.max(130, p.right * W * 1.5)
+        const goal = {
+            at: (p.x - 0.5) * W,
+            z: i * GAP - half,
+            l,
+            r,
+            // as deep as it is wide, or it is a wall
+            deep: Math.min(240, (l + r) / 2),
+            tall: p.tall,
+            warm: p.warm,
+          },
+          was = had.get(p.id)
+        // one that was there goes on from the height it had, and from where it stood
         return {
-          at: (p.x - 0.5) * W,
-          z: i * GAP - half,
-          l,
-          r,
-          // as deep as it is wide, or it is a wall
-          deep: Math.min(240, (l + r) / 2),
+          ...goal,
+          ...(was && Object.fromEntries(Object.keys(goal).map((k) => [k, was[k]]))),
           id: p.id,
-          // one that was there goes on from the height it had
-          tall: had.get(p.id)?.tall ?? p.tall,
-          warm: had.get(p.id)?.warm ?? p.warm,
           most: p.most,
-          goal: { tall: p.tall, warm: p.warm },
+          goal,
           up: 0,
           hue: (x) => rgb(p.hue(x)),
         }
       })
       uniforms.sheet.value.set(...rgb(sheet))
       uniforms.ticks.value = Array.from({ length: 12 }, (_, i) => ticks[i] ?? -9)
-      const ends = peaks.flatMap((p) => [p.at - p.l * 0.6, p.at + p.r * 0.6]),
+      const ends = peaks.flatMap(({ goal: p }) => [p.at - p.l * 0.6, p.at + p.r * 0.6]),
         to = ends.length ? (Math.min(...ends) + Math.max(...ends)) / 2 : 0,
         moved = Math.abs(to - mid) > 25
       if (moved) uniforms.mid.value = mid = to
@@ -370,22 +381,25 @@ export function scene(el) {
       raise()
       reframe(moved)
       apart = spaced()
-      const now = `${drawn} ${apart}`
-      if (now !== made || drawn === 'flow') make()
+      const now = key()
+      if (now !== made) make()
+      else moving = stale = 3
       made = now
     },
     heights(list) {
-      for (const [i, p] of peaks.entries()) p.goal = list[i]
+      for (const [i, p] of peaks.entries()) Object.assign(p.goal, list[i])
     },
     move(ms) {
       const k = 1 - Math.exp(-ms * 0.0018)
       let on = false
       for (const p of peaks)
-        for (const key of ['tall', 'warm']) {
-          const by = p.goal[key] - p[key]
+        for (const key of Object.keys(p.goal)) {
+          const by = p.goal[key] - p[key],
+            stands = key !== 'tall' && key !== 'warm'
           if (!by) continue
           on = true
-          p[key] = Math.abs(by) < 0.001 ? p.goal[key] : p[key] + by * k
+          if (stands) moving = 3
+          p[key] = Math.abs(by) < (stands ? 0.05 : 0.001) ? p.goal[key] : p[key] + by * k
         }
       if (on) raise()
       if (zoom !== aim && framed) {
@@ -399,8 +413,9 @@ export function scene(el) {
         on = true
       }
       if (stale && stream) {
-        stream.bend()
+        stream.bend(moving ? peaks : null)
         stale--
+        if (moving) moving--
         on = true
       }
       return on
