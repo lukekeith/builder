@@ -7,12 +7,13 @@
 //        it gives). only: the one figure wanted · whole: of the i-th of cuts, for what does not add up from moments
 //   atWork(db, { who, cuts, now })  → { shared, own }: agent → ms in each of cuts. shared: among those at work at
 //        once, by project and then by agent, so it adds up to the time anything was at work · own: all of its time
-//   DAYS  the figures daysView has, by the names of their KPIs
+//   DAYS  the figures daysView has: the datasets that can be shared out (app/schema/datasets.js)
 //   daysView(db, id, { days, now, commits })  → { now, measure, by, at: [start, …], reading, rows: { project: [{ name,
 //        v: [per bar] }], work, model } }, the largest first: 24 hours by the hour, 7 and 30 days by the day, 90 by the
 //        week
 import { bucketsOf } from '../../app/lib/buckets.js'
 import { workOf } from '../../app/lib/work.js'
+import { having } from '../../app/schema/datasets.js'
 import { HOUR, MINUTE } from '../../app/schema/units.js'
 import { modelOf } from '../collect/tokens.mjs'
 import { countsOf } from './counts.mjs'
@@ -88,22 +89,7 @@ export function atWork(db, { who, cuts, now }) {
   return { shared, own }
 }
 
-export const DAYS = [
-  'active-time',
-  'spend',
-  'tokens',
-  'commits',
-  'tool-calls',
-  'agent-runs',
-  'sessions',
-  'fleet-runs',
-  'lines-added',
-  'files-changed',
-  'test-runs',
-  'failed-steps',
-  'tasks-done',
-  'features-landed',
-]
+export const DAYS = having('shares')
 export function daysView(db, id, { days = 30, now = Date.now(), commits = null } = {}) {
   const { by, at } = bucketsOf(days, now),
     cuts = at.map((t, i) => [t - 1, i === at.length - 1 ? now : at[i + 1] - 1]),

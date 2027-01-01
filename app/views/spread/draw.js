@@ -14,6 +14,7 @@
 // Records: the work feed, the measure feed for anything but working time and tool calls, the tokensNow feed (and the
 // measure feed's tokens, for looking back) where something follows what is written, which agents are at work now (the
 // agents feed), and the focus feed, so that a project has the color it has in the Bar view.
+import { feedOf } from '../../schema/datasets.js'
 import { canvas } from '../../ui/chart/canvas/canvas.js'
 import { TURN } from '../../ui/icons.js'
 import { INK, colorOf } from '../../lib/palette.js'
@@ -510,7 +511,7 @@ export async function mount(panel) {
   }
   /** the runs, with how much of a measure each has */
   async function along(measure) {
-    if (measure === 'active-time' || measure === 'tool-calls') return { runs: every, reading: false }
+    if (feedOf('runs', measure) === 'work') return { runs: every, reading: false }
     const d = await panel.data.read('measure', { of: measure })
     return { runs: measured(every, d), reading: d.reading }
   }

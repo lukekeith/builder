@@ -426,9 +426,9 @@
     "title": "Sized by",
     "values": [
      "",
+     "tokens",
      "time",
      "spend",
-     "tokens",
      "commits",
      "tool-calls",
      "agent-runs",
@@ -443,9 +443,9 @@
     ],
     "names": [
      "as the map has it",
+     "tokens",
      "active time",
      "spend",
-     "tokens",
      "commits",
      "tool calls",
      "agent runs",
@@ -1020,17 +1020,17 @@
    "measure": {
     "title": "Up the side",
     "values": [
-     "tool-calls",
      "tokens",
      "spend",
+     "tool-calls",
      "lines-added",
      "files-changed",
      "test-runs"
     ],
     "names": [
-     "tool calls",
      "tokens written",
      "spend",
+     "tool calls",
      "lines added",
      "files changed",
      "test runs"
@@ -1358,19 +1358,19 @@
    "measure": {
     "title": "Along the bottom",
     "values": [
-     "active-time",
-     "tool-calls",
      "tokens",
+     "active-time",
      "spend",
+     "tool-calls",
      "lines-added",
      "files-changed",
      "test-runs"
     ],
     "names": [
-     "working time",
-     "tool calls",
      "tokens written",
+     "working time",
      "spend",
+     "tool calls",
      "lines added",
      "files changed",
      "test runs"

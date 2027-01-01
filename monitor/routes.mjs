@@ -20,6 +20,7 @@ import { commandOf, ignore } from './feeds/waits.mjs'
 import * as D from './repo/dashboards.mjs'
 import * as P from './repo/presets.mjs'
 import * as W from './repo/work.mjs'
+import { indexOf } from '../app/schema/datasets.js'
 import { PERIODS } from '../app/schema/units.js'
 
 export class Answer {
@@ -319,6 +320,12 @@ const RECORDS = [
     path: '/api/vizzes',
     about: 'the views there are, and what can be set on each',
     run: ({ vizzes }) => vizzes,
+  },
+  {
+    method: 'GET',
+    path: '/api/datasets',
+    about: 'what there is to show: each dataset, the forms it comes in, and the charts that can show it',
+    run: () => indexOf(),
   },
   {
     method: 'GET',

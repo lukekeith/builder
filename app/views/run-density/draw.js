@@ -9,6 +9,7 @@
 //
 // Records: the work feed, the measure feed for anything but tool calls, and which agents are at work now (the agents
 // feed).
+import { feedOf } from '../../schema/datasets.js'
 import { canvas } from '../../ui/chart/canvas/canvas.js'
 import { INK, colorOf, fade } from '../../lib/palette.js'
 import { ALL } from '../../lib/context.js'
@@ -288,7 +289,7 @@ export async function mount(panel) {
   }
   /** the runs, with how much of a measure each has */
   async function along(of) {
-    if (of === 'tool-calls') return { runs: every, reading: false }
+    if (feedOf('runs', of) === 'work') return { runs: every, reading: false }
     const d = await panel.data.read('measure', { of })
     return { runs: measured(every, d), reading: d.reading }
   }

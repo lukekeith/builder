@@ -1,3 +1,4 @@
+import { choiceOf } from '../../schema/datasets.js'
 import { defineView } from '../../schema/view.js'
 
 /** how long once round takes, in seconds, at a speed from 1 to 10 */
@@ -83,8 +84,7 @@ export default defineView({
       section: 'Data',
       title: 'Along the bottom',
       type: 'choice',
-      values: ['active-time', 'tool-calls', 'tokens', 'spend', 'lines-added', 'files-changed', 'test-runs'],
-      names: ['working time', 'tool calls', 'tokens written', 'spend', 'lines added', 'files changed', 'test runs'],
+      ...choiceOf('spread', { named: { 'active-time': 'working time', tokens: 'tokens written' } }),
       default: 'active-time',
       hint: 'What each run came to. Runs that had none of it are left out.',
     },

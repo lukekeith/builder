@@ -66,6 +66,8 @@ test('projects, work, fleet runs, activity, spend and estimates are read from th
     )
     assert.deepEqual((await s.get('/api/estimates?project=p1')).body.stages, { build: 25 * MIN, walk: 15 * MIN })
     assert.equal((await s.get('/api/vizzes')).body[0].options[0].key, 'rows')
+    const spend = (await s.get('/api/datasets')).body.find((d) => d.id === 'spend')
+    assert.ok(spend.charts.some((c) => c.view === 'bars' && c.config.measure === 'spend'))
   } finally {
     s.close()
   }

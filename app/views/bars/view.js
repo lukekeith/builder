@@ -1,3 +1,4 @@
+import { choiceOf } from '../../schema/datasets.js'
 import { defineView } from '../../schema/view.js'
 
 export default defineView({
@@ -14,38 +15,7 @@ export default defineView({
       section: 'Data',
       title: 'Shows',
       type: 'choice',
-      values: [
-        'tokens',
-        'active-time',
-        'spend',
-        'commits',
-        'tool-calls',
-        'agent-runs',
-        'sessions',
-        'fleet-runs',
-        'lines-added',
-        'files-changed',
-        'test-runs',
-        'failed-steps',
-        'tasks-done',
-        'features-landed',
-      ],
-      names: [
-        'tokens',
-        'active time',
-        'spend',
-        'commits',
-        'tool calls',
-        'agent runs',
-        'sessions',
-        'fleet runs',
-        'lines added',
-        'files changed',
-        'test runs',
-        'failed steps',
-        'tasks completed',
-        'features landed',
-      ],
+      ...choiceOf('bars'),
       default: 'tokens',
     },
     {

@@ -14,9 +14,10 @@
 //   USUAL      what a view shows until it is told: the defaults of its options
 //   shownAs(metric, view, config)  → which of the metric's `shown` that is, or null
 //
-// The metrics are the KPIs (kpi.js): one added there is here at once, as a tile and as a chart. Another view that can
-// be told which metric to show is added to SPLIT or MORE. A new view is given its kind in chartOf (the test asks).
-import { GROUPS, KPIS } from './kpi.js'
+// The metrics are the datasets, and which view shows which is worked out from their forms: datasets.js, where both are
+// added to. A new view is given its kind in chartOf (the test asks).
+import { CHARTS as TAKES, chartsOf, DATASETS, usualOf } from './datasets.js'
+import { GROUPS } from './kpi.js'
 import { lookOf } from './looks.js'
 export { GROUPS }
 
@@ -58,117 +59,19 @@ export const chartOf = {
   worklist: 'list',
 }
 
-/**
- * what the treemap calls a metric it can be sized by, and what the bars can rank: anything that can be counted, and so
- * shared out
- */
-const SPLIT = {
-  'active-time': 'time',
-  ...Object.fromEntries(
-    [
-      'spend',
-      'commits',
-      'tool-calls',
-      'agent-runs',
-      'sessions',
-      'fleet-runs',
-      'lines-added',
-      'files-changed',
-      'test-runs',
-      'failed-steps',
-      'tasks-done',
-      'features-landed',
-    ].map((id) => [id, id]),
-  ),
-}
-/** a treemap of a period, or of now */
-const map = (by) => as('focus', { map: 'time', by })
-/** what Run density can hold a run to, beside its working time; Spread shows any of them, and that */
-const RUNS = ['tool-calls', 'tokens', 'spend', 'lines-added', 'files-changed', 'test-runs']
-/** what adds up over the hours, so the heatmap and the clock can show when it happens */
-const HOURS = [
-  'tokens',
-  'active-time',
-  'spend',
-  'commits',
-  'tool-calls',
-  'agent-runs',
-  'sessions',
-  'lines-added',
-  'test-runs',
-  'failed-steps',
-  'tasks-done',
-  'features-landed',
-]
-/** what a view that takes a metric shows until it is told */
-export const USUAL = {
-  chart: { kpi: 'spend' },
-  'run-density': { measure: 'tool-calls' },
-  focus: { map: 'time', by: 'time' },
-  'token-heatmap': { measure: 'tokens' },
-  bars: { measure: 'tokens' },
-  'day-clock': { measure: 'tokens' },
-  spread: { measure: 'active-time' },
-}
-/** the views that have a picture, and a card, for each metric they can show: the option that says which */
-const APART = {
-  kpis: 'kpis',
-  chart: 'kpi',
-  'run-density': 'measure',
-  focus: 'by',
-  'token-heatmap': 'measure',
-  bars: 'measure',
-  'day-clock': 'measure',
-  spread: 'measure',
-}
-/** the views, beside those that take any metric, that show this one */
-const MORE = {
-  'tokens-rate': ['tokens'],
-  'agents-now': ['equalizer'],
-  'active-time': ['run-density', 'trends', 'tunnel'],
-  'fleet-runs': ['agent-timeline', 'fleet-run'],
-  'agent-runs': ['agent-timeline'],
-  spend: ['ridges'],
-  'test-runs': ['test-runs'],
-  waiting: ['radar'],
-  'open-waits': ['radar'],
-}
-const as = (view, config = {}) => ({ view, config, look: {} })
-const TOKENS = {
-  id: 'tokens',
-  title: 'Tokens written',
-  about: 'What agents and sessions wrote, in output tokens.',
-  group: 'usage',
-  shown: [
-    as('tokens'),
-    as('token-heatmap', { measure: 'tokens' }),
-    as('bars', { measure: 'tokens' }),
-    map('tokens'),
-    as('day-clock', { measure: 'tokens' }),
-    as('run-density', { measure: 'tokens' }),
-    as('spread', { measure: 'tokens' }),
-  ],
-}
-const metric = ({ id, title, about, group }) => ({
+/** what a view that can be told what to show shows until it is */
+export const USUAL = Object.fromEntries(
+  Object.keys(TAKES)
+    .filter((view) => TAKES[view].usual)
+    .map((view) => [view, usualOf(view)]),
+)
+export const METRICS = Object.entries(DATASETS).map(([id, { title, about, group }]) => ({
   id,
   title,
   about,
   group,
-  shown: [
-    as('kpis', { kpis: id }),
-    as('chart', { kpi: id }),
-    ...(HOURS.includes(id) ? [as('token-heatmap', { measure: id })] : []),
-    ...(SPLIT[id] ? [as('bars', { measure: id }), map(SPLIT[id])] : []),
-    ...(HOURS.includes(id) ? [as('day-clock', { measure: id })] : []),
-    ...(id === 'agents-now' ? [as('focus', { map: 'now' })] : []),
-    ...(RUNS.includes(id) ? [as('run-density', { measure: id })] : []),
-    ...(RUNS.includes(id) || id === 'active-time' ? [as('spread', { measure: id })] : []),
-    ...(MORE[id] ?? []).map((view) => as(view)),
-  ],
-})
-
-export const METRICS = KPIS.map(metric)
-METRICS.splice(METRICS.findIndex((m) => m.id === 'tool-calls') + 1, 0, TOKENS)
+  shown: chartsOf(id).map((s) => ({ ...s, look: {} })),
+}))
 
 const set = (s) => Object.keys(s.config).length > 0
 /** a lone tile is the KPI it is of, however it is drawn (tiles.js) */
@@ -182,13 +85,14 @@ export const metricOf = (view, config) =>
   null
 export const eachOf = (view) =>
   METRICS.flatMap((metric) => metric.shown.filter((s) => s.view === view && set(s)).map((shown) => ({ metric, shown })))
-export const apart = (view) => view in APART
-export const toldBy = (view) => APART[view] ?? null
-for (const view of Object.keys(APART))
+/** these have a picture, and a card, for each metric they can show */
+export const apart = (view) => !!TAKES[view]?.form
+export const toldBy = (view) => TAKES[view]?.key ?? null
+for (const view of Object.keys(TAKES).filter(apart))
   eachOf(view)
     .filter((x) => x.shown.config.map !== 'now')
     .forEach(({ metric, shown }, i) => (shown.look = lookOf(view, metric.id, i)))
 export const pictureOf = (view, config = {}) => {
-  const of = view === 'focus' && config.map === 'now' ? 'now' : plain(APART[view], config[APART[view]] ?? '')
+  const of = view === 'focus' && config.map === 'now' ? 'now' : plain(toldBy(view), config[toldBy(view)] ?? '')
   return of ? `thumb-${of}` : 'thumb'
 }

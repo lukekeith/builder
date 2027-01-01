@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { sampleDb } from '../sample.mjs'
+import { having } from '../../app/schema/datasets.js'
 import { MEASURES, measureView } from './measures.mjs'
 
 const NOW = Date.now(),
@@ -86,6 +87,8 @@ test('a file counts once in each spell of a session', () => {
 })
 test('the invented records have some of every one, and none older than asked for', () => {
   const db = sampleDb(NOW)
+  // what the index says can be had by the run is what there is
+  assert.deepEqual([...MEASURES].sort(), having('runs', 'measure').sort())
   for (const of of MEASURES) {
     const all = Object.values(measureView(db, of, { now: NOW }).runs),
       day = Object.values(measureView(db, of, { now: NOW, days: 1 }).runs)

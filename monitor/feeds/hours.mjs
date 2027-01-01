@@ -8,25 +8,15 @@
 //
 // Different files are not in it: one changed in two hours is one of each, and the hours would not add up to a day.
 import { startOf } from '../../app/lib/buckets.js'
+import { having } from '../../app/schema/datasets.js'
 import { HOUR } from '../../app/schema/units.js'
 import { countsOf } from './counts.mjs'
 import { about, projectNames } from './tokens.mjs'
 
 const TEN = 600000,
   DAYS = 91
-export const WHEN = [
-  'active-time',
-  'spend',
-  'commits',
-  'tool-calls',
-  'agent-runs',
-  'sessions',
-  'lines-added',
-  'test-runs',
-  'failed-steps',
-  'tasks-done',
-  'features-landed',
-]
+/** the datasets that come by the hour, but for the tokens */
+export const WHEN = having('hours', 'hours')
 
 export function hoursOf(db, { now = Date.now(), commits = null } = {}) {
   const days = Array.from({ length: DAYS }, (_, i) => startOf('day', now, i - DAYS + 1)),

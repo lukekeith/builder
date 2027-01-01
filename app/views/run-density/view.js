@@ -1,3 +1,4 @@
+import { choiceOf } from '../../schema/datasets.js'
 import { defineView } from '../../schema/view.js'
 
 export default defineView({
@@ -13,8 +14,7 @@ export default defineView({
       section: 'Data',
       title: 'Up the side',
       type: 'choice',
-      values: ['tool-calls', 'tokens', 'spend', 'lines-added', 'files-changed', 'test-runs'],
-      names: ['tool calls', 'tokens written', 'spend', 'lines added', 'files changed', 'test runs'],
+      ...choiceOf('run-density', { named: { tokens: 'tokens written' } }),
       default: 'tool-calls',
       hint: 'What each run came to. How long it worked is along the bottom. Runs that had none of it are left out.',
     },

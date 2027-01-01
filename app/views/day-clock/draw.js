@@ -15,6 +15,7 @@
 // ?measure=tokens|active-time|spend|… ; ?drawn=clock|rings ; ?period=7|30|90 ; ?hours= how they are written
 // (lib/when.js) ; ?color=<colour> ;
 // ?base=none|average|target ; ?target=3M ; ?above=<colour> ; ?below=<colour>
+import { feedOf } from '../../schema/datasets.js'
 import { busiest, heldBy, heldTo, linesOf, shade, STEPS } from '../../lib/heat.js'
 import { fmt } from '../../lib/kpi.js'
 import { INK, colorOf } from '../../lib/palette.js'
@@ -254,19 +255,19 @@ export async function mount(panel) {
   })
 
   // what is heard of: the tokens have a feed of their own, and every other measure is in one with the rest
-  const feedOf = (measure) => (measure === 'tokens' ? 'tokens' : 'hours'),
+  const heardOn = (measure) => feedOf('hours', measure),
     heard = {}
   let ready = false,
     on = null,
     off = null
   function hear(measure) {
-    const feed = feedOf(measure)
+    const feed = heardOn(measure)
     if (on !== feed) {
       off?.()
       on = feed
       off = panel.data.watch(feed, (got) => {
         heard[feed] = got
-        if (!ready || feedOf(of) !== feed) return
+        if (!ready || heardOn(of) !== feed) return
         gather()
         draw()
       })
@@ -275,7 +276,7 @@ export async function mount(panel) {
   }
   /** the one figure of all those the hours have, in the shape the tokens come in */
   function gather() {
-    const got = heard[feedOf(of)]
+    const got = heard[heardOn(of)]
     d =
       !got || of === 'tokens'
         ? (got ?? null)
@@ -292,7 +293,7 @@ export async function mount(panel) {
         gather()
         draw()
       }
-    if (on === feedOf(to.measure) && heard[on]) go()
+    if (on === heardOn(to.measure) && heard[on]) go()
     else hear(to.measure).then(go)
   })
   await hear(of)

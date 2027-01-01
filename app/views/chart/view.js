@@ -1,5 +1,6 @@
 import { defineView, asNumber } from '../../schema/view.js'
-import { byId, KPIS } from '../../schema/kpi.js'
+import { having } from '../../schema/datasets.js'
+import { byId } from '../../schema/kpi.js'
 
 const DAYS = ['1', '7', '30', '90']
 const FIRST = {
@@ -15,7 +16,7 @@ const FIRST = {
 }
 // the ones asked for most, then every other figure there is
 const FIGURES = { ...FIRST }
-for (const k of KPIS) FIGURES[k.id] ??= k.title[0].toLowerCase() + k.title.slice(1)
+for (const id of having('figure')) FIGURES[id] ??= byId[id].title[0].toLowerCase() + byId[id].title.slice(1)
 const anyKpi = (t) => (Object.hasOwn(byId, t) ? t : undefined)
 
 export default defineView({
