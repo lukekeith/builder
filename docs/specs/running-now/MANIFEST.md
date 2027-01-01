@@ -1,7 +1,7 @@
 size: md
-state: audited
+state: planned
 next: /builder:resume --path docs/specs/running-now
-head: 7ef991d
+head: 931034a
 ticket: none
 branch: builder/running-now
 pr: none
