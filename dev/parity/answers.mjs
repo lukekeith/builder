@@ -255,8 +255,8 @@ const same = (a, b, path) =>
     ((path === '/api/vizzes' && seen(list(a)) === seen(both(a, b))) ||
       (path.startsWith('/sample/') && a.slice(0, 60) === b.slice(0, 60))))
 /**
- * what each side's socket sends: on subscribing to each topic, after records are added, and as time passes. Each side is
- * started anew, so nothing the questions above set going is still on its way. Answers how many topics differ.
+ * what each side's socket sends: on subscribing to each topic, after records are added, and as time passes. Each side
+ * is started anew, so nothing the questions above set going is still on its way. Answers how many topics differ.
  */
 async function sockets() {
   const sides = await Promise.all(['pin', 'next'].map((s) => start(s, { own: `heard-${s}` })))
