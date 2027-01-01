@@ -9,7 +9,7 @@ import { cpSync, existsSync, mkdirSync, rmSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { dirname, join } from 'node:path'
 import { address, kept as asPinned } from './ids.mjs'
-import { WORK, PIN, folder, make, tree } from './trees.mjs'
+import { AGAINST, WORK, PIN, folder, make, tree } from './trees.mjs'
 
 export const T0 = Date.UTC(2026, 11, 16, 17, 30) // a Wednesday, half past twelve where the monitor is run
 export const ZONE = 'America/New_York'
@@ -42,7 +42,7 @@ export const flags = (git = false) => [
 ]
 const tools = () => {
   mkdirSync(WORK, { recursive: true })
-  for (const f of ['preload.mjs', 'seed.mjs']) cpSync(join(import.meta.dirname, f), join(WORK, f))
+  for (const f of ['preload.mjs', 'hold.mjs', 'seed.mjs']) cpSync(join(import.meta.dirname, f), join(WORK, f))
 }
 
 /** the records both sides open, made once by the pinned code */
@@ -139,9 +139,10 @@ async function begin(side, { change = null, port = null, dev = false, git = fals
   )
   const url = `http://127.0.0.1:${port}`
   const get = async (path) => {
-    const r = await fetch(url + (side === 'next' ? address(path) : path))
+    const inTodaysIds = side === 'next' || AGAINST
+    const r = await fetch(url + (inTodaysIds ? address(path) : path))
     if (!r.ok) throw new Error(`${r.status} ${path}`)
-    return side === 'next' ? JSON.parse(asPinned(await r.text())) : r.json()
+    return inTodaysIds ? JSON.parse(asPinned(await r.text())) : r.json()
   }
   const stop = async () => {
     child.kill()

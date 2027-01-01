@@ -1,9 +1,13 @@
 #!/usr/bin/env node
 // Everything the monitor can be asked, asked of both sides in one order: status, headers that matter and every byte of
 // the answer. What is refused now and was not (a setting that does not fit its view) is asked last, and named.
-//   node dev/parity/answers.mjs [--show]
+// With --against, the base is that commit instead of the one before the restructure of 2026-12-30: every answer is
+// equal to the byte, the routes the old base had not are asked too, and what each side's socket sends is compared.
+//   node dev/parity/answers.mjs [--against <commit>] [--show]
 import { address, kept, sent } from './ids.mjs'
+import { heardAlike } from './heard.mjs'
 import { seed, start } from './serve.mjs'
+import { AGAINST } from './trees.mjs'
 
 seed()
 const [pin, next] = await Promise.all([start('pin'), start('next')])
@@ -106,6 +110,18 @@ const READ = [
   '/api/estimates?before=x',
   '/api/estimates?project=nothing',
 ]
+if (AGAINST) {
+  // the kinds each takes are read from the base: it names them when it is asked for none
+  const kinds = async (path) =>
+    (await (await fetch(pin.url + path)).json()).error.replace('of is one of ', '').split(', ')
+  const added = ['/api/kpis/hours', '/api/datasets', '/api/tests']
+  for (const path of ['/api/view/measure', '/api/view/days']) {
+    added.push(path)
+    for (const of of [...(await kinds(path)), 'x'])
+      added.push(`${path}?of=${of}`, ...['1', '7', '30', '90', '2', 'x'].map((d) => `${path}?of=${of}&days=${d}`))
+  }
+  READ.push(...added, ...added.map((p) => `/sample${p}`))
+}
 const own = 'its own page',
   tree = { split: 'row', parts: [{ m: viz, params: {} }, { m: 'empty' }] }
 const WRITE = [
@@ -191,10 +207,23 @@ const WRITE = [
   ['GET', '/sample/api/nothing'],
   ['POST', '/sample/api/kpis'],
 ]
+/** what the socket can be subscribed to beside the KPIs, a project and a dashboard (monitor/live.mjs) */
+const TOPICS = [
+  'kpis:now',
+  'kpis:focus',
+  'kpis:hours',
+  'kpis:agents',
+  'tokens',
+  'tokens:now',
+  'tests:now',
+  'sessions:now',
+  'waits',
+  'problems',
+]
 const asked = [...READ.map((p) => ['GET', p]), ...WRITE],
   made = { pin: 'x', next: 'x' }
 async function ask(side, [method, path, body, from]) {
-  const now = side.side === 'next',
+  const now = side.side === 'next' || AGAINST,
     to = path.replace('$made', made[side.side]),
     said = body === undefined || typeof body === 'string' ? body : JSON.stringify(body)
   const r = await fetch(side.url + (now ? address(to) : to), {
@@ -222,8 +251,80 @@ const list = (a) => JSON.parse(a.slice(a.indexOf('['))),
     )
 const same = (a, b, path) =>
   a === b ||
-  (path === '/api/vizzes' && seen(list(a)) === seen(both(a, b))) ||
-  (path.startsWith('/sample/') && a.slice(0, 60) === b.slice(0, 60))
+  (!AGAINST &&
+    ((path === '/api/vizzes' && seen(list(a)) === seen(both(a, b))) ||
+      (path.startsWith('/sample/') && a.slice(0, 60) === b.slice(0, 60))))
+/**
+ * what each side's socket sends: on subscribing to each topic, after records are added, and as time passes. Each side is
+ * started anew, so nothing the questions above set going is still on its way. Answers how many topics differ.
+ */
+async function sockets() {
+  const sides = await Promise.all(['pin', 'next'].map((s) => start(s, { own: `heard-${s}` })))
+  const [{ id: project }] = await sides[0].get('/api/projects'),
+    [{ id: dashboard }] = await sides[0].get('/api/dashboards')
+  let last = performance.now()
+  /** until neither has spoken for a second */
+  const quiet = async () => {
+    const from = performance.now()
+    while (performance.now() - Math.max(last, from) < 1000) {
+      if (performance.now() - from > 30000) throw new Error('a socket does not stop speaking')
+      await new Promise((yes) => setTimeout(yes, 50))
+    }
+  }
+  await quiet() // what a monitor does on starting is done
+  const heard = await Promise.all(
+    sides.map(async (side) => {
+      const socket = new WebSocket(`${side.url.replace('http', 'ws')}/api/live`),
+        messages = []
+      socket.onmessage = ({ data }) => {
+        messages.push(JSON.parse(data))
+        last = performance.now()
+      }
+      await new Promise((yes, no) => {
+        socket.onopen = yes
+        socket.onerror = () => no(new Error(`${side.side}: no socket`))
+      })
+      return { socket, messages }
+    }),
+  )
+  const subscribe = (topics) => heard.forEach(({ socket }) => socket.send(JSON.stringify({ sub: topics })))
+  // the KPIs first: where time went is counted from the present until they have been asked for
+  subscribe(['kpis'])
+  await quiet()
+  subscribe(['work', `project:${project}`, `dashboard:${dashboard}`, ...TOPICS])
+  await quiet()
+  await Promise.all(sides.map((s) => s.tick(6000)))
+  await quiet()
+  const at = sides[0].now(),
+    feature = `${project}/gift-wrap`
+  await Promise.all(
+    sides.map((s) =>
+      s.put(
+        ['feature', { id: feature, project_id: project, name: 'gift-wrap', open: 1, picked_up: at }],
+        ['run', { id: `${feature}#build#1`, feature_id: feature, project_id: project, n: 1, lane: 'build', stage: 'build', a: at, open: 1 }], // prettier-ignore
+        ['stop', { id: `${feature}#stop`, project_id: project, feature: 'gift-wrap', at, status: 'parked', why: 'a product decision is open', next: 'rule on it, then resume' }], // prettier-ignore
+      ),
+    ),
+  )
+  await quiet()
+  await Promise.all(sides.map((s) => s.tick(61000)))
+  await quiet()
+  const [was, is] = heard.map((h) => h.messages),
+    differ = heardAlike(was, is)
+  for (const topic of differ) {
+    const [a, b] = [was, is].map((m) => JSON.stringify(m.filter((x) => (x.topic ?? 'hello') === topic)))
+    let i = 0
+    while (a[i] === b[i]) i++
+    const near = (text) => text.slice(Math.max(0, i - 40), i + 80)
+    console.log(`DIFFERS  socket ${topic}\n    was ${near(a)}\n    is  ${near(b)}`)
+  }
+  console.log(`${was.length} messages on the socket, ${differ.length} topics heard otherwise`)
+  if (process.argv.includes('--show'))
+    for (const [t, m] of Map.groupBy(was, (x) => x.topic ?? 'hello')) console.log(`socket ${t}: ${m.length}`)
+  for (const { socket } of heard) socket.close()
+  await Promise.all(sides.map((s) => s.stop()))
+  return differ.length
+}
 let bad = 0
 for (const q of asked) {
   const [a, b] = await Promise.all([ask(pin, q), ask(next, q)])
@@ -239,4 +340,5 @@ for (const q of asked) {
 }
 console.log(`${asked.length} questions, ${bad} answered otherwise`)
 await Promise.all([pin.stop(), next.stop()])
+if (AGAINST) bad += await sockets()
 process.exit(bad ? 1 : 0)

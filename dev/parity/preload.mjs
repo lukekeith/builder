@@ -5,6 +5,7 @@ import crypto from 'node:crypto'
 import os from 'node:os'
 import child from 'node:child_process'
 import net from 'node:net'
+import { held } from './hold.mjs'
 
 const Real = Date
 let at = +process.env.PARITY_AT
@@ -47,14 +48,8 @@ const due = () => {
 registerHooks({
   load(url, context, next) {
     const r = next(url, context)
-    if (!url.endsWith('/monitor/store.mjs')) return r
-    const text = String(r.source),
-      last = text.lastIndexOf('  return db\n}', text.indexOf('does a listener on these topics'))
-    if (last < 0) throw new Error('monitor/store.mjs: open() does not end as it did, so no record can be added')
-    return {
-      ...r,
-      source: `${text.slice(0, last)}  if (path !== ':memory:') globalThis.parityDb = db\n${text.slice(last)}`,
-    }
+    if (!/\/monitor\/(core\/)?store\.mjs$/.test(url)) return r
+    return { ...r, source: held(url, String(r.source)) }
   },
 })
 process.on('message', (m) => {

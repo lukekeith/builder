@@ -1,11 +1,26 @@
 // The two sides of a comparison: `pin`, the monitor as it was at one commit, and `next`, the files being changed now.
-// Each is copied into .builder/parity/, which git ignores, and is only ever run from there: a monitor started from a
-// real checkout could read real records, and a test that writes would write to real files.
+// The commit is the one from before the restructure of 2026-12-30, or a later one given with --against. Each side is
+// copied into .builder/parity/, which git ignores, and is only ever run from there: a monitor started from a real
+// checkout could read real records, and a test that writes would write to real files.
 import { execFileSync } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 export const REPO = join(import.meta.dirname, '..', '..')
+const git = (...args) => execFileSync('git', ['-C', REPO, ...args], { maxBuffer: 1 << 28 })
+
+/** the commit after --against, or null; one from before the restructure is refused */
+export function against(argv) {
+  const i = argv.indexOf('--against')
+  if (i < 0) return null
+  const commit = argv[i + 1]
+  if (!commit) throw new Error('--against takes a commit')
+  if (!git('ls-tree', '--name-only', commit, 'monitor/migrations/012-view-ids.sql').length)
+    throw new Error(`${commit} is from before the restructure: leave --against out`)
+  return commit
+}
+export const AGAINST = against(process.argv)
+export const PIN = AGAINST ? git('rev-parse', '--short', `${AGAINST}^{commit}`).toString().trim() : '185c05c'
 // each tool has a room of its own, with its own copies in it: two can run at once
 const ROOM =
   {
@@ -15,8 +30,7 @@ const ROOM =
     [join(import.meta.dirname, 'speed.mjs')]: 'speed',
     [join(import.meta.dirname, 'planted.mjs')]: 'planted',
   }[process.argv[1]] ?? 'tests'
-export const WORK = join(REPO, '.builder', 'parity', ROOM)
-export const PIN = '185c05c'
+export const WORK = join(REPO, '.builder', 'parity', AGAINST ? `${ROOM}-${PIN}` : ROOM)
 // views taken out on purpose (SPEC D12): the pin's copy is made not to list them, or every picture of the catalog would
 // differ by them and hide what else did
 const GONE = [
@@ -31,10 +45,9 @@ const GONE = [
   '15-lines',
 ]
 /** what the pinned side is, to name what is kept of it */
-export const BASE = `${PIN} less ${GONE} and their numbers`
+export const BASE = AGAINST ? PIN : `${PIN} less ${GONE} and their numbers`
 // the monitor imports from scripts/; app/ is what mockups/ becomes
 const PARTS = ['monitor', 'mockups', 'app', 'scripts']
-const git = (...args) => execFileSync('git', ['-C', REPO, ...args], { maxBuffer: 1 << 28 })
 
 export const folder = (side) => join(WORK, side)
 export const tree = (side) => join(folder(side), 'tree')
@@ -68,6 +81,13 @@ function pinned() {
   mkdirSync(at, { recursive: true })
   const held = PARTS.filter((p) => git('ls-tree', '--name-only', PIN, p).length)
   execFileSync('tar', ['-x', '-C', at], { input: git('archive', PIN, ...held), maxBuffer: 1 << 28 })
+  if (!AGAINST) asNow(at)
+  writeFileSync(mark, BASE)
+  return at
+}
+
+/** the old base's files, edited for what was changed on purpose since */
+function asNow(at) {
   const list = join(at, 'mockups', 'lib', 'scenes.js'),
     lines = readFileSync(list, 'utf8').split('\n'),
     left = lines.filter((l) => !GONE.some((id) => l.includes(`id: '${id}'`)))
@@ -84,8 +104,6 @@ function pinned() {
       .replace('`${o.n} ${o.title} —', '`${o.title} —')
   if (/\$\{(o|prev|next)\.n\}/.test(text)) throw new Error('the pin still says a number')
   writeFileSync(flat, text)
-  writeFileSync(mark, BASE)
-  return at
 }
 
 /**
@@ -101,8 +119,10 @@ export function make(side, { change = null } = {}) {
     .split('\0')
     .filter(Boolean)
   for (const f of new Set(files)) if (existsSync(join(REPO, f))) cpSync(join(REPO, f), join(at, f))
-  unlisted(at)
-  unapproved(at)
+  if (!AGAINST) {
+    unlisted(at)
+    unapproved(at)
+  }
   change?.(at)
   return at
 }
