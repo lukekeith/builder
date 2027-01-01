@@ -94,7 +94,7 @@ export const BUILT = ['audited', 'planned', 'building', 'READY-PENDING', 'built'
 // The timeout windows in these tests stay well above the stub's start-up (a node process behind a shebang: 100-450 ms on a
 // busy machine, over 1.5 s with the whole suite running) — the idle and run timers start at spawn, so a window shorter than
 // start-up kills the stub before it reaches its step, and the test proves nothing.
-export const STUB_WINDOW_MS = 5000
+export const STUB_WINDOW_MS = 12000
 
 /** How many runs reached `step` in the stub — a run killed while still starting never logs it. */
 export const reached = (r, feature, step) => r.calls.filter((c) => c.startsWith(`start ${feature} `) && c.split(' ')[4] === step).length

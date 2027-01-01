@@ -36,7 +36,7 @@ test('reset, start, smoke and stop fill {feature} into the command, as setup doe
 test('start and smoke bring up a walk env for the walk, and it is gone afterwards', async () => {
   const { root, pidFile } = await walkEnvRepo('s')
   const r = runFleet(root, ['s'], { s: HAPPY }, FAST)
-  assert.equal(r.status, 0, r.stderr)
+  assert.equal(r.status, 0, r.stderr + r.stdout)
   assertLanded(r, 's')
   const pid = Number(readFileSync(pidFile, 'utf8'))
   assert.equal(alive(pid), false, 'the start process is gone')
@@ -46,7 +46,7 @@ test('start and smoke bring up a walk env for the walk, and it is gone afterward
 test('with a walk env of its own, verify runs in the pool even one walk at a time — never beside the env', async () => {
   const { root } = await walkEnvRepo('s')
   const r = runFleet(root, ['s'], { s: HAPPY }, { ...FAST, FLEET_WALK_BATCH: '1' })
-  assert.equal(r.status, 0, r.stderr)
+  assert.equal(r.status, 0, r.stderr + r.stdout)
   assertLanded(r, 's')
   const lanes = r.calls.filter((l) => l.startsWith('start')).map((l) => l.split(' ')[2])
   // readiness and the walk in the walk lane; the sign-off hands verify and ship to the pool.
@@ -56,7 +56,7 @@ test('with a walk env of its own, verify runs in the pool even one walk at a tim
 test('the walk env is proved once at launch, in a throwaway worktree that is gone afterwards; a failure is a note', async () => {
   const ok = await walkEnvRepo('s')
   const r = runFleet(ok.root, ['s'], { s: HAPPY }, FAST)
-  assert.equal(r.status, 0, r.stderr)
+  assert.equal(r.status, 0, r.stderr + r.stdout)
   assert.match(r.stdout, /walk env launch check: start and smoke pass on main/)
   assert.ok(existsSync(join(ok.root, '.builder/fleet/logs/_envcheck-start.log')), 'its start output is logged')
   assert.ok(!git(ok.root, 'worktree', 'list').includes('_envcheck'), 'the check worktree is removed')
@@ -81,7 +81,7 @@ test('a walk run that ends with the env dead is not believed: its verdict is dro
     manifest: ['state: built', 'tests: slice=own end=risk review=end'],
   })
   const r = runFleet(root, ['s', '--no-env-check'], { s: ['TOUCH:../env-dead:FIXES', 'signed-off', 'verified', 'SHIP'] }, FAST)
-  assert.equal(r.status, 0, r.stderr)
+  assert.equal(r.status, 0, r.stderr + r.stdout)
   const a = assertLanded(r, 's')
   assert.ok(r.fleet.notes.some((n) => /s: the walk env stopped answering during a walk run — its verdict was dropped, the env is restarted/.test(n)), JSON.stringify(r.fleet.notes))
   assert.equal(readFileSync(join(scratch, 'starts'), 'utf8').trim().split('\n').length, 2, 'started, then restarted once')
@@ -174,7 +174,7 @@ test('a new fleet run shows only its own notes: an earlier run\'s go, the wrap-u
   mkdirSync(join(root, '.builder/fleet'), { recursive: true })
   writeFileSync(join(root, '.builder/fleet/fleet.json'), JSON.stringify({ features: {}, target: 'main', notes: [old, sw, 'walk env launch check failed on main: start/smoke failed'] }))
   const r = runFleet(root, ['a'], { a: HAPPY })
-  assert.equal(r.status, 0, r.stderr)
+  assert.equal(r.status, 0, r.stderr + r.stdout)
   assert.ok(!r.fleet.notes.some((n) => n === old || n === sw || /launch check failed on main/.test(n)), JSON.stringify(r.fleet.notes))
   assert.deepEqual(r.fleet.wrapNotes, [sw])
   const status = readFileSync(join(root, '.builder/fleet/STATUS.md'), 'utf8')
@@ -184,7 +184,7 @@ test('a new fleet run shows only its own notes: an earlier run\'s go, the wrap-u
 test('env cannot put CLAUDE_PROJECT_DIR back; the fleet notes it was ignored', () => {
   const root = makeRepo(['a'], { lines: ['env: CLAUDE_PROJECT_DIR=/tmp/nope WALK_MARK=x'] })
   const r = runFleet(root, ['a'], { a: HAPPY })
-  assert.equal(r.status, 0, r.stderr)
+  assert.equal(r.status, 0, r.stderr + r.stdout)
   const starts = r.calls.filter((l) => l.startsWith('start'))
   assert.equal(starts.length, 8)
   assert.ok(starts.every((l) => l.endsWith('project_dir=-')), starts.join('\n'))

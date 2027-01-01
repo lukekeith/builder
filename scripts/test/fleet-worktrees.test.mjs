@@ -15,7 +15,7 @@ test('a feature already underway continues on its own branch, in the lane it is 
   git(root, 'switch', '-q', 'main')
   git(root, 'merge', '-q', '--ff-only', 'feat/u')
   const r = runFleet(root, ['u'], { u: ['verified', 'SHIP'] })
-  assert.equal(r.status, 0, r.stderr)
+  assert.equal(r.status, 0, r.stderr + r.stdout)
   assert.equal(assertLanded(r, 'u').branch, 'feat/u')
   assert.match(git(root, 'log', '--oneline', '-1'), /merge\(u\)/)
   assert.equal(git(root, 'branch', '--list', 'feat/u'), '', 'a merged branch is deleted, whoever created it')
@@ -29,7 +29,7 @@ test('a landed feature leaves no worktree and no branch, even with test output r
   git(root, 'add', '-A')
   git(root, 'commit', '-qm', 'a tracked test artefact')
   const r = runFleet(root, ['a'], { a: [...HAPPY.slice(0, -1), 'TOUCH:test-results/.last-run.json:SHIP'] })
-  assert.equal(r.status, 0, r.stderr)
+  assert.equal(r.status, 0, r.stderr + r.stdout)
   assertLanded(r, 'a')
   assert.equal(existsSync(`${root}-wt/a`), false)
   assert.equal(git(root, 'branch', '--list', 'builder/a'), '')
@@ -40,7 +40,7 @@ test('a landed feature leaves no worktree and no branch, even with test output r
 test('FLEET_KEEP_WORKSPACES=1: a landed feature\'s build workspace is kept in .builder/kept/<feature> as its worktree goes; without it, it goes too', () => {
   const root = makeRepo(['a'])
   const r = runFleet(root, ['a'], { a: ['TOUCH:.builder/a/ledger.md:audited', ...HAPPY.slice(1)] }, { FLEET_KEEP_WORKSPACES: '1' })
-  assert.equal(r.status, 0, r.stderr)
+  assert.equal(r.status, 0, r.stderr + r.stdout)
   assertLanded(r, 'a')
   assert.equal(existsSync(`${root}-wt/a`), false)
   assert.ok(existsSync(join(root, '.builder/kept/a/ledger.md')), 'the workspace outlives the landing')
@@ -57,7 +57,7 @@ test('a real uncommitted change in a landed feature\'s worktree is stashed by na
   git(root, 'add', '-A')
   git(root, 'commit', '-qm', 'tracked code')
   const r = runFleet(root, ['a'], { a: [...HAPPY.slice(0, -1), 'TOUCH:app/code.js:SHIP'] })
-  assert.equal(r.status, 0, r.stderr)
+  assert.equal(r.status, 0, r.stderr + r.stdout)
   assertLanded(r, 'a')
   assert.equal(existsSync(`${root}-wt/a`), false)
   assert.match(git(root, 'stash', 'list'), /builder: a leftovers \d{4}-\d{2}-\d{2}/)
@@ -87,7 +87,7 @@ test('a planned feature joins the build lane where it is', () => {
   writeFileSync(join(root, 'docs/features/p/MANIFEST.md'), 'size: md\nstate: planned\ngo-ahead: auto (recommended) 2026-09-26\nnext: x\n')
   git(root, 'commit', '-qam', 'p planned')
   const r = runFleet(root, ['p'], { p: ['building', 'READY-PENDING', 'verified', 'SHIP'] })
-  assert.equal(r.status, 0, r.stderr)
+  assert.equal(r.status, 0, r.stderr + r.stdout)
   const p = assertLanded(r, 'p')
   assert.equal(p.branch, 'builder/p')
   assert.equal(p.runs, 4)
@@ -98,7 +98,7 @@ test('a manifest branch: before building is the spec branch, not a build branch'
   writeFileSync(join(root, 'docs/features/a/MANIFEST.md'), 'size: md\nstate: audited\nbranch: specs/batch\nnext: x\n')
   git(root, 'commit', '-qam', 'a audited on the spec branch')
   const r = runFleet(root, ['a', '--dry-run'], {})
-  assert.equal(r.status, 0, r.stderr)
+  assert.equal(r.status, 0, r.stderr + r.stdout)
   assert.match(r.stdout, /✓ a → builder\/a/)
 })
 
@@ -129,7 +129,7 @@ test('specs named while one holds the lock go to its inbox; naming nothing is re
   writeFileSync(join(root, '.builder/fleet/lock'), String(process.pid))
   writeFileSync(join(root, '.builder/fleet/fleet.json'), JSON.stringify({ target: 'main', features: {} }))
   const r = runFleet(root, ['a'], { a: HAPPY })
-  assert.equal(r.status, 0, r.stderr)
+  assert.equal(r.status, 0, r.stderr + r.stdout)
   assert.match(r.stdout, /↳ a — queued for the running fleet \(pid \d+\)/)
   assert.equal(JSON.parse(readFileSync(join(root, '.builder/fleet/inbox/a'), 'utf8')).waitsOn.length, 0)
   const bare = runFleet(root, [], { a: HAPPY })
@@ -142,7 +142,7 @@ test('a stale lock is taken over', () => {
   mkdirSync(join(root, '.builder/fleet'), { recursive: true })
   writeFileSync(join(root, '.builder/fleet/lock'), '999999')
   const r = runFleet(root, ['a'], { a: HAPPY })
-  assert.equal(r.status, 0, r.stderr)
+  assert.equal(r.status, 0, r.stderr + r.stdout)
   assert.match(r.stderr, /stale fleet lock/)
   assert.equal(existsSync(join(root, '.builder/fleet/lock')), false, 'lock released at the end')
 })
@@ -157,7 +157,7 @@ test('a stale lock takeover kills the process groups the dead fleet left behind'
     const row = { status: 'building', runs: 1, branch: 'builder/a', worktree: null, pr: null, reason: null, pgid: orphan.pid }
     writeFileSync(join(root, '.builder/fleet/fleet.json'), JSON.stringify({ features: { a: row } }))
     const r = runFleet(root, [], { a: HAPPY })
-    assert.equal(r.status, 0, r.stderr)
+    assert.equal(r.status, 0, r.stderr + r.stdout)
     const sig = await Promise.race([gone, new Promise((r) => setTimeout(() => r('still running'), 3000))])
     assert.equal(sig, 'SIGKILL', 'the orphaned group was killed')
     assertLanded(r, 'a') // the row, and the pgid it carried, left fleet.json with the landing
@@ -254,7 +254,7 @@ test('--status warns about a running feature with no commit or ledger tick for 4
 test('--detach starts the fleet in its own session and returns at once; the fleet carries on', async () => {
   const root = makeRepo(['a'])
   const r = runFleet(root, ['a', '--detach'], { a: HAPPY.map((s) => `SLOW:${s}`) })
-  assert.equal(r.status, 0, r.stderr)
+  assert.equal(r.status, 0, r.stderr + r.stdout)
   assert.match(r.stdout, /^fleet started detached \(pid (\d+)\) — output in \.builder\/fleet\/fleet\.out · \/builder:fleet:status$/m)
   const pid = Number(/pid (\d+)/.exec(r.stdout)[1])
   // Its own session: a process-group leader, so the shell or agent that ran the launch can end
@@ -270,7 +270,7 @@ test('F1: on macOS a detached fleet is kept awake by caffeinate until it ends �
   // Out of node --test's reach (NODE_TEST_CONTEXT), as a person's fleet is; no desktop notices from a test.
   const env = { NODE_TEST_CONTEXT: '', BUILDER_NOTIFY: '0' }
   const r = runFleet(root, ['a', '--detach'], { a: HAPPY.map((s) => `SLOW:${s}`) }, env)
-  assert.equal(r.status, 0, r.stderr)
+  assert.equal(r.status, 0, r.stderr + r.stdout)
   assert.match(r.stdout, /^fleet started detached \(pid (\d+)\) — output in \.builder\/fleet\/fleet\.out · \/builder:fleet:status · kept awake by caffeinate until it ends$/m)
   const pid = Number(/pid (\d+)/.exec(r.stdout)[1])
   const awake = () => execFileSync('ps', ['-Ao', 'args='], { encoding: 'utf8' }).split('\n').some((l) => l.trim() === `/usr/bin/caffeinate -is -w ${pid}`)

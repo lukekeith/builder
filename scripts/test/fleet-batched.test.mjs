@@ -12,7 +12,7 @@ test('batched walks: two features walk together — one walk branch, one env, on
   // both already built, so both wait for the walk lane when it starts: one batch
   const { root, starts } = await walkEnvRepo(['a', 'b'], { manifest: ['state: built', 'tests: slice=own end=risk review=end'] })
   const r = runFleet(root, ['a', 'b'], { a: ['signed-off', 'verified', 'SHIP'], b: ['signed-off', 'verified', 'SHIP'] }, FAST)
-  assert.equal(r.status, 0, r.stderr)
+  assert.equal(r.status, 0, r.stderr + r.stdout)
   assertLanded(r, 'a')
   assertLanded(r, 'b')
   const batches = r.calls.filter((l) => l.startsWith('batch '))
@@ -31,7 +31,7 @@ test('batched walks: two features walk together — one walk branch, one env, on
 test('batched walks: agent_walk.batch 1 walks one feature at a time, as before', async () => {
   const { root, starts } = await walkEnvRepo(['a', 'b'], { extra: ['batch: 1'], manifest: ['state: built', 'tests: slice=own end=risk review=end'] })
   const r = runFleet(root, ['a', 'b'], { a: ['signed-off', 'verified', 'SHIP'], b: ['signed-off', 'verified', 'SHIP'] }, FAST)
-  assert.equal(r.status, 0, r.stderr)
+  assert.equal(r.status, 0, r.stderr + r.stdout)
   assertLanded(r, 'a')
   assertLanded(r, 'b')
   assert.equal(r.calls.filter((l) => l.startsWith('batch ')).length, 0)
@@ -80,7 +80,7 @@ test('--wait with no fleet running prints exactly what --status prints, but leav
   const status = runFleet(root, ['--status'], {})
   rmSync(join(root, '.builder/fleet/seen'), { force: true })
   const r = runFleet(root, ['--wait'], {}, { FLEET_WAIT_GRACE_MS: '0' })
-  assert.equal(r.status, 0, r.stderr)
+  assert.equal(r.status, 0, r.stderr + r.stdout)
   assert.equal(r.stdout, status.stdout)
   assert.equal(existsSync(join(root, '.builder/fleet/seen')), false, 'only opening /builder:fleet:status marks it seen')
 })

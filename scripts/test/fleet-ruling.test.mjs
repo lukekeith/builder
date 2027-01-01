@@ -23,7 +23,7 @@ test('rulingLine and parseRulings: one line a ruling, read back as each featureâ
 test('fleet-ruling.mjs appends to $BUILDER_FLEET_DIR/rulings.md; with no fleet, to the repoâ€™s .builder/fleet from a worktree too', () => {
   const dir = mkdtempSync(join(tmpdir(), 'ruling-'))
   const r = spawnSync('node', [SCRIPT, 'tags', 'app/shared.js', '--', 'tags', 'owns', 'it'], { encoding: 'utf8', env: { ...process.env, BUILDER_FLEET_DIR: dir } })
-  assert.equal(r.status, 0, r.stderr)
+  assert.equal(r.status, 0, r.stderr + r.stdout)
   assert.match(readFileSync(join(dir, 'rulings.md'), 'utf8'), /^- \d{4}-\d{2}-\d{2} tags: tags owns it \(paths: app\/shared\.js\)\n$/)
   spawnSync('node', [SCRIPT, 'tags', 'app/x.js', '--', 'x too'], { env: { ...process.env, BUILDER_FLEET_DIR: dir } })
   assert.deepEqual(parseRulings(readFileSync(join(dir, 'rulings.md'), 'utf8')).tags, ['app/shared.js', 'app/x.js'])

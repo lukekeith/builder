@@ -123,7 +123,7 @@ test('--archived must be a positive integer, and implies --status', () => {
     assert.match(r.stderr, /--archived must be a positive integer/)
   }
   const r = runFleet(root, ['--archived', '5'], {})
-  assert.equal(r.status, 0, r.stderr)
+  assert.equal(r.status, 0, r.stderr + r.stdout)
   assert.match(r.stdout, /No feature has landed from this fleet yet\./)
   assert.doesNotMatch(r.stderr, /Name the specs/)
 })
@@ -132,7 +132,7 @@ test('walk lane runs one feature at a time', () => {
   const root = makeRepo(['w1', 'w2', 'w3'])
   const slow = ['READY-PENDING', 'SLOW:built', 'SLOW:verified', 'SHIP']
   const r = runFleet(root, ['w1', 'w2', 'w3', '--parallel', '3'], { w1: slow, w2: slow, w3: slow })
-  assert.equal(r.status, 0, r.stderr)
+  assert.equal(r.status, 0, r.stderr + r.stdout)
   const walk = []
   for (const line of r.calls) {
     const [kind, feature, lane, ts] = line.split(' ')
@@ -209,7 +209,7 @@ test('a worktree on another branch is refused, the rest proceed', () => {
 test('--dry-run creates nothing', () => {
   const root = makeRepo(['a'])
   const r = runFleet(root, ['a', '--dry-run'], { a: HAPPY })
-  assert.equal(r.status, 0, r.stderr)
+  assert.equal(r.status, 0, r.stderr + r.stdout)
   assert.match(r.stdout, /merges/i)
   assert.match(r.stdout, /✓ a → builder\/a/)
   assert.equal(existsSync(`${root}-wt/a`), false)

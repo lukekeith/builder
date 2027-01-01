@@ -16,7 +16,7 @@ test('a program chain runs to the end in one fleet run: the child joins its depe
   assert.match(dry.stdout, /✓ ui → builder\/ui — ui joins api's group \(declared: Depends on api\)/)
   const r = runFleet(root, ['api', 'ui'], { api: HAPPY, ui: HAPPY }, {}, { timeout: 300000 })
   assert.equal(r.signal, null)
-  assert.equal(r.status, 0, r.stderr)
+  assert.equal(r.status, 0, r.stderr + r.stdout)
   assertLanded(r, 'api')
   assertLanded(r, 'ui')
   // No member lands alone (D9): the group lands as one merge, through its tip.
@@ -58,7 +58,7 @@ test('two planned features that share nothing build side by side, as before grou
   plannedWith(root, { a: ['app/a.txt'], b: ['app/b.txt'] })
   const r = runFleet(root, ['a', 'b'], { a: ['SLOW:building', 'READY-PENDING', 'verified', 'SHIP'], b: ['SLOW:building', 'READY-PENDING', 'verified', 'SHIP'] }, { STUB_SLOW_MS: '600' }, { timeout: 300000 })
   assert.equal(r.signal, null)
-  assert.equal(r.status, 0, r.stderr)
+  assert.equal(r.status, 0, r.stderr + r.stdout)
   const aEnds = r.calls.findIndex((l) => l.startsWith('end a '))
   const bStarts = r.calls.findIndex((l) => l.startsWith('start b '))
   assert.ok(bStarts < aEnds, `both build at once:\n${r.calls.join('\n')}`)

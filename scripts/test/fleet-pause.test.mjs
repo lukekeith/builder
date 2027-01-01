@@ -30,7 +30,7 @@ test('--pause parks a feature at its next run with a reason starting revising', 
 test('--pause on a feature that is not in the fleet says so and writes nothing', () => {
   const root = makeRepo(['a'])
   const r = runFleet(root, ['--pause', 'zzz'], {})
-  assert.equal(r.status, 0, r.stderr)
+  assert.equal(r.status, 0, r.stderr + r.stdout)
   assert.match(r.stdout, /nothing to pause/)
   assert.equal(existsSync(join(root, '.builder/fleet/requests/zzz.pause')), false)
   const bad = runFleet(root, ['--pause', '../x'], {})
@@ -83,7 +83,7 @@ test('--pause with no fleet running says so; an inherited name is not a feature'
 test('every run is told where the fleet keeps its requests: BUILDER_FLEET_DIR, which agent_walk.env cannot move', () => {
   const root = makeRepo(['a'], { lines: ['env: BUILDER_FLEET_DIR=/nope'] })
   const r = runFleet(root, ['a'], { a: HAPPY })
-  assert.equal(r.status, 0, r.stderr)
+  assert.equal(r.status, 0, r.stderr + r.stdout)
   const starts = r.calls.filter((l) => l.startsWith('start'))
   assert.ok(starts.some((l) => / walk /.test(l)), 'a walk-lane run was checked')
   for (const l of starts) {
@@ -95,7 +95,7 @@ test('every run is told where the fleet keeps its requests: BUILDER_FLEET_DIR, w
 test('every run gets BUILDER_DIR, the builder root, so a skill never resolves <builder> itself', () => {
   const root = makeRepo(['a'], { lines: ['env: BUILDER_DIR=/nope'] })
   const r = runFleet(root, ['a'], { a: HAPPY })
-  assert.equal(r.status, 0, r.stderr)
+  assert.equal(r.status, 0, r.stderr + r.stdout)
   const starts = r.calls.filter((l) => l.startsWith('start'))
   assert.ok(starts.some((l) => / walk /.test(l)) && starts.some((l) => / build /.test(l)))
   const want = realpathSync(join(HERE, '..', '..'))
@@ -216,7 +216,7 @@ test('a new fleet run counts only what it merges: the last run\'s landings leave
 test('each run knows its lane: the walk lane gets agent_walk.env over worktree_env, the build lane worktree_env only', () => {
   const root = makeRepo(['a'], { lines: ['worktree_env: WT_MARK=db-{feature}', 'env: WALK_MARK=x-{feature} WT_MARK=walkdb'] })
   const r = runFleet(root, ['a'], { a: HAPPY })
-  assert.equal(r.status, 0, r.stderr)
+  assert.equal(r.status, 0, r.stderr + r.stdout)
   const starts = r.calls.filter((l) => l.startsWith('start'))
   const walk = starts.filter((l) => l.startsWith('start a walk '))
   const build = starts.filter((l) => l.startsWith('start a build '))

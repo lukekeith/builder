@@ -92,7 +92,7 @@ test('a failed setup fails the feature, naming the setup log', () => {
 test('env reaches walk-lane claude children with {feature} filled in, never build-lane ones; CLAUDE_PROJECT_DIR stays out', () => {
   const root = makeRepo(['a'], { lines: ['env: WALK_MARK=x-{feature} OTHER="y z"'] })
   const r = runFleet(root, ['a'], { a: HAPPY })
-  assert.equal(r.status, 0, r.stderr)
+  assert.equal(r.status, 0, r.stderr + r.stdout)
   const starts = r.calls.filter((l) => l.startsWith('start'))
   assert.equal(starts.length, 8)
   assert.ok(starts.every((l) => l.endsWith('project_dir=-')), starts.join('\n'))
@@ -106,7 +106,7 @@ test('env reaches walk-lane claude children with {feature} filled in, never buil
 test('worktree_env reaches every lane with {feature} filled in; env still only the walk lane', () => {
   const root = makeRepo(['a'], { lines: ['worktree_env: WT_MARK=db-{feature}', 'env: WALK_MARK=x-{feature}'] })
   const r = runFleet(root, ['a'], { a: HAPPY })
-  assert.equal(r.status, 0, r.stderr)
+  assert.equal(r.status, 0, r.stderr + r.stdout)
   const starts = r.calls.filter((l) => l.startsWith('start'))
   assert.equal(starts.length, 8)
   assert.ok(starts.every((l) => l.includes(' wt_mark=db-a ')), starts.join('\n'))
@@ -122,7 +122,7 @@ test('a verify.db with no per-worktree database builds one at a time, and says w
   assert.ok(dry.stdout.includes(SHARED_NOTE), dry.stdout)
   assert.match(dry.stdout, /build lane: {2}1 at a time/)
   const r = runFleet(root, ['a'], { a: HAPPY })
-  assert.equal(r.status, 0, r.stderr)
+  assert.equal(r.status, 0, r.stderr + r.stdout)
   assert.ok((r.fleet.notes ?? []).includes(SHARED_NOTE), JSON.stringify(r.fleet.notes))
   // --parallel on the command line is held to one too, and the note says what was asked.
   const asked = runFleet(root, ['a', 'b', '--dry-run', '--parallel', '4'], {})
@@ -145,7 +145,7 @@ test('test_db_env points every lane of a worktree at its own database on verify.
   withVerify(root, DB_VERIFY)
   const psql = fakePsql(root)
   const r = runFleet(root, ['a'], { a: HAPPY }, { ...psql.env, WT_MARK: 'postgres://elsewhere:5432/staging' })
-  assert.equal(r.status, 0, r.stderr)
+  assert.equal(r.status, 0, r.stderr + r.stdout)
   const starts = r.calls.filter((l) => l.startsWith('start'))
   assert.ok(starts.some((l) => l.startsWith('start a build ')) && starts.some((l) => l.startsWith('start a walk ')), starts.join('\n'))
   assert.ok(starts.every((l) => new RegExp(` wt_mark=postgres://u@localhost:5432/${LANE('a')} `).test(l)), starts.join('\n'))
@@ -159,7 +159,7 @@ test('test_db_env with a postgres verify.db: the lane database is dropped, creat
   // A compound prepare: a shell prefix would reach only its first part.
   withVerify(root, DB_VERIFY.replace('url: "postgres://u@localhost:5432/app" }', `url: "postgres://u@localhost:5432/app", prepare: "true && echo migrate $DATABASE_URL $LANE_DB >> ${out}" }`))
   const r = runFleet(root, ['a'], { a: HAPPY }, psql.env)
-  assert.equal(r.status, 0, r.stderr)
+  assert.equal(r.status, 0, r.stderr + r.stdout)
   assertLanded(r, 'a')
   const lines = psql.lines()
   const at = (re) => lines.findIndex((l) => re.test(l))
