@@ -22,7 +22,9 @@ so that every chart that can show several datasets draws on it.
 
 - A chart that always shows the same thing (the radar, the spending ridges) says so there too.
 - Each form names the feed of the monitor that has it.
-- The charts' own choices, the Choose a view window, the Data menu, the pictures and the monitor's feeds all read it.
+- The charts' own choices, the Choose a view window, the Data tab of a panel's settings, the pictures and the monitor's feeds all read it.
+- A dataset has a title, what it is, what it is best for, and tags. The Data tab shows them, a card for each dataset the
+  chart can show. Past eight, the tags are badges that narrow the list. The card that is on has the other charts for it.
 - `GET /api/datasets` says it all: each dataset, its forms, and the charts that can show it with the settings to use.
 
 ## Decisions

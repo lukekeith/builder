@@ -7,13 +7,14 @@
 //     c the panel, a cell of board.tree · vizzes: every view there is · projects: what a panel can be pinned to
 //     refreshed() the panel shows something else now, and was drawn again · again() the whole page is to be: a size was
 //     changed
-import { chooser, thumb } from './choosing.js'
+import { chooser } from './choosing.js'
+import { dataTab } from './data.js'
 import { choose, optionSections, panelSection, section } from '../settings/form.js'
 import { ALL } from '../../lib/context.js'
 import { readSize, resize, savedOf, sizesOf } from '../../lib/layout.js'
 import { presets } from '../settings/presets.js'
 import { preview as drawView } from '../settings/preview.js'
-import { eachOf, GROUPS, metricOf, shownAs, toldBy } from '../../schema/metrics.js'
+import { METRICS, metricOf, shownAs, toldBy } from '../../schema/metrics.js'
 import { ownConfig, usualBar } from '../../lib/setup.js'
 import { esc } from '../../lib/text.js'
 import { timelinesIn } from '../../lib/timelines.js'
@@ -21,7 +22,6 @@ import { settled } from '../../schema/picks.js'
 import { dialog, FADE } from '../../ui/layout/dialog/dialog.js'
 import { button } from '../../ui/primitive/button/button.js'
 import { field, textBox } from '../../ui/primitive/field/field.js'
-import { select } from '../../ui/primitive/select/select.js'
 
 let shown = null // closes the one that is open
 
@@ -69,7 +69,7 @@ export function panelSettings(
   const BACK =
     '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.5L5.5 8l4.5 4.5"/></svg>'
   el.innerHTML = `<div class=bar title="drag to move · double-click to put it back in the middle"><span class=grip><svg viewBox="0 0 10 16" width="8" height="13" fill="currentColor" aria-hidden="true"><circle cx="2.5" cy="3" r="1.3"/><circle cx="7.5" cy="3" r="1.3"/><circle cx="2.5" cy="8" r="1.3"/><circle cx="7.5" cy="8" r="1.3"/><circle cx="2.5" cy="13" r="1.3"/><circle cx="7.5" cy="13" r="1.3"/></svg></span><b></b></div>
-    <div class=pv><div class=see><div class=shot></div><div class=cap></div></div><div class=set><div class=about></div></div></div><div class=err hidden></div>`
+    <div class=pv><div class=see><div class=shot></div><div class=cap></div></div><div class=set></div></div><div class=err hidden></div>`
   const press = (act, text, more) => button(null, { act, text, look: 'dialog', ...more }).el
   el.querySelector('.bar b').before(press('back', 'All views', { icon: BACK }))
   el.querySelector('.bar').append(press('cancel', 'Cancel'), press('apply', 'Apply', { tone: 'go' }))
@@ -110,7 +110,12 @@ export function panelSettings(
     look: { bar: draft.bar, live: draft.live },
     memory: draft.memory,
   })
+  const data = dataTab({
+    pick: showData,
+    draw: (way) => choice(vizzes.find((x) => x.name === way.view).id, way, metric, 'data'),
+  })
   const pre = presets({
+    data,
     read: setUp,
     shot: (box, p) => show(box, view(), p.config, 700, true, { memory: p.memory }),
     use: (p) => {
@@ -162,63 +167,31 @@ export function panelSettings(
         })
     }, wait)
   }
-  /** the metrics the view can show: another is shown in the same chart, which stays as it is set up */
-  function dataOf(v) {
-    const key = toldBy(v.name),
-      all = eachOf(v.name),
-      order = Object.keys(GROUPS)
-    const menu = select(null, {
-      mode: 'dropdown',
-      look: 'form',
-      title: 'Data: what the chart shows',
-      options: all
-        .map(({ metric: m }) => ({ id: m.id, name: m.title, group: GROUPS[m.group] }))
-        .sort((a, b) => order.findIndex((g) => GROUPS[g] === a.group) - order.findIndex((g) => GROUPS[g] === b.group)),
-      value: metric.id,
-      onPick(id) {
-        const to = all.find((x) => x.metric.id === id),
-          config = { ...draft.config }
-        for (const k of Object.keys(shownAs(metric, v.name, config)?.config ?? {})) delete config[k]
-        Object.assign(config, to.shown.config)
-        // a tile stays the kind of tile it is. So many tokens is no target for commits, and what is good of one is
-        // not of the other
-        const kind = v.name === 'kpis' && /^[\w-]+(:[^,]*)?$/.exec(draft.config[key] ?? '')?.[1]
-        if (kind) config[key] += kind.replace(/:(b-t|g-)[^:]*/g, '')
-        for (const o of v.options) if (o.type === 'amount') delete config[o.key]
-        draft.config = config
-        metric = to.metric
-        draw()
-      },
-    })
-    return field(null, { label: 'Data', control: menu.el }).el
-  }
-  /** the metric the panel shows, and the other ways to show it: over the presets and the form */
+  /** the Data tab: what the panel shows, what else it could, and the other charts for it */
   function about() {
-    const box = one('.set .about'),
-      v = view(),
-      now = shownAs(metric, v.name, draft.config),
-      titled = (s) => esc(vizzes.find((x) => x.name === s.view).title),
-      others = metric?.shown.filter((s) => ranked.some((x) => x.v.name === s.view)) ?? []
-    box.hidden = !metric
-    if (!metric) return
-    const told = toldBy(v.name)
-    box.innerHTML = `<div class=what>${told ? '' : `<b>${esc(metric.title)}</b><button type=button data-do=back>Change</button>`}</div>${
-      others.length > 1
-        ? `<div class=ways role=group aria-label="shown as">${others
-            .map(
-              (a, i) =>
-                `<button type=button data-way=${i} aria-pressed=${a === now} title="${titled(a)}" aria-label="${titled(a)}">${thumb(a.view, a.config)}</button>`,
-            )
-            .join('')}</div>`
-        : ''
-    }`
-    if (told) box.querySelector('.what').append(dataOf(v))
-    for (const b of box.querySelectorAll('[data-way]'))
-      b.onclick = () => {
-        const a = others[+b.dataset.way]
-        if (a !== now) choice(vizzes.find((x) => x.name === a.view).id, a, metric)
-        box.querySelector(`[data-way="${b.dataset.way}"]`)?.focus()
-      }
+    const { name } = view(),
+      ways = (metric?.shown ?? [])
+        .filter((s) => ranked.some((x) => x.v.name === s.view))
+        .map((s) => ({ ...s, title: vizzes.find((x) => x.name === s.view).title })),
+      way = shownAs(metric, name, draft.config)
+    pre.offer(data.has(name))
+    data.show({ view: name, on: metric?.id ?? null, ways, way: ways.find((w) => w.view === way?.view) ?? null })
+  }
+  /** another dataset, in the same chart, which stays as it is set up */
+  function showData(id, set) {
+    const { name, options } = view(),
+      key = toldBy(name),
+      config = { ...draft.config }
+    for (const k of Object.keys(shownAs(metric, name, config)?.config ?? {})) delete config[k]
+    Object.assign(config, set)
+    // a tile stays the kind of tile it is. So many tokens is no target for commits, and what is good of one is
+    // not of the other
+    const kind = name === 'kpis' && /^[\w-]+(:[^,]*)?$/.exec(draft.config[key] ?? '')?.[1]
+    if (kind) config[key] += kind.replace(/:(b-t|g-)[^:]*/g, '')
+    for (const o of options) if (o.type === 'amount') delete config[o.key]
+    draft.config = config
+    metric = METRICS.find((m) => m.id === id)
+    draw()
   }
   /** which of the two screens is on: the views to choose from, or the chosen one */
   function screen(which) {
@@ -238,7 +211,7 @@ export function panelSettings(
     pre.open(view(), { fresh: true, was: draft.viz === c.m ? setUp() : null })
   }
   /** a view was chosen; shown: to show a metric, which says how it is set up */
-  function choice(to, shown, of) {
+  function choice(to, shown, of, tab = null) {
     const other = to !== draft.viz,
       back = to === c.m // the view the panel has already is shown as the panel has it
     if (other)
@@ -267,7 +240,7 @@ export function panelSettings(
     }
     screen('one')
     // told what to show, there is nothing to pick a preset for: one could say something else
-    if (other || sets) opened(back || sets ? 'configure' : 'presets')
+    if (other || sets) opened(tab ?? (back || sets ? 'configure' : 'presets'))
   }
   function draw() {
     const v = view(),
@@ -306,7 +279,7 @@ export function panelSettings(
     const withFleets = projects.filter((p) => p.fleet_runs)
     body.append(
       panelSection(v, draft, on, size),
-      // what it shows is chosen over the form
+      // what it shows has a tab of its own
       ...optionSections(v, draft, { ...on, without: metric && v.name !== 'kpis' ? toldBy(v.name) : null }),
       section('Looks at', [
         choose({

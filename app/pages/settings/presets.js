@@ -1,18 +1,20 @@
 // A view's presets — ready-made ones to pick from, the person's own first — and the form that sets it up
-// (form.js). A dashboard's panel settings have them as two tabs; the catalog's Configure has the presets as a
+// (form.js). A dashboard's panel settings have them as tabs; the catalog's Configure has the presets as a
 // list down its left side and the form in a panel of its own (split). A preset is made from what is set, saved again
 // after a change, and renamed, copied and deleted from the menu under its three dots. The ones that come with a view
 // are its docs' examples (views/<view>/docs.js); the person's own are in the monitor's database, never in a file
 // (monitor/repo/presets.mjs).
 //
-//   const p = presets({ read, use, shot, onPick, split }) p.el: the two tabs, or (split) the form alone and p.list the
+//   const p = presets({ read, use, shot, onPick, split }) p.el: the tabs, or (split) the form alone and p.list the
 //   list · p.form: where the form goes · p.tab('presets' | 'configure')
 //     read()          how the view is set up now: { config, look: { bar, live }, memory }  (lib/setup.js)
 //     use(preset)     one was picked: set the view up so, and draw the form
 //     shot(box, preset)   draw the view set up so in the box
+//     data            { el, seen() it is in sight now }, for a tab of its own between the two
 //     onPick(id)      the one of the person's own that is being worked on now, or null
 //   p.open(view, { on, was, fresh }) show a view's · on: the one being worked on · was: the set-up of the panel, to go
 //   back to
+//   p.offer(has)      whether the tab of data is there, for the view that is open
 //   p.changed()       the set-up is another one now
 //   presetsOf(view, fresh) → { builtin, mine } · known(viz, id) → one of the person's own, once they are read
 import { h, nothing } from '../../ui/el.js'
@@ -123,29 +125,33 @@ function menu(dots, items) {
   addEventListener('wheel', away, true)
   m.firstChild.focus()
 }
-export function presets({ read, use, shot, onPick = nothing, split = false }) {
+const TABS = [
+  ['presets', 'Presets'],
+  ['data', 'Data'],
+  ['configure', 'Configure'],
+]
+export function presets({ read, use, shot, onPick = nothing, split = false, data = null }) {
   const list = scrollView(),
     sv = scrollView(),
     foot = el('div', 'prs-foot'),
     tabs = tabsOf(null, {
       look: 'pill',
       paged: true,
-      items: [
-        ['presets', 'Presets'],
-        ['configure', 'Configure'],
-      ],
+      items: TABS.filter(([id]) => id !== 'data'),
       onPick: (id) => tab(id),
     }),
-    panes = { presets: el('div', 'prs-pane', list.el), configure: el('div', 'prs-pane', sv.el, foot) },
-    root = split ? el('div', 'prs', panes.configure) : el('div', 'prs', tabs.el, panes.presets, panes.configure),
+    panes = {
+      presets: el('div', 'prs-pane', list.el),
+      ...(data && { data: el('div', 'prs-pane', data.el) }),
+      configure: el('div', 'prs-pane', sv.el, foot),
+    },
+    root = split ? el('div', 'prs', panes.configure) : el('div', 'prs', tabs.el, ...Object.values(panes)),
     side = split ? el('div', 'prs', panes.presets) : null
   list.content.classList.add('prs-list')
   list.content.classList.toggle('rows', split)
   sv.content.classList.add('pform')
-  for (const [id, name] of [
-    ['presets', 'Presets'],
-    ['configure', 'Configure'],
-  ]) {
+  for (const [id, name] of TABS) {
+    if (!panes[id]) continue
     panes[id].setAttribute('role', 'tabpanel')
     panes[id].setAttribute('aria-label', name)
   }
@@ -175,6 +181,7 @@ export function presets({ read, use, shot, onPick = nothing, split = false }) {
     for (const [k, p] of Object.entries(panes)) p.hidden = k !== id
     if (id === 'presets' && stale) draw()
     else mark()
+    if (id === 'data') data.seen()
   }
   const now = () => match(view, all, read(), on)
   /** which card is on, and what the foot says */
@@ -460,5 +467,10 @@ export function presets({ read, use, shot, onPick = nothing, split = false }) {
       else mark()
     },
     changed: mark,
+    /** is there anything to choose from in the Data tab? */
+    offer(has) {
+      tabs.set({ items: TABS.filter(([id]) => id !== 'data' || has), value: at })
+      if (!has && at === 'data') tab('configure')
+    },
   }
 }

@@ -5,9 +5,8 @@
 //                menu of our own (never the browser's). For a title bar, where there is no room for a row per choice.
 //
 //   const s = select(into, { options, value, mode, title, label, look, onPick })     into: what it is put in, or null
-//     options [{ id, name, icon?, group? }] (icon: drawn in place of the name, which is then its tooltip · group: the
-//     heading a dropdown has it under, with those of that heading beside it) — or plain names, which are then their own
-//     ids
+//     options [{ id, name, icon? }] (icon: drawn in place of the name, which is then its tooltip) — or plain names,
+//     which are then their own ids
 //     value     the id that is chosen; an id that is not among the options leaves none chosen
 //     mode      'buttons' (default) or 'dropdown'
 //     title what the choice is, for the tooltip — and, up to its first colon, what a dropdown with nothing chosen shows
@@ -44,8 +43,8 @@ export function select(
   const items = (cls = '') =>
     opts
       .map(
-        (o, i) =>
-          `${drop && o.group && o.group !== opts[i - 1]?.group ? `<h5>${esc(o.group)}</h5>` : ''}<button data-v="${esc(o.id)}" tabindex=-1 class="${String(o.id) === String(value) ? 'on' : ''} ${cls}"${o.icon ? ` title="${esc(o.name)}" aria-label="${esc(o.name)}"` : ''}>${o.icon ?? esc(o.name)}</button>`,
+        (o) =>
+          `<button data-v="${esc(o.id)}" tabindex=-1 class="${String(o.id) === String(value) ? 'on' : ''} ${cls}"${o.icon ? ` title="${esc(o.name)}" aria-label="${esc(o.name)}"` : ''}>${o.icon ?? esc(o.name)}</button>`,
       )
       .join('')
   const render = () => {

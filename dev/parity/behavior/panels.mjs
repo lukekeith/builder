@@ -198,6 +198,7 @@ export default [
       must((await cards.count()) === 7, 'a metric with no board shows what it has')
       await cards.filter({ hasText: 'KPIs' }).click()
       await w.pass(800)
+      await d.getByRole('tab', { name: 'Data' }).click()
       await d.getByRole('button', { name: 'KPI chart' }).click()
       await w.pass(800)
       await d.getByRole('button', { name: 'Apply' }).click()
@@ -223,18 +224,22 @@ export default [
       await w.a.gear(w.page, 1).click()
       await w.pass(800)
       const d = w.a.dialog(w.page),
-        data = d.getByRole('group', { name: 'Data', exact: true }),
-        menu = w.page.locator('.select-menu')
-      must((await data.innerText()).includes('Tokens written'), 'it says what is shown')
-      await data.getByRole('button').click()
-      must((await menu.locator('button').count()) === 7, 'everything Spread can show')
+        cards = d.locator('.data-card'),
+        on = d.locator('.data-card.on')
+      await d.getByRole('tab', { name: 'Data' }).click()
+      must((await cards.count()) === 7, 'everything Spread can show')
+      must(/Tokens written[^]*Best for:/.test(await on.innerText()), 'it says what is shown, and what that is best for')
       await w.shot('data')
-      await w.page.keyboard.press('Escape')
-      must((await menu.count()) === 0 && (await d.isVisible()), 'Escape closes the menu alone')
-      await data.getByRole('button').click()
-      await menu.getByRole('button', { name: 'Lines added' }).click()
+      await cards.getByRole('button', { name: /^Lines added/ }).click()
       await w.pass(800)
-      must((await data.innerText()).includes('Lines added'), 'it says what is shown now')
+      must((await on.innerText()).includes('Lines added'), 'it says what is shown now')
+      await d.getByRole('tab', { name: 'Configure' }).click()
+      await d.locator('.pform .select-drop button').first().click()
+      await w.page.keyboard.press('Escape')
+      must(
+        (await w.page.locator('.select-menu').count()) === 0 && (await d.isVisible()),
+        'Escape closes the menu alone',
+      )
       await d.getByRole('button', { name: 'Apply' }).click()
       await w.pass(2500)
       const now = (await w.get(`/api/dashboards/${id}`)).panels[panel]

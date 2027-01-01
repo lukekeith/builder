@@ -421,7 +421,7 @@
 .pm .rail button.on {
   background: var(--bright-a10);
 }
-.pm :is(.rail button, .vc, .tags button, .about button):focus-visible {
+.pm :is(.rail button, .vc, .tags button, .data button):focus-visible {
   outline: 2px solid var(--blue);
   outline-offset: -1px;
 }
@@ -589,53 +589,108 @@
   border-left: 1px solid var(--grey-20);
   background: var(--grey-09);
 }
-/* over the presets and the form: what the panel is about, and the ways that can be shown */
 .pm .pv .set {
   flex-direction: column;
 }
-.pm .about {
-  flex: none;
+/* the Data tab: what the chart can show, a card for each */
+.pm .data {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.pm .data .tags button {
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 12px;
+}
+.pm .data-list {
   display: grid;
-  gap: 10px;
-  padding: 14px 16px;
-  border-bottom: 1px solid var(--grey-20);
+  gap: 8px;
+  padding: 14px 16px 16px;
+  line-height: 17px;
 }
-.pm .about[hidden] {
-  display: none;
+.pm .data-list > p {
+  margin: 0;
+  color: var(--dim);
 }
-.pm .about :is(.what > button, .ways button) {
+.pm .data-card {
+  scroll-margin: 14px;
+  border: 1px solid var(--bright-a10);
+  border-radius: 9px;
+}
+.pm .data-card:has(button):not(.on):hover {
+  border-color: var(--bright-a30);
+}
+.pm .data-card.on {
+  border-color: var(--text);
+}
+.pm .data :where(.data-pick, .ways button) {
   all: unset;
   box-sizing: border-box;
+}
+.pm .data button {
   cursor: pointer;
 }
-.pm .about .what {
+.pm .data .data-pick {
+  display: grid;
+  gap: 5px;
+  width: 100%;
+  padding: 10px 12px 11px;
+  border-radius: 8px;
+}
+.pm .data-name {
   display: flex;
-  justify-content: space-between;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
 }
-.pm .about .what .field {
-  flex: 1;
+.pm .data-name b {
+  margin-right: auto;
+  font-size: 13px;
 }
-.pm .about .what > button {
-  color: var(--sky-strong);
+.pm .data-name em {
+  padding: 0 6px;
+  border-radius: 8px;
+  background: var(--bright-a07);
+  color: var(--dim);
+  font-size: 10px;
+  font-style: normal;
+  line-height: 16px;
 }
-.pm .about .ways {
+.pm .data-about {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--dim);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.pm .on .data-about {
+  display: block;
+}
+.pm .data-best i {
+  color: var(--faint);
+  font-style: normal;
+}
+.pm .data .ways {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 6px;
+  padding: 1px 12px 12px;
 }
-.pm .about .ways button {
-  height: 44px;
+.pm .data .ways button {
+  height: 40px;
   border: 1px solid var(--bright-a10);
   border-radius: 6px;
   overflow: hidden;
 }
-.pm .about .ways button:hover {
+.pm .data .ways button:hover {
   border-color: var(--bright-a30);
 }
-.pm .about .ways [aria-pressed='true'] {
+.pm .data .ways [aria-pressed='true'] {
   border-color: var(--text);
 }
-.pm .about .ways img {
+.pm .data .ways img {
   display: block;
   width: 100%;
   height: 100%;

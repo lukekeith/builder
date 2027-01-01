@@ -1,6 +1,17 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { CHARTS, chartsOf, choiceOf, DATASETS, datasetsOf, feedOf, FORMS, having, indexOf } from './datasets.js'
+import {
+  CHARTS,
+  chartsOf,
+  choiceOf,
+  DATASETS,
+  datasetsOf,
+  describe,
+  feedOf,
+  FORMS,
+  having,
+  indexOf,
+} from './datasets.js'
 import { KPIS } from './kpi.js'
 import { check } from './options.js'
 import { FEEDS } from '../lib/feeds.js'
@@ -10,6 +21,7 @@ import { VIEWS } from '../views/index.js'
 
 test('every KPI is a dataset with a figure, and every form has a feed there is', () => {
   for (const k of KPIS) assert.ok(DATASETS[k.id].forms.includes('figure'), k.id)
+  for (const [id, d] of Object.entries(DATASETS)) assert.ok(d.about && d.best && d.tags.length, id)
   for (const [form, f] of Object.entries(FORMS)) {
     for (const feed of [f.feed, ...Object.values(f.other ?? {})]) assert.ok(FEEDS[feed], `${form}: ${feed}`)
     for (const id of Object.keys(f.other ?? {})) assert.ok(having(form).includes(id), `${form}: ${id}`)
@@ -49,6 +61,8 @@ test('the index, asked either way', () => {
   assert.ok(!chartsOf('commits').some((c) => c.view === 'spread')) // no run has commits of its own
   assert.deepEqual(chartsOf('active-time').find((c) => c.view === 'focus').config, { map: 'time', by: 'time' })
   assert.equal(feedOf('hours', 'tokens'), 'tokens')
+  // a share as a KPI, and a count everywhere else
+  assert.notEqual(describe('failed-steps', 'kpis').about, describe('failed-steps', 'bars').about)
   assert.equal(feedOf('hours', 'spend'), 'hours')
   assert.deepEqual(choiceOf('focus', { first: ['', 'any'] }).values.slice(0, 3), ['', 'tokens', 'time'])
   const spend = indexOf().find((d) => d.id === 'spend')
