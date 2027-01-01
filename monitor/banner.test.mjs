@@ -46,5 +46,45 @@ test('to a pipe it is two plain lines with the address; to a terminal the mark w
     },
   })
   assert.ok(got.includes('http://localhost:4517/catalog') && got.includes('Builder') && !got.includes('\x1b['))
-  assert.equal(got.split('\n').length, 11) // a line of air, the eight rows of the mark, a line of air
+  assert.equal(got.split('\n').length, 15) // a line of air, the box round the eight rows of the mark, a line of air
+})
+
+/** what a terminal this wide is sent: a write each */
+async function sent(columns, o = {}) {
+  const got = []
+  await banner({
+    url: 'http://localhost:4517/',
+    db: '/tmp/x.db',
+    env: {},
+    still: true,
+    out: { isTTY: true, columns, write: (s) => got.push(s) },
+    ...o,
+  })
+  return got
+}
+const ESC = new RegExp(`${String.fromCharCode(27)}\\[[\\d;?]*[a-zA-Z]`, 'g')
+const bare = (s) => s.replace(ESC, '')
+const linesOf = (s) => bare(s).split('\n').filter(Boolean)
+
+test('it is in a box whose sides line up, and without it in a terminal too narrow for one', async () => {
+  const box = linesOf((await sent(100)).join(''))
+  assert.equal(box.length, 12)
+  assert.ok(box[0].startsWith('╭') && box[0].endsWith('╮') && box[11].startsWith('╰') && box[11].endsWith('╯'))
+  assert.ok(box.slice(1, -1).every((l) => l.startsWith('│') && l.endsWith('│')))
+  const wide = [...box[0]].length
+  assert.ok(box.every((l) => [...l].length === wide))
+  assert.equal(linesOf((await sent(wide)).join(''))[0][0], '╭') // as wide as the box is wide enough
+  const narrow = linesOf((await sent(wide - 1)).join(''))
+  assert.ok(!/[╭│╰]/.test(narrow.join('')) && narrow.join('').includes('http://localhost:4517/catalog'))
+})
+
+test('a glint crosses it once as the cube settles, and it ends as it is when it is printed still', async () => {
+  const GLINT = '\x1b[1;38;5;231m',
+    moving = await sent(100, { still: false }),
+    frames = moving.filter((s) => s.includes('\x1b[2K')),
+    lit = frames.map((s) => s.includes(GLINT))
+  assert.ok(lit.includes(true) && !lit[0] && !lit.at(-1))
+  assert.ok(!lit.slice(lit.indexOf(true), lit.lastIndexOf(true)).includes(false))
+  assert.equal(frames.at(-1).replaceAll('\x1b[2K', ''), (await sent(100))[1])
+  assert.equal(moving.at(-2), '\x1b[?25h') // the cursor is back
 })

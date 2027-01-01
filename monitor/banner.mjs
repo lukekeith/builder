@@ -1,5 +1,6 @@
-// What the monitor prints when it starts (monitor/serve.mjs): the Builder mark — a cube drawn as its edges — turning
-// once into the corner-on view the logo has, and beside it where to open the dashboard.
+// What the monitor prints when it starts (monitor/serve.mjs): in a box, the Builder mark — a cube drawn as its edges —
+// turning once into the corner-on view the logo has, and beside it where to open the dashboard. As it settles a glint
+// crosses the box from left to right. A terminal too narrow for the box gets the same without it.
 //
 //   await banner({ url, db, out? })   prints it; resolves when the cube has settled
 //   cube(turn) → [line…]              the mark at an angle (radians; 0 is the logo's view), as braille
@@ -90,22 +91,74 @@ function cells(turn) {
 export const cube = (turn = 0) => cells(turn).map((row) => row.map((c) => c.ch).join(''))
 
 const home = (p) => (p.startsWith(homedir()) ? `~${p.slice(homedir().length)}` : p)
-/** the lines beside the mark */
-const says = ({ url, db }, c) => [
-  '',
-  `${c.b}Builder${c.x} ${c.d}monitor${c.x}`,
-  '',
-  `${c.d}dashboard${c.x}  ${c.u}${url}${c.x}`,
-  `${c.d}catalog${c.x}    ${c.u}${url}catalog${c.x}`,
-  '',
-  `${c.d}database   ${home(db)}${c.x}`,
-  `${c.d}ctrl-c stops it · npm run dev:stop from anywhere${c.x}`,
+// the 256-colour palette, which every terminal draws; [] is the terminal's own
+const LOOK = {
+  box: '38;5;33',
+  near: '38;5;75',
+  back: '38;5;25',
+  title: '1;97',
+  url: '4;38;5;117',
+  dim: '38;5;245',
+  glint: '1;38;5;231',
+}
+/** the lines beside the mark, each in pieces: [text, its look] */
+const says = ({ url, db }) => [
+  [],
+  [
+    ['Builder', 'title'],
+    [' monitor', 'dim'],
+  ],
+  [],
+  [
+    ['dashboard  ', 'dim'],
+    [url, 'url'],
+  ],
+  [
+    ['catalog    ', 'dim'],
+    [`${url}catalog`, 'url'],
+  ],
+  [],
+  [[`database   ${home(db)}`, 'dim']],
+  [['ctrl-c stops it · npm run dev:stop from anywhere', 'dim']],
 ]
-const paint = (turn, text, c) =>
-  cells(turn).map(
-    (row, i) =>
-      `  ${row.map((k) => (k.back ? `${c.d}${k.ch}${c.x}` : k.ch === ' ' ? ' ' : `${c.w}${k.ch}${c.x}`)).join('')}   ${text[i] ?? ''}`,
-  )
+const PAD = 2,
+  GAP = 3, // between the mark and the words
+  SHINE = 4 // how wide the glint is, in characters
+const lengthOf = (line) => line.reduce((n, [t]) => n + [...t].length, 0)
+
+/** one frame as characters with their looks: a row of [character, look] for each line, all as wide as each other */
+function frame(turn, text, width, boxed) {
+  const inner = width - (boxed ? 2 : 0)
+  const rows = cells(turn).map((row, i) => {
+    const line = [
+      ...Array(PAD).fill([' ']),
+      ...row.map((k) => [k.ch, k.back ? 'back' : 'near']),
+      ...Array(GAP).fill([' ']),
+      ...text[i].flatMap(([t, look]) => [...t].map((ch) => [ch, look])),
+    ]
+    while (line.length < inner) line.push([' '])
+    return line
+  })
+  if (!boxed) return rows
+  const side = ['│', 'box'],
+    edge = (a, b) => [...`${a}${'─'.repeat(inner)}${b}`].map((ch) => [ch, 'box']),
+    air = () => Array(inner).fill([' '])
+  return [edge('╭', '╮'), ...[air(), ...rows, air()].map((r) => [side, ...r, side]), edge('╰', '╯')]
+}
+/** the rows in colour; at: how far along the glint is, on a slant (null: there is none) */
+const paint = (rows, plain, at = null) =>
+  rows.map((row, r) => {
+    let out = '',
+      on = ''
+    row.forEach(([ch, look], x) => {
+      const d = at == null ? -1 : at - (x + rows.length - r),
+        want = plain || ch === ' ' || !look ? '' : d >= 0 && d < SHINE ? LOOK.glint : LOOK[look]
+      if (want !== on) out += `${on ? '\x1b[0m' : ''}${want ? `\x1b[${want}m` : ''}`
+      on = want
+      out += ch
+    })
+    return (on ? `${out}\x1b[0m` : out).trimEnd()
+  })
 
 export async function banner({ url, db, out = process.stdout, env = process.env, still = null }) {
   if (!out.isTTY) {
@@ -113,10 +166,11 @@ export async function banner({ url, db, out = process.stdout, env = process.env,
     return
   }
   const plain = 'NO_COLOR' in env || env.TERM === 'dumb'
-  const c = plain
-    ? { b: '', d: '', u: '', w: '', x: '' }
-    : { b: '\x1b[1m', d: '\x1b[2m', u: '\x1b[4;36m', w: '\x1b[97m', x: '\x1b[0m' }
-  const text = says({ url, db }, c)
+  const text = says({ url, db }),
+    words = Math.max(...text.map(lengthOf)),
+    need = 1 + PAD + COLS + GAP + words + PAD + 1,
+    boxed = need <= (out.columns || 80),
+    width = boxed ? need : need - 2
   // the same watcher starting it again (an edit saved) is not the first time
   const mark = join(tmpdir(), `builder-monitor-banner-${process.ppid}`)
   const again = still ?? (existsSync(mark) || plain || env.CI)
@@ -127,28 +181,40 @@ export async function banner({ url, db, out = process.stdout, env = process.env,
   }
   out.write('\n')
   if (!again) {
-    const FRAMES = 34,
-      ease = (t) => 1 - (1 - t) ** 3
+    // by the clock, not by frames: on a busy machine it drops frames and is over as soon
+    const TURN = 900, // ms it turns for
+      FROM = 650, // when the glint sets out, as the cube slows
+      ACROSS = 550, // how long it takes to cross
+      far = width + ROWS + 4 + SHINE,
+      ease = (t) => 1 - (1 - t) ** 3,
+      began = performance.now()
+    let drawn = 0
     out.write('\x1b[?25l')
     try {
-      for (let f = 0; f <= FRAMES; f++) {
-        if (f) out.write(`\x1b[${ROWS}A`)
-        const t = f / FRAMES,
-          shown = Math.ceil(ease(Math.min(1, t * 1.6)) * text.length) // the lines come in as it turns
-        out.write(
-          paint(
+      for (let done = false; !done;) {
+        const ms = performance.now() - began,
+          t = Math.min(1, ms / TURN),
+          glint = (ms - FROM) / ACROSS,
+          shown = Math.ceil(ease(Math.min(1, t * 1.6)) * text.length), // the lines come in as it turns
+          rows = frame(
             (1 - ease(t)) * -Math.PI * 1.5,
-            text.map((l, i) => (i < shown ? l : '')),
-            c,
+            text.map((l, i) => (i < shown ? l : [])),
+            width,
+            boxed,
           )
+        done = glint >= 1
+        if (drawn) out.write(`\x1b[${drawn}A`)
+        out.write(
+          paint(rows, plain, glint >= 0 && !done ? Math.round(glint * far) : null)
             .map((l) => `\x1b[2K${l}\n`)
             .join(''),
         )
-        await new Promise((r) => setTimeout(r, 26))
+        drawn = rows.length
+        if (!done) await new Promise((r) => setTimeout(r, 20))
       }
     } finally {
       out.write('\x1b[?25h')
     }
-  } else out.write(paint(0, text, c).join('\n') + '\n')
+  } else out.write(paint(frame(0, text, width, boxed), plain).join('\n') + '\n')
   out.write('\n')
 }
