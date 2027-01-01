@@ -10,6 +10,7 @@ apps:
     commit: auto
 
 agent_walk:
+  setup: npm --prefix dev ci
   driver: Playwright, headless Chromium, from the repo's own dev tools (dev/) where they exist
   reset: rm -rf .builder/walk && mkdir -p .builder/walk
   start: CLAUDE_CONFIG_DIR="$PWD/.builder/walk" node monitor/serve.mjs 4599
