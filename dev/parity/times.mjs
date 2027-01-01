@@ -1,18 +1,24 @@
 #!/usr/bin/env node
-// How long the monitor's readings and feeds take, old against new, on 300 invented sessions (machine.mjs).
-// A reading is `cli.mjs scan`, from nothing and again with nothing new, less what `cli.mjs status` takes: starting node
-// and opening the database. A feed is asked by its path, its time moved on before each ask so it is worked out anew.
-// Both sides may run git, as the monitor does, and git finds nothing above the room. They take turns, over five rounds,
-// and medians are compared. What is over a tenth slower is timed once more, and fails only if it is slower both times.
+// How long the monitor's readings and feeds take, old against new, on invented sessions (machine.mjs).
+// A reading is `cli.mjs scan`, measured by the processor time, user and system, that its process says it used as it
+// ends: the clock moves too much on a loaded machine. What git uses is not in it. The first reading is of 300 sessions,
+// from nothing, less what `cli.mjs status` takes: starting node and opening the database. The pass with nothing new is
+// of 3000 sessions, and its whole time: of 300 it is under a third of that, and less a status it came out up to four
+// tenths apart on the same code. Of 3000 it is most of the scan, so one over an eighth slower still shows.
+// A feed is asked by its path, of 300 sessions, its time moved on before each ask so it is worked out anew, and timed
+// by the clock. Both sides may run git, as the monitor does, and git finds nothing above the room. They take turns,
+// over five rounds, and medians are compared. What is over a tenth slower is timed once more, and fails only if it is
+// slower both times.
 //   node dev/parity/times.mjs --against <commit>
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, rmSync } from 'node:fs'
+import { mkdirSync, readFileSync, rmSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { machine } from './machine.mjs'
 import { env, flags, start, tools } from './serve.mjs'
 import { AGAINST, REPO, WORK, folder, make, tree } from './trees.mjs'
 
 const SESSIONS = 300,
+  MANY = 3000, // sessions: what the pass with nothing new reads
   ROUNDS = 5,
   ASKS = 10,
   MOST = 1.1,
@@ -50,17 +56,28 @@ const turns = (round) => (round % 2 ? SIDES.toReversed() : SIDES)
 const empty = (names) => new Map(names.map((n) => [n, [[], []]]))
 const add = (times, name, side, ms) => times.get(name)[SIDES.indexOf(side)].push(ms)
 
-/** one command of a side's own cli.mjs: what it said, and how long it took */
-function cli(side, command) {
-  const from = performance.now()
-  const said = execFileSync(process.execPath, [...flags(true), join(tree(side), 'monitor', 'cli.mjs'), command], {
-    env: env(side, { PARITY_GIT: '1' }),
-    cwd: tree(side),
+/** node run with these arguments: what it said, and the processor time it used, in ms, as preload.mjs writes it */
+export function used(args, { env, cwd, file }) {
+  rmSync(file, { force: true })
+  const said = execFileSync(process.execPath, args, {
+    env: { ...env, PARITY_USED: file },
+    cwd,
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
   })
-  return { said, ms: performance.now() - from }
+  return { said, ms: +readFileSync(file, 'utf8') }
 }
+
+/** where a side keeps its machine of many sessions */
+const many = (side) => join(folder(side), 'many')
+
+/** one command of a side's own cli.mjs, on the machine at `at` */
+const cli = (side, command, at = folder(side)) =>
+  used([...flags(true), join(tree(side), 'monitor', 'cli.mjs'), command], {
+    env: env(side, { PARITY_GIT: '1', CLAUDE_CONFIG_DIR: join(at, 'config') }),
+    cwd: tree(side),
+    file: join(folder(side), 'tmp', 'used'),
+  })
 
 function readings() {
   tools()
@@ -68,17 +85,20 @@ function readings() {
     make(side)
     for (const d of ['home', 'tmp']) mkdirSync(join(folder(side), d), { recursive: true })
     machine(folder(side), SESSIONS)
+    rmSync(many(side), { recursive: true, force: true })
+    machine(many(side), MANY)
+    cli(side, 'scan', many(side)) // read once: every later pass over it finds nothing new
   }
   const times = empty(READINGS)
   for (let round = 0; round < ROUNDS; round++)
     for (const side of turns(round)) {
       rmSync(join(folder(side), 'config', 'builder'), { recursive: true, force: true })
       const first = cli(side, 'scan'),
-        again = cli(side, 'scan'),
-        bare = cli(side, 'status').ms
+        bare = cli(side, 'status'),
+        again = cli(side, 'scan', many(side))
       if (!/: 0 changes /.test(again.said)) throw new Error(`${side} found something new: ${again.said}`)
-      add(times, 'first reading', side, first.ms - bare)
-      add(times, 'nothing new', side, again.ms - bare)
+      add(times, 'first reading', side, first.ms - bare.ms)
+      add(times, 'nothing new', side, again.ms)
     }
   return times
 }

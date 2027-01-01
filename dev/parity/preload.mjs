@@ -5,7 +5,16 @@ import crypto from 'node:crypto'
 import os from 'node:os'
 import child from 'node:child_process'
 import net from 'node:net'
+import { writeFileSync } from 'node:fs'
 import { held } from './hold.mjs'
+
+// Asked for the processor time it used, user and system together, it writes it in ms as it ends
+const usedTo = process.env.PARITY_USED
+if (usedTo)
+  process.on('exit', () => {
+    const { user, system } = process.cpuUsage()
+    writeFileSync(usedTo, String((user + system) / 1000))
+  })
 
 const Real = Date
 let at = +process.env.PARITY_AT
