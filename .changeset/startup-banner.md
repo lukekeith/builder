@@ -2,4 +2,4 @@
 bump: patch
 kind: changed
 ---
-- The monitor starts with its cube and links in a violet box, and a glint crosses it as the cube settles. A terminal too narrow for the box gets them without it.
+- The monitor starts with its cube, its name in large letters, its version and its links in a violet box, and a glint crosses it as the cube settles. A terminal too narrow for the box gets them without it.

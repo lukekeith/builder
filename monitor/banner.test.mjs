@@ -45,8 +45,13 @@ test('to a pipe it is two plain lines with the address; to a terminal the mark w
       },
     },
   })
-  assert.ok(got.includes('http://localhost:4517/catalog') && got.includes('Builder') && !got.includes('\x1b['))
-  assert.equal(got.split('\n').length, 15) // a line of air, the box round the eight rows of the mark, a line of air
+  assert.ok(
+    got.includes('http://localhost:4517/catalog') &&
+      /Monitor v\d+\.\d+\.\d+/.test(got) &&
+      got.includes('█') &&
+      !got.includes('\x1b['),
+  )
+  assert.equal(got.split('\n').length, 17) // a line of air, the box round the ten rows of words, a line of air
 })
 
 /** what a terminal this wide is sent: a write each */
@@ -68,8 +73,8 @@ const linesOf = (s) => bare(s).split('\n').filter(Boolean)
 
 test('it is in a box whose sides line up, and without it in a terminal too narrow for one', async () => {
   const box = linesOf((await sent(100)).join(''))
-  assert.equal(box.length, 12)
-  assert.ok(box[0].startsWith('┏') && box[0].endsWith('┓') && box[11].startsWith('┗') && box[11].endsWith('┛'))
+  assert.equal(box.length, 14)
+  assert.ok(box[0].startsWith('┏') && box[0].endsWith('┓') && box[13].startsWith('┗') && box[13].endsWith('┛'))
   assert.ok(box.slice(1, -1).every((l) => l.startsWith('┃') && l.endsWith('┃')))
   const wide = [...box[0]].length
   assert.ok(box.every((l) => [...l].length === wide))

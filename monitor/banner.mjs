@@ -1,13 +1,14 @@
 // What the monitor prints when it starts (monitor/serve.mjs): in a box, the Builder mark — a cube drawn as its edges —
-// turning once into the corner-on view the logo has, and beside it where to open the dashboard. As it settles a glint
-// crosses the box from left to right. A terminal too narrow for the box gets the same without it.
+// turning once into the corner-on view the logo has, and beside it the name, the version and where to open the
+// dashboard. As it settles a glint crosses the box from left to right. A terminal too narrow for the box gets the same
+// without it.
 //
 //   await banner({ url, db, out? })   prints it; resolves when the cube has settled
 //   cube(turn) → [line…]              the mark at an angle (radians; 0 is the logo's view), as braille
 //
 // The turn is only for a terminal, and only the first time: under `node --watch` (dev:all) a restart after an edit
 // prints the mark still, so saving a file is not answered with an animation. NO_COLOR and a pipe get plain text.
-import { existsSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir, homedir } from 'node:os'
 import { join } from 'node:path'
 
@@ -96,18 +97,29 @@ const LOOK = {
   box: '38;5;99',
   near: '38;5;141',
   back: '38;5;61',
-  title: '1;97',
+  title: '38;5;141',
   url: '4;38;5;141',
   dim: '38;5;245',
   glint: '1;38;5;231',
 }
+// the name in letters three rows high, half blocks making six of them
+const TITLE = [
+  '██▀▀█▄ ██  ██ ██ ██    ██▀▀█▄ ██▀▀▀ ██▀▀█▄',
+  '██▀▀█▄ ██  ██ ██ ██    ██  ██ ██▀▀  ██▀██',
+  '██▄▄█▀ ▀█▄▄█▀ ██ ██▄▄▄ ██▄▄█▀ ██▄▄▄ ██  ██',
+]
+/** the builder this monitor is part of; nothing, where its manifest cannot be read */
+const release = () => {
+  try {
+    return ` v${JSON.parse(readFileSync(join(import.meta.dirname, '../.claude-plugin/plugin.json'), 'utf8')).version}`
+  } catch {
+    return ''
+  }
+}
 /** the lines beside the mark, each in pieces: [text, its look] */
 const says = ({ url, db }) => [
-  [],
-  [
-    ['Builder', 'title'],
-    [' monitor', 'dim'],
-  ],
+  ...TITLE.map((t) => [[t, 'title']]),
+  [[`Monitor${release()}`, 'dim']],
   [],
   [
     ['dashboard  ', 'dim'],
@@ -124,17 +136,21 @@ const says = ({ url, db }) => [
 const PAD = 2,
   GAP = 3, // between the mark and the words
   SHINE = 4 // how wide the glint is, in characters
+const blank = () => Array(COLS).fill({ ch: ' ', back: false })
 const lengthOf = (line) => line.reduce((n, [t]) => n + [...t].length, 0)
 
 /** one frame as characters with their looks: a row of [character, look] for each line, all as wide as each other */
 function frame(turn, text, width, boxed) {
   const inner = width - (boxed ? 2 : 0)
-  const rows = cells(turn).map((row, i) => {
+  const mark = cells(turn),
+    over = Math.floor((text.length - ROWS) / 2) // the words are higher than the mark, which is in the middle of them
+  const rows = text.map((said, i) => {
+    const row = mark[i - over] ?? blank()
     const line = [
       ...Array(PAD).fill([' ']),
       ...row.map((k) => [k.ch, k.back ? 'back' : 'near']),
       ...Array(GAP).fill([' ']),
-      ...text[i].flatMap(([t, look]) => [...t].map((ch) => [ch, look])),
+      ...said.flatMap(([t, look]) => [...t].map((ch) => [ch, look])),
     ]
     while (line.length < inner) line.push([' '])
     return line
@@ -185,7 +201,7 @@ export async function banner({ url, db, out = process.stdout, env = process.env,
     const TURN = 900, // ms it turns for
       FROM = 650, // when the glint sets out, as the cube slows
       ACROSS = 550, // how long it takes to cross
-      far = width + ROWS + 4 + SHINE,
+      far = width + text.length + 4 + SHINE,
       ease = (t) => 1 - (1 - t) ** 3,
       began = performance.now()
     let drawn = 0
