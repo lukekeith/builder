@@ -69,13 +69,13 @@ const linesOf = (s) => bare(s).split('\n').filter(Boolean)
 test('it is in a box whose sides line up, and without it in a terminal too narrow for one', async () => {
   const box = linesOf((await sent(100)).join(''))
   assert.equal(box.length, 12)
-  assert.ok(box[0].startsWith('╭') && box[0].endsWith('╮') && box[11].startsWith('╰') && box[11].endsWith('╯'))
-  assert.ok(box.slice(1, -1).every((l) => l.startsWith('│') && l.endsWith('│')))
+  assert.ok(box[0].startsWith('┏') && box[0].endsWith('┓') && box[11].startsWith('┗') && box[11].endsWith('┛'))
+  assert.ok(box.slice(1, -1).every((l) => l.startsWith('┃') && l.endsWith('┃')))
   const wide = [...box[0]].length
   assert.ok(box.every((l) => [...l].length === wide))
-  assert.equal(linesOf((await sent(wide)).join(''))[0][0], '╭') // as wide as the box is wide enough
+  assert.equal(linesOf((await sent(wide)).join(''))[0][0], '┏') // as wide as the box is wide enough
   const narrow = linesOf((await sent(wide - 1)).join(''))
-  assert.ok(!/[╭│╰]/.test(narrow.join('')) && narrow.join('').includes('http://localhost:4517/catalog'))
+  assert.ok(!/[┏┃┗]/.test(narrow.join('')) && narrow.join('').includes('http://localhost:4517/catalog'))
 })
 
 test('a glint crosses it once as the cube settles, and it ends as it is when it is printed still', async () => {

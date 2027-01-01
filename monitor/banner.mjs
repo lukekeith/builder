@@ -93,11 +93,11 @@ export const cube = (turn = 0) => cells(turn).map((row) => row.map((c) => c.ch).
 const home = (p) => (p.startsWith(homedir()) ? `~${p.slice(homedir().length)}` : p)
 // the 256-colour palette, which every terminal draws; [] is the terminal's own
 const LOOK = {
-  box: '38;5;33',
-  near: '38;5;75',
-  back: '38;5;25',
+  box: '38;5;99',
+  near: '38;5;141',
+  back: '38;5;61',
   title: '1;97',
-  url: '4;38;5;117',
+  url: '4;38;5;141',
   dim: '38;5;245',
   glint: '1;38;5;231',
 }
@@ -140,10 +140,10 @@ function frame(turn, text, width, boxed) {
     return line
   })
   if (!boxed) return rows
-  const side = ['│', 'box'],
-    edge = (a, b) => [...`${a}${'─'.repeat(inner)}${b}`].map((ch) => [ch, 'box']),
+  const side = ['┃', 'box'],
+    edge = (a, b) => [...`${a}${'━'.repeat(inner)}${b}`].map((ch) => [ch, 'box']),
     air = () => Array(inner).fill([' '])
-  return [edge('╭', '╮'), ...[air(), ...rows, air()].map((r) => [side, ...r, side]), edge('╰', '╯')]
+  return [edge('┏', '┓'), ...[air(), ...rows, air()].map((r) => [side, ...r, side]), edge('┗', '┛')]
 }
 /** the rows in colour; at: how far along the glint is, on a slant (null: there is none) */
 const paint = (rows, plain, at = null) =>
