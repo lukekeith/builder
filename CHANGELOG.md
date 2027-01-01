@@ -4,6 +4,15 @@
 `claude plugin tag --push`, which refuses to tag unless `plugin.json` and the marketplace entry
 agree — see [RELEASING.md](RELEASING.md).
 
+## 6.6.5
+
+Nothing to change in an existing `.claude/builder.md`.
+
+**Fixed:**
+- A timeline's “merged so far” counts the features of the run it is about, and no longer those of every run (“211 of 6”).
+- Spread's particles flow without skipping while agents are at work: new figures move the ones that are there, where they
+  were all made again each time. A timeline beside it is drawn again only when its picture changes.
+
 ## 6.6.4
 
 Nothing to change in an existing `.claude/builder.md`.
