@@ -1,19 +1,27 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { banner, cube } from './banner.mjs'
+import { banner, stack } from './banner.mjs'
 
-test("the mark is a cube of the same size at any turn, and the logo's view is the same left to right", () => {
-  for (const turn of [0, 0.4, -2, Math.PI]) {
-    const rows = cube(turn)
-    assert.equal(rows.length, 8)
-    assert.ok(rows.every((r) => [...r].length === 16))
+const dots = (rows) =>
+  rows.join('').replace(/./gu, (ch) => (ch === ' ' ? '' : (ch.charCodeAt(0) - 0x2800).toString(2).replaceAll('0', '')))
+    .length
+
+test('the blocks fall one after another into a stack, which then stays as it is', () => {
+  for (const ms of [0, 90, 300, 550, 700, 5000]) {
+    const rows = stack(ms)
+    assert.equal(rows.length, 11)
+    assert.ok(rows.every((r) => [...r].length === 19))
   }
-  const rows = cube(0),
-    dots = (ch) => (ch === ' ' ? 0 : ch.charCodeAt(0) - 0x2800)
-  assert.ok(rows.some((r) => r.trim()))
-  // seen from a corner the cube is a hexagon with an upright through its middle: as much drawn left of it as right
-  const side = (from, to) => rows.reduce((n, r) => n + [...r].slice(from, to).filter((ch) => dots(ch)).length, 0)
-  assert.ok(Math.abs(side(0, 8) - side(8, 16)) <= 8) // the upright itself is in one half: a column of eight rows
+  assert.equal(dots(stack(0)), 0) // the first is still out of sight
+  const one = stack(260),
+    two = stack(410),
+    three = stack(560)
+  assert.ok(dots(one) > 0 && dots(two) > dots(one) && dots(three) > dots(two) && dots(stack()) > dots(three))
+  assert.deepEqual(stack(5000), stack())
+  // in the end there is a row of air over it and under it, and no block sinks below the floor on its way
+  assert.deepEqual([stack()[0].trim(), stack()[10].trim()], ['', ''])
+  assert.ok(stack()[1].trim() && stack()[9].trim())
+  for (let ms = 0; ms < 900; ms += 10) assert.equal(stack(ms)[10].trim(), '')
 })
 
 test('to a pipe it is two plain lines with the address; to a terminal the mark with the address beside it', async () => {
@@ -83,7 +91,7 @@ test('it is in a box whose sides line up, and without it in a terminal too narro
   assert.ok(!/[┏┃┗]/.test(narrow.join('')) && narrow.join('').includes('http://localhost:4517/catalog'))
 })
 
-test('a glint crosses it once as the cube settles, and it ends as it is when it is printed still', async () => {
+test('a glint crosses it once as the last block lands, and it ends as it is when it is printed still', async () => {
   const GLINT = '\x1b[1;38;5;231m',
     moving = await sent(100, { still: false }),
     frames = moving.filter((s) => s.includes('\x1b[2K')),

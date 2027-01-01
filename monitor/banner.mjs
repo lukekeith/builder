@@ -1,38 +1,21 @@
-// What the monitor prints when it starts (monitor/serve.mjs): in a box, the Builder mark — a cube drawn as its edges —
-// turning once into the corner-on view the logo has, and beside it the name, the version and where to open the
-// dashboard. As it settles a glint crosses the box from left to right. A terminal too narrow for the box gets the same
-// without it.
+// What the monitor prints when it starts (monitor/serve.mjs): in a box, a small stack of blocks, each of them the
+// Builder mark — a cube from a corner, drawn as its edges — dropped into place one after another, and beside it the
+// name, the version and where to open the dashboard. As the last one lands a glint crosses the box from left to right.
+// A terminal too narrow for the box gets the same without it.
 //
-//   await banner({ url, db, out? })   prints it; resolves when the cube has settled
-//   cube(turn) → [line…]              the mark at an angle (radians; 0 is the logo's view), as braille
+//   await banner({ url, db, out? })   prints it; resolves when the stack is built and the glint has gone
+//   stack(ms) → [line…]               the blocks as braille, ms after the first set out; by default, in place
 //
-// The turn is only for a terminal, and only the first time: under `node --watch` (dev:all) a restart after an edit
-// prints the mark still, so saving a file is not answered with an animation. NO_COLOR and a pipe get plain text.
+// The fall is only for a terminal, and only the first time: under `node --watch` (dev:all) a restart after an edit
+// prints the stack still, so saving a file is not answered with an animation. NO_COLOR and a pipe get plain text.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir, homedir } from 'node:os'
 import { join } from 'node:path'
 
-const COLS = 16,
-  ROWS = 8,
+const COLS = 19,
+  ROWS = 11,
   W = COLS * 2,
-  H = ROWS * 4,
-  HALF = 8.4 // braille: 2 × 4 dots to a character
-const TILT = Math.atan(Math.SQRT1_2),
-  CORNER = Math.PI / 4 // seen from a corner: a quarter turn halved, then tipped forward
-const EDGES = [
-  [0, 1],
-  [1, 3],
-  [3, 2],
-  [2, 0],
-  [4, 5],
-  [5, 7],
-  [7, 6],
-  [6, 4],
-  [0, 4],
-  [1, 5],
-  [2, 6],
-  [3, 7],
-]
+  H = ROWS * 4 // braille: 2 × 4 dots to a character
 const DOT = [
   [0x01, 0x08],
   [0x02, 0x10],
@@ -40,63 +23,99 @@ const DOT = [
   [0x40, 0x80],
 ] // the bit of each dot of a braille character, by row then column
 
-/** the cube at a turn about its upright: [{ text, back: true where only the far edges pass }] a row at a time */
-function cells(turn) {
-  const a = CORNER + turn,
-    pts = []
-  for (let i = 0; i < 8; i++) {
-    const x = i & 1 ? 1 : -1,
-      y = i & 2 ? 1 : -1,
-      z = i & 4 ? 1 : -1
-    const rx = x * Math.cos(a) + z * Math.sin(a),
-      rz = -x * Math.sin(a) + z * Math.cos(a)
-    pts.push({ x: rx, y: y * Math.cos(TILT) - rz * Math.sin(TILT), z: y * Math.sin(TILT) + rz * Math.cos(TILT) })
-  }
-  // the corner behind the others: its three edges are the faint ones
-  const far = pts.reduce((m, p, i) => (p.z > pts[m].z ? i : m), 0)
-  const near = new Uint8Array(W * H),
-    back = new Uint8Array(W * H)
-  for (const [p, q] of EDGES) {
-    const to = p === far || q === far ? back : near,
-      A = pts[p],
-      B = pts[q]
-    const x0 = W / 2 + A.x * HALF,
-      y0 = H / 2 - A.y * HALF,
-      x1 = W / 2 + B.x * HALF,
-      y1 = H / 2 - B.y * HALF,
-      n = Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) * 2)
-    for (let s = 0; s <= n; s++) {
-      const x = Math.round(x0 + ((x1 - x0) * s) / n),
-        y = Math.round(y0 + ((y1 - y0) * s) / n)
-      if (x >= 0 && x < W && y >= 0 && y < H) to[y * W + x] = 1
-    }
-  }
-  const rows = []
-  for (let r = 0; r < ROWS; r++) {
-    const row = []
-    for (let c = 0; c < COLS; c++) {
-      let f = 0,
-        b = 0
-      for (let dy = 0; dy < 4; dy++)
-        for (let dx = 0; dx < 2; dx++) {
-          const i = (r * 4 + dy) * W + c * 2 + dx
-          if (near[i]) f |= DOT[dy][dx]
-          else if (back[i]) b |= DOT[dy][dx]
-        }
-      row.push({ ch: f | b ? String.fromCharCode(0x2800 + (f | b)) : ' ', back: !f && !!b })
-    }
-    rows.push(row)
-  }
-  return rows
+// a block seen from a corner, as the logo has it, in dots from its middle: six corners round it and one in the middle
+const A = 9, // half as wide as it is
+  B = 5, // what an edge going back falls by
+  S = 10 // an upright
+const CORNERS = [
+  [0, -S],
+  [A, -B],
+  [A, B],
+  [0, S],
+  [-A, B],
+  [-A, -B],
+  [0, 0],
+]
+const EDGES = [
+  [0, 1],
+  [1, 2],
+  [2, 3],
+  [3, 4],
+  [4, 5],
+  [5, 0],
+  [6, 1],
+  [6, 3],
+  [6, 5],
+]
+// where each of them stands, in the order they fall, from the back to the front: three on the floor, one on top
+const BLOCKS = [
+  [18, 24],
+  [18 - A, 24 + B],
+  [18 + A, 24 + B],
+  [18, 24 - S],
+]
+const EVERY = 150, // ms from one block to the next
+  FALL = 260, // how long one falls
+  HOP = 110, // and how long it bounces, this many dots high
+  HIGH = 2
+const LANDED = EVERY * (BLOCKS.length - 1) + FALL + HOP
+
+/** how far over its place a block is, ms after it set out */
+const above = (ms, y) => {
+  if (ms < FALL) return Math.round((y + S + 1) * (1 - (ms / FALL) ** 2)) // from out of sight, faster and faster
+  const t = (ms - FALL) / HOP
+  return t < 1 ? Math.round(HIGH * 4 * t * (1 - t)) : 0
 }
-export const cube = (turn = 0) => cells(turn).map((row) => row.map((c) => c.ch).join(''))
+
+/** the stack, ms after the first block set out: [{ ch, shade: only the dark side of one is here }] a row at a time */
+function cells(ms) {
+  const line = new Uint8Array(W * H),
+    shade = new Uint8Array(W * H)
+  const put = (to, x, y, v) => {
+    if (x >= 0 && x < W && y >= 0 && y < H) to[y * W + x] = v
+  }
+  BLOCKS.forEach(([cx, place], i) => {
+    const t = ms - i * EVERY
+    if (t < 0) return
+    const cy = place - above(t, place)
+    // it hides what is behind it, and its right side is dark
+    for (let x = -A; x <= A; x++) {
+      const reach = Math.round(S - (Math.abs(x) * B) / A)
+      for (let y = -reach; y <= reach; y++) {
+        put(line, cx + x, cy + y, 0)
+        put(shade, cx + x, cy + y, x > 0 && y > (-x * B) / A && (x + y * 2) % 4 === 0 ? 1 : 0)
+      }
+    }
+    for (const [p, q] of EDGES) {
+      const [x0, y0] = CORNERS[p],
+        [x1, y1] = CORNERS[q],
+        n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0))
+      for (let k = 0; k <= n; k++)
+        put(line, cx + Math.round(x0 + ((x1 - x0) * k) / n), cy + Math.round(y0 + ((y1 - y0) * k) / n), 1)
+    }
+  })
+  return Array.from({ length: ROWS }, (_, r) =>
+    Array.from({ length: COLS }, (_, c) => {
+      const of = (from) => {
+        let bits = 0
+        for (let dy = 0; dy < 4; dy++)
+          for (let dx = 0; dx < 2; dx++) if (from[(r * 4 + dy) * W + c * 2 + dx]) bits |= DOT[dy][dx]
+        return bits
+      }
+      const edge = of(line),
+        dark = edge ? 0 : of(shade)
+      return { ch: edge | dark ? String.fromCharCode(0x2800 + (edge | dark)) : ' ', shade: !!dark }
+    }),
+  )
+}
+export const stack = (ms = LANDED) => cells(ms).map((row) => row.map((c) => c.ch).join(''))
 
 const home = (p) => (p.startsWith(homedir()) ? `~${p.slice(homedir().length)}` : p)
 // the 256-colour palette, which every terminal draws; [] is the terminal's own
 const LOOK = {
   box: '38;5;99',
-  near: '38;5;141',
-  back: '38;5;61',
+  block: '38;5;141',
+  shade: '38;5;61',
   title: '38;5;141',
   edge: '38;5;99',
   url: '4;38;5;141',
@@ -138,21 +157,17 @@ const says = ({ url, db }) => [
 const PAD = 2,
   GAP = 3, // between the mark and the words
   SHINE = 4 // how wide the glint is, in characters
-const blank = () => Array(COLS).fill({ ch: ' ', back: false })
 const lengthOf = (line) => line.reduce((n, [t]) => n + [...t].length, 0)
 
 /** one frame as characters with their looks: a row of [character, look] for each line, all as wide as each other */
-function frame(turn, text, width, boxed) {
+function frame(ms, text, width, boxed) {
   const inner = width - (boxed ? 2 : 0)
-  const mark = cells(turn),
-    over = Math.floor((text.length - ROWS) / 2) // the words are higher than the mark, which is in the middle of them
-  const rows = text.map((said, i) => {
-    const row = mark[i - over] ?? blank()
+  const rows = cells(ms).map((row, i) => {
     const line = [
       ...Array(PAD).fill([' ']),
-      ...row.map((k) => [k.ch, k.back ? 'back' : 'near']),
+      ...row.map((k) => [k.ch, k.shade ? 'shade' : 'block']),
       ...Array(GAP).fill([' ']),
-      ...said.flatMap(([t, look]) => [...t].map((ch) => [ch, look])),
+      ...text[i].flatMap(([t, look]) => [...t].map((ch) => [ch, look])),
     ]
     while (line.length < inner) line.push([' '])
     return line
@@ -195,13 +210,12 @@ export async function banner({ url, db, out = process.stdout, env = process.env,
   try {
     writeFileSync(mark, '')
   } catch {
-    /* then it turns each time */
+    /* then they fall each time */
   }
   out.write('\n')
   if (!again) {
     // by the clock, not by frames: on a busy machine it drops frames and is over as soon
-    const TURN = 900, // ms it turns for
-      FROM = 650, // when the glint sets out, as the cube slows
+    const FROM = LANDED - 100, // ms: when the glint sets out, as the last block lands
       ACROSS = 550, // how long it takes to cross
       far = width + text.length + 4 + SHINE,
       ease = (t) => 1 - (1 - t) ** 3,
@@ -211,11 +225,10 @@ export async function banner({ url, db, out = process.stdout, env = process.env,
     try {
       for (let done = false; !done;) {
         const ms = performance.now() - began,
-          t = Math.min(1, ms / TURN),
           glint = (ms - FROM) / ACROSS,
-          shown = Math.ceil(ease(Math.min(1, t * 1.6)) * text.length), // the lines come in as it turns
+          shown = Math.ceil(ease(Math.min(1, ms / 560)) * text.length), // the lines come in as the blocks fall
           rows = frame(
-            (1 - ease(t)) * -Math.PI * 1.5,
+            ms,
             text.map((l, i) => (i < shown ? l : [])),
             width,
             boxed,
@@ -233,6 +246,6 @@ export async function banner({ url, db, out = process.stdout, env = process.env,
     } finally {
       out.write('\x1b[?25h')
     }
-  } else out.write(paint(frame(0, text, width, boxed), plain).join('\n') + '\n')
+  } else out.write(paint(frame(LANDED, text, width, boxed), plain).join('\n') + '\n')
   out.write('\n')
 }
