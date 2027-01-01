@@ -4,6 +4,45 @@
 `claude plugin tag --push`, which refuses to tag unless `plugin.json` and the marketplace entry
 agree — see [RELEASING.md](RELEASING.md).
 
+## 6.6.4
+
+Nothing to change in an existing `.claude/builder.md`.
+
+**Added:**
+- A panel's settings have a Data tab: everything its chart can show, each with what it is and what it is best for.
+  Picking one shows it in the same chart, set up as it was. Where there are many, badges such as Tokens and Spend
+  narrow them, and the other charts for the data are under the one that is on.
+- Escape closes a menu that is open in a panel's settings, and no longer the settings with it.
+- One index says which data each chart can show, and every chart, the Data tab and the monitor read it, so new data or a
+  new chart is offered everywhere at once. `GET /api/datasets` lists it.
+- A Spread view, in 3D: one surface that fades out on every side, with a peak rising from it for each type of work,
+  project or model. Where a peak stands says how long its runs usually take or what they come to (tool calls, tokens,
+  spend, lines, files, test runs), how broad it is how much that varies, how high it is how many there were. A run at
+  work can be a dot climbing its peak, which changes color past where 19 in 20 end (off unless asked for). It turns slowly, framed so that all
+  of it stays in view: a button in its title bar stops it, its speed is a slider
+  in its settings, as is how large it is drawn (half to one and a half times what fits), and dragging turns it by hand.
+- Its peaks can be live: as high as the tokens a second being written, or the runs at work, for each. They rise and sink
+  as it happens, and what flows over them can go faster the more is written. A peak for each project is every project's,
+  whatever is selected, unless the panel is pinned; where there is no room for all, those at work are the ones named.
+- It is drawn in particles, in streams or an even sheet of them that run across it and over the peaks (with their number, size and pace
+  to choose), or as a smooth surface. The values are KPIs on any side
+  of it, on the peaks, both or neither; the colors can be each peak's own, one color, or from one to another, left to
+  right. It is approved for dashboards.
+- The monitor has a copy of Three.js (r184) for it, loaded only when a page has this view.
+- In the catalog a view can have its main settings always on the bar at the top, with the rest behind a button: Spread has
+  how it is drawn, its particles, its values and its surface there.
+
+**Changed:**
+- The monitor works out the treemap's totals in about half the time, so a page waits less while agents are at work.
+- The Session view is told when a session starts or stops working, in place of asking every two seconds.
+- In a panel's settings, “Save as preset” is a quiet button: Apply is the one that stands out.
+- In a panel's settings and in the catalog, a change shows at once in the preview that is up, without the view being
+  drawn again from nothing: it keeps its place, its turn and its records. The dashboard itself changes only on Apply.
+
+**Fixed:**
+- A panel's settings open with what it shows: what was chosen in its title bar is in the form, and what is applied there
+  is what the panel shows from then on. A choice in the title bar used to go on overriding its settings, unseen.
+
 ## 6.6.2
 
 Nothing to change in an existing `.claude/builder.md`.
