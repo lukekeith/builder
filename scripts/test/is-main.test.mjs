@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os'
 import { join, dirname, relative } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+import './fixtures/quick-path.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 

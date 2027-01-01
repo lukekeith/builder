@@ -6,6 +6,7 @@ import { join, dirname } from 'node:path'
 import { spawnSync, execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { versionReport } from '../version.mjs'
+import './fixtures/quick-path.mjs'
 
 const VERSION = join(dirname(fileURLToPath(import.meta.url)), '..', 'version.mjs')
 const put = (root, files) => {

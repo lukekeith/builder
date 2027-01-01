@@ -7,6 +7,7 @@ import { spawnSync } from 'node:child_process'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { spy } from './fixtures/spy-reads.mjs'
 import { waitsOn } from '../program.mjs'
+import './fixtures/quick-path.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const LIST = join(HERE, '..', 'list-features.mjs')

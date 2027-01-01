@@ -5,6 +5,7 @@ import { join, dirname } from 'node:path'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { spawnSync, execFileSync } from 'node:child_process'
+import './fixtures/quick-path.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const REPO = realpathSync(join(HERE, '..', '..'))

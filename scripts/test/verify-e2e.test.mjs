@@ -7,6 +7,7 @@ import { join, dirname } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { git } from '../verify/git.mjs'
+import './fixtures/quick-path.mjs'
 
 const CLIENT = join(dirname(fileURLToPath(import.meta.url)), '..', 'verify', 'verify.mjs')
 // PORT is removed from the CLI's env: an ambient PORT in the developer's shell would otherwise

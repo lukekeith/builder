@@ -6,6 +6,7 @@ import { join, dirname } from 'node:path'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { impactOf, scopeTests, globToRegExp, spellings } from '../impact.mjs'
+import './fixtures/quick-path.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const IMPACT = join(HERE, '..', 'impact.mjs')

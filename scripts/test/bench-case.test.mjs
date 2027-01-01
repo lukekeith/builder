@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { spawn, spawnSync, execFileSync } from 'node:child_process'
 import { specCommits, replanCommits, resetToAudited, killableGroup, prepareClone, finishCase, applySpecs, maxPlanLines, planTasks, saveEvidence, removeClone, preflight } from '../bench-case.mjs'
 import { featureRange } from '../bench-replay-core.mjs'
+import './fixtures/quick-path.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const REPO = realpathSync(join(HERE, '..', '..'))

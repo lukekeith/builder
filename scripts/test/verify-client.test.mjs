@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url'
 import { git } from '../verify/git.mjs'
 import { openLedger } from '../verify/ledger.mjs'
 import { summarize, exitFor, ensureService } from '../verify/verify.mjs'
+import './fixtures/quick-path.mjs'
 
 const CLIENT = join(dirname(fileURLToPath(import.meta.url)), '..', 'verify', 'verify.mjs')
 const CONFIG = `---\nproject: X\nbase_branch: main\napps:\n  - name: a\n    path: .\nverify:\n  workers: 1\n  checks:\n    ok: { run: "test -f b.txt", tiers: [commit, phase, merge] }\n---\n`

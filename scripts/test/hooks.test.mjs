@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { leanRepo, git, LEAN } from './fixtures/lean-repo.mjs'
+import './fixtures/quick-path.mjs'
 
 const PLUGIN = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const SESSION_START = join(PLUGIN, 'hooks', 'session-start')

@@ -55,6 +55,7 @@ test('clearWorktree on a path that is already gone prunes and says not removed',
 
 // ---- the inventory ----------------------------------------------------------------------------
 import { inventory, summaryLine } from '../tidy-core.mjs'
+import './fixtures/quick-path.mjs'
 
 const CFG = { registry: 'docs/features', baseBranch: 'main' }
 const byName = (items) => Object.fromEntries(items.map((i) => [i.name, i]))
