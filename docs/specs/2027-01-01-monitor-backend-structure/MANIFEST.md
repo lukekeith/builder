@@ -1,14 +1,14 @@
 size: lg
 state: planned
 next: /builder:resume --path docs/specs/2027-01-01-monitor-backend-structure
-head: 1122618
+head: 5868dc4
 ticket: none
 branch: builder/2027-01-01-monitor-backend-structure
 pr: none
 apps: builder
 contract: none
 hold: none
-go-ahead: none
+go-ahead: auto (recommended) 2027-01-01
 tests: walk=risk review=end human=yes
 target: main
 walk: none
