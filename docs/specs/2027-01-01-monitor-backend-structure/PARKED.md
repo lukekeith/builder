@@ -27,6 +27,10 @@ lands"). An agent has walked the finished build and passed it; that is not a hum
 - Seen in both rounds, not counted as a failure: with no fleet or session on record, panels show
   "Error: No fleet has run in this project yet …" with a stack trace. Not compared with main.
 
+## Your choices
+1. Walk it yourself now — `/builder:resume --path docs/specs/2027-01-01-monitor-backend-structure`
+2. Leave it for now
+
 ## Recommended next step
 `/builder:resume --path docs/specs/2027-01-01-monitor-backend-structure` — it shows what was built and the walk; your
 `/builder:signoff` then lets it land.
