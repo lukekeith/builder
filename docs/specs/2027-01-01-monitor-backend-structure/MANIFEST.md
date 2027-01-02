@@ -1,7 +1,7 @@
 size: lg
-state: building
-next: /builder:resume --path docs/specs/2027-01-01-monitor-backend-structure
-head: b036657
+state: built
+next: /builder:agent-walk --path docs/specs/2027-01-01-monitor-backend-structure
+head: c36b940
 ticket: none
 branch: builder/2027-01-01-monitor-backend-structure
 pr: none
@@ -13,7 +13,7 @@ tests: walk=risk review=end human=yes
 target: main
 walk: none
 verify: none
-ready: pending "dev env (fleet walk lane)"
+ready: yes 2027-01-01 c36b940
 auto: on 2027-01-01
 blocked: none
 agent-walk: on 2027-01-01
