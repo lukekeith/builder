@@ -16,7 +16,7 @@ export default defineView({
       key: 'kpis',
       title: 'KPIs',
       type: 'note',
-      says: 'Chosen on the panel itself: the grid button left of settings in its title bar — click a KPI to change or remove it, drag to reorder, add from the catalog.',
+      says: 'Ticked in the Data tab of a panel’s settings. Their order, and how each is drawn, are set on the panel itself: the grid button in its title bar.',
     },
     {
       key: 'layout',

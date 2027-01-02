@@ -28,6 +28,6 @@ export default {
     { feed: 'waits', fields: ['open[].id', 'open[].status', 'open[].at', 'past[]'] },
   ],
   notes: [
-    "Which KPIs are shown, and how each is drawn, is chosen on the view itself: Edit KPIs here, the grid button in a panel's title bar.",
+    "Which KPIs are shown, and how each is drawn, is chosen on the view itself: Edit KPIs here, the grid button in a panel's title bar. Which are shown can be ticked in the Data tab of a panel's settings too.",
   ],
 }

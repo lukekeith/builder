@@ -22,6 +22,7 @@ import { timelinesIn } from '../../lib/timelines.js'
 import { settled } from '../../schema/picks.js'
 import { dialog, FADE } from '../../ui/layout/dialog/dialog.js'
 import { button } from '../../ui/primitive/button/button.js'
+import { tilesOf } from '../../schema/tiles.js'
 import { field, textBox } from '../../ui/primitive/field/field.js'
 
 let shown = null // closes the one that is open
@@ -114,6 +115,13 @@ export function panelSettings(
   })
   const data = dataTab({
     pick: showData,
+    tiles: (text) => {
+      draft.config = { ...draft.config, kpis: text }
+      delete draft.config.set
+      const { kpis, ...rest } = draft.memory ?? {} // what was picked on the panel itself is in the text
+      if (kpis != null) draft.memory = Object.keys(rest).length ? rest : null
+      draw()
+    },
     draw: (way) => choice(vizzes.find((x) => x.name === way.view).id, way, metric, 'data'),
   })
   const pre = presets({
@@ -177,19 +185,21 @@ export function panelSettings(
         .map((s) => ({ ...s, title: vizzes.find((x) => x.name === s.view).title })),
       way = shownAs(metric, name, draft.config)
     pre.offer(data.has(name))
-    data.show({ view: name, on: metric?.id ?? null, ways, way: ways.find((w) => w.view === way?.view) ?? null })
+    data.show({
+      view: name,
+      on: metric?.id ?? null,
+      ways,
+      way: ways.find((w) => w.view === way?.view) ?? null,
+      tiles: name === 'kpis' ? tilesOf(draft.config, draft.memory) : null,
+    })
   }
   /** another dataset, in the same chart, which stays as it is set up */
   function showData(id, set) {
     const { name, options } = view(),
-      key = toldBy(name),
       config = { ...draft.config }
     for (const k of Object.keys(shownAs(metric, name, config)?.config ?? {})) delete config[k]
     Object.assign(config, set)
-    // a tile stays the kind of tile it is. So many tokens is no target for commits, and what is good of one is
-    // not of the other
-    const kind = name === 'kpis' && /^[\w-]+(:[^,]*)?$/.exec(draft.config[key] ?? '')?.[1]
-    if (kind) config[key] += kind.replace(/:(b-t|g-)[^:]*/g, '')
+    // so many tokens is no target for commits
     for (const o of options) if (o.type === 'amount') delete config[o.key]
     draft.config = config
     metric = METRICS.find((m) => m.id === id)
@@ -384,7 +394,13 @@ export function panelSettings(
       if (document.querySelector('.select-menu')) return // it closes that, and not the settings under it
       e.stopPropagation()
       close()
-    } else if (e.key === 'Enter' && e.target.tagName === 'INPUT' && e.target.type !== 'checkbox' && !go.hidden) apply()
+    } else if (
+      e.key === 'Enter' &&
+      e.target.tagName === 'INPUT' &&
+      !['checkbox', 'search'].includes(e.target.type) &&
+      !go.hidden
+    )
+      apply()
   }
   addEventListener('keydown', onKey, true)
   box.open()

@@ -97,3 +97,11 @@ export const write = (list) =>
     .join(',')
 /** a ready-made list, by name */
 export const fromSet = (name) => (SETS[name] ?? SETS.overview).map((x) => blank(x.id ?? x, x.as))
+/** the text of the tiles a panel shows: its own list, as its edit mode keeps it, else what it is set to */
+export const tilesOf = (config, memory) => memory?.kpis ?? (config?.kpis || write(fromSet(config?.set)))
+/** the text with a KPI taken off, or put last: as `was` has it, or as any new one is */
+export function toggled(text, id, was = blank(id)) {
+  const list = read(text),
+    rest = list.filter((t) => t.id !== id)
+  return write(rest.length < list.length ? rest : [...list, was])
+}

@@ -1,10 +1,11 @@
 // The Data tab of a panel's settings: every dataset its chart can show (schema/datasets.js), each with what it is and
 // what it is best for. One that is picked is shown in the same chart; under it are the other charts that can show it.
 //
-//   const d = dataTab({ pick, draw })
+//   const d = dataTab({ pick, draw, tiles })
 //     pick(dataset id, set)   one was picked; set: the options that have the chart show it
 //     draw(shown)             another chart was, for the dataset that is on: one of `ways`
-//   d.el · d.show({ view, on, ways, way })   view: its name · on: the id of the dataset it shows, or null
+//     tiles(text)             the KPIs of a KPIs panel are others now, which has a list of its own (figures.js)
+//   d.el · d.show({ view, on, ways, way, tiles })   view: its name · on: the id of the dataset it shows, or null
 //     ways: [{ view, config, title }] the charts that can show that one, way: the one of them it is in
 //   Few are all in sight. Of more than FEW, badges over them leave those of one subject.
 import { datasetsOf, describe } from '../../schema/datasets.js'
@@ -12,13 +13,16 @@ import { toldBy } from '../../schema/metrics.js'
 import { h } from '../../ui/el.js'
 import { scrollView } from '../../ui/layout/scrollview/scrollview.js'
 import { thumb } from './choosing.js'
+import { figures } from './figures.js'
 
 const FEW = 8
-export function dataTab({ pick, draw }) {
+export function dataTab({ pick, draw, tiles }) {
   const sv = scrollView(),
     badges = h('div', { class: 'tags', role: 'group', 'aria-label': 'subject' }),
-    el = h('div', { class: 'data' }, badges, sv.el),
-    list = sv.content
+    one = h('div', { class: 'data' }, badges, sv.el),
+    list = sv.content,
+    many = figures({ pick: tiles, under: () => (now.ways.length > 1 ? ways() : null) }),
+    el = h('div', { class: 'data' }, one, many.el)
   let now = { view: null, on: null, ways: [], way: null },
     tag = null
   list.classList.add('data-list')
@@ -72,14 +76,6 @@ export function dataTab({ pick, draw }) {
     if (!tags.includes(tag)) tag = null
     badges.hidden = !tags.length
     badges.replaceChildren(badge(null, 'All'), ...tags.map((t) => badge(t, t)))
-    if (now.view === 'kpis' && !now.on)
-      return list.replaceChildren(
-        h(
-          'p',
-          {},
-          'This panel shows several figures. Choose them on the panel itself: the grid button left of settings in its title bar.',
-        ),
-      )
     list.replaceChildren(
       ...all.filter((d) => !tag || describe(d.id, now.view).tags.includes(tag)).map((d) => card(d, told)),
     )
@@ -89,11 +85,15 @@ export function dataTab({ pick, draw }) {
     /** is there anything to say of a view? */
     has: (view) => datasetsOf(view).length > 0,
     show(next) {
+      const kpis = next.view === 'kpis'
+      one.hidden = kpis
+      many.el.hidden = !kpis
       const fresh = next.view !== now.view,
         find = () => list.querySelector(`[data-id="${next.on}"]`),
         was = find()?.getBoundingClientRect().top,
         held = list.contains(document.activeElement)
       now = next
+      if (kpis) return many.show(next.tiles, fresh)
       if (fresh) tag = null
       render()
       const card = find()
