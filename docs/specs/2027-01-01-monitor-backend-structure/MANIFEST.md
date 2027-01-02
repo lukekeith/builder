@@ -1,7 +1,7 @@
 size: lg
-state: building
+state: built
 next: /builder:resume --path docs/specs/2027-01-01-monitor-backend-structure
-head: b036657
+head: 0949e37
 ticket: none
 branch: builder/2027-01-01-monitor-backend-structure
 pr: none

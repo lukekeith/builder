@@ -340,3 +340,7 @@ The plan, task by task: `docs/specs/2027-01-01-monitor-backend-structure/PLAN.md
 - Phase 5 · Task 18 · `Feed` and `SocketHub`
 - Phase 6 · Task 19 · One `Monitor`
 - Phase 6 · Task 20 · No breach is left, and how it is laid out
+
+## Fixes
+
+- [x] builder: a transcript that grows shows within about two seconds, also when `projects/` is made after the monitor starts — expected about 2 s, saw 2.6 to 14.5 s in the API and 2.9 to 14.8 s on the page (agent walk round 1). Cause: `Transcripts.start()` in `monitor/agents/transcripts.mjs` tries to watch `<config>/projects` once; with no such folder the error is swallowed and only the 15 s pass reads. With the folder there at the start it took about 0.5 s. Ruling: main tries only once too, so this is a bug from before; §Testing's walk starts on an empty folder and asks for two seconds, so it is fixed here, openly and only this: the watch is tried again until it holds, and `stop()` still ends everything. Its test makes the folder after the start. It needs a changeset. Done in 0949e37: tried every second until it holds, then what was written to in the last day is read; phase tier GREEN. The next walk covers only this.
