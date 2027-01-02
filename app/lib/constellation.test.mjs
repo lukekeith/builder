@@ -1,6 +1,19 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { ALONE, besideAt, KEPT, agentsOf, aheadOf, aliveAt, callsBy, seats, stopAt, usually } from './constellation.js'
+import {
+  amountBy,
+  keyOf,
+  ALONE,
+  besideAt,
+  KEPT,
+  agentsOf,
+  aheadOf,
+  aliveAt,
+  callsBy,
+  seats,
+  stopAt,
+  usually,
+} from './constellation.js'
 
 const row = (id, parent, a, b, more) => ({
   id,
@@ -137,4 +150,19 @@ test('what is usual is said from three that had ended by then', () => {
 test('an agent of a session starts beside it and moves out to the rim', () => {
   const at = [0, KEPT / 2, KEPT, 2 * KEPT].map((past) => besideAt(1000, 1000 + past))
   assert.deepEqual(at, [ALONE, ALONE / 2, 0, 0])
+})
+
+test('how much an agent had come to, out of bins of ten minutes', () => {
+  const step = 600000,
+    it = { a: 10.5 * step, b: 12.25 * step }, // half way into one bin, and a quarter into the last
+    bins = [10, 4, 11, 10, 12, 2],
+    at = [10.5, 10.75, 11, 11.5, 12.25, 20].map((t) => Math.round(amountBy(bins, step, it, t * step) * 100) / 100)
+  assert.deepEqual(at, [0, 2, 4, 9, 16, 16])
+  assert.equal(amountBy(undefined, step, it, 12 * step), 0)
+})
+test('an agent has one key, whichever feed it is out of', () => {
+  const full = keyOf({ id: '0123456789ab/agent-77', parent: '0123456789ab' })
+  assert.equal(keyOf({ id: '77', parent: '01234567' }), full)
+  assert.notEqual(keyOf({ id: '0123456789ab', parent: null }), full)
+  assert.equal(keyOf({ id: '0123456789ab', parent: null }), keyOf({ id: '01234567', parent: null }))
 })

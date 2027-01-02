@@ -21,6 +21,7 @@ import tokens from './tokens/view.js'
 import tokenHeatmap from './token-heatmap/view.js'
 import testRuns from './test-runs/view.js'
 import runDensity from './run-density/view.js'
+import rankFlow from './rank-flow/view.js'
 import bars from './bars/view.js'
 import dayClock from './day-clock/view.js'
 import spread from './spread/view.js'
@@ -49,6 +50,7 @@ export const VIEWS = Object.fromEntries(
     tokenHeatmap,
     testRuns,
     runDensity,
+    rankFlow,
     bars,
     dayClock,
     spread,

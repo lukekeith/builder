@@ -17,6 +17,13 @@ const CLOCK = { drawn: 'clock' },
 const LINE = { sections: 'none', trends: 'none', as: 'level', axes: 'simple' },
   BAR = { drawn: 'ranked', by: 'project' },
   MAP = { group: '', within: '', labels: 'center' }
+const over =
+    (period) =>
+    (drawn, ...of) =>
+      Object.fromEntries(of.map((metric) => [metric, { drawn, period }])),
+  week = over('7'),
+  quarter = over('90')
+/** of a view: its looks in turn, or the one each metric has */
 const LOOKS = {
   // two looks do not simply take turns, or each would have a column of its own
   'day-clock': [CLOCK, RINGS, RINGS, CLOCK, RINGS, CLOCK, CLOCK],
@@ -39,6 +46,16 @@ const LOOKS = {
     { drawn: 'surface', colors: 'blend' },
     { by: 'project' },
   ),
+  'agent-constellation': mixed({ layout: 'closing' }, { layout: 'bloom' }, {}, { layout: 'bloom' }, { layout: 'hive' }),
+  // by what it ranks: there is some of these most days, and of the rest in most weeks
+  'rank-flow': {
+    ...week('ribbons', 'spend', 'tokens', 'tool-calls', 'files-changed'),
+    ...week('shares', 'active-time', 'lines-added'),
+    ...week('lines', 'test-runs', 'failed-steps'),
+    ...quarter('ribbons', 'commits', 'tasks-done', 'agent-runs'),
+    ...quarter('shares', 'features-landed', 'sessions'),
+    ...quarter('lines', 'fleet-runs'),
+  },
   bars: mixed(
     BAR,
     {},
@@ -66,7 +83,7 @@ export function lookOf(view, metric, n) {
   const looks = (KNOWN[metric] && FEWER[view]) || LOOKS[view]
   if (!looks) return {}
   if (view === 'chart' && live) return looks[0]
-  const look = looks[n % looks.length]
+  const look = Array.isArray(looks) ? looks[n % looks.length] : looks[metric]
   // only what is added up has a running total
   return look.as === 'total' && kpi?.how !== 'sum' ? { ...LINE, trends: 'all' } : look
 }

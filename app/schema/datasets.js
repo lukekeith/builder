@@ -137,6 +137,7 @@ export const CHARTS = {
   chart: { form: 'figure', key: 'kpi', usual: 'spend' },
   tokens: { shows: ['tokens', 'tokens-rate'] },
   'token-heatmap': { form: 'hours', key: 'measure', usual: 'tokens' },
+  'rank-flow': { form: 'shares', key: 'measure', usual: 'spend' },
   bars: { form: 'shares', key: 'measure', usual: 'tokens' },
   focus: {
     form: 'shares',
@@ -152,7 +153,7 @@ export const CHARTS = {
   spread: { form: 'runs', key: 'measure', usual: 'active-time' },
   trends: { shows: ['active-time'] },
   tunnel: { shows: ['active-time'] },
-  'agent-constellation': { shows: ['agents-now'] },
+  'agent-constellation': { form: 'runs', key: 'measure', usual: 'active-time', shows: ['agents-now'] },
   equalizer: { shows: ['agents-now'] },
   'running-now': { shows: ['agents-now'] },
   'agent-timeline': { shows: ['fleet-runs', 'agent-runs'] },

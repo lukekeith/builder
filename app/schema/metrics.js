@@ -46,6 +46,7 @@ export const chartOf = {
   timeline: 'timeline',
   equalizer: 'heatmap',
   'token-heatmap': 'heatmap',
+  'rank-flow': 'line',
   bars: 'bar',
   focus: 'treemap',
   'run-density': 'density',

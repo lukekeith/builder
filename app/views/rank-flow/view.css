@@ -1,0 +1,154 @@
+:where(.v-rank-flow) {
+  .rf {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    color: var(--text);
+    background: var(--bg);
+    font-size: 12px;
+    line-height: 16px;
+    font-variant-numeric: tabular-nums;
+    outline: none;
+  }
+  .rf b {
+    color: var(--text);
+    font-weight: 600;
+  }
+  .rf-top {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 4px 18px;
+    height: 34px;
+    padding: 0 12px;
+    color: var(--dim);
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .rf-map {
+    position: relative;
+    flex: 1 1 0;
+    min-height: 0;
+  }
+  .rf svg {
+    position: absolute;
+    left: 0;
+    top: 0;
+    user-select: none;
+  }
+  .rf text {
+    fill: var(--dim);
+    font-size: 11px;
+    pointer-events: none;
+  }
+  .rf text.main {
+    fill: var(--text);
+    font-weight: 600;
+  }
+  .rf .name text.main {
+    font-size: 12px;
+  }
+  .rf [data-k] {
+    cursor: pointer;
+  }
+  .rf .bar,
+  .rf .dots {
+    fill: var(--c);
+  }
+  /* solid, and not seen through: where two cross one is over the other */
+  .rf .flow {
+    fill: color-mix(in srgb, var(--c) 34%, var(--bg));
+    stroke: var(--bg);
+    stroke-width: 1;
+  }
+  .rf .line,
+  .rf .faint,
+  .rf .lead {
+    fill: none;
+    stroke: var(--c);
+    stroke-width: 2.5;
+  }
+  .rf .faint {
+    stroke-opacity: 0.28;
+  }
+  .rf .lead {
+    stroke-width: 1;
+    stroke-opacity: 0.6;
+  }
+  .rf .hit {
+    fill: none;
+    pointer-events: all;
+  }
+  .rf path.hit {
+    stroke: transparent;
+    stroke-width: 18;
+    pointer-events: stroke;
+  }
+  .rf .lit .flow,
+  .rf .lit .bar,
+  .rf .lit .dots {
+    stroke: var(--text);
+    stroke-width: 1;
+  }
+  .rf .lit .line {
+    stroke-width: 4;
+  }
+  .rf .guide {
+    stroke: var(--edge);
+  }
+  .rf .off {
+    opacity: 0.16;
+  }
+  .rf-none {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    padding: 12px;
+    text-align: center;
+    color: var(--dim);
+  }
+  .rf [hidden] {
+    display: none;
+  }
+  .rf-tip {
+    position: absolute;
+    z-index: 2;
+    min-width: 170px;
+    pointer-events: none;
+    background: var(--pop);
+    border: 1px solid var(--edge);
+    border-radius: 5px;
+    padding: 7px 10px;
+    color: var(--dim);
+    white-space: nowrap;
+  }
+  .rf-tip p {
+    margin: 0 0 4px;
+  }
+  .rf-tip div {
+    display: grid;
+    grid-template-columns: 8px 1fr 20px auto;
+    align-items: center;
+    gap: 8px;
+    line-height: 18px;
+  }
+  .rf-tip i {
+    width: 8px;
+    height: 8px;
+  }
+  .rf-tip em {
+    font-style: normal;
+    font-size: 11px;
+  }
+  .rf-tip .on span {
+    color: var(--text);
+    font-weight: 600;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .rf [data-k] {
+      transition: opacity 0.16s;
+    }
+  }
+}

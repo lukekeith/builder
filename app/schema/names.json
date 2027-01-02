@@ -39,6 +39,40 @@
  "agent-constellation": {
   "title": "Agent constellation",
   "options": {
+   "measure": {
+    "title": "Sized by",
+    "values": [
+     "tokens",
+     "active-time",
+     "spend",
+     "tool-calls",
+     "lines-added",
+     "files-changed",
+     "test-runs"
+    ],
+    "names": [
+     "tokens",
+     "active time",
+     "spend",
+     "tool calls",
+     "lines added",
+     "files changed",
+     "test runs"
+    ]
+   },
+   "kinds": {
+    "title": "Shows",
+    "values": [
+     "all",
+     "features",
+     "sessions"
+    ],
+    "names": [
+     "everything",
+     "features",
+     "sessions and agent runs"
+    ]
+   },
    "layout": {
     "title": "Layout",
     "values": [
@@ -50,6 +84,28 @@
      "Closing in",
      "Bloom",
      "Hive"
+    ]
+   },
+   "names": {
+    "title": "Agent names",
+    "values": [
+     "on",
+     "off"
+    ],
+    "names": [
+     "shown",
+     "hidden"
+    ]
+   },
+   "ahead": {
+    "title": "Still to come",
+    "values": [
+     "on",
+     "off"
+    ],
+    "names": [
+     "shown",
+     "hidden"
     ]
    }
   }
@@ -1128,6 +1184,90 @@
    },
    "color": {
     "title": "Color"
+   }
+  }
+ },
+ "rank-flow": {
+  "title": "Rank flow",
+  "options": {
+   "measure": {
+    "title": "Ranked by",
+    "values": [
+     "tokens",
+     "active-time",
+     "spend",
+     "commits",
+     "tool-calls",
+     "agent-runs",
+     "sessions",
+     "fleet-runs",
+     "lines-added",
+     "files-changed",
+     "test-runs",
+     "failed-steps",
+     "tasks-done",
+     "features-landed"
+    ],
+    "names": [
+     "tokens",
+     "active time",
+     "spend",
+     "commits",
+     "tool calls",
+     "agent runs",
+     "sessions",
+     "fleet runs",
+     "lines added",
+     "files changed",
+     "test runs",
+     "failed steps",
+     "tasks completed",
+     "features landed"
+    ]
+   },
+   "by": {
+    "title": "Ranks",
+    "values": [
+     "project",
+     "work",
+     "model"
+    ],
+    "names": [
+     "projects",
+     "types of work",
+     "models"
+    ]
+   },
+   "period": {
+    "title": "Period",
+    "values": [
+     "1",
+     "7",
+     "30",
+     "90"
+    ],
+    "names": [
+     "24 hours",
+     "7 days",
+     "30 days",
+     "90 days"
+    ]
+   },
+   "most": {
+    "title": "How many"
+   },
+   "drawn": {
+    "title": "Drawn as",
+    "values": [
+     "ribbons",
+     "shares",
+     "lines"
+    ],
+    "names": [
+     "ribbons",
+     "shares",
+     "lines"
+    ]
    }
   }
  },

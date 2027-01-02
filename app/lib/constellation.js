@@ -5,6 +5,8 @@
 //   callTimes(row)           the moments of its calls
 //   besideAt(a, t)           where an agent of a session is, which has no way to go: further out the longer ago it
 //                            was sent
+//   keyOf(row)               an agent, the same in every feed
+//   amountBy(bins, step, agent, t)   how much of a measure it had come to by then (the `measure` feed)
 //   callsBy(agent, t)        how many calls it had made by then
 //   aliveAt(agent, t)        it is at work then
 //   stopAt(feature, stops, t)   what it has stopped for and not gone on from, or null
@@ -27,6 +29,21 @@ export function callTimes({ a, ev }) {
   return calls.sort((p, q) => p - q)
 }
 
+/** the feeds have an agent's id, and its parent's, in full or cut short */
+const last = (id) => id.slice(id.lastIndexOf('/') + 1).replace(/^agent-/, '')
+export const keyOf = ({ id, parent }) => `${(parent ?? id).slice(0, 8)}/${parent ? last(id) : ''}`
+
+/** bins: [place, how much, …], each `step` ms long, counted from 1970. Of one it is in the middle of, its share */
+export function amountBy(bins, step, { a, b }, t) {
+  let sum = 0
+  for (let i = 0; i < (bins?.length ?? 0); i += 2) {
+    const from = Math.max(a, bins[i] * step),
+      to = Math.max(from + 1, Math.min(b, (bins[i] + 1) * step))
+    sum += bins[i + 1] * Math.min(1, Math.max(0, (t - from) / (to - from)))
+  }
+  return sum
+}
+
 /** where a session is drawn, 0 the rim to 1 main: it is not on its way anywhere, so it stays */
 export const ALONE = 0.5
 /** how long an agent of a session stays on show */
@@ -43,6 +60,7 @@ export function agentsOf(rows, { name, runs }, read) {
         task = taskOf(x.what)
       return {
         id: `${name}/${x.parent}/${x.id}`,
+        key: keyOf(x),
         feature: name,
         role,
         task,
@@ -127,10 +145,10 @@ export function seats(ps, { room, near }) {
 }
 
 const ENOUGH = 3 // of a kind, before it is said what is usual
-/** → { role: ms } */
-export function usually(agents, t) {
+/** amount(agent): what each came to, or how long it took → { role: the middle one } */
+export function usually(agents, t, amount = (x) => x.b - x.a) {
   const took = {}
-  for (const x of agents) if (x.b <= t) (took[x.role] ??= []).push(x.b - x.a)
+  for (const x of agents) if (x.b <= t) (took[x.role] ??= []).push(amount(x))
   return Object.fromEntries(
     Object.entries(took)
       .filter(([, l]) => l.length >= ENOUGH)

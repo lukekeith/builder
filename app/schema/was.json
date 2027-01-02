@@ -5797,7 +5797,18 @@
     ]
   },
   "agent-constellation": {
+    "measure": [["tokens",["tokens"]],["active-time",[null,"","unknown","active-time"]],["spend",["spend"]],["tool-calls",["tool-calls"]],["lines-added",["lines-added"]],["files-changed",["files-changed"]],["test-runs",["test-runs"]]],
+    "kinds": [["all",[null,"","unknown","all"]],["features",["features"]],["sessions",["sessions"]]],
     "layout": [["closing",[null,"","unknown","closing"]],["bloom",["bloom"]],["hive",["hive"]]],
+    "names": [[true,[null,"","unknown","on"]],[false,["off"]]],
+    "ahead": [[true,[null,"","unknown","on"]],[false,["off"]]],
     "s": [[null,[null,""]],[0,["0"]],[2,["2"]]]
+  },
+  "rank-flow": {
+    "measure": [["tokens",["tokens"]],["active-time",["active-time"]],["spend",[null,"","unknown","spend"]],["commits",["commits"]],["tool-calls",["tool-calls"]],["agent-runs",["agent-runs"]],["sessions",["sessions"]],["fleet-runs",["fleet-runs"]],["lines-added",["lines-added"]],["files-changed",["files-changed"]],["test-runs",["test-runs"]],["failed-steps",["failed-steps"]],["tasks-done",["tasks-done"]],["features-landed",["features-landed"]]],
+    "by": [["project",[null,"","unknown","project"]],["work",["work"]],["model",["model"]]],
+    "period": [["1",["1"]],["7",[null,"","unknown","7"]],["30",["30"]],["90",["90"]]],
+    "most": [[6,[null,"","unknown","6"]],[2,["2","1"]],[6,["6","99"]]],
+    "drawn": [["ribbons",[null,"","unknown","ribbons"]],["shares",["shares"]],["lines",["lines"]]]
   }
 }

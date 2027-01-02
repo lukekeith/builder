@@ -6,11 +6,14 @@ import { MINUTE } from '../../schema/units.js'
 const LONG = 1.25 // times as long as is usual: said
 const time = (ms) => duration(ms / MINUTE)
 
-export function agentCard(x, { usual, along, own, of }) {
-  const times = usual ? x.took / usual : 0
+/** sizes: what agents are sized by (sizes.js) · usual: how long its kind takes · amount: and how much it comes to */
+export function agentCard(x, { usual, amount, sizes, along, own, of }) {
+  const times = usual ? x.took / usual : 0,
+    said = sizes.said && sizes.id !== 'tool-calls'
   return card(x.what, of.several ? `${of.label} · ${of.project}` : of.label, [
     [x.live ? 'at work' : 'took', time(x.took)],
     ['usually', usual ? time(usual) + (times > LONG ? ` · ${times.toFixed(1)}× as long` : '') : null],
+    [sizes.title, said ? sizes.said(x.amount) + (amount ? ` · usually ${sizes.said(amount)}` : '') : null],
     ['calls', x.n + (x.live ? ` · ${x.rate} in the last minute` : '')],
     [
       'alongside',
@@ -20,7 +23,7 @@ export function agentCard(x, { usual, along, own, of }) {
   ])
 }
 
-export function featureCard(f) {
+export function featureCard(f, sizes) {
   const n = f.agents.filter((x) => x.live).length,
     tasks = f.ahead.filter((x) => x.role === 'implement').length
   return card(f.label, f.project, [
@@ -30,6 +33,7 @@ export function featureCard(f) {
     ['needs you', f.stop?.why ?? (f.stop ? 'it has stopped' : null)],
     ['next', f.stop?.next],
     ['agents', `${f.agents.length} sent out${n ? `, ${n} at work` : ''}`],
+    [sizes.title, sizes.said ? sizes.said(f.amount) : null],
     ['still to do', tasks ? `${tasks} task${tasks > 1 ? 's' : ''}` : null],
   ])
 }

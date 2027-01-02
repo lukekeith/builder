@@ -99,18 +99,18 @@ export function bloom(pen, scene) {
       const live = ease(`${a.id} bw`, a.live ? 1 : 0, 1),
         most = R - core - 3,
         per = long / usual(a.role),
-        len = Math.max(0, ease(`${a.id} bl`, Math.min(a.took * per, most), 0)),
+        len = Math.max(0, ease(`${a.id} bl`, Math.min(Math.max(a.amount * per, 2), most), 0)),
         color = colorOf(a.role),
         alpha = tint(a) * (f.merged ? 0.55 : 1),
         lit = ring(a),
         mid = -TURN / 4 + slot * (k + 0.5),
         [c, s] = [Math.cos(mid), Math.sin(mid)]
       petal(k, len, faded(color, (0.34 + 0.66 * live) * alpha), lit > 0.01 ? faded(INK.bright, lit) : null)
-      if (R > 60) {
+      if (R > 60 && scene.notch) {
         g.strokeStyle = faded(INK.bg, 0.25 + 0.4 * live)
         g.lineWidth = 1
         for (let n = 0; n < a.n; n++) {
-          const r = (a.calls[n] - a.a) * per
+          const r = scene.notch(a, n) * per
           if (r > len) break
           g.beginPath()
           g.arc(x, y, core + 3 + r, mid - slot / 2 + 0.02, mid + slot / 2 - 0.02)
@@ -119,7 +119,7 @@ export function bloom(pen, scene) {
       }
       for (let r = core + 4; r < core + 4 + Math.max(len, 1); r += 9)
         hit(a, x + c * r, y + s * r, Math.max(2, (r * slot) / 2))
-      if (a.live && R > 78)
+      if (a.live && R > 78 && scene.names)
         later.push(() => {
           const r = core + len + 12
           if (alpha > 0.5)
@@ -212,7 +212,7 @@ export function hive(pen, scene) {
         px = ease(`${a.id} hx`, hx, x),
         py = ease(`${a.id} hy`, hy, y),
         live = ease(`${a.id} hw`, a.live ? 1 : 0, 1),
-        full = ease(`${a.id} hf`, a.live ? clamp(a.took / usual(a.role), 0.06, 1) : 1, 0),
+        full = ease(`${a.id} hf`, a.live ? clamp(a.amount / usual(a.role), 0.06, 1) : 1, 0),
         alpha = tint(a) * (f.merged ? 0.55 : 1),
         color = colorOf(a.role),
         lit = ring(a)

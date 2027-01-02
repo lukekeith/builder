@@ -1,0 +1,42 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { bandsOf, rankFlow } from '../../lib/rank-flow.js'
+import { frame, lines, ribbons } from './plot.js'
+
+const flow = rankFlow([
+    { name: 'shop', v: [4, 0, 0, 2] },
+    { name: 'docs', v: [1, 3, 0, 0] },
+  ]),
+  count = (path, letter) => path.split(letter).length - 1
+
+test('the first bar is at one edge and the last at the other, or at the names', () => {
+  for (const [W, names] of [
+    [900, 132],
+    [400, 92],
+    [200, 0],
+  ]) {
+    const fr = frame(W, 300, 7)
+    assert.equal(fr.names, names)
+    assert.equal(fr.x(0), 0)
+    assert.ok(Math.abs(fr.x(6) + fr.wide - fr.right) < 0.5)
+    assert.deepEqual([-20, 0, fr.mid(3), W + 50].map(fr.nearest), [0, 0, 3, 6])
+  }
+})
+test('a bar with nothing is not drawn, and nothing runs between two such', () => {
+  const [shop, docs] = ribbons(bandsOf(flow), frame(900, 300, 4))
+  assert.equal(count(shop.bars, 'M'), 2)
+  assert.equal(count(shop.flow, 'M'), 2)
+  assert.equal(count(docs.flow, 'M'), 2)
+})
+test('a line is faint to and from a bar with nothing, and a dot is for a bar with some', () => {
+  const [shop, docs] = lines(
+    flow,
+    flow.list.map((p) => p.slots),
+    frame(900, 300, 4),
+  )
+  assert.equal(count(shop.dots, 'M'), 2)
+  assert.equal(shop.line, '')
+  assert.equal(count(shop.faint, 'M'), 3)
+  assert.equal(count(docs.line, 'M'), 1)
+  assert.equal(count(docs.hit, 'M'), 3)
+})

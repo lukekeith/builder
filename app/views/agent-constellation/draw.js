@@ -9,7 +9,7 @@ import { usually } from '../../lib/constellation.js'
 import { ALL } from '../../lib/context.js'
 import { page } from '../../lib/flat.js'
 import { KIND } from '../../lib/fleet.js'
-import { clamp } from '../../lib/num.js'
+import { clamp, median } from '../../lib/num.js'
 import { INK } from '../../lib/palette.js'
 import { projectColors } from '../../lib/projects.js'
 import { clock, duration, esc, monthDay } from '../../lib/text.js'
@@ -20,6 +20,7 @@ import { closing } from './closing.js'
 import { everything } from './everything.js'
 import { glide, ink } from './ink.js'
 import { standing } from './model.js'
+import { sizesOf } from './sizes.js'
 import { bloom, hive } from './teams.js'
 
 const LAYOUTS = { closing, bloom, hive }
@@ -60,15 +61,44 @@ export async function mount(panel) {
     { start, until } = records
 
   // ── how things stand at a moment ──
-  const usual = { at: NaN, of: {} }
-  const usualOf = (role) => usual.of[role] ?? (LENGTH[role] ?? 10) * MINUTE
+  const usual = { at: NaN, of: {}, amount: {}, typical: 1 }
+  /** how much of what they are sized by is usual for a kind: where most of it has none, what is for all of them */
+  const usualOf = (role) => usual.amount[role] || (sizes.said ? usual.typical : (LENGTH[role] ?? 10) * MINUTE)
+  const stale = () => {
+    usual.at = NaN
+    dirty = true
+  }
+  let set = { ...panel.options },
+    sizes = await sizesOf(panel, set.measure, () => stale())
+  function useUsual(t) {
+    if (Math.abs(t - usual.at) < MINUTE) return
+    const agents = records.agents().filter((x) => x.b <= t),
+      all = agents.map(sizes.whole).filter((n) => n > 0)
+    Object.assign(usual, {
+      at: t,
+      of: usually(agents, t),
+      amount: usually(agents, t, sizes.whole),
+      typical: median(all) || (sizes.said ? 1 : 10 * MINUTE),
+    })
+  }
   const gone = new Map() // name → { team, at }: what has just left the list, while its slice closes
   let were = []
   function teamsAt(t) {
-    if (!(Math.abs(t - usual.at) < MINUTE)) Object.assign(usual, { at: t, of: usually(records.agents(), t) })
-    const there = records.at(t),
+    useUsual(t)
+    const there = records
+        .at(t)
+        .filter(({ model }) => set.kinds === 'all' || model.alone === (set.kinds === 'sessions')),
       several = every || new Set(there.map(({ model }) => model.project)).size > 1
-    return there.map(({ model, row }) => standing(model, t, { stops: records.stops, row, several }))
+    return there.map(({ model, row }) => {
+      const f = standing(model, t, { stops: records.stops, row, several }),
+        agents = f.agents.map((x) => ({ ...x, amount: sizes.by(x, t) }))
+      return {
+        ...f,
+        agents,
+        ahead: set.ahead ? f.ahead : [],
+        amount: agents.reduce((n, x) => n + x.amount, 0) + sizes.own(model, t),
+      }
+    })
   }
   /** and what has just gone, where it was */
   function withGone(teams, now) {
@@ -155,7 +185,17 @@ export async function mount(panel) {
     choice.set({ value: v })
     dirty = true
   }
-  panel.changes((to) => show(to.layout))
+  panel.changes(async (to) => {
+    const other = to.measure !== set.measure
+    set = { ...to }
+    show(to.layout)
+    if (!other) return
+    const next = await sizesOf(panel, to.measure, () => stale())
+    if (next.id !== set.measure) return next.stop() // it was changed again since
+    sizes.stop()
+    sizes = next
+    stale()
+  })
   if (panel.form === 'widget') pg.put(choice)
   else {
     const runs = document.createElement('select')
@@ -229,9 +269,11 @@ export async function mount(panel) {
     const at = lit && hits.findLast((h) => h.id === lit.id)
     if (!at) return
     const html = lit.team
-      ? featureCard(lit)
+      ? featureCard(lit, sizes)
       : agentCard(lit, {
           usual: usual.of[lit.role],
+          amount: usual.amount[lit.role],
+          sizes,
           along: along.size,
           of: teams.find((f) => f.name === lit.feature),
           own: teams.find((f) => f.name === lit.feature).agents.filter((x) => along.has(x.id)).length,
@@ -303,6 +345,9 @@ export async function mount(panel) {
         ease,
         colorOf,
         usual: usualOf,
+        typical: usual.typical,
+        notch: sizes.notch,
+        names: set.names,
         calls: callsOf(now),
         tint: (x) => ease(`${x.id} tint`, tints(x), 1),
         ring: (x) => ease(`${x.id} ring`, lit?.id === x.id ? 1 : 0, 0),
@@ -319,6 +364,9 @@ export async function mount(panel) {
         ['agents at work', agents.filter((x) => x.live).length],
         ...(stuck ? [['needs you', stuck, INK.redHot]] : []),
         ['calls / min', agents.reduce((n, x) => n + (x.live ? x.rate : 0), 0) + teams.reduce((n, f) => n + f.rate, 0)],
+        ...(sizes.said && sizes.id !== 'tool-calls'
+          ? [[sizes.title, sizes.short(teams.reduce((n, f) => n + f.amount, 0))]]
+          : []),
         every ? ['merged today', merged] : ['merged', `${merged} of ${teams.filter((f) => !f.alone).length}`],
       ],
       said = JSON.stringify(rows)

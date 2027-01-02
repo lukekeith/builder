@@ -70,5 +70,5 @@ test('the index, asked either way', () => {
     spend.forms.map((f) => f.form),
     ['figure', 'shares', 'hours', 'runs'],
   )
-  assert.equal(spend.charts.length, 9)
+  assert.equal(spend.charts.length, 11)
 })

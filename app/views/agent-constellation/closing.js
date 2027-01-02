@@ -95,9 +95,12 @@ export function closing(pen, scene) {
         live = ease(`${x.id} live`, x.live ? 1 : 0, 0),
         px = ease(`${x.id} x`, hx, head[0]),
         py = ease(`${x.id} y`, hy, head[1]),
-        ended = Math.min(gap * 0.42, (small ? 1.5 : 2.2) + Math.sqrt(x.n) * (small ? 0.45 : 0.85)),
-        busy = (small ? 4.6 : 7.5) + Math.min(3, x.rate),
-        size = ease(`${x.id} r`, x.live ? busy : ended, 0),
+        ended = Math.min(
+          gap * 0.42,
+          (small ? 1.5 : 2.2) + Math.min(3, Math.sqrt(x.amount / scene.typical)) * (small ? 1.8 : 3.4),
+        ),
+        busy = (small ? 4.6 : 7) + Math.min(3, x.rate),
+        size = ease(`${x.id} r`, x.live ? Math.max(busy, ended) : ended, 0),
         alpha = tint(x) * (1 - out * 0.5) * on,
         color = colorOf(x.role),
         lit = ring(x)
@@ -116,7 +119,7 @@ export function closing(pen, scene) {
       if (lit > 0.01) dot(px, py, size + 4 * lit, null, faded(INK.bright, lit))
       hit(x, px, py, size)
       block(px - size, py - size, px + size, py + size)
-      if (x.live && named && !small)
+      if (x.live && named && !small && scene.names)
         later.push(() => {
           if (alpha < 0.5) return
           const right = px >= head[0],

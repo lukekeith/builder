@@ -122,6 +122,24 @@
    "all"
   ]
  },
+ "rank-flow": {
+  "who is ranked": [
+   "Projects",
+   "Types of work",
+   "Models"
+  ],
+  "the period": [
+   "24 hours",
+   "7 days",
+   "30 days",
+   "90 days"
+  ],
+  "drawn as": [
+   "Ribbons",
+   "Shares",
+   "Lines"
+  ]
+ },
  "ridges": {
   "how much time to watch": [
    "last 24 h",
