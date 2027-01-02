@@ -1,0 +1,84 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { Session } from '../../stores/session/index.js'
+import { timelineOf } from '../../lib/timelines.js'
+import { looking } from './looking.js'
+
+const H = 3600000,
+  FLEET = { kind: 'fleet', id: 'r1' },
+  NEW = { id: 'r2', project: 'p2' }
+const open = async ({
+  focus = null,
+  everything = true,
+  provided = ['project', 'run'],
+  search = '',
+  work = null,
+} = {}) => {
+  globalThis.location = new URL(`http://x/d/1${search}`)
+  globalThis.history = { replaceState: (_, __, u) => (globalThis.location = new URL(u)) }
+  const heard = {},
+    now = {},
+    session = new Session()
+  session.selection.provide(provided)
+  const dashboards = {
+    projects: async () => ({ ok: true, body: [{ id: 'p1' }, { id: 'p2' }] }),
+    focus: async () => ({ ok: true, body: { project: 'p1', running: now.running } }),
+  }
+  const feeds = { on: (topic, fn) => ((heard[topic] = fn), () => {}), read: async () => work }
+  await looking({ domain: { dashboards, feeds }, session, focus, everything })
+  return { session, now: () => session.selection.now, start: async (r) => ((now.running = r), heard.work()) }
+}
+/** two projects' records: a session, and two fleet runs of the first, the later one begun twenty hours on */
+const records = (t) => ({
+  projects: ['shop', 'docs'],
+  ids: ['p1', 'p2'],
+  units: [{ id: 's1', p: 1, k: 'session', title: 'x', feature: null, a: t, b: t + H, n: 5 }],
+  fleets: [
+    { id: 'r1', p: 0, a: t, b: t + 2 * H, feats: ['a'] },
+    { id: 'r3', p: 0, a: t + 20 * H, b: t + 21 * H, feats: ['b'] },
+  ],
+})
+
+// D3, D15, D21
+test('a fleet that starts is looked at, and picked only until Running now is approved', async () => {
+  const d = await open(),
+    old = await open({ everything: false })
+  for (const x of [d, old]) await x.start(NEW)
+  assert.deepEqual([d.now().project, d.now().fleetRun, d.now().seen, d.now().run], ['p2', 'r2', 'r2', null])
+  assert.deepEqual([old.now().run, old.now().picked], [{ kind: 'fleet', id: 'r2' }, false])
+})
+// D20
+test('with only a run to pick, a fleet that starts does not move the project a picked run is shown in', async () => {
+  const focus = { project: 'p1', fleetRun: 'r1', seen: 'r1', picked: true, run: FLEET }
+  const d = await open({ focus, provided: ['run'] })
+  await d.start(NEW)
+  assert.deepEqual([d.now().project, d.now().fleetRun, d.now().seen, d.now().run], ['p1', 'r1', 'r2', FLEET])
+})
+test('only a run the dashboard picked by itself is dropped on opening', async () => {
+  const run = async (focus) =>
+    (await open({ focus: { project: 'p1', fleetRun: 'r1', seen: 'r1', run: FLEET, ...focus } })).now()
+  const mine = await run({ picked: true }),
+    session = { kind: 'session', ids: ['s1'], at: 5 }
+  assert.deepEqual(
+    [(await run({})).run, mine.run, mine.picked, (await run({ run: session })).run],
+    [null, FLEET, true, session],
+  )
+})
+// D22, D25
+test('a link is picked where there is no work list to read it', async () => {
+  const t = Date.now() - 50 * H,
+    work = records(t)
+  const search = `?run=session:s1:${t}&run=fleet:r1`,
+    session = { kind: 'session', ids: ['s1'], at: t }
+  const one = await open({ search, work, provided: ['run'] })
+  assert.deepEqual([one.now().run, one.now().more, one.now().project], [session, [FLEET], 'p2'])
+  const old = await open({ search: '?run=fleet:r1', work, provided: ['run'] })
+  assert.deepEqual([old.now().took, old.now().fleetRun, Math.round((old.session.clock.now() - t) / H)], [true, 'r1', 1])
+  assert.equal((await open({ search, work })).now().run, null) // the work list takes it
+})
+test('timelines laid out after a link moved the clock show that moment', async () => {
+  const t = Date.now() - 50 * H
+  const d = await open({ search: '?run=fleet:r1', work: records(t), provided: ['run'] })
+  d.session.timelines.set([timelineOf('a', { params: { span: '12h' } })])
+  assert.equal(d.session.timelines.viewEnd, t + 2.5 * H)
+})

@@ -3,12 +3,12 @@
 // failed and waiting on someone, sessions going, agents out, money spent — whatever this machine happens to hold.
 //
 //   sampleDb(now)   a database in memory with the same tables, filled the same way every time (only the clock moves:
-//                   everything is placed back from `now`), served under /sample/api by serve.mjs
+//                   everything is placed back from `now`), served under /sample/api by web/server.mjs
 //
 // Nothing here is real: the projects, features, titles and file names are invented.
-import { open } from './store.mjs'
+import { Store } from './core/store.mjs'
 import { sampleTests } from './sample-tests.mjs'
-import { derive, link } from './collect/fleet.mjs'
+import { ownersOf } from './web/owners.mjs'
 import { DAY, HOUR, MINUTE as MIN } from '../app/schema/units.js'
 
 const PROJECTS = ['shop', 'blog', 'docs', 'billing', 'mobile']
@@ -128,7 +128,18 @@ function rng(seed) {
 }
 
 export function sampleDb(now = Date.now()) {
-  const db = open(':memory:'),
+  const pid = (name) => `sample-${name}`
+  const db = new Store(':memory:', {
+      // in place of the test service's files (testruns/tests.mjs)
+      tests: (at) => sampleTests(Object.fromEntries(PROJECTS.map((name) => [name, pid(name)])), at),
+      // in place of asking git (reports/commits.mjs commitsBy)
+      commits: (s) =>
+        s
+          .all(
+            "select s.at, a.project_id p from step s join agent a on a.id = s.agent_id where s.kind = 'commit' order by s.at",
+          )
+          .map((r) => [r.at, r.p]),
+    }),
     R = rng(20261229),
     R2 = rng(7), // the tokens have a run of numbers of their own, so what was made before them stays as it was
     R3 = rng(11) // and so does what the steps come to
@@ -145,7 +156,6 @@ export function sampleDb(now = Date.now()) {
     serial++
     return `${h(8)}-${h(4)}-${h(4)}-${h(4)}-${h(8)}${serial.toString(16).padStart(4, '0')}`
   }
-  const pid = (name) => `sample-${name}`
 
   db.tx(() => {
     for (const name of PROJECTS)
@@ -568,9 +578,10 @@ export function sampleDb(now = Date.now()) {
     fleetRun('blog', FEATURES.blog.slice(0, 2), now - 16 * DAY)
     fleetRun('blog', FEATURES.blog.slice(2, 4), now - 5 * DAY)
     fleetRun('mobile', FEATURES.mobile, now - 7 * DAY)
+    const { fleets } = ownersOf(db)
     for (const name of ['shop', 'billing', 'blog', 'mobile']) {
-      derive(db, pid(name), now)
-      link(db, pid(name), now)
+      fleets.derive(pid(name), now)
+      fleets.link(pid(name), now)
     }
 
     // ── everyday work: sessions somebody ran, and headless agent runs, over the last weeks ──
@@ -643,12 +654,5 @@ export function sampleDb(now = Date.now()) {
         { rate: 1.3, steps: true, usd: mins * 0.05, going: true },
       )
   })
-  const ids = Object.fromEntries(PROJECTS.map((name) => [name, pid(name)]))
-  db.tests = (at) => sampleTests(ids, at) // in place of the test service's files (feeds/tests.mjs)
-  db.commits = db
-    .all(
-      "select s.at, a.project_id p from step s join agent a on a.id = s.agent_id where s.kind = 'commit' order by s.at",
-    )
-    .map((r) => [r.at, r.p]) // in place of asking git (kpis.mjs commitsBy)
   return db
 }

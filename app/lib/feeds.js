@@ -1,6 +1,6 @@
 // What the monitor sends: every feed the views draw from, its fields described once. The catalog shows them in a view's
-// docs and checks the records on screen against them; feeds.test.mjs checks the monitor's own answers, so a feed that
-// changes without its description fails a test.
+// docs and checks the records on screen against them; monitor/reports/feeds.test.mjs checks the monitor's own answers,
+// so a feed that changes without its description fails a test.
 //
 //   FEEDS[id] = { path, about, code, of?, fields: [{ at, type, about, optional, nullable, values }] }
 //     path   where it is asked for; of: it is about one run, whose id goes in the address (?ids=)
@@ -232,7 +232,11 @@ export const FEEDS = {
     path: '/api/sessions',
     code: "panel.data.watch('sessions', fn)",
     about: 'The Claude sessions open on this machine now, and which are at work. There are none in the sample records.',
-    fields: [f('sessions{}.busy', 'flag', 'it is at work now'), f('sessions{}.since', 'time', 'since when')],
+    fields: [
+      f('sessions{}.busy', 'flag', 'it is at work now'),
+      f('sessions{}.since', 'time', 'since when'),
+      f('sessions{}.asks', 'flag', 'it has stopped to ask you something', opt),
+    ],
   },
   projects: {
     path: '/api/projects',

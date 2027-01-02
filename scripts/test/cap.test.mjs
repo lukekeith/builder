@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { join, dirname } from 'node:path'
+import './fixtures/quick-path.mjs'
 
 const CAP = join(dirname(fileURLToPath(import.meta.url)), '..', 'cap.mjs')
 const cap = (...args) => spawnSync('node', [CAP, ...args], { encoding: 'utf8' })

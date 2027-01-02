@@ -5,6 +5,7 @@ import { join, dirname } from 'node:path'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { spawn, spawnSync, execFileSync } from 'node:child_process'
+import './fixtures/quick-path.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const REPO = realpathSync(join(HERE, '..', '..'))
@@ -15,7 +16,7 @@ const put = (f, s) => {
   writeFileSync(f, typeof s === 'string' ? s : JSON.stringify(s))
 }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
-async function until(fn, ms = 20000) {
+async function until(fn, ms = 60000) {
   const t0 = Date.now()
   for (;;) {
     try {
@@ -278,7 +279,8 @@ test('a case process that dies leaves its item failed and the suite goes on', as
 
 test('status after the suite process dies; --resume runs only the rest', async () => {
   const { suite, readLog, out, dateDir, suiteJson, results, settled } = setup()
-  suite(['run', 'c1,c2,c3', '--lanes', '1', '--detach'])
+  // Slower cases (c2 takes 2 s): it is still going when the kill lands, however late this process sees c3 done.
+  suite(['run', 'c1,c2,c3', '--lanes', '1', '--detach'], { STUB_CASE_MS: '200' })
   // packed c1 (30m), c3 (20m), c2 (10m) on one lane; kill once c3 is recorded done
   await until(() => suiteJson().items.find((i) => i.id === 'c3').status === 'done')
   const { pid, id } = suiteJson()

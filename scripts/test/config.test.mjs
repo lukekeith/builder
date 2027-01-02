@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { loadConfig, parseEnvPairs, hasAgentWalk } from '../config.mjs'
 import { execFileSync } from 'node:child_process'
+import './fixtures/quick-path.mjs'
 
 const APPS = 'apps:\n  - name: app\n    path: app/\n    role: app\n    commit: auto'
 const cfgWith = (extra) => {

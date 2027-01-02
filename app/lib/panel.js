@@ -4,7 +4,8 @@
 // two panels may show the same view at once.
 //
 //   const p = makePanel(view, host, values)   view: its definition (schema/view.js) and its mount(panel)
-//   await p.mount()     draws it; settles when it is drawn, or has said why it can't be
+//   await p.mount()     draws it; settles when it is drawn, or has said why it can't be. On a dashboard, one that found
+//                       nothing to draw (Nothing) is drawn anew when another project or run is looked at
 //   p.dispose()         undoes everything added through the panel, and takes its element away
 //   p.panel             the panel as it is now: a new one after each restart
 //   p.pause(on)         its frames stop, and go on where they were
@@ -53,6 +54,7 @@ function one(view, host, values, { restart, choose }) {
     frames = new Set(),
     el = host.element(classOf(view.name))
   let gone = false,
+    waits = false, // it found nothing to draw and has gone, but what it said is still there to be read, and pressed
     paused = false,
     given = values, // what its settings were read from
     takes = null // how the view takes other settings without being drawn again
@@ -96,7 +98,7 @@ function one(view, host, values, { restart, choose }) {
         return session.selection.now
       },
       set: (work) => {
-        if (!gone) session.selection.pick(work)
+        if (!gone || waits) session.selection.pick(work)
       },
     },
     /** { w, h } of the element, in its own pixels (observed) */
@@ -236,9 +238,9 @@ function one(view, host, values, { restart, choose }) {
     cleanup: keep,
     /**
      * another view, drawn in this panel in this one's place: its own settings, styles and name, and the rest is this
-     * panel's
+     * panel's. bar: the title bar it is given (panel.bar), where that is not this panel's own
      */
-    async draw(other) {
+    async draw(other, { bar = panel.bar } = {}) {
       const name = classOf(other.name)
       el.classList.add(name)
       host.named?.(other)
@@ -246,6 +248,7 @@ function one(view, host, values, { restart, choose }) {
         const { mount } = await loaded(other)
         const inner = Object.create(panel, {
           view: { value: other },
+          bar: { value: bar },
           options: { value: Object.freeze(read(other, given)), writable: true },
           // it is told in its own options, not in those of the view that draws it
           changes: {
@@ -305,7 +308,9 @@ function one(view, host, values, { restart, choose }) {
         } else if (!f.id) f.id = requestAnimationFrame(f.run)
       }
     },
-    dispose() {
+    /** waiting: what it put on the page stays until it is drawn anew, and what is pressed there can still pick */
+    dispose({ waiting = false } = {}) {
+      waits = waiting
       if (gone) return
       gone = true
       for (const off of [...undo].reverse()) {
@@ -338,8 +343,17 @@ export async function loaded(view, again = '') {
 /** @param {any} view @param {any} host @param {Record<string, any>} [values] */
 export function makePanel(view, host, values = {}) {
   let now = null,
-    paused = false
+    paused = false,
+    unwait = () => {}
+  /** what the dashboard is looking at, as far as it is for this panel: one held to a project keeps that */
+  const lookedAt = () => {
+    const { project, runs } = host.session.selection.context
+    return JSON.stringify([host.pin == null ? project : host.pin, runs])
+  }
   async function mount() {
+    unwait()
+    const shared = !!host.session.shared, // on a dashboard
+      was = shared ? lookedAt() : null
     const mine = (now = one(view, host, values, {
         restart: again,
         choose: (key, value) => {
@@ -359,7 +373,17 @@ export function makePanel(view, host, values = {}) {
       pre.textContent = e.stack || String(e)
       el.append(pre)
       panel.loading.done()
-      mine.dispose()
+      const waiting = shared && e instanceof Nothing
+      mine.dispose({ waiting })
+      // what the view listened with is gone: the panel hears for it that the dashboard looks at something else
+      if (waiting)
+        unwait = mobx.when(
+          () => lookedAt() !== was,
+          () => {
+            host.waiting?.start()
+            again()
+          },
+        )
       return
     }
     panel.loading.done()
@@ -392,6 +416,7 @@ export function makePanel(view, host, values = {}) {
     dispose() {
       const was = now
       now = null
+      unwait()
       was?.dispose()
       was?.el.remove()
     },

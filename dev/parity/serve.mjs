@@ -3,13 +3,14 @@
 //   const side = await start('next')   → { url, at, tick(ms), get(path), stop(), log() }
 //
 // It cannot read a real record. Its environment is built from nothing, node itself refuses any file outside
-// .builder/parity/, and before it is handed over it must answer with the invented projects and no others.
+// its room (trees.mjs), and before it is handed over its first pass is done and it must answer with the invented
+// projects and no others: what is worked out is then the same whenever it is first asked for.
 import { spawn, execFileSync } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, rmSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { dirname, join } from 'node:path'
 import { address, kept as asPinned } from './ids.mjs'
-import { WORK, PIN, folder, make, tree } from './trees.mjs'
+import { AGAINST, WORK, PIN, folder, make, tree } from './trees.mjs'
 
 export const T0 = Date.UTC(2026, 11, 16, 17, 30) // a Wednesday, half past twelve where the monitor is run
 export const ZONE = 'America/New_York'
@@ -40,9 +41,10 @@ export const flags = (git = false) => [
   '--import',
   PRELOAD,
 ]
-const tools = () => {
+/** what a side loads from its room */
+export const tools = () => {
   mkdirSync(WORK, { recursive: true })
-  for (const f of ['preload.mjs', 'seed.mjs']) cpSync(join(import.meta.dirname, f), join(WORK, f))
+  for (const f of ['preload.mjs', 'hold.mjs', 'seed.mjs']) cpSync(join(import.meta.dirname, f), join(WORK, f))
 }
 
 /** the records both sides open, made once by the pinned code */
@@ -81,6 +83,8 @@ const taken = (port) =>
     s.listen(port, '127.0.0.1', () => s.close(() => yes(false)))
   })
 
+// fill(folder) is called in place of copying the seed, to write records the side then reads
+// names: the projects it must answer with
 export async function start(side, o = {}) {
   for (let i = 0; ; i++) {
     try {
@@ -93,12 +97,24 @@ export async function start(side, o = {}) {
     }
   }
 }
-async function begin(side, { change = null, port = null, dev = false, git = false, fresh = true, own = side } = {}) {
+async function begin(
+  side,
+  {
+    change = null,
+    port = null,
+    dev = false,
+    git = false,
+    fresh = true,
+    own = side,
+    fill = null,
+    names = PROJECTS,
+  } = {},
+) {
   if (port === 4517) throw new Error('4517 is the real monitor')
   if (port && (await taken(port))) throw new Error(`port ${port} is in use`)
   port ??= await freePort()
   tools()
-  const kept = seed()
+  const kept = fill ? null : seed()
   let at = own === side ? make(side, { change }) : tree(side) // many of one side at once: the tree was made before them
   if (dev && own !== side) {
     cpSync(at, tree(own), { recursive: true })
@@ -109,9 +125,12 @@ async function begin(side, { change = null, port = null, dev = false, git = fals
       rmSync(join(folder(own), d), { recursive: true, force: true })
       mkdirSync(join(folder(own), d), { recursive: true })
     }
-    const db = join(folder(own), 'config', 'builder', 'monitor.db')
-    mkdirSync(dirname(db), { recursive: true })
-    cpSync(kept, db)
+    if (fill) fill(folder(own))
+    else {
+      const db = join(folder(own), 'config', 'builder', 'monitor.db')
+      mkdirSync(dirname(db), { recursive: true })
+      cpSync(kept, db)
+    }
   }
   const child = spawn(
     process.execPath,
@@ -125,9 +144,11 @@ async function begin(side, { change = null, port = null, dev = false, git = fals
   let log = '',
     now = T0,
     gone = null,
-    listening = false
+    listening = false,
+    passed = false
   child.on('message', (m) => {
     if (m?.listening) listening = true
+    if (m?.passed) passed = true
   })
   child.stdout.on('data', (d) => (log += d))
   child.stderr.on('data', (d) => (log += d))
@@ -139,9 +160,10 @@ async function begin(side, { change = null, port = null, dev = false, git = fals
   )
   const url = `http://127.0.0.1:${port}`
   const get = async (path) => {
-    const r = await fetch(url + (side === 'next' ? address(path) : path))
+    const inTodaysIds = side === 'next' || AGAINST
+    const r = await fetch(url + (inTodaysIds ? address(path) : path))
     if (!r.ok) throw new Error(`${r.status} ${path}`)
-    return side === 'next' ? JSON.parse(asPinned(await r.text())) : r.json()
+    return inTodaysIds ? JSON.parse(asPinned(await r.text())) : r.json()
   }
   const stop = async () => {
     child.kill()
@@ -155,17 +177,12 @@ async function begin(side, { change = null, port = null, dev = false, git = fals
           new Error(`${side} did not start (${gone}):\n${log}`),
           gone === 98 ? { code: 'TAKEN' } : null,
         )
-      try {
-        if (!listening) throw new Error('not listening yet')
-        await get('/api/projects')
-        break
-      } catch (e) {
-        if (i > 200) throw new Error(`${side} is not answering: ${e.message}\n${log}`)
-      }
+      if (listening && passed) break
+      if (i > 200) throw new Error(`${side} is not answering: ${listening ? 'no first pass' : 'not listening'}\n${log}`)
       await new Promise((yes) => setTimeout(yes, 50))
     }
-    const names = (await get('/api/projects')).map((p) => p.name).sort()
-    if (names.join() !== PROJECTS.join())
+    const answered = (await get('/api/projects')).map((p) => p.name).sort()
+    if (answered.join() !== [...names].sort().join())
       throw new Error(`${side} answered with projects that were not invented here: stopped before any page was opened`)
   } catch (e) {
     await stop()

@@ -6,6 +6,7 @@ import { execFileSync } from 'node:child_process'
 import { join, relative, resolve } from 'node:path'
 import { leanRepo, run as runScript, git, readText, SCRIPTS } from './fixtures/lean-repo.mjs'
 import { promptOf, fill, taskBlock, modelFor, effortFor, citedDecisions } from '../dispatch.mjs'
+import './fixtures/quick-path.mjs'
 
 const BUILDER = join(SCRIPTS, '..')
 const WS = (r) => join(r.root, '.builder', r.feature)

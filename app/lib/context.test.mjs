@@ -5,9 +5,10 @@ import { LISTED } from './views.js'
 import { VIEWS } from '../views/index.js'
 
 const picked = { project: 'p1', fleetRun: 'r1', run: { kind: 'fleet', id: 'r1' }, seen: 'r1' }
+const CAN = ['project', 'run']
 test('a dashboard with nothing to pick in looks at everything, whatever was picked before', () => {
-  assert.deepEqual(contextOf(picked, false), { scope: 'all', project: ALL, fleetRun: null, run: null, runs: [] })
-  assert.deepEqual(contextOf({ project: null }, true), {
+  assert.deepEqual(contextOf(picked, []), { scope: 'all', project: ALL, fleetRun: null, run: null, runs: [] })
+  assert.deepEqual(contextOf({ project: null }, CAN), {
     scope: 'all',
     project: ALL,
     fleetRun: null,
@@ -16,7 +17,7 @@ test('a dashboard with nothing to pick in looks at everything, whatever was pick
   }) // it can pick, and nothing has been
 })
 test('with something to pick in, it looks at what was picked', () => {
-  assert.deepEqual(contextOf(picked, true), {
+  assert.deepEqual(contextOf(picked, CAN), {
     scope: 'project',
     project: 'p1',
     fleetRun: 'r1',
@@ -40,6 +41,10 @@ test('what a dashboard can select is what its views declare', () => {
 })
 test('several can be picked: the last is the one a panel of one run shows, and a pick alone lets the others go', async () => {
   const more = [{ kind: 'session', ids: ['s1'], at: 5 }]
-  assert.deepEqual(contextOf({ ...picked, more }, true).runs, [picked.run, more[0]])
-  assert.deepEqual(contextOf({ ...picked, more }, false).runs, [])
+  assert.deepEqual(contextOf({ ...picked, more }, CAN).runs, [picked.run, more[0]])
+  assert.deepEqual(contextOf({ ...picked, more }, []).runs, [])
+})
+test('where only a run can be picked, all projects until one is', () => {
+  const on = (focus, provided) => contextOf({ ...picked, ...focus }, provided).project
+  assert.deepEqual([on({ run: null }, ['run']), on({}, []), on({}, ['run'])], [ALL, ALL, 'p1'])
 })

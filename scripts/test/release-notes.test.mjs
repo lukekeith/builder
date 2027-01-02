@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { notesFor } from '../release-notes.mjs'
+import './fixtures/quick-path.mjs'
 
 const CL = '# Changelog\n\nintro\n\n## 2.0.0\n\n**Big.** Lead.\n\n- one\n\n## 1.10.0\n\nolder\n\n## 1.9.0\n\n## 1.0.0\n\nfirst\n'
 const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), '..', 'release-notes.mjs')

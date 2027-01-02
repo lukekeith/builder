@@ -6,6 +6,7 @@ import { join, dirname } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { render, repoRoots, elapsed, fit } from '../statusline.mjs'
+import './fixtures/quick-path.mjs'
 
 const SCRIPTS = join(dirname(fileURLToPath(import.meta.url)), '..')
 const NOW = Date.parse('2026-10-02T12:00:00Z')

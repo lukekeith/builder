@@ -1,6 +1,6 @@
-// A dashboard, as the monitor keeps it (monitor/repo/dashboards.mjs): a layout of panels, each a view with its options.
-// This draws one — the grid (lib/gridview.js) under a thin bar (bar.js, tabs.js) — and writes back whatever is set on
-// it (stores/ui/dashboard.js):
+// A dashboard, as the monitor keeps it (monitor/dashboards/dashboards.mjs): a layout of panels, each a view with its
+// options. This draws one — the grid (lib/gridview.js) under a thin bar (bar.js, tabs.js) — and writes back whatever is
+// set on it (stores/ui/dashboard.js):
 //   · the bar: a tab for each dashboard and a "+" after the last that makes a new one; the open tab's mark renames,
 //     duplicates or deletes it
 //     The + asks for its layout over the dashboard that is open (designer/newdash.js), and makes it once one is
@@ -86,7 +86,12 @@ export async function dashboard(root, top) {
       ),
     )
   provide()
-  const { projects } = await looking({ domain, session, focus: board.focus })
+  const { projects } = await looking({
+    domain,
+    session,
+    focus: board.focus,
+    everything: LISTED.some((v) => v.name === 'running-now' && v.approved),
+  })
   mobx.reaction(
     () => session.selection.now,
     (f) => board.keepFocus(f),

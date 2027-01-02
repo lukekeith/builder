@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { classifyRuns, verifierCost, classifyCommand, streamCost, fleetCost, renderCost } from '../test-cost-core.mjs'
 import { sinceOf } from '../test-cost.mjs'
+import './fixtures/quick-path.mjs'
 
 const at = (min) => new Date(Date.UTC(2026, 10, 23, 4, min)).toISOString()
 const reqOf = (id, o) => ({ id, state: 'done', createdAt: at(o.c ?? o.s), startedAt: at(o.s), doneAt: o.d == null ? undefined : at(o.d), tier: o.tier ?? 'commit', branch: 'b', sha: o.sha ?? 'aaa', verdict: o.status && { status: o.status, ms: (o.d - o.s) * 60000, selection: o.sel ?? {}, broken: o.broken ?? [], ...(o.base && { base: o.base }) } })

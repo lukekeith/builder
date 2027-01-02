@@ -1,5 +1,5 @@
 // The views that can be given to a dashboard's panels. Approving one is the owner's alone, from the catalog
-// (monitor/approval.mjs).
+// (monitor/dashboards/approval.mjs).
 export const approved = [
   'agent-timeline',
   'bars',

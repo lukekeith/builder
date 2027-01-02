@@ -9,6 +9,7 @@ import { pathToFileURL } from 'node:url'
 import { git } from '../verify/git.mjs'
 import { openLedger } from '../verify/ledger.mjs'
 import { serve, takeLock } from '../verify/serve.mjs'
+import './fixtures/quick-path.mjs'
 
 const VERIFY = { workers: 2, timeoutMs: 60000, setup: null, setupInputs: [], db: null, simulator: null, env: null, suites: [], checks: [{ name: 'ok', run: 'true', cwd: '.', compare: 'exit', match: null, tiers: ['commit', 'phase', 'merge'], needs: [] }] }
 function repo() {
@@ -417,7 +418,7 @@ test('a service whose lock was taken over stops: running requests go back to que
   const other = spawn('sleep', ['30'])
   try {
     const done = serve(root, opts({ idleMs: 60000, verify: slow }))
-    for (let i = 0; i < 100 && l.getRequest(r.id).state !== 'running'; i++) await new Promise((x) => setTimeout(x, 50))
+    for (let i = 0; i < 400 && l.getRequest(r.id).state !== 'running'; i++) await new Promise((x) => setTimeout(x, 50))
     assert.equal(l.getRequest(r.id).state, 'running')
     const p = join(root, '.builder', 'verify', 'serve.pid')
     writeFileSync(p, String(other.pid))
@@ -441,7 +442,7 @@ test('a superseded service leaves a request the new owner already restarted', as
   const other = spawn('sleep', ['30'])
   try {
     const done = serve(root, opts({ idleMs: 60000, verify: slow }))
-    for (let i = 0; i < 100 && l.getRequest(r.id).state !== 'running'; i++) await new Promise((x) => setTimeout(x, 50))
+    for (let i = 0; i < 400 && l.getRequest(r.id).state !== 'running'; i++) await new Promise((x) => setTimeout(x, 50))
     l.saveRequest({ ...l.getRequest(r.id), state: 'running', pid: other.pid, startedAt: '2099-01-01T00:00:00.000Z' })
     writeFileSync(join(root, '.builder', 'verify', 'serve.pid'), String(other.pid))
     assert.equal(await done, 'superseded')

@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+import './fixtures/quick-path.mjs'
 
 const INSTALL = join(dirname(fileURLToPath(import.meta.url)), '..', 'statusline-install.mjs')
 const GSD = { type: 'command', command: 'node "/x/gsd-statusline.js"' }

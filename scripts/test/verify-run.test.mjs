@@ -10,6 +10,7 @@ import { openLedger } from '../verify/ledger.mjs'
 import { runRequest, runShell, bisect, reapStrays } from '../verify/run.mjs'
 import { selectSuites } from '../verify/select.mjs'
 import { ADAPTERS } from '../verify/adapters.mjs'
+import './fixtures/quick-path.mjs'
 
 const T = (body) => `import { test } from 'node:test'\nimport assert from 'node:assert'\n${body}\n`
 function project(files) {

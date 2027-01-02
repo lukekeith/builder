@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { summarizeFloor, summarizeContention, summarizeSerial, spread, renderBench } from '../test-bench-core.mjs'
+import './fixtures/quick-path.mjs'
 
 const run = (wallMs, o = {}) => ({ wallMs, timedOut: false, tests: 10, pass: 10, fail: 0, starved: 0, files: {}, peakConn: 5, baseConn: 2, ...o })
 

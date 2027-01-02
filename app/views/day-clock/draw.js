@@ -11,7 +11,7 @@
 //     an hour of the day is held to, and a wedge is one colour up to it and another past it. In rings a cell is one or
 //     the other. Neither is good or bad
 //
-// Records: the hours the Heatmap has (monitor/feeds/hours.mjs), and tokens from their own feed.
+// Records: the hours the Heatmap has (monitor/reports/hours.mjs), and tokens from their own feed.
 // ?measure=tokens|active-time|spend|… ; ?drawn=clock|rings ; ?period=7|30|90 ; ?hours= how they are written
 // (lib/when.js) ; ?color=<colour> ;
 // ?base=none|average|target ; ?target=3M ; ?above=<colour> ; ?below=<colour>
