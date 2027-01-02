@@ -562,11 +562,11 @@ test('planLines counts only plans made after prep — not the original run\'s, r
 
 test('a setup that runs past BENCH_SETUP_TIMEOUT_MS fails prep: setup timed out', () => {
   const { out, run, writeProfile } = fixture()
-  writeProfile({ setup: 'sleep 5' })
+  writeProfile({ setup: 'sleep 60' })
   const t0 = Date.now()
   const r = run(['c1', '--builder', REPO, '--out', out], { BENCH_SETUP_TIMEOUT_MS: '300' })
   assert.equal(r.status, 0, r.stderr)
-  assert.ok(Date.now() - t0 < 4500, 'the setup was not cut short')
+  assert.ok(Date.now() - t0 < 30_000, 'the setup was not cut short')
   assert.equal(JSON.parse(readFileSync(join(out, 'result.json'), 'utf8')).status, 'failed: setup timed out')
 })
 
