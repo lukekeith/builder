@@ -47,6 +47,6 @@ export default {
     'The one with the most is on top. In ribbons the height is how much it came to, and in shares how much of that day it was. Lines show the places alone, with a larger dot for more and a hollow one for nothing, and are wider in a larger panel unless you set their width.',
     'Those with the most over the whole period are ranked, up to six. The others are one, in grey at the foot, and have no place.',
     'Point anywhere for all there was that day, in order; an arrow is how many places one moved since the bar before. Click one to keep it in view, and press Escape or click beside it to let go.',
-    'The last bar is still being counted, and the names beside it are in the order it has now. Equal amounts share a place. A lead shared by two, or a day with nothing, is not a lead change.',
+    'The last bar is still being counted, and the names beside it are in the order it has now. With the names on the left, they are in the order the first bar had. Equal amounts share a place. A lead shared by two, or a day with nothing, is not a lead change.',
   ],
 }

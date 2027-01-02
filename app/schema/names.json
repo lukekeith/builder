@@ -1283,6 +1283,17 @@
      "medium",
      "thick"
     ]
+   },
+   "names": {
+    "title": "Names",
+    "values": [
+     "right",
+     "left"
+    ],
+    "names": [
+     "right",
+     "left"
+    ]
    }
   }
  },

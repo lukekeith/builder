@@ -75,6 +75,16 @@ export default defineView({
       when: { drawn: ['lines'] },
       hint: 'Fits the panel: thin in a small one, thick in a large one. The others stay as they are, but for where there is no room.',
     },
+    {
+      key: 'names',
+      section: 'Look',
+      title: 'Names',
+      type: 'choice',
+      values: ['right', 'left'],
+      names: ['right', 'left'],
+      default: 'right',
+      hint: 'Right: in the order of now, with what each has so far. Left: in the order it began, with what each had then.',
+    },
   ],
   load: () => import('./draw.js'),
 })

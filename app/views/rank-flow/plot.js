@@ -1,25 +1,28 @@
 // How Rank flow is laid out and drawn, as SVG. Everything here is a place in the panel: what it stands for is
 // lib/rank-flow.js.
 //
-//   frame(W, H, bars)   where the bars go, and the names beside the last one
+//   frame(W, H, bars, side)  where the bars go, and the names: on the right of the last, or the left of the first
 //   ribbons(bands, fr)  for each: { bars, flow }, the paths of its bars and of what runs between them
 //   widthOf(set, fr, n) how wide the lines of n are: as set, or by the room there is between two of them
-//   lines(flow, places, fr, w)  lines w wide, for each: { line, faint, dots, empty, hit, y, at }
+//   lines(flow, places, fr, w)  lines w wide, for each: { line, faint, dots, empty, hit, at }
 //                       faint: to or from a bar where it had nothing · empty: the dots of those bars · at: where it is
-//                       in each, y: in the last. A wide line has its dots inside it, a thin one has them on it
+//                       in each. A wide line has its dots inside it, a thin one has them on it
 const f = (v) => v.toFixed(1)
 
-export function frame(W, H, bars) {
+export function frame(W, H, bars, side = 'right') {
   const foot = H < 110 ? 6 : 26,
     names = W < 260 ? 0 : W < 480 ? 92 : 132,
-    right = names ? W - names - 18 : W,
-    step = right / (bars - 0.72), // a bar is this much of a step: from one edge to the other
+    aside = names ? names + 18 : 0,
+    left = side === 'left' ? aside : 0,
+    right = W - aside + left,
+    step = (right - left) / (bars - 0.72), // a bar is this much of a step: from one edge to the other
     wide = Math.max(2, step * 0.28)
   return {
     W,
     H,
     bars,
     names,
+    left,
     right,
     step,
     wide,
@@ -27,9 +30,9 @@ export function frame(W, H, bars) {
     low: H - foot,
     foot,
     /** the left of a bar · its middle */
-    x: (d) => d * step,
-    mid: (d) => d * step + wide / 2,
-    nearest: (x) => Math.max(0, Math.min(bars - 1, Math.round((x - wide / 2) / step))),
+    x: (d) => left + d * step,
+    mid: (d) => left + d * step + wide / 2,
+    nearest: (x) => Math.max(0, Math.min(bars - 1, Math.round((x - left - wide / 2) / step))),
   }
 }
 
@@ -97,6 +100,6 @@ export function lines({ list, sums }, places, { mid, wide, top, low }, w) {
       else faint += part
       hit += part
     })
-    return { line, faint, dots, empty, hit, y: y(places[i].at(-1)), at: places[i].map(y) }
+    return { line, faint, dots, empty, hit, at: places[i].map(y) }
   })
 }

@@ -22,6 +22,13 @@ test('the first bar is at one edge and the last at the other, or at the names', 
     assert.deepEqual([-20, 0, fr.mid(3), W + 50].map(fr.nearest), [0, 0, 3, 6])
   }
 })
+test('with the names on the left the bars begin after them and end at the edge', () => {
+  const fr = frame(900, 300, 7, 'left')
+  assert.equal(fr.x(0), fr.names + 18)
+  assert.ok(Math.abs(fr.x(6) + fr.wide - 900) < 0.5)
+  assert.deepEqual([0, fr.mid(0), fr.mid(3), 900].map(fr.nearest), [0, 0, 3, 6])
+  assert.equal(frame(200, 300, 7, 'left').x(0), 0, 'no room for names')
+})
 test('a bar with nothing is not drawn, and nothing runs between two such', () => {
   const [shop, docs] = ribbons(bandsOf(flow), frame(900, 300, 4))
   assert.equal(count(shop.bars, 'M'), 2)

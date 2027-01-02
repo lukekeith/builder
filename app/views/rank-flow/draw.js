@@ -7,11 +7,12 @@
 //              wide as suits the room, unless a width is set. A line is faint to and from
 //              a day with nothing
 //
-// The names are beside the last bar, which is not over, in the order of their places in it. Pointing says all there was
+// The names are beside the last bar, which is not over, in the order of their places in it; or, on the left, beside the
+// first. Pointing says all there was
 // that day, in order; a click keeps one and fades the others, until Escape or a click beside them.
 // Colors as in every panel (lib/bars.js huesOf). Records: the days feed.
 // ?measure=spend|tokens|… ; ?by=project|work|model ; ?period=1|7|30|90 ; ?most=2…6 ; ?drawn=ribbons|shares|lines ;
-// ?width=auto|thin|medium|thick
+// ?width=auto|thin|medium|thick ; ?names=right|left
 import { groupsOf, huesOf, ranked } from '../../lib/bars.js'
 import { nameOf, NOW, rangeOf } from '../../lib/buckets.js'
 import { fmt } from '../../lib/kpi.js'
@@ -106,7 +107,7 @@ export async function mount(panel) {
         : flow.list[i].v
             .map((v, d) =>
               v
-                ? `<text class=main x=${Math.max(18, fr.mid(d)).toFixed(1)} y=${(parts[i].at[d] - w / 2 - 7).toFixed(1)} text-anchor=middle>${n(v)}</text>`
+                ? `<text class=main x=${Math.min(W - 24, Math.max(24, fr.mid(d))).toFixed(1)} y=${(parts[i].at[d] - w / 2 - 7).toFixed(1)} text-anchor=middle>${n(v)}</text>`
                 : '',
             )
             .join('')
@@ -119,41 +120,45 @@ export async function mount(panel) {
         ? days.at.map((t, d) =>
             (last - d) % every
               ? ''
-              : `<text x=${Math.max(0, fr.mid(d)).toFixed(1)} y=${H - 9} text-anchor=${!d && fr.wide < 40 ? 'start' : d === last && !fr.names ? 'end' : 'middle'}${d === last ? ' class=main' : ''}>${esc(d === last ? NOW[days.by] : nameOf(days.by, t))}</text>`,
+              : `<text x=${Math.min(W - 2, fr.mid(d) + (d === last && fr.right === W && fr.wide < 40 ? fr.wide / 2 : 0)).toFixed(1)} y=${H - 9} text-anchor=${!d && !fr.left && fr.wide < 40 ? 'start' : d === last && fr.right === W && fr.wide < 40 ? 'end' : 'middle'}${d === last ? ' class=main' : ''}>${esc(d === last ? NOW[days.by] : nameOf(days.by, t))}</text>`,
           )
         : []
     map.innerHTML = `<svg class="${flat && w >= INSIDE ? 'inside' : ''}" width=${W} height=${H} style="--w:${w.toFixed(1)}px" role=img aria-label="${esc(said())}"><line class=guide y1=${fr.top} y2=${fr.low} visibility=hidden />${flat ? marks.join('') : ''}${body.join('')}${solid.join('')}${under.join('')}${beside(at, parts)}</svg>`
   }
-  /** the names beside the last bar, each with a line to its part */
+  /** the names beside the last bar, or the first, each with a line to its part */
   function beside(at, parts) {
     if (!fr.names) return ''
-    const last = fr.bars - 1,
+    const left = set.names === 'left',
+      end = left ? 0 : fr.bars - 1,
       flat = set.drawn === 'lines',
-      order = [...flow.list].sort((a, b) => a.slots[last] - b.slots[last]),
+      order = [...flow.list].sort((a, b) => a.slots[end] - b.slots[end]),
       room = (fr.low - fr.top) / order.length,
       tall = room >= 34,
-      centre = (i) => (flat ? parts[i].y : fr.top + ((at[i][last][0] + at[i][last][1]) / 2) * (fr.low - fr.top)),
+      centre = (i) => (flat ? parts[i].at[end] : fr.top + ((at[i][end][0] + at[i][end][1]) / 2) * (fr.low - fr.top)),
       is = order.map((p) => centre(flow.list.indexOf(p))),
       half = tall ? 16 : 8,
       y = flat ? is : spaced(is, Math.min(room, tall ? 38 : 18), fr.top + half, fr.low - half),
-      x = fr.right + 18,
+      out = left ? -1 : 1, // away from the bars
+      from = left ? fr.left : fr.right,
+      x = from + 18 * out,
       long = fr.names < 100 ? 11 : tall ? 18 : 11,
-      short = (t) => (t.length > long ? `${t.slice(0, long - 1)}…` : t)
+      short = (t) => (t.length > long ? `${t.slice(0, long - 1)}…` : t),
+      text = (x, y, t, { main = false, far = false } = {}) =>
+        `<text${main ? ' class=main' : ''} x=${x} y=${y.toFixed(1)} text-anchor=${left === far ? 'start' : 'end'}>${t}</text>`
     return order
       .map((p, i) => {
-        const v = p.v[last],
-          from = flat ? fr.mid(last) : fr.right,
-          much = v ? n(v) : 'nothing yet',
-          off = kept && kept !== p.name
+        const v = p.v[end],
+          much = v ? n(v) : left ? 'nothing' : 'nothing yet',
+          name = esc(short(p.name)),
+          lead = `M${from} ${is[i].toFixed(1)}C${from + 8 * out} ${is[i].toFixed(1)} ${x - 10 * out} ${y[i].toFixed(1)} ${x - 4 * out} ${y[i].toFixed(1)}`
         return (
-          `<g data-k="${esc(p.name)}" class="name${off ? ' off' : ''}" style="--c:${hue(p.name)}">` +
-          (v && !flat
-            ? `<path class=lead d="M${from} ${is[i].toFixed(1)}C${from + 8} ${is[i].toFixed(1)} ${x - 10} ${y[i].toFixed(1)} ${x - 4} ${y[i].toFixed(1)}"/>`
-            : '') +
-          `<rect class=hit x=${x - 4} y=${(y[i] - Math.min(room / 2, half + 2)).toFixed(1)} width=${fr.names + 4} height=${Math.min(room, 2 * half + 4).toFixed(1)} />` +
+          `<g data-k="${esc(p.name)}" class="name${kept && kept !== p.name ? ' off' : ''}" style="--c:${hue(p.name)}">` +
+          (v && !flat ? `<path class=lead d="${lead}"/>` : '') +
+          `<rect class=hit x=${left ? 0 : x - 4} y=${(y[i] - Math.min(room / 2, half + 2)).toFixed(1)} width=${fr.names + 4} height=${Math.min(room, 2 * half + 4).toFixed(1)} />` +
           (tall
-            ? `<text class=main x=${x} y=${(y[i] - 3).toFixed(1)}>${esc(short(p.name))}</text><text x=${x} y=${(y[i] + 12).toFixed(1)}>${much}</text>`
-            : `<text class=main x=${x} y=${(y[i] + 4).toFixed(1)}>${esc(short(p.name))}</text>${v && fr.names > 100 ? `<text x=${fr.W - 10} y=${(y[i] + 4).toFixed(1)} text-anchor=end>${much}</text>` : ''}`) +
+            ? text(x, y[i] - 3, name, { main: true }) + text(x, y[i] + 12, much)
+            : text(x, y[i] + 4, name, { main: true }) +
+              (v && fr.names > 100 ? text(left ? 10 : fr.W - 10, y[i] + 4, much, { far: true }) : '')) +
           '</g>'
         )
       })
@@ -244,7 +249,7 @@ export async function mount(panel) {
       tip.hidden = true
       return
     }
-    fr = frame(W, H, days.at.length)
+    fr = frame(W, H, days.at.length, set.names)
     go(moves)
     point()
   }
