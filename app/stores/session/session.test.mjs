@@ -75,3 +75,14 @@ test('what is picked is what panels show only where something can pick', () => {
   assert.equal(selection.context.runs.length, 1)
   assert.equal(selection.now.project, 'docs')
 })
+// D21, D22
+test('who picked a run is known, and if the clock was taken to it', () => {
+  const { selection } = new Session(),
+    run = { kind: 'fleet', id: 'r' },
+    of = () => [selection.now.picked, selection.now.took]
+  selection.pick({ run, took: true })
+  selection.pick({ project: 'docs' })
+  assert.deepEqual(of(), [true, true])
+  selection.pick({ run, picked: false })
+  assert.deepEqual(of(), [false, false])
+})

@@ -86,7 +86,12 @@ export async function dashboard(root, top) {
       ),
     )
   provide()
-  const { projects } = await looking({ domain, session, focus: board.focus })
+  const { projects } = await looking({
+    domain,
+    session,
+    focus: board.focus,
+    everything: LISTED.some((v) => v.name === 'running-now' && v.approved),
+  })
   mobx.reaction(
     () => session.selection.now,
     (f) => board.keepFocus(f),
