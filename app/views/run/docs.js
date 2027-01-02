@@ -28,7 +28,7 @@ export default {
   ],
   notes: [
     'While nothing is picked it is Running now: on a dashboard a click on a row there opens that run here in full, and every other panel follows.',
-    '“All running”, in the title bar or in the top right corner of a panel without one, goes back to everything that is running. The clock goes back to now only where picking the run had moved it.',
+    '“All running”, in the title bar or in the top right corner of a panel without one, goes back to everything that is running, in all projects, as the same row in the work list does. The clock goes back to now only where picking the run had moved it.',
     'Until Running now is approved in the catalog it shows the newest fleet run while nothing is picked, and has no such button.',
     'It loads Running now, Fleet run or Session run inside itself, so it needs what they need.',
   ],

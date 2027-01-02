@@ -1,9 +1,9 @@
 // What the dashboard's panels look at: one clock for every panel, the real one; and one thing looked at
-// (selection.context) — what was picked last, where a panel can pick: kept with the dashboard, or with none kept the
-// project whose fleet is running now — else everything.
-// A fleet that starts is looked at: its project and fleet run. With `everything` (Running now is approved) Run stays on
-// all that is at work, and a kept pick the dashboard made by itself is let go; without, the fleet is picked. With
-// `everything`, where only a run can be picked and one is, the project stays that run's.
+// (selection.context) — what was picked last, where a panel can pick: kept with the dashboard.
+// With `everything` (Running now is approved) no run picked is everything, in all projects: it opens so, whichever
+// project it was left on, and a fleet that starts changes nothing. A kept pick the dashboard made by itself is let go,
+// and where only a run can be picked and one is, the project stays that run's.
+// Without, it opens on the project whose fleet is running now, and a fleet that starts is looked at and picked.
 // A link (?run=) is read by the work list, and here where a dashboard can pick a run and has no work list.
 //   looking({ domain, session, focus, everything }) → { projects } focus: what was kept · projects: those there are,
 //   more as they are heard of
@@ -20,20 +20,22 @@ export async function looking({ domain, session, focus = null, everything = fals
   // a fleet run the dashboard moved to is no pick of the owner's
   const byItself = everything && focus?.run?.kind === 'fleet' && focus.run.id === focus.seen && focus.picked !== true
   const run = byItself ? null : (focus?.run ?? null)
+  const all = () => everything && selection.provided?.includes('run') // no run picked is everything
+  const whole = all() && !run
   selection.pick({
-    project: kept?.project ?? at.project ?? null,
-    fleetRun: kept?.fleetRun ?? null,
+    project: whole ? null : (kept?.project ?? at.project ?? null),
+    fleetRun: whole ? null : (kept?.fleetRun ?? null),
     run,
     more: byItself ? [] : (focus?.more ?? []),
     seen: focus?.seen ?? null,
     picked: !!(run && focus.picked),
   })
-  // A fleet run that starts is looked at, at once and with no reload of the page: the dashboard moves to it the first
-  // time it hears of it (`seen` is the last one it moved to — so picking other work afterwards is not undone).
+  // A fleet run that starts is looked at (unless all is), at once and with no reload: the dashboard moves to it the
+  // first time it hears of it (`seen` is the last one it moved to — so picking other work afterwards is not undone).
   const follow = (running) => {
     if (!running?.id || running.id === selection.now.seen || !projects.some((p) => p.id === running.project)) return
-    // Where only a run can be picked and one is, the project shown is that run's: the fleet is only marked as heard of
-    if (everything && selection.now.run && !selection.provided.includes('project'))
+    // All is looked at, or, where only a run can be picked, that run's project: the fleet is only marked as heard of
+    if (all() && (!selection.now.run || !selection.provided.includes('project')))
       return selection.pick({ seen: running.id })
     selection.pick({
       project: running.project,

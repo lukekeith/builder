@@ -217,11 +217,33 @@
     display: flex;
     flex-direction: column;
   }
+  /* everything that is running: over the rows, and always there */
+  .wl-all {
+    flex: none;
+    width: 100%;
+    background: var(--panel);
+  }
+  .wl-all i {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    overflow: hidden;
+    background: var(--bright-a10);
+  }
+  .wl-all i:not(:empty) {
+    background: none;
+  }
+  .wl-all u {
+    flex: 1;
+  }
   /* the rows: placed by hand, only those on screen */
   .wl-row {
     position: absolute;
     left: 0;
     right: 0;
+  }
+  .wl-row,
+  .wl-all {
     height: 46px;
     box-sizing: border-box;
     display: grid;
@@ -232,17 +254,20 @@
     border-bottom: 1px solid var(--bright-a05);
     cursor: pointer;
   }
-  .wl-row:hover {
+  .wl-row:hover,
+  .wl-all:hover {
     background: var(--bright-a4-5);
   }
-  .wl-row.sel {
+  .wl-row.sel,
+  .wl-all.sel {
     background: var(--bright-a10);
   }
   .wl-row.over b,
   .wl-row.over > i {
     opacity: 0.55;
   } /* picked while it ran, and now over: kept in the list, muted */
-  .wl-row i {
+  .wl-row i,
+  .wl-all i {
     width: 4px;
     height: 28px;
     border-radius: 2px;
@@ -263,7 +288,8 @@
     white-space: nowrap;
     font-weight: 500;
   }
-  .wl-row.fleet .wl-a b {
+  .wl-row.fleet .wl-a b,
+  .wl-all .wl-a b {
     font-weight: 600;
   }
   .wl-a .wl-up {

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { ALL, contextOf, providedBy } from './context.js'
+import { ALL, contextOf, pickAll, providedBy } from './context.js'
 import { LISTED } from './views.js'
 import { VIEWS } from '../views/index.js'
 
@@ -43,6 +43,29 @@ test('several can be picked: the last is the one a panel of one run shows, and a
   const more = [{ kind: 'session', ids: ['s1'], at: 5 }]
   assert.deepEqual(contextOf({ ...picked, more }, CAN).runs, [picked.run, more[0]])
   assert.deepEqual(contextOf({ ...picked, more }, []).runs, [])
+})
+test('picking all lets go of the project too, and brings the clock back only where a pick had moved it', () => {
+  const after = (took) => {
+    const told = []
+    let now = { ...picked, took }
+    pickAll({
+      selection: {
+        get now() {
+          return now
+        },
+        set: (what) => (now = { ...now, took: false, ...what }),
+      },
+      timelines: { goLive: () => told.push('live') },
+    })
+    return [contextOf(now, CAN).scope, contextOf(now, CAN).runs.length, ...told]
+  }
+  assert.deepEqual(
+    [after(false), after(true)],
+    [
+      ['all', 0],
+      ['all', 0, 'live'],
+    ],
+  )
 })
 test('where only a run can be picked, all projects until one is', () => {
   const on = (focus, provided) => contextOf({ ...picked, ...focus }, provided).project

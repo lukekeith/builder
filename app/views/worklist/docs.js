@@ -31,6 +31,7 @@ export default {
   ],
   notes: [
     'It tells the dashboard what was picked: a project, or a run. Run, Run detail and Agent activity follow it.',
+    '“All running”, over the list, is marked while nothing is picked: every panel then shows all projects. A click on it goes back to that. It is there on a dashboard, once Running now is approved.',
     '⌘-click (Ctrl-click) picks several: Agent activity shows them all, the others the last one picked.',
   ],
 }

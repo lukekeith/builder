@@ -20,6 +20,9 @@
 //     so every view on the grid shows it. On a page of its own there is no such clock, and a click only marks the row.
 //   · on a grid the marks are what is picked there: one picked in another panel is marked and not gone to, and one
 //     cleared leaves no mark.
+//   · on a grid "All running" is over the rows, out of reach of the search, the filters and the scrolling: it is marked
+//     while nothing is picked, and a click on it picks nothing, so that every panel shows all projects. Only once
+//     Running now is approved (views/approved.js): until then a Run panel has no such thing to show.
 //
 // The list is virtualized (only the rows on screen exist) and scrolls in a scroll view of our own
 // (ui/layout/scrollview).
@@ -29,6 +32,7 @@
 import { INK, fade } from '../../lib/palette.js'
 import { projectColors } from '../../lib/projects.js'
 import { KINDS, kindName, words, itemsOf, asRun, itemOf, marked, middleOf } from '../../lib/items.js'
+import { ALL, pickAll } from '../../lib/context.js'
 import { Nothing } from '../../lib/panel.js'
 import { button } from '../../ui/primitive/button/button.js'
 import { dialog, FADE } from '../../ui/layout/dialog/dialog.js'
@@ -36,6 +40,7 @@ import { scrollView } from '../../ui/layout/scrollview/scrollview.js'
 import { floatLayer } from '../../lib/layer.js'
 import { esc, clock, count, durationMinutes, monthDay } from '../../lib/text.js'
 import { DAY, HOUR } from '../../schema/units.js'
+import { approved } from '../approved.js'
 
 export async function mount(panel) {
   const app = panel.el
@@ -60,6 +65,7 @@ export async function mount(panel) {
     check:
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.500l4.500 4.500L19 7.500"/></svg>',
   }
+  const ALL_TITLE = 'everything that is running, in every project'
   app.innerHTML = `<div class=wl>
   <div class=wl-top>
     <label class=wl-box>${ICON.search}<input type=search placeholder="Search work…" spellcheck=false autocomplete=off aria-label="Search work"><button class=wl-clear tabindex=-1 title="clear the search" hidden>${ICON.x}</button></label>
@@ -67,6 +73,7 @@ export async function mount(panel) {
   </div>
   <div class=wl-tags></div>
   <div class=wl-count><span class=n></span><span>most recent first</span></div>
+  ${panel.clock.shared && approved.includes('running-now') ? `<button class=wl-all tabindex=-1 title="${ALL_TITLE}"><i></i><div class=wl-a><b>All running</b><span></span></div><div class=wl-b><em>fleets, agents and sessions</em><span></span></div></button>` : ''}
   <div class=wl-body>
   </div>
 </div>`
@@ -75,7 +82,8 @@ export async function mount(panel) {
     clearBtn = $('.wl-clear'),
     fbtn = $('.wl-fbtn'),
     tags = $('.wl-tags'),
-    body = $('.wl-body')
+    body = $('.wl-body'),
+    all = $('.wl-all')
   const list = scrollView()
   body.append(list.el)
 
@@ -236,6 +244,7 @@ export async function mount(panel) {
         )
         .join('') +
       (n ? '<button class=wl-link data-do=clear tabindex=-1>Clear</button>' : '')
+    whole()
     list.content.style.height = SHOWN.length * ROW + 'px'
     drawn = ''
     rows()
@@ -313,6 +322,25 @@ export async function mount(panel) {
     rows()
   })
 
+  /** the row of everything: marked while nothing is picked; what is running, whatever the search and filters leave */
+  function whole() {
+    if (!all) return
+    const T = now(),
+      on = WINDOW.filter((it) => going(it, T)),
+      projects = [...new Set(on.map((it) => it.p))],
+      [n, of] = all.querySelectorAll('span'),
+      picked = !panel.context.run && panel.context.project === ALL
+    all.classList.toggle('sel', picked)
+    all.setAttribute('aria-pressed', String(picked))
+    all.querySelector('i').innerHTML = projects
+      .slice(0, 6)
+      .map((p) => `<u style="background:${COLOR[p]}"></u>`)
+      .join('')
+    n.textContent = on.length.toLocaleString('en-US')
+    of.textContent = on.length ? count(projects.length, 'project') : ''
+  }
+  all?.addEventListener('click', () => pickAll(panel))
+
   /** the item the dashboard says is picked (panel.context.run), if it is in the records */
   function chosenRun() {
     const r = panel.clock.shared ? panel.context.run : null
@@ -329,6 +357,7 @@ export async function mount(panel) {
   }
   /** what is picked has changed, here or elsewhere: the marks say it, and the list and the clock stay where they are */
   function follow() {
+    whole()
     if (LINK.length) return // what the page was opened on is not picked yet
     const { key, more } = marked(ITEMS, panel.context.runs),
       same = key === (SEL?.key ?? null) && more.length === MORE.size && more.every((k) => MORE.has(k))
@@ -704,7 +733,7 @@ export async function mount(panel) {
     apply()
   })
 
-  if (panel.clock.shared) panel.react(() => JSON.stringify(panel.context.runs), follow)
+  if (panel.clock.shared) panel.react(() => JSON.stringify([panel.context.runs, panel.context.scope]), follow)
   take(WORK)
   panel.changes((to) => {
     LIMIT = to.limit

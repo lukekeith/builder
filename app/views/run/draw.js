@@ -5,6 +5,7 @@
 // asked for (?kind=all|fleet|session|run), the newest of its kind: the examples in its docs (views/run/docs.js).
 // Until Running now is approved (views/approved.js) the fleet is drawn in its place, and there is no such button. In a
 // project no fleet has run in, the newest session is drawn where the fleet would be.
+import { pickAll } from '../../lib/context.js'
 import { Nothing } from '../../lib/panel.js'
 import { button } from '../../ui/primitive/button/button.js'
 import { approved } from '../approved.js'
@@ -33,11 +34,7 @@ export async function mount(panel) {
   const back = {
     text: 'All running',
     title: 'back to everything that is running',
-    run() {
-      const moved = panel.selection.now.took // the clock was taken to this run: picking nothing forgets it
-      panel.selection.set({ run: null })
-      if (moved) panel.timelines.goLive()
-    },
+    run: () => pickAll(panel),
   }
   const bar = barWith(panel.bar, back)
   bar.set({})

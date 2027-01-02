@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // The work list's mark says what is picked: one picked elsewhere on the dashboard is marked there and not gone to, one
-// cleared elsewhere leaves no mark, and a link the page was opened on is still taken. And a pick that takes the clock
-// back says so (`took`), there and in the agent timeline, so that "All running" can bring it to now again.
+// cleared elsewhere leaves no mark, and a link the page was opened on is still taken. "All running" is marked while
+// nothing is picked, and a click on it lets go of the run and the project (once Running now is approved). And a pick
+// that takes the clock back says so (`took`), there and in the agent timeline, so that "All running" can bring it to
+// now again.
 //   node dev/parity/marks.mjs
 import { chromium } from 'playwright'
 import { T0, seed, start } from './serve.mjs'
@@ -74,6 +76,25 @@ const followed = async (at) => {
   await settle()
   check('records that arrive after bring none back', listening.length && marks().length === 0)
   stamp = null
+  const all = box.querySelector('.wl-all'),
+    lit = () => all.classList.contains('sel')
+  if (!(await import('/views/approved.js')).approved.includes('running-now'))
+    check('until Running now is approved there is no row of everything', !all)
+  else {
+    check('with nothing picked, all is marked', lit())
+    session.selection.pick({ project: 'p', run: asRun(first) })
+    await settle()
+    check('with a run picked, only the run is', !lit() && marks().length === 1)
+    const search = box.querySelector('input')
+    search.value = 'no such thing'
+    search.dispatchEvent(new Event('input'))
+    await settle()
+    check('a search that finds nothing leaves it there', !marks().length && all.getBoundingClientRect().height > 40)
+    all.click()
+    await settle()
+    const { scope, run } = session.selection.context
+    check('a click on it picks all, in all projects', lit() && scope === 'all' && !run)
+  }
   const linked = await mountLinked([second.key])
   await settle()
   check('a link wins over an empty pick', linked.session.selection.context.run?.at === second.a)

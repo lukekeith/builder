@@ -40,12 +40,17 @@ const records = (t) => ({
 })
 
 // D3, D15, D21
-test('a fleet that starts is looked at, and picked only until Running now is approved', async () => {
+test('a fleet that starts is looked at only until Running now is approved', async () => {
   const d = await open(),
     old = await open({ everything: false })
   for (const x of [d, old]) await x.start(NEW)
-  assert.deepEqual([d.now().project, d.now().fleetRun, d.now().seen, d.now().run], ['p2', 'r2', 'r2', null])
-  assert.deepEqual([old.now().run, old.now().picked], [{ kind: 'fleet', id: 'r2' }, false])
+  assert.deepEqual([d.now().project, d.now().fleetRun, d.now().seen, d.now().run], [null, null, 'r2', null])
+  assert.deepEqual([old.now().project, old.now().run, old.now().picked], ['p2', { kind: 'fleet', id: 'r2' }, false])
+})
+test('with nothing picked it opens on all projects, whichever it was left on, once Running now is approved', async () => {
+  const focus = { project: 'p2', fleetRun: 'r1', seen: 'r1', run: null }
+  const at = async (o) => (await open(o)).session.selection.context.project
+  assert.deepEqual([await at({ focus }), await at({}), await at({ focus, everything: false })], ['*', '*', 'p2'])
 })
 // D20
 test('with only a run to pick, a fleet that starts does not move the project a picked run is shown in', async () => {

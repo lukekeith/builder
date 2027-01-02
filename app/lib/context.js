@@ -36,6 +36,12 @@ export function contextOf(focus, provided) {
     runs: can ? picked.runs : [],
   } // a session of a project no fleet has run in can be picked by itself
 }
+/** pick everything: no run and no project; the clock goes back to now where picking the run had moved it */
+export function pickAll(panel) {
+  const moved = panel.selection.now.took // picking nothing forgets it
+  panel.selection.set({ project: null, fleetRun: null, run: null })
+  if (moved) panel.timelines.goLive()
+}
 /**
  * the views of a dashboard ([view id…]) → what they can select between them, by what each declares in the list of views
  */
