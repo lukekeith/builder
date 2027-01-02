@@ -3,6 +3,7 @@
 import river from './river/view.js'
 import ridges from './ridges/view.js'
 import radar from './radar/view.js'
+import constellation from './agent-constellation/view.js'
 import equalizer from './equalizer/view.js'
 import fleetRun from './fleet-run/view.js'
 import tunnel from './tunnel/view.js'
@@ -30,6 +31,7 @@ export const VIEWS = Object.fromEntries(
     river,
     ridges,
     radar,
+    constellation,
     equalizer,
     fleetRun,
     tunnel,

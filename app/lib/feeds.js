@@ -106,6 +106,7 @@ export const FEEDS = {
       f('sessions[].features[].fix', 'number', 'its fix rounds', nul),
       f('sessions[].features[].parks', 'number', 'how many times it stopped for a person', nul),
       f('sessions[].features[].stages', 'map', 'ms spent in each stage', { nul: true }),
+      f('sessions[].features[].readings[]', 'list', 'recorded time and percent complete for an open feature', opt),
       f('sessions[].features[].progress', 'map', 'how far it is, while it runs: a percent and a label', {
         opt: true,
         nul: true,

@@ -5795,5 +5795,9 @@
       ["above", [null, "", "x", "above"]],
       ["below", ["below"]]
     ]
+  },
+  "agent-constellation": {
+    "layout": [["closing",[null,"","unknown","closing"]],["bloom",["bloom"]],["hive",["hive"]]],
+    "s": [[null,[null,""]],[0,["0"]],[2,["2"]]]
   }
 }

@@ -152,6 +152,7 @@ export const CHARTS = {
   spread: { form: 'runs', key: 'measure', usual: 'active-time' },
   trends: { shows: ['active-time'] },
   tunnel: { shows: ['active-time'] },
+  'agent-constellation': { shows: ['agents-now'] },
   equalizer: { shows: ['agents-now'] },
   'running-now': { shows: ['agents-now'] },
   'agent-timeline': { shows: ['fleet-runs', 'agent-runs'] },

@@ -1,4 +1,11 @@
 {
+ "agent-constellation": {
+  "agent layout": [
+   "Closing in",
+   "Bloom",
+   "Hive"
+  ]
+ },
  "agent-timeline": {
   "how much time is on show": [
    "1 d",

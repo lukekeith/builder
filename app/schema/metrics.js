@@ -50,6 +50,7 @@ export const chartOf = {
   focus: 'treemap',
   'run-density': 'density',
   spread: 'density',
+  'agent-constellation': 'radial',
   'day-clock': 'radial',
   radar: 'radial',
   trends: 'radial',

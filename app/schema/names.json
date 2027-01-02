@@ -36,6 +36,24 @@
   "title": "Needs-you radar",
   "options": {}
  },
+ "agent-constellation": {
+  "title": "Agent constellation",
+  "options": {
+   "layout": {
+    "title": "Layout",
+    "values": [
+     "closing",
+     "bloom",
+     "hive"
+    ],
+    "names": [
+     "Closing in",
+     "Bloom",
+     "Hive"
+    ]
+   }
+  }
+ },
  "equalizer": {
   "title": "Agent activity",
   "options": {
