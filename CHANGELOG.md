@@ -4,6 +4,16 @@
 `claude plugin tag --push`, which refuses to tag unless `plugin.json` and the marketplace entry
 agree — see [RELEASING.md](RELEASING.md).
 
+## 6.7.3
+
+A fleet's agents at a glance, in the monitor. Nothing to change in an existing `.claude/builder.md`.
+
+**Added:**
+- Agent constellation shows the agents of a fleet run in three layouts. Closing in puts every feature on one circle, working its way in to main, with its agents beside its line where they were sent out. Bloom gives each feature a flower, with a petal for each agent as long as it has worked. Hive gives each a honeycomb, with a cell for each agent.
+
+**Changed:**
+- With All running picked, or nothing picked, Run detail shows everything that is running: a block for each feature, session and agent run with what it is doing now, what it has come to, and its latest stretches of work in a line each. A line opens onto its steps, and a click on a name shows that run in full.
+
 ## 6.7.2
 
 Three more ready-made dashboards. Nothing to change in an existing `.claude/builder.md`.
