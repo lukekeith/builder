@@ -114,8 +114,11 @@ test('lines moved are taken back one by one, and what they were is written', () 
 test('what is looked at is kept with who picked it, and not with the clock it moved', () => {
   const { board, sent } = open(),
     run = { kind: 'fleet', id: 'r' }
-  board.keepFocus({ project: 'p', run, picked: true, took: true })
+  const kept = { project: 'p', fleetRun: null, run, more: [], seen: null, picked: true }
+  board.keepFocus({ project: 'p', run, picked: true, took: true, among: null })
+  assert.deepEqual(board.focus, kept)
+  board.keepFocus({ project: 'p', run, picked: true, took: true, among: 'feature a' })
   board.leave()
   const [, , body] = sent.find((s) => s[2].focus)
-  assert.deepEqual(body.focus, { project: 'p', fleetRun: null, run, more: [], seen: null, picked: true })
+  assert.deepEqual(body.focus, { ...kept, among: 'feature a' })
 })

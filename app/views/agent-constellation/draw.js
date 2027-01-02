@@ -6,9 +6,10 @@
 // How far a feature is, is what Fleet run and Running now say of it (lib/climb.js).
 import { canvas } from '../../ui/chart/canvas/canvas.js'
 import { usually } from '../../lib/constellation.js'
-import { ALL } from '../../lib/context.js'
+import { ALL, pickAll } from '../../lib/context.js'
 import { page } from '../../lib/flat.js'
 import { KIND } from '../../lib/fleet.js'
+import { pickOf } from '../../lib/items.js'
 import { clamp, median } from '../../lib/num.js'
 import { INK } from '../../lib/palette.js'
 import { projectColors } from '../../lib/projects.js'
@@ -36,15 +37,18 @@ const LENGTH = { audit: 5, implement: 10, review: 5, fix: 5, walk: 18 } // minut
 const TRIP = 900 // ms a call takes along its line, however fast the clock goes
 const APART = 180 // ms between two of them
 const CLOSES = 900 // ms the slice of what has gone takes to close, and a little
+const TWICE = 250 // ms a pick waits for a second click: two open the settings of a panel with no title bar
 const JUMP = 10 * MINUTE // the clock moved this far at once: it was set, and nothing in between is shown
 
 export async function mount(panel) {
   const { data, clock: time } = panel,
     follows = time.shared && !data.pinned,
-    contextOf = () => JSON.stringify([panel.context.runs, panel.context.project]),
+    // the id of what was picked out of everything, here or in another of these: everything stays on show round it
+    among = () => (panel.context.run && panel.selection.now?.among) || null,
+    contextOf = () => JSON.stringify(among() ? [[], ALL] : [panel.context.runs, panel.context.project]),
     context = contextOf(),
-    picks = follows ? panel.context.runs : [],
-    project = data.project(),
+    picks = follows && !among() ? panel.context.runs : [],
+    project = follows && among() ? ALL : data.project(),
     all = !project || project === ALL,
     // nothing is picked: all that is running, in every project
     every = all && !picks.length && panel.options.s == null
@@ -94,6 +98,7 @@ export async function mount(panel) {
         agents = f.agents.map((x) => ({ ...x, amount: sizes.by(x, t) }))
       return {
         ...f,
+        row,
         agents,
         ahead: set.ahead ? f.ahead : [],
         amount: agents.reduce((n, x) => n + x.amount, 0) + sizes.own(model, t),
@@ -226,6 +231,8 @@ export async function mount(panel) {
   let mouse = null,
     hits = [],
     kept = null, // the id of what was clicked
+    wanted = null, // what was picked before the page was opened, or in another of these: to be kept once it is there
+    waiting = null, // takes back the pick that waits for a second click
     lit = null, // what is pointed at or kept, as it stands
     along = new Set() // of the agents, who was at work at the same time as it
   const under = () => {
@@ -247,12 +254,55 @@ export async function mount(panel) {
     move(e)
     const on = under()
     kept = on === kept ? null : on
+    waiting?.()
+    if (picking) waiting = panel.after(TWICE, pick)
   })
   panel.keys((e) => {
-    if (e.key !== 'Escape' || !kept) return
+    if (e.key !== 'Escape' || !(kept || (picking && among()))) return
     kept = null
     dirty = true
+    waiting?.()
+    if (picking) pick()
   })
+
+  // ── what is picked, for the other panels ──
+  const picking = time.shared && every,
+    teamOf = (id) => id && were.find((f) => f.id === id || f.agents.some((x) => x.id === id)),
+    /** what a click on one picks: { what, turn }, or null where there is no run of it on record */
+    runOf = (team) =>
+      team?.row
+        ? pickOf(team.row, records.items(), {
+            now: time.now(),
+            live: time.live(),
+            span: panel.timelines.viewSpan,
+            fleetRun: panel.selection.now?.fleetRun ?? null,
+          })
+        : null
+  /** the run of what is kept is picked, and with nothing kept, all */
+  function pick() {
+    waiting = null
+    const to = runOf(teamOf(kept))
+    if (!to) return among() ? pickAll(panel) : undefined
+    if (among() === kept) return
+    if (to.turn) {
+      panel.timelines.look(to.turn.end)
+      time.seek(to.turn.at)
+    }
+    panel.selection.set({ ...to.what, among: kept })
+  }
+  if (picking) {
+    wanted = among()
+    panel.react(among, (id) => {
+      wanted = id
+      if (!id && runOf(teamOf(kept))) kept = null // all was picked
+      dirty = true
+    })
+  }
+  function keep(teams) {
+    if (!wanted || !teams.length) return
+    kept = wanted // look() lets go of it where it is no longer there
+    wanted = null
+  }
   function look(teams, t) {
     const agents = teams.flatMap((f) => f.agents),
       find = (id) => id && (teams.find((f) => f.id === id) ?? agents.find((x) => x.id === id))
@@ -268,15 +318,18 @@ export async function mount(panel) {
     pg.chart.classList.toggle('over', !!under())
     const at = lit && hits.findLast((h) => h.id === lit.id)
     if (!at) return
+    const team = lit.team ? lit : teams.find((f) => f.name === lit.feature),
+      click = !picking || !runOf(team) ? '' : kept === lit.id ? 'Click: back to all running' : 'Click: opens it in full'
     const html = lit.team
-      ? featureCard(lit, sizes)
+      ? featureCard(lit, sizes, click)
       : agentCard(lit, {
           usual: usual.of[lit.role],
           amount: usual.amount[lit.role],
           sizes,
+          click,
           along: along.size,
-          of: teams.find((f) => f.name === lit.feature),
-          own: teams.find((f) => f.name === lit.feature).agents.filter((x) => along.has(x.id)).length,
+          of: team,
+          own: team.agents.filter((x) => along.has(x.id)).length,
         })
     if (card.innerHTML !== html) card.innerHTML = html
     const { clientWidth: w, clientHeight: h } = pg.chart,
@@ -327,6 +380,7 @@ export async function mount(panel) {
       shownNow = withGone(teams, now)
     dirty = false
     busy = sendOff(teams, t, now) || gone.size > 0
+    keep(teams)
     look(teams, t)
     const focus = kept ? lit : null // only what was clicked dims the rest
     glides.start(now - drawn, calm.matches)

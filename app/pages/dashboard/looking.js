@@ -37,6 +37,7 @@ export function looking({ domain, session, known, focus = null, everything = fal
     more: byItself ? [] : (focus?.more ?? []),
     seen: focus?.seen ?? null,
     picked: !!(run && focus.picked),
+    among: (run && focus.among) || null,
   })
   // A fleet run that starts is looked at (unless all is), at once and with no reload: the dashboard moves to it the
   // first time it hears of it (`seen` is the last one it moved to — so picking other work afterwards is not undone).

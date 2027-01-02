@@ -79,6 +79,16 @@ test('only a run the dashboard picked by itself is dropped on opening', async ()
     [null, FLEET, true, session],
   )
 })
+test('a run that was picked out of everything still is, on a page opened again with or without its address', async () => {
+  const t = Date.now() - 50 * H,
+    run = { kind: 'session', ids: ['s1'], at: t },
+    focus = { project: 'p2', picked: true, run, among: 'x' },
+    among = async (o) => (await open({ focus, work: records(t), provided: ['run'], ...o })).now().among
+  assert.deepEqual(
+    [await among({}), await among({ search: `?run=session:s1:${t}` }), await among({ search: '?run=fleet:r1' })],
+    ['x', 'x', null],
+  )
+})
 // D22, D25
 test('a link is picked where there is no work list to read it', async () => {
   const t = Date.now() - 50 * H,

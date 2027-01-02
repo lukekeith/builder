@@ -156,6 +156,7 @@ export class Dashboard {
       more: f.more ?? [],
       seen: f.seen ?? null,
       picked: f.picked ?? false,
+      ...(f.among ? { among: f.among } : null),
     }
     this.focus = focus
     this.#later('focus', () => this.#edited.whole({ focus }))

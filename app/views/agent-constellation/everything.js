@@ -113,6 +113,8 @@ export async function everything(panel, { paint, changed }) {
     get stops() {
       return feeds.activity.value?.stops ?? []
     },
+    /** the work list's rows: what can be picked */
+    items: () => records.items,
     /** what is running at a moment: [{ model, row }…], each project's together, and none moves while it runs */
     at(t) {
       const now = performance.now()

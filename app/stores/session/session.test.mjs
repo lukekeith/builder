@@ -86,3 +86,15 @@ test('who picked a run is known, and if the clock was taken to it', () => {
   selection.pick({ run, picked: false })
   assert.deepEqual(of(), [false, false])
 })
+test('a run picked out of everything is among it until another is picked, or none', () => {
+  const { selection } = new Session(),
+    run = { kind: 'session', ids: ['s'], at: 5 },
+    after = (what) => (selection.pick(what), selection.now.among)
+  assert.equal(after({ run }), null)
+  assert.equal(after({ run, among: 'x' }), 'x')
+  assert.equal(after({ seen: 'r' }), 'x')
+  assert.equal(after({ run: { ...run } }), 'x', 'the same again, as the address has it')
+  assert.equal(after({ run: { ...run, at: 6 } }), null)
+  assert.equal(after({ run, among: 'x' }) && after({ run, more: [{ kind: 'fleet', id: 'q' }] }), null)
+  assert.equal(after({ run, among: 'x' }) && after({ run: null }), null)
+})

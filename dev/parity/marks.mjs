@@ -3,7 +3,8 @@
 // cleared elsewhere leaves no mark, and a link the page was opened on is still taken. "All running" is marked while
 // nothing is picked, and a click on it lets go of the run and the project (once Running now is approved). And a pick
 // that takes the clock back says so (`took`), there and in the agent timeline, so that "All running" can bring it to
-// now again.
+// now again. And Agent constellation picks out of everything:
+// it stays on that, and lets go of the run as it is let go of.
 //   node dev/parity/marks.mjs
 import { chromium } from 'playwright'
 import { T0, seed, start } from './serve.mjs'
@@ -119,6 +120,86 @@ const followed = async (at) => {
   return checks
 }
 
+/** in a page of its own: Agent constellation with everything on show, and what a click on it picks → [[what, ok]] */
+const among = async (at) => {
+  const [{ loaded, makePanel }, { VIEWS }, { cellHost }, { domainOf }, { Session }, { asRun, itemsOf }] =
+    await Promise.all(
+      [
+        '/lib/panel.js',
+        '/views/index.js',
+        '/lib/cell.js',
+        '/stores/root.js',
+        '/stores/session/index.js',
+        '/lib/items.js',
+      ].map((p) => import(p)),
+    )
+  const checks = [],
+    check = (what, ok) => checks.push([what, !!ok]),
+    box = document.createElement('div'),
+    domain = domainOf(window),
+    session = new Session()
+  box.className = 'box'
+  // the page's own sheet is not here: a chart that is not held to a size grows with its canvas
+  document.head.insertAdjacentHTML(
+    'beforeend',
+    '<style>.box .chart{position:fixed!important;inset:0;overflow:hidden}</style>',
+  )
+  document.body.append(box)
+  session.clock.setTime(at, 1)
+  session.selection.provide(['run'])
+  await makePanel(await loaded(VIEWS['agent-constellation']), cellHost(box, { domain, session, linked: [] })).mount()
+  const first = itemsOf(await domain.feeds.read('work')).find((i) => i.k === 'session'),
+    settle = () => new Promise((yes) => requestAnimationFrame(() => requestAnimationFrame(yes))),
+    { selection } = session,
+    wait = (ms) => new Promise((yes) => setTimeout(yes, ms)),
+    chart = () => box.querySelector('.chart'),
+    send = (type, x, y) => chart().dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, bubbles: true })),
+    over = async (x, y) => (send('pointermove', x, y), await settle(), chart().classList.contains('over')),
+    note = () => box.querySelector('.ac-card').textContent
+  await wait(300)
+  /** somewhere a click picks something */
+  const find = async () => {
+    const { left, top, width, height } = chart().getBoundingClientRect()
+    for (let y = top + 8; y < top + height; y += 20)
+      for (let x = left + 8; x < left + width; x += 20)
+        if ((await over(x, y)) && note().includes('opens it in full')) return [x, y]
+  }
+  const spot = await find(),
+    chart0 = chart()
+  check('something in Agent constellation can be picked', spot)
+  if (spot) {
+    send('click', ...spot)
+    await wait(400)
+    const { now, context } = selection
+    check('a click there picks its run for every panel', context.run && context.scope === 'project' && now.among)
+    check('and it stays on everything', chart() === chart0 && note().includes('back to all running'))
+    send('click', ...spot)
+    await wait(400)
+    check('a second click picks all again', !selection.now.run && selection.context.scope === 'all')
+    send('click', ...spot)
+    await wait(400)
+    const was = selection.now
+    chart().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await wait(100)
+    check('so does Escape', was.run && !selection.now.run)
+    send('click', ...spot)
+    send('click', ...spot)
+    await wait(400)
+    check('a double click picks nothing', !selection.now.run)
+    selection.pick({ project: was.project, run: was.run, among: was.among })
+    send('pointerleave', 0, 0)
+    await wait(300)
+    check('one that was picked before is marked', chart() === chart0 && box.querySelector('.ac-card.on'))
+    selection.pick({ project: null, run: null })
+    await wait(300)
+    check('cleared elsewhere, it is not', chart() === chart0 && !box.querySelector('.ac-card.on'))
+    selection.pick({ run: asRun(first) })
+    await wait(1200)
+    check('one picked elsewhere is shown by itself', chart() !== chart0)
+  }
+  return checks
+}
+
 const page = await b.newPage({ viewport: { width: 400, height: 640 } }),
   errors = []
 page.on('pageerror', (e) => errors.push(e.message))
@@ -131,6 +212,8 @@ await page.route('**/blank.html*', (r) =>
 )
 await page.goto(`${side.url}/blank.html`)
 const checks = await page.evaluate(followed, T0)
+await page.reload()
+checks.push(...(await page.evaluate(among, T0)))
 await b.close()
 await side.stop()
 for (const [what, ok] of checks) console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`)

@@ -8,6 +8,7 @@ export default defineView({
   question:
     'Which agents are at work now, in every project, what sent them out, and how close is each feature to merging?',
   scope: 'machine',
+  provides: ['run'],
   fit: [0.7, 2.4],
   options: [
     {
