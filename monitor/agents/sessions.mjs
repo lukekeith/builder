@@ -1,6 +1,7 @@
 // The Claude sessions open on this machine now, and whether each is at work. Claude Code keeps a file for every open
 // session (<config>/sessions/<pid>.json) with what it is doing; it is read when asked for, never stored. Only the
-// session's id, its status and the time of that status are taken.
+// session's id, its status and the time of that status are taken. A status of waiting is told as asks: it has stopped
+// to ask something.
 //
 //   new OpenSessions(owners, { configDir }) · now() those open now · read() has their owner keep them ·
 //   start() reads as Claude Code writes · stop()
@@ -20,8 +21,8 @@ const alive = (pid) => {
 }
 
 /**
- * { sessions: { [id]: { busy, since } } }, or null where Claude Code keeps no such files (an older one): then nothing
- * is known
+ * { sessions: { [id]: { busy, since, asks? } } }, asks only where it has stopped to ask, or null where Claude Code
+ * keeps no such files (an older one): then nothing is known
  */
 function openSessions(configDir, isAlive) {
   let files
@@ -42,7 +43,11 @@ function openSessions(configDir, isAlive) {
     if (!s?.sessionId || !s.status) continue
     told = true
     if (isAlive(s.pid))
-      sessions[s.sessionId] = { busy: !RESTING.has(s.status), since: s.statusUpdatedAt ?? s.updatedAt ?? 0 }
+      sessions[s.sessionId] = {
+        busy: !RESTING.has(s.status),
+        since: s.statusUpdatedAt ?? s.updatedAt ?? 0,
+        ...(s.status === 'waiting' && { asks: true }),
+      }
   }
   return told ? { sessions } : null
 }

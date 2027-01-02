@@ -232,7 +232,11 @@ export const FEEDS = {
     path: '/api/sessions',
     code: "panel.data.watch('sessions', fn)",
     about: 'The Claude sessions open on this machine now, and which are at work. There are none in the sample records.',
-    fields: [f('sessions{}.busy', 'flag', 'it is at work now'), f('sessions{}.since', 'time', 'since when')],
+    fields: [
+      f('sessions{}.busy', 'flag', 'it is at work now'),
+      f('sessions{}.since', 'time', 'since when'),
+      f('sessions{}.asks', 'flag', 'it has stopped to ask you something', opt),
+    ],
   },
   projects: {
     path: '/api/projects',

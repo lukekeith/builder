@@ -36,3 +36,21 @@ test('the open sessions are told with whether they are at work, and nothing else
     },
   )
 })
+
+test('a session that waits for an answer says so', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'monitor-sessions-'))
+  t.after(() => rmSync(dir, { recursive: true }))
+  mkdirSync(join(dir, 'sessions'))
+  for (const status of ['waiting', 'busy', 'idle', 'shell'])
+    writeFileSync(
+      join(dir, 'sessions', `${status}.json`),
+      JSON.stringify({ pid: 1, sessionId: status, status, statusUpdatedAt: 5, waitingFor: 'a question' }),
+    )
+  const open = new OpenSessions(ownersOf(new Store(':memory:')), { configDir: dir, isAlive: () => true })
+  assert.deepEqual(open.now().sessions, {
+    waiting: { busy: true, since: 5, asks: true },
+    busy: { busy: true, since: 5 },
+    idle: { busy: false, since: 5 },
+    shell: { busy: false, since: 5 },
+  })
+})
