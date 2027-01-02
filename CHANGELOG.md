@@ -4,6 +4,13 @@
 `claude plugin tag --push`, which refuses to tag unless `plugin.json` and the marketplace entry
 agree — see [RELEASING.md](RELEASING.md).
 
+## 6.8.2
+
+Pick a panel's KPIs from a list, in the monitor. Nothing to change in an existing `.claude/builder.md`.
+
+**Changed:**
+- The Data tab of a KPIs panel's settings lists every KPI, to tick the ones it shows: search them, filter by subject, or see only those on the panel. The preview follows as you tick.
+
 ## 6.8.1
 
 Click what is running to open it, in the monitor. Nothing to change in an existing `.claude/builder.md`.
