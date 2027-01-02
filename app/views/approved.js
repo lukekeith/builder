@@ -1,6 +1,7 @@
 // The views that can be given to a dashboard's panels. Approving one is the owner's alone, from the catalog
 // (monitor/dashboards/approval.mjs).
 export const approved = [
+  'agent-constellation',
   'agent-timeline',
   'bars',
   'chart',
@@ -11,6 +12,7 @@ export const approved = [
   'focus',
   'kpis',
   'radar',
+  'rank-flow',
   'ridges',
   'river',
   'run',
