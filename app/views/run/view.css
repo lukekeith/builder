@@ -5,6 +5,7 @@
     position: absolute;
     top: 8px;
     right: 8px;
+    z-index: 10; /* over why a run can't be drawn (.err, lib/kit.css) */
     background: var(--panel);
   }
 }

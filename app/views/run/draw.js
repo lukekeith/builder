@@ -41,11 +41,18 @@ export async function mount(panel) {
   }
   const bar = barWith(panel.bar, back)
   bar.set({})
-  await drawRun(panel, was, { bar })
+  let nothing = null // why the run can't be drawn: the way back is there all the same
+  try {
+    await drawRun(panel, was, { bar })
+  } catch (e) {
+    if (!(e instanceof Nothing)) throw e
+    nothing = e
+  }
   if (!panel.bar.present)
     button(panel.el, { text: back.text, title: back.title, look: 'card', onPress: back.run }).el.classList.add(
       'run-all',
     )
+  if (nothing) throw nothing
 }
 
 /** the run itself; where no fleet has run, the newest session */

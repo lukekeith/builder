@@ -180,6 +180,135 @@ test('one view failing leaves the others, says why, and is done loading', async 
   assert.equal(wait.waiting.on, false)
   assert.deepEqual(counts(), before)
 })
+// a dashboard, where what is looked at can move; reading it is counted with the other reactions
+const looking = () => {
+  const picks = [],
+    session = {
+      shared: true,
+      selection: {
+        get context() {
+          return seen.get()
+        },
+        pick: (what) => picks.push(what),
+      },
+    }
+  return { session, picks }
+}
+const at = (project, ...runs) => mobx.runInAction(() => seen.set({ project, runs }))
+/** a view that can draw only the projects that have something on record, and how many times it was begun */
+const only = (has, fail = () => new Nothing('nothing here')) => {
+  const view = {
+    name: 'x',
+    options: [],
+    addressing: [],
+    begun: 0,
+    mount(panel) {
+      view.begun++
+      all(panel)
+      if (!has.includes(panel.context.project)) throw fail()
+      panel.el.append('chart')
+    },
+  }
+  return view
+}
+test('a view with nothing to draw is drawn once what the dashboard looks at has something', async () => {
+  at('docs')
+  const before = counts(),
+    view = only(['shop']),
+    wait = host(looking()),
+    p = makePanel(view, wait)
+  await quiet(async () => {
+    await settle(p.mount())
+    const first = p.panel
+    assert.deepEqual(counts(), { ...before, reactions: before.reactions + 1 }, 'all it had is let go but the wait')
+    at('docs')
+    await settle()
+    assert.equal(view.begun, 1, 'the same again is nothing new')
+    at('blog')
+    await settle()
+    assert.equal(view.begun, 2)
+    assert.match(p.panel.el.children.at(-1).textContent, /nothing here/)
+    at('shop')
+    assert.equal(wait.waiting.on, true)
+    await settle()
+    assert.notEqual(p.panel, first)
+  })
+  assert.deepEqual(p.panel.el.children, ['chart'])
+  assert.equal(wait.waiting.on, false)
+  at('docs')
+  await settle()
+  assert.equal(view.begun, 3, 'drawn, it is its own to follow')
+  p.dispose()
+  assert.deepEqual(counts(), before)
+})
+test('a view that goes while it waits for something to draw leaves nothing behind', async () => {
+  at('docs')
+  const before = counts(),
+    view = only(['shop']),
+    p = makePanel(view, host(looking()))
+  await quiet(() => settle(p.mount()))
+  p.dispose()
+  assert.deepEqual(counts(), before)
+  at('shop')
+  await settle()
+  assert.equal(view.begun, 1)
+})
+test('only a view with nothing to draw waits, and only on a dashboard', async () => {
+  at('docs')
+  const before = counts(),
+    broken = makePanel(
+      only([], () => new Error('broken')),
+      host(looking()),
+    ),
+    { session } = looking(),
+    alone = makePanel(only([]), host({ session: { ...session, shared: false } }))
+  await quiet(() => settle(Promise.all([broken.mount(), alone.mount()])))
+  assert.deepEqual(counts(), before)
+  broken.dispose()
+  alone.dispose()
+})
+test('what was looked at moved while a view was finding nothing: it is drawn for where that is now', async () => {
+  at('docs')
+  const view = only(['shop']),
+    { mount } = view
+  view.mount = async (panel) => {
+    const { project } = panel.context
+    await null
+    if (project === 'docs') at('shop')
+    if (project === 'docs') throw new Nothing('nothing in docs')
+    mount(panel)
+  }
+  const p = makePanel(view, host(looking()))
+  await quiet(() => settle(p.mount()))
+  assert.deepEqual(p.panel.el.children, ['chart'])
+  p.dispose()
+})
+test('a panel held to a project waits for another run, not for another project', async () => {
+  at('docs')
+  const view = only([]),
+    p = makePanel(view, host({ ...looking(), pin: 'docs' }))
+  await quiet(async () => {
+    await settle(p.mount())
+    at('shop')
+    await settle()
+    assert.equal(view.begun, 1)
+    at('shop', { kind: 'fleet', id: 'r' })
+    await settle()
+  })
+  assert.equal(view.begun, 2)
+  p.dispose()
+})
+test('what is pressed in a view that waits still picks, until it goes', async () => {
+  at('docs')
+  const { session, picks } = looking(),
+    p = makePanel(only([]), host({ session }))
+  await quiet(() => settle(p.mount()))
+  const { panel } = p
+  panel.selection.set({ run: null })
+  p.dispose()
+  panel.selection.set({ run: 'late' })
+  assert.deepEqual(picks, [{ run: null }])
+})
 test('restart: undone and drawn again on a fresh element, once, and the first is never heard again', async () => {
   let n = 0,
     late
