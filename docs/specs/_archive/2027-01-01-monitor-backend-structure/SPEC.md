@@ -1,5 +1,5 @@
 # 2027-01-01-monitor-backend-structure — spec
-> ✅ SIGNED OFF 2027-01-01 — 2f748c5 · by owner: "looks great, your tests worked"
+> ✅ SHIPPED 2027-01-01 — merged into main · no ticket · signed off by owner: "looks great, your tests worked" · quick-checked
 > lg · no ticket
 
 ## Idea
@@ -316,6 +316,7 @@ owner directly, and the exact list of folders, are this design's own.
 | F12 | CI runs `mounts`, `together` and `bars` through `preload.mjs`, which fails once the store moves | Task 2 is before task 5, and each is run at the end of phases 2 and 3 |
 | F13 | SQL without an `order by` gives rows in an order that a change of its text can change | Moved queries keep their text; one that has to change is held by tasks 2 and 3 · build-time risk: tasks 14 and 15 |
 | F14 | What is asked of git or worked out may still be under way when the store closes | D22; the test of stopping waits for it · build-time risk: task 19 |
+| L1 | lesson for §Standing traps: timed tests across `scripts/test` (bench and fleet files, not `fleet.test.mjs` alone) fail, or the suite is cut at 15 minutes, when the machine is loaded; look at the load (`uptime`) before asking for a phase tier, and run one at a time | proposed |
 
 ## Fixes
 
