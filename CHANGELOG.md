@@ -4,6 +4,14 @@
 `claude plugin tag --push`, which refuses to tag unless `plugin.json` and the marketplace entry
 agree — see [RELEASING.md](RELEASING.md).
 
+## 6.7.2
+
+Three more ready-made dashboards. Nothing to change in an existing `.claude/builder.md`.
+
+**Added:**
+- New dashboard offers three more ready-made ones beside Fleet watch: Overview, Agent Monitor and Tokens.
+- Lines of a layout that are held level with each other stay so in a ready-made dashboard and in a duplicate.
+
 ## 6.7.1
 
 Dashboards and catalog views open at once. Nothing to change in an existing `.claude/builder.md`.
