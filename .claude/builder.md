@@ -84,3 +84,4 @@ smoke:      curl -sf localhost:4599/api/projects
 ## Standing traps
 
 - `scripts/test/fleet.test.mjs` has one test that fails now and then when the machine is busy.
+- Timed tests across `scripts/test` (`bench-case`, `fleet-groups` and other bench and fleet files) can fail, or the suite be cut at 15 minutes, when the machine is busy: look at the load (`uptime`) before asking for a phase tier, run one at a time, and run the file alone before treating a red verdict as a regression. (2027-01-01-monitor-backend-structure, running-now, 2027-01-01)
