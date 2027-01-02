@@ -4,8 +4,9 @@
 //   frame(W, H, bars)   where the bars go, and the names beside the last one
 //   ribbons(bands, fr)  for each: { bars, flow }, the paths of its bars and of what runs between them
 //   widthOf(set, fr, n) how wide the lines of n are: as set, or by the room there is between two of them
-//   lines(flow, places, fr, w)  for each: { line, faint, dots, hit }. w: how wide the lines are, and a dot is never
-//                       less. faint: to or from a bar where it had nothing
+//   lines(flow, places, fr, w)  lines w wide, for each: { line, faint, dots, empty, hit, y, at }
+//                       faint: to or from a bar where it had nothing · empty: the dots of those bars · at: where it is
+//                       in each, y: in the last. A wide line has its dots inside it, a thin one has them on it
 const f = (v) => v.toFixed(1)
 
 export function frame(W, H, bars) {
@@ -61,24 +62,30 @@ export function widthOf(set, { top, low, wide }, n) {
   return Math.max(THIN, Math.min(w, pitch * 0.45, wide * 0.8))
 }
 
+/** a line this wide has its dots inside it */
+export const INSIDE = 8
+
 /** places: for each, [its place per bar], which may be between two while they move */
 export function lines({ list, sums }, places, { mid, wide, top, low }, w) {
   const pitch = (low - top) / list.length,
     y = (p) => top + pitch * (p + 0.5),
     most = Math.max(...list.flatMap((p) => p.v), 1e-9),
-    least = Math.max(2, w / 2 + 0.5),
-    large = Math.max(least + 0.5, Math.min(13 + w / 2, pitch * 0.36, wide * 0.5))
+    inside = w >= INSIDE,
+    least = inside ? 1.5 : Math.max(2, w / 2 + 0.5),
+    large = inside ? Math.max(2, w * 0.36) : Math.max(least + 0.5, Math.min(13 + w / 2, pitch * 0.36, wide * 0.5)),
+    ring = (x, y, r) => `M${f(x - r)} ${f(y)}a${f(r)} ${f(r)} 0 1 0 ${f(2 * r)} 0a${f(r)} ${f(r)} 0 1 0 ${f(-2 * r)} 0`
   return list.map((p, i) => {
     let line = '',
       faint = '',
       dots = '',
+      empty = '',
       hit = ''
     sums.forEach((_, d) => {
       const at = y(places[i][d])
       if (p.v[d]) {
-        const r = least + (large - least) * Math.sqrt(p.v[d] / most)
-        dots += `M${f(mid(d) - r)} ${f(at)}a${f(r)} ${f(r)} 0 1 0 ${f(2 * r)} 0a${f(r)} ${f(r)} 0 1 0 ${f(-2 * r)} 0`
-      }
+        dots += ring(mid(d), at, least + (large - least) * Math.sqrt(p.v[d] / most))
+        line += `M${f(mid(d))} ${f(at)}h.01` // one alone has no line, and is as wide as one
+      } else if (inside) empty += ring(mid(d), at, Math.min(3, w * 0.2))
       if (!d) return
       const l = mid(d - 1),
         r = mid(d),
@@ -90,6 +97,6 @@ export function lines({ list, sums }, places, { mid, wide, top, low }, w) {
       else faint += part
       hit += part
     })
-    return { line, faint, dots, hit, y: y(places[i].at(-1)) }
+    return { line, faint, dots, empty, hit, y: y(places[i].at(-1)), at: places[i].map(y) }
   })
 }

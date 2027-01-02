@@ -19,7 +19,7 @@ import { sum } from '../../lib/num.js'
 import { INK } from '../../lib/palette.js'
 import { bandsOf, rankFlow, spaced } from '../../lib/rank-flow.js'
 import { esc } from '../../lib/text.js'
-import { frame, lines, ribbons, widthOf } from './plot.js'
+import { frame, INSIDE, lines, ribbons, widthOf } from './plot.js'
 
 const MOVE = 320, // ms to go from one drawing to the next
   REST = '+'
@@ -82,29 +82,47 @@ export async function mount(panel) {
       group = (name, html) =>
         `<g data-k="${esc(name)}" class="${kept && kept !== name ? 'off' : ''}${hover === name ? ' lit' : ''}" style="--c:${hue(name)}">${html}</g>`
     const all = names()
+    const every = Math.max(1, Math.ceil((days.by === 'hour' ? 50 : 58) / fr.step)),
+      marks = days.at.map((_, d) =>
+        (last - d) % every ? '' : `<path class=day d="M${fr.mid(d).toFixed(1)} ${fr.top}V${fr.low}"/>`,
+      )
     const body = flat
       ? all.map((name, i) =>
           group(
             name,
-            `<path class=hit d="${parts[i].hit}"/><path class=under d="${parts[i].hit}"/><path class=faint d="${parts[i].faint}"/><path class=line d="${parts[i].line}"/><path class=dots d="${parts[i].dots}"/>`,
+            ['hit', 'under', 'faint', 'line', 'thread', 'dots', 'empty']
+              .map((part) => `<path class=${part} d="${parts[i][part] ?? parts[i].hit}"/>`)
+              .join(''),
           ),
         )
       : // the smaller of two that cross is over the larger, and the bars are over all that runs between them
         [...all.map((name, i) => [name, i]).sort((a, b) => (b[0] === REST ? 1 : a[0] === REST ? -1 : a[1] - b[1]))].map(
           ([name, i]) => group(name, `<path class=flow d="${parts[i].flow}"/>`),
         )
-    const solid = flat ? [] : all.map((name, i) => group(name, `<path class=bar d="${parts[i].bars}"/>`))
-    // the names under the bars, counted back from the last
-    const every = Math.max(1, Math.ceil((days.by === 'hour' ? 50 : 58) / fr.step)),
-      under =
-        fr.foot > 10
-          ? days.at.map((t, d) =>
-              (last - d) % every
-                ? ''
-                : `<text x=${Math.max(0, fr.mid(d)).toFixed(1)} y=${H - 9} text-anchor=${!d && fr.wide < 40 ? 'start' : d === last && !fr.names ? 'end' : 'middle'}${d === last ? ' class=main' : ''}>${esc(d === last ? NOW[days.by] : nameOf(days.by, t))}</text>`,
+    // what the one that is kept came to, over its dots
+    const much = (name, i) =>
+      fr.step < 48 || (fr.low - fr.top) / flow.list.length < w + 26
+        ? ''
+        : flow.list[i].v
+            .map((v, d) =>
+              v
+                ? `<text class=main x=${Math.max(18, fr.mid(d)).toFixed(1)} y=${(parts[i].at[d] - w / 2 - 7).toFixed(1)} text-anchor=middle>${n(v)}</text>`
+                : '',
             )
-          : []
-    map.innerHTML = `<svg width=${W} height=${H} style="--w:${w.toFixed(1)}px" role=img aria-label="${esc(said())}"><line class=guide y1=${fr.top} y2=${fr.low} visibility=hidden />${body.join('')}${solid.join('')}${under.join('')}${beside(at, parts)}</svg>`
+            .join('')
+    const solid = flat
+      ? all.map((name, i) => `<g data-v="${esc(name)}" class="much${kept === name ? ' on' : ''}">${much(name, i)}</g>`)
+      : all.map((name, i) => group(name, `<path class=bar d="${parts[i].bars}"/>`))
+    // the names under the bars, counted back from the last
+    const under =
+      fr.foot > 10
+        ? days.at.map((t, d) =>
+            (last - d) % every
+              ? ''
+              : `<text x=${Math.max(0, fr.mid(d)).toFixed(1)} y=${H - 9} text-anchor=${!d && fr.wide < 40 ? 'start' : d === last && !fr.names ? 'end' : 'middle'}${d === last ? ' class=main' : ''}>${esc(d === last ? NOW[days.by] : nameOf(days.by, t))}</text>`,
+          )
+        : []
+    map.innerHTML = `<svg class="${flat && w >= INSIDE ? 'inside' : ''}" width=${W} height=${H} style="--w:${w.toFixed(1)}px" role=img aria-label="${esc(said())}"><line class=guide y1=${fr.top} y2=${fr.low} visibility=hidden />${flat ? marks.join('') : ''}${body.join('')}${solid.join('')}${under.join('')}${beside(at, parts)}</svg>`
   }
   /** the names beside the last bar, each with a line to its part */
   function beside(at, parts) {
@@ -244,6 +262,7 @@ export async function mount(panel) {
       g.classList.toggle('lit', k === on)
       g.classList.toggle('off', !!kept && k !== kept)
     }
+    for (const g of map.querySelectorAll('.much')) g.classList.toggle('on', g.getAttribute('data-v') === kept)
     return on
   }
   function point() {

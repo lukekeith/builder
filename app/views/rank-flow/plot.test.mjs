@@ -36,9 +36,10 @@ test('a line is faint to and from a bar with nothing, and a dot is for a bar wit
     8,
   )
   assert.equal(count(shop.dots, 'M'), 2)
-  assert.equal(shop.line, '')
+  assert.equal(count(shop.line, 'M'), 2, 'no line between them, but each as wide as one')
+  assert.equal(count(shop.empty, 'M'), 2)
   assert.equal(count(shop.faint, 'M'), 3)
-  assert.equal(count(docs.line, 'M'), 1)
+  assert.equal(count(docs.line, 'M'), 3)
   assert.equal(count(docs.hit, 'M'), 3)
 })
 test('lines are as wide as suits the room, or as set where there is room for it', () => {

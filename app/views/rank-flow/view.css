@@ -78,6 +78,49 @@
     stroke: var(--bg);
     stroke-width: calc(var(--w) + 3px);
   }
+  .rf .line,
+  .rf .faint,
+  .rf .under {
+    stroke-linecap: round;
+  }
+  .rf .day {
+    stroke: var(--rule);
+  }
+  .rf .thread,
+  .rf .empty {
+    display: none;
+    fill: none;
+    pointer-events: none;
+  }
+  /* a wide line has a thread through it, and its dots are cut out of it */
+  .rf .inside .thread,
+  .rf .inside .empty {
+    display: inline;
+  }
+  .rf .inside .thread {
+    stroke: color-mix(in srgb, var(--c) 62%, var(--bg));
+    stroke-width: 1.5;
+    stroke-dasharray: 3 4;
+  }
+  .rf .inside .dots {
+    fill: var(--bg);
+  }
+  .rf .inside .empty {
+    fill: var(--bg);
+    stroke: color-mix(in srgb, var(--c) 75%, var(--bg));
+    stroke-width: 1.5;
+  }
+  .rf .much {
+    display: none;
+  }
+  .rf .much.on {
+    display: inline;
+  }
+  .rf .much text {
+    paint-order: stroke;
+    stroke: var(--bg);
+    stroke-width: 3px;
+  }
   .rf .lead {
     stroke-width: 1;
     stroke-opacity: 0.6;
@@ -99,6 +142,15 @@
   }
   .rf .lit .line {
     stroke-width: calc(var(--w) + 2px);
+  }
+  .rf .inside .lit .line {
+    stroke-width: var(--w);
+  }
+  .rf .inside .lit .dots {
+    stroke: none;
+  }
+  .rf .inside .lit .under {
+    stroke: var(--text);
   }
   .rf .guide {
     stroke: var(--edge);
