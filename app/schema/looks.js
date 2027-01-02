@@ -49,10 +49,10 @@ const LOOKS = {
   'agent-constellation': mixed({ layout: 'closing' }, { layout: 'bloom' }, {}, { layout: 'bloom' }, { layout: 'hive' }),
   // by what it ranks: there is some of these most days, and of the rest in most weeks
   'rank-flow': {
-    ...week('project', 'spend', 'active-time', 'lines-added'),
-    ...week('work', 'tokens', 'tool-calls', 'failed-steps'),
-    ...week('model', 'test-runs', 'files-changed'),
-    ...quarter('project', 'commits', 'tasks-done', 'agent-runs', 'features-landed', 'sessions', 'fleet-runs'),
+    ...week('project', 'tokens', 'active-time', 'lines-added', 'test-runs'),
+    ...week('work', 'spend', 'tool-calls', 'failed-steps'),
+    ...week('model', 'agent-runs', 'files-changed'),
+    ...quarter('project', 'commits'),
   },
   bars: mixed(
     BAR,

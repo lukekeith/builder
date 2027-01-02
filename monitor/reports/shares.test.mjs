@@ -29,3 +29,18 @@ test('the bars of a period add up to what the treemap says of it, however they a
   assert.equal(daysView(db, 'tokens', { now: NOW }).reading, false)
   db.close()
 })
+
+test("one project's alone, and all of them come to the whole", () => {
+  const db = sampleDb(NOW),
+    ids = db.all('select id from project').map((p) => p.id)
+  for (const id of ['active-time', 'tokens', 'files-changed', 'commits']) {
+    const of = (project) => daysView(db, id, { days: 30, now: NOW, commits: db.commits, project }),
+      all = of(null),
+      each = ids.map(of)
+    assert.ok(each.every((d) => d.rows.project.length <= 1))
+    const got = sum(each.map((d) => whole(d, 'model')))
+    assert.ok(Math.abs(got - whole(all, 'model')) <= Math.max(0.05, got * 0.001), id)
+  }
+  assert.deepEqual(daysView(db, 'tokens', { now: NOW, project: 'none' }).rows.project, [])
+  db.close()
+})

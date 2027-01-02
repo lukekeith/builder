@@ -137,7 +137,13 @@ export const CHARTS = {
   chart: { form: 'figure', key: 'kpi', usual: 'spend' },
   tokens: { shows: ['tokens', 'tokens-rate'] },
   'token-heatmap': { form: 'hours', key: 'measure', usual: 'tokens' },
-  'rank-flow': { form: 'shares', key: 'measure', usual: 'spend' },
+  // too few a day to rank by: most days nobody has any, or two have as many
+  'rank-flow': {
+    form: 'shares',
+    key: 'measure',
+    usual: 'tokens',
+    but: ['sessions', 'fleet-runs', 'tasks-done', 'features-landed'],
+  },
   bars: { form: 'shares', key: 'measure', usual: 'tokens' },
   focus: {
     form: 'shares',

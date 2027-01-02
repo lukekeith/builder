@@ -8,9 +8,9 @@
 //   atWork(db, { who, cuts, now })  → { shared, own }: agent → ms in each of cuts. shared: among those at work at
 //        once, by project and then by agent, so it adds up to the time anything was at work · own: all of its time
 //   DAYS  the figures daysView has: the datasets that can be shared out (app/schema/datasets.js)
-//   daysView(db, id, { days, now, commits })  → { now, measure, by, at: [start, …], reading, rows: { project: [{ name,
-//        v: [per bar] }], work, model } }, the largest first: 24 hours by the hour, 7 and 30 days by the day, 90 by the
-//        week
+//   daysView(db, id, { days, now, commits, project })  → { now, measure, by, at: [start, …], reading, rows: { project:
+//        [{ name, v: [per bar] }], work, model } }, the largest first: 24 hours by the hour, 7 and 30 days by the day,
+//        90 by the week. project: the id of the one whose work it is of; without, of all
 import { bucketsOf } from '../../app/lib/buckets.js'
 import { workOf } from '../../app/lib/work.js'
 import { having } from '../../app/schema/datasets.js'
@@ -90,22 +90,24 @@ export function atWork(db, { who, cuts, now }) {
 }
 
 export const DAYS = having('shares')
-export function daysView(db, id, { days = 30, now = Date.now(), commits = null } = {}) {
+export function daysView(db, id, { days = 30, now = Date.now(), commits = null, project = null } = {}) {
   const { by, at } = bucketsOf(days, now),
     cuts = at.map((t, i) => [t - 1, i === at.length - 1 ? now : at[i + 1] - 1]),
     who = about(db),
-    all = sums(at.length)
+    names = projectNames(db),
+    all = sums(at.length),
+    mine = (x) => project == null || x.project === names.get(project)
   let reading = false
   if (id === 'active-time') {
     for (const [agent, ms] of atWork(db, { who, cuts, now }).shared)
-      ms.forEach((v, i) => v && all.add(who.get(agent), i, v / HOUR))
+      if (mine(who.get(agent))) ms.forEach((v, i) => v && all.add(who.get(agent), i, v / HOUR))
   } else {
     const counts = pour(
       db,
-      { who, names: projectNames(db), cuts, now, commits, only: id },
+      { who, names, cuts, now, commits, only: id },
       {
-        event: (_, t, x, n) => t >= at[0] && t <= now && all.add(x, place(at, t), n),
-        whole: (_, i, x, n) => all.add(x, i, n),
+        event: (_, t, x, n) => t >= at[0] && t <= now && mine(x) && all.add(x, place(at, t), n),
+        whole: (_, i, x, n) => mine(x) && all.add(x, i, n),
       },
     )
     reading = counts.reading.includes(id)

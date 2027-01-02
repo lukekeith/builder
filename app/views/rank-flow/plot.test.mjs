@@ -34,7 +34,7 @@ test('a line is faint to and from a bar with nothing, and a dot is for a bar wit
     flow,
     flow.list.map((p) => p.slots),
     frame(900, 300, 4),
-    8,
+    { w: 8 },
   )
   assert.equal(count(shop.dots, 'M'), 2)
   assert.equal(count(shop.line, 'M'), 2, 'no line between them, but each as wide as one')
@@ -51,4 +51,25 @@ test('lines are as wide as suits the room, or as set where there is room for it'
   assert.equal(widthOf('thin', large, 6), 2.5)
   assert.equal(widthOf('thick', large, 6), 18)
   assert.ok(widthOf('thick', small, 6) < 12)
+})
+test('names on both sides, or none', () => {
+  const both = frame(900, 300, 7, 'both'),
+    none = frame(900, 300, 7, 'none')
+  assert.deepEqual([both.left, both.right], [150, 750])
+  assert.deepEqual([none.left, none.right], [0, 900])
+  assert.deepEqual([frame(400, 300, 7, 'both').left, frame(400, 300, 7, 'both').right], [0, 290])
+})
+test('dots can be alike or none, and a bar with nothing a gap', () => {
+  const draw = (how) =>
+      lines(
+        flow,
+        flow.list.map((p) => p.slots),
+        frame(900, 300, 4),
+        { w: 10, ...how },
+      )[0],
+    gap = draw({ idle: 'gap' })
+  assert.equal(draw({ dots: 'none' }).dots + draw({ dots: 'none' }).empty, '')
+  assert.equal(new Set(draw({ dots: 'even' }).dots.match(/a[\d.]+/g)).size, 1)
+  assert.equal(gap.faint + gap.empty, '')
+  assert.equal(count(gap.hit, 'M'), 3, 'it can be pointed at all the same')
 })

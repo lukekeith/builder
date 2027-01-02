@@ -58,7 +58,7 @@ export const FEED = {
     on: ({ project }) => (project && project !== ALL ? `project:${project}` : 'work'),
   },
   measure: { path: by('/api/view/measure', 'of'), on: () => 'work' },
-  days: { path: by('/api/view/days', 'of', 'days'), on: () => 'work' },
+  days: { path: by('/api/view/days', 'of', 'days', 'only'), on: () => 'work' },
   session: { path: by('/api/view/session', 'ids', 'at'), on: () => 'work' },
   detail: { path: by('/api/view/detail', 'ids', 'fleet', 'feature', 'brief'), on: () => 'work' },
   projects: { path: () => '/api/projects', on: () => 'work' },

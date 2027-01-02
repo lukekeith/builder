@@ -2,6 +2,8 @@ import { choiceOf } from '../../schema/datasets.js'
 import { PERIODS } from '../../schema/units.js'
 import { defineView } from '../../schema/view.js'
 
+const figures = choiceOf('rank-flow')
+
 export default defineView({
   id: 'ada59ad6-8215-4a93-8624-0ecfcfc8a09e',
   name: 'rank-flow',
@@ -16,8 +18,8 @@ export default defineView({
       section: 'Data',
       title: 'Ranked by',
       type: 'choice',
-      ...choiceOf('rank-flow'),
-      default: 'spend',
+      ...figures,
+      default: 'tokens',
       hint: 'What puts one over another: who had the most of it in each hour, day or week.',
     },
     {
@@ -29,7 +31,8 @@ export default defineView({
       values: ['project', 'work', 'model'],
       names: ['projects', 'types of work', 'models'],
       default: 'project',
-      hint: 'Commits, sessions, fleet runs and features landed are known by their project alone.',
+      when: { measure: figures.values.filter((v) => v !== 'commits') }, // those are known by their project alone
+      hint: 'Types of work and models are those of the project this panel looks at, or of all.',
     },
     {
       key: 'period',
@@ -64,14 +67,44 @@ export default defineView({
       hint: 'Fits the panel: thin in a small one, thick in a large one. The others stay as they are, but for where there is no room.',
     },
     {
-      key: 'names',
+      key: 'dots',
       section: 'Look',
+      title: 'Dots',
+      type: 'choice',
+      values: ['amount', 'even', 'none'],
+      names: ['by amount', 'all alike', 'hidden'],
+      default: 'amount',
+      hint: 'By amount: the larger the dot, the more there was. They are inside a line that is wide enough.',
+    },
+    {
+      key: 'idle',
+      section: 'Look',
+      title: 'With nothing',
+      type: 'choice',
+      values: ['faint', 'gap'],
+      names: ['faint line', 'gap'],
+      default: 'faint',
+      hint: 'How a line goes on over an hour, day or week it had nothing in.',
+    },
+    {
+      key: 'amounts',
+      section: 'Labels',
+      title: 'Amounts',
+      type: 'choice',
+      values: ['click', 'always', 'none'],
+      names: ['on click', 'always', 'hidden'],
+      default: 'click',
+      hint: 'What each came to, over its line, where there is room. Pointing always says it.',
+    },
+    {
+      key: 'names',
+      section: 'Labels',
       title: 'Names',
       type: 'choice',
-      values: ['right', 'left'],
-      names: ['right', 'left'],
+      values: ['right', 'left', 'both', 'none'],
+      names: ['right', 'left', 'both sides', 'hidden'],
       default: 'right',
-      hint: 'Right: in the order of now, with what each has so far. Left: in the order it began, with what each had then.',
+      hint: 'Right: in the order of now, with what each has so far. Left: in the order it began, with what each had then. Hidden, the lines go from edge to edge.',
     },
   ],
   load: () => import('./draw.js'),

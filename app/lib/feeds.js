@@ -71,7 +71,7 @@ export const FEEDS = {
     path: '/api/view/days',
     code: "await panel.data.read('days', { of: 'commits', days: 30 })",
     about:
-      'What each day of a period came to, and whose it was: one figure, by the name of its KPI. 24 hours are by the hour, 90 days by the week.',
+      'What each day of a period came to, and whose it was: one figure, by the name of its KPI. 24 hours are by the hour, 90 days by the week. With only: a project, by its id, of that one alone.',
     fields: [
       f('now', 'time', 'when it was worked out'),
       f('measure', 'text', 'which figure it is'),

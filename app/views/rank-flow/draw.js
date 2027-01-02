@@ -8,8 +8,10 @@
 // click beside them.
 // Colors as in every panel (lib/bars.js huesOf). Records: the days feed.
 // ?measure=spend|tokens|… ; ?by=project|work|model ; ?period=1|7|30|90 ; ?most=2…6
-// ?width=auto|thin|medium|thick ; ?names=right|left
+// ?width=auto|thin|medium|thick ; ?dots=amount|even|none ; ?idle=faint|gap ; ?amounts=click|always|none ;
+// ?names=right|left|both|none
 import { groupsOf, huesOf, ranked } from '../../lib/bars.js'
+import { ALL } from '../../lib/context.js'
 import { nameOf, NOW, rangeOf } from '../../lib/buckets.js'
 import { fmt } from '../../lib/kpi.js'
 import { sum } from '../../lib/num.js'
@@ -37,7 +39,7 @@ export async function mount(panel) {
     capital = (t) => t[0].toUpperCase() + t.slice(1)
   let set = { ...panel.options },
     days = null, // the feed, and the settings it was read with
-    got = null,
+    got = null, // what it was read for
     failed = false,
     focus = null,
     flow = null,
@@ -51,6 +53,12 @@ export async function mount(panel) {
     n = (v) => fmt(unit(), unit() === 'count' ? Math.round(v) : v),
     groups = () => groupsOf(set.measure, true),
     by = () => (groups().includes(set.by) ? set.by : 'project')
+
+  /** whose work it is of: one project's, where that is looked at and it is not projects that are ranked */
+  const whose = (to) => {
+    const p = panel.data.project()
+    return to.by === 'project' || !groupsOf(to.measure, true).includes(to.by) || !p || p === ALL ? null : p
+  }
 
   /** the numbers, out of what was read and the settings */
   function work() {
@@ -67,13 +75,15 @@ export async function mount(panel) {
     if (!flow.list.some((p) => p.name === kept)) kept = null
   }
 
+  /** are its amounts over its line: always, or while it is kept */
+  const tells = (name) => (kept ? kept === name : set.amounts === 'always')
   function render(at) {
     const W = fr.W,
       H = fr.H,
       last = fr.bars - 1,
       hover = lit()
     const w = widthOf(set.width, fr, flow.list.length),
-      parts = lines(flow, at, fr, w),
+      parts = lines(flow, at, fr, { w, dots: set.dots, idle: set.idle }),
       group = (name, html) =>
         `<g data-k="${esc(name)}" class="${kept && kept !== name ? 'off' : ''}${hover === name ? ' lit' : ''}" style="--c:${hue(name)}">${html}</g>`
     const every = Math.max(1, Math.ceil((days.by === 'hour' ? 50 : 58) / fr.step)),
@@ -84,15 +94,15 @@ export async function mount(panel) {
       group(
         name,
         ['hit', 'under', 'faint', 'line', 'thread', 'dots', 'empty']
-          .map((part) => `<path class=${part} d="${parts[i][part] ?? parts[i].hit}"/>`)
+          .map((part) => `<path class=${part} d="${parts[i][part] ?? parts[i].all}"/>`)
           .join(''),
       ),
     )
     // what the one that is kept came to, over its dots
     const over = flow.list.map(({ name, v }, i) =>
-      fr.step < 48 || (fr.low - fr.top) / flow.list.length < w + 26
+      set.amounts === 'none' || fr.step < 48 || (fr.low - fr.top) / flow.list.length < w + 26
         ? ''
-        : `<g data-v="${esc(name)}" class="much${kept === name ? ' on' : ''}">${v
+        : `<g data-v="${esc(name)}" class="much${tells(name) ? ' on' : ''}">${v
             .map((v, d) =>
               v
                 ? `<text class=main x=${Math.min(W - 24, Math.max(24, fr.mid(d))).toFixed(1)} y=${(parts[i].at[d] - w / 2 - 7).toFixed(1)} text-anchor=middle>${n(v)}</text>`
@@ -109,13 +119,11 @@ export async function mount(panel) {
               : `<text x=${Math.min(W - 2, fr.mid(d) + (d === last && fr.right === W && fr.wide < 40 ? fr.wide / 2 : 0)).toFixed(1)} y=${H - 9} text-anchor=${!d && !fr.left && fr.wide < 40 ? 'start' : d === last && fr.right === W && fr.wide < 40 ? 'end' : 'middle'}${d === last ? ' class=main' : ''}>${esc(d === last ? NOW[days.by] : nameOf(days.by, t))}</text>`,
           )
         : []
-    map.innerHTML = `<svg class="${w >= INSIDE ? 'inside' : ''}" width=${W} height=${H} style="--w:${w.toFixed(1)}px" role=img aria-label="${esc(said())}"><line class=guide y1=${fr.top} y2=${fr.low} visibility=hidden />${marks.join('')}${body.join('')}${over.join('')}${under.join('')}${beside(parts)}</svg>`
+    map.innerHTML = `<svg class="${w >= INSIDE ? 'inside' : ''}" width=${W} height=${H} style="--w:${w.toFixed(1)}px" role=img aria-label="${esc(said())}"><line class=guide y1=${fr.top} y2=${fr.low} visibility=hidden />${marks.join('')}${body.join('')}${over.join('')}${under.join('')}${fr.left ? beside(parts, true) : ''}${fr.right < W ? beside(parts, false) : ''}</svg>`
   }
   /** the names beside the last bar, or the first */
-  function beside(parts) {
-    if (!fr.names) return ''
-    const left = set.names === 'left',
-      end = left ? 0 : fr.bars - 1,
+  function beside(parts, left) {
+    const end = left ? 0 : fr.bars - 1,
       order = [...flow.list].sort((a, b) => a.slots[end] - b.slots[end]),
       room = (fr.low - fr.top) / order.length,
       tall = room >= 34,
@@ -204,6 +212,7 @@ export async function mount(panel) {
       ],
       stats,
     })
+    panel.bar.scope(got?.project ? (days?.rows.project[0]?.name ?? '') : 'all projects')
     const W = map.clientWidth,
       H = map.clientHeight,
       room = W >= 120 && H >= 60
@@ -242,7 +251,7 @@ export async function mount(panel) {
       g.classList.toggle('lit', k === on)
       g.classList.toggle('off', !!kept && k !== kept)
     }
-    for (const g of map.querySelectorAll('.much')) g.classList.toggle('on', g.getAttribute('data-v') === kept)
+    for (const g of map.querySelectorAll('.much')) g.classList.toggle('on', tells(g.getAttribute('data-v')))
     return on
   }
   function point() {
@@ -311,18 +320,21 @@ export async function mount(panel) {
   let asked = 0
   async function read(to = set) {
     const mine = ++asked,
-      d = await panel.still(panel.data.read('days', { of: to.measure, days: +to.period })).catch(() => null)
+      project = whose(to),
+      d = await panel
+        .still(panel.data.read('days', { of: to.measure, days: +to.period, only: project }))
+        .catch(() => null)
     if (mine !== asked) return
     failed = !d && !days
     days = d ?? days
-    if (d) got = { measure: to.measure, period: to.period }
+    if (d) got = { measure: to.measure, period: to.period, project }
     set = to
     work()
     draw(true)
   }
   function change(to) {
     to = { ...to }
-    if (to.measure !== got?.measure || to.period !== got?.period) return read(to)
+    if (to.measure !== got?.measure || to.period !== got?.period || whose(to) !== got?.project) return read(to)
     asked++ // one on its way was for settings that are no more
     set = to
     work()
@@ -338,5 +350,9 @@ export async function mount(panel) {
   await heard.first
   await read()
   panel.data.on('work', () => read())
+  panel.react(
+    () => panel.context.project,
+    () => whose(set) !== got?.project && read(),
+  )
   panel.observe(map, () => draw())
 }

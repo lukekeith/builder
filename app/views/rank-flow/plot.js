@@ -1,19 +1,21 @@
 // How Rank flow is laid out and drawn, as SVG. Everything here is a place in the panel: what it stands for is
 // lib/rank-flow.js.
 //
-//   frame(W, H, bars, side)  where the bars go, and the names: on the right of the last, or the left of the first
+//   frame(W, H, bars, side)  where the bars go, and the names: right of the last, left of the first, on both sides or
+//                       on none
 //   widthOf(set, fr, n) how wide the lines of n are: as set, or by the room there is between two of them
-//   lines(flow, places, fr, w)  lines w wide, for each: { line, faint, dots, empty, hit, at }
-//                       faint: to or from a bar where it had nothing · empty: the dots of those bars · at: where it is
-//                       in each. A wide line has its dots inside it, a thin one has them on it
+//   lines(flow, places, fr, { w, dots, idle })  lines w wide, for each: { line, faint, all, dots, empty, hit, at }
+//                       faint: to or from a bar where it had nothing · all: both · empty: the dots of those bars ·
+//                       at: where it is in each. A wide line has its dots inside it, a thin one has them on it
 const f = (v) => v.toFixed(1)
 
 export function frame(W, H, bars, side = 'right') {
   const foot = H < 110 ? 6 : 26,
     names = W < 260 ? 0 : W < 480 ? 92 : 132,
-    aside = names ? names + 18 : 0,
-    left = side === 'left' ? aside : 0,
-    right = W - aside + left,
+    aside = names && side !== 'none' ? names + 18 : 0,
+    // on both sides where there is room for it, and on the right where there is not
+    left = side === 'left' || (side === 'both' && W >= 480) ? aside : 0,
+    right = side === 'left' ? W : W - aside,
     step = (right - left) / (bars - 0.72), // a bar is this much of a step: from one edge to the other
     wide = Math.max(2, step * 0.28)
   return {
@@ -46,7 +48,7 @@ export function widthOf(set, { top, low, wide }, n) {
 export const INSIDE = 8
 
 /** places: for each, [its place per bar], which may be between two while they move */
-export function lines({ list, sums }, places, { mid, wide, top, low }, w) {
+export function lines({ list, sums }, places, { mid, wide, top, low }, { w, dots: how = 'amount', idle = 'faint' }) {
   const pitch = (low - top) / list.length,
     y = (p) => top + pitch * (p + 0.5),
     most = Math.max(...list.flatMap((p) => p.v), 1e-9),
@@ -63,9 +65,10 @@ export function lines({ list, sums }, places, { mid, wide, top, low }, w) {
     sums.forEach((_, d) => {
       const at = y(places[i][d])
       if (p.v[d]) {
-        dots += ring(mid(d), at, least + (large - least) * Math.sqrt(p.v[d] / most))
+        const much = how === 'even' ? 0.4 : Math.sqrt(p.v[d] / most)
+        if (how !== 'none') dots += ring(mid(d), at, least + (large - least) * much)
         line += `M${f(mid(d))} ${f(at)}h.01` // one alone has no line, and is as wide as one
-      } else if (inside) empty += ring(mid(d), at, Math.min(3, w * 0.2))
+      } else if (inside && how !== 'none' && idle === 'faint') empty += ring(mid(d), at, Math.min(3, w * 0.2))
       if (!d) return
       const l = mid(d - 1),
         r = mid(d),
@@ -74,9 +77,9 @@ export function lines({ list, sums }, places, { mid, wide, top, low }, w) {
         to = `C${m} ${from} ${m} ${f(at)} ${f(r)} ${f(at)}`,
         part = `M${f(l)} ${from}${to}`
       if (p.v[d] && p.v[d - 1]) line += part
-      else faint += part
+      else if (idle === 'faint') faint += part
       hit += part
     })
-    return { line, faint, dots, empty, hit, at: places[i].map(y) }
+    return { line, faint, all: faint + line, dots, empty, hit, at: places[i].map(y) }
   })
 }

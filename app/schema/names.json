@@ -1199,14 +1199,10 @@
      "commits",
      "tool-calls",
      "agent-runs",
-     "sessions",
-     "fleet-runs",
      "lines-added",
      "files-changed",
      "test-runs",
-     "failed-steps",
-     "tasks-done",
-     "features-landed"
+     "failed-steps"
     ],
     "names": [
      "tokens",
@@ -1215,14 +1211,10 @@
      "commits",
      "tool calls",
      "agent runs",
-     "sessions",
-     "fleet runs",
      "lines added",
      "files changed",
      "test runs",
-     "failed steps",
-     "tasks completed",
-     "features landed"
+     "failed steps"
     ]
    },
    "by": {
@@ -1271,15 +1263,56 @@
      "thick"
     ]
    },
+   "dots": {
+    "title": "Dots",
+    "values": [
+     "amount",
+     "even",
+     "none"
+    ],
+    "names": [
+     "by amount",
+     "all alike",
+     "hidden"
+    ]
+   },
+   "idle": {
+    "title": "With nothing",
+    "values": [
+     "faint",
+     "gap"
+    ],
+    "names": [
+     "faint line",
+     "gap"
+    ]
+   },
+   "amounts": {
+    "title": "Amounts",
+    "values": [
+     "click",
+     "always",
+     "none"
+    ],
+    "names": [
+     "on click",
+     "always",
+     "hidden"
+    ]
+   },
    "names": {
     "title": "Names",
     "values": [
      "right",
-     "left"
+     "left",
+     "both",
+     "none"
     ],
     "names": [
      "right",
-     "left"
+     "left",
+     "both sides",
+     "hidden"
     ]
    }
   }

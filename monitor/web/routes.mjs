@@ -249,14 +249,15 @@ const VIEWS = [
   {
     method: 'GET',
     path: '/api/view/days',
-    about: `what each hour, day or week of a period came to, and whose: ?of=${DAYS.join(' | ')}, ?days=1 | 7 | 30 | 90`,
+    about: `what each hour, day or week of a period came to, and whose: ?of=${DAYS.join(' | ')}, ?days=1 | 7 | 30 | 90, ?only= a project by its id, for what is its own`,
     async run({ db, q, num, cached }) {
       const of = q.get('of') ?? '',
         days = num('days') ?? 30
       if (!DAYS.includes(of)) return no(400, `of is one of ${DAYS.join(', ')}`)
       if (!PERIODS.some(([d]) => d === days)) return no(400, 'days is 1, 7, 30 or 90')
       const commits = of === 'commits' ? await commitsBy(db) : null
-      return cached(`days:${of}:${days}`, () => daysView(db, of, { days, commits }))
+      const project = q.get('only') || null
+      return cached(`days:${of}:${days}:${project ?? ''}`, () => daysView(db, of, { days, commits, project }))
     },
   },
   {
