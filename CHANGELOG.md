@@ -4,6 +4,17 @@
 `claude plugin tag --push`, which refuses to tag unless `plugin.json` and the marketplace entry
 agree — see [RELEASING.md](RELEASING.md).
 
+## 6.8.0
+
+Who leads and who overtakes whom, and everything running at a glance, in the monitor. Nothing to change in an existing `.claude/builder.md`.
+
+**Added:**
+- Agent constellation: pick what agents are sized by — time at work, tool calls, tokens, spend, lines, files or test runs. An agent's card says how much it came to and what is usual for its kind. Show features or sessions alone, and hide agent names or the work still to come. Seven presets to start from, and a card for each figure when you choose a view.
+- Rank flow: who came first each hour, day or week, and who overtook whom, among your projects, models or types of work. Lines fit the panel or stay as wide as you set; dots, amounts, names and what happens over a day with nothing are yours to choose. Held to one project, it ranks that project's models or types of work. Click a line to follow it.
+
+**Changed:**
+- Agent constellation shows all that is running, in every project, while nothing or All running is picked: a slice, a flower or a honeycomb for each feature, session and agent run, in its project's color. What ends leaves after ten minutes and its slice closes. The catalog opens on it, and one fleet run is still a choice above it. On a dashboard, a picked session or agent run shows its own agents too.
+
 ## 6.7.3
 
 A fleet's agents at a glance, in the monitor. Nothing to change in an existing `.claude/builder.md`.
