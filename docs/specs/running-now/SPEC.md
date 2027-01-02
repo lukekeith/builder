@@ -1,5 +1,5 @@
 # running-now — spec
-> 🤖 AGENT SIGNED OFF — no walk (tests: walk=none) — not human-tested · 2027-01-01 — 0be74aa
+> 🤖 AGENT SIGNED OFF — no walk (tests: walk=none) — not human-tested · 2027-01-01 — dc53267
 > md · ticket: none
 
 ## Idea
