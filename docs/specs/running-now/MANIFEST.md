@@ -1,7 +1,7 @@
 size: md
-state: building
-next: /builder:resume --path docs/specs/running-now
-head: dc7215e
+state: built
+next: /builder:agent-walk --path docs/specs/running-now
+head: 8e284c2
 ticket: none
 branch: builder/running-now
 pr: none
@@ -13,7 +13,7 @@ tests: walk=none review=end
 target: main
 walk: none
 verify: none
-ready: pending "dev env (fleet walk lane)"
+ready: yes 2027-01-01 8e284c2
 auto: on 2027-01-01
 blocked: none
 agent-walk: on 2027-01-01
