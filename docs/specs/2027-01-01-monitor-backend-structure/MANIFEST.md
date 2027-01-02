@@ -1,7 +1,7 @@
 size: lg
 state: built
 next: /builder:agent-walk --path docs/specs/2027-01-01-monitor-backend-structure
-head: a4921a8
+head: 9e5d77d
 ticket: none
 branch: builder/2027-01-01-monitor-backend-structure
 pr: none
@@ -15,5 +15,5 @@ walk: none
 verify: none
 ready: yes 2027-01-01 a4921a8
 auto: on 2027-01-01
-blocked: none
+blocked: "waiting for your walk — next: /builder:resume --path docs/specs/2027-01-01-monitor-backend-structure"
 agent-walk: on 2027-01-01
