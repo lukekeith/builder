@@ -2,7 +2,8 @@
 // (selection.context) — what was picked last, where a panel can pick: kept with the dashboard, or with none kept the
 // project whose fleet is running now — else everything.
 // A fleet that starts is looked at: its project and fleet run. With `everything` (Running now is approved) Run stays on
-// all that is at work, and a kept pick the dashboard made by itself is let go; without, the fleet is picked.
+// all that is at work, and a kept pick the dashboard made by itself is let go; without, the fleet is picked. With
+// `everything`, where only a run can be picked and one is, the project stays that run's.
 // A link (?run=) is read by the work list, and here where a dashboard can pick a run and has no work list.
 //   looking({ domain, session, focus, everything }) → { projects } focus: what was kept · projects: those there are,
 //   more as they are heard of
@@ -30,13 +31,16 @@ export async function looking({ domain, session, focus = null, everything = fals
   // A fleet run that starts is looked at, at once and with no reload of the page: the dashboard moves to it the first
   // time it hears of it (`seen` is the last one it moved to — so picking other work afterwards is not undone).
   const follow = (running) => {
-    if (running?.id && running.id !== selection.now.seen && projects.some((p) => p.id === running.project))
-      selection.pick({
-        project: running.project,
-        fleetRun: running.id,
-        seen: running.id,
-        ...(everything ? null : { run: { kind: 'fleet', id: running.id }, picked: false }),
-      })
+    if (!running?.id || running.id === selection.now.seen || !projects.some((p) => p.id === running.project)) return
+    // Where only a run can be picked and one is, the project shown is that run's: the fleet is only marked as heard of
+    if (everything && selection.now.run && !selection.provided.includes('project'))
+      return selection.pick({ seen: running.id })
+    selection.pick({
+      project: running.project,
+      fleetRun: running.id,
+      seen: running.id,
+      ...(everything ? null : { run: { kind: 'fleet', id: running.id }, picked: false }),
+    })
   }
   // What is picked in the work list is in the address — ?run=fleet:<fleet run> · session:<session>:<when> · run:<agent
   // run>:<when>, once for each — so the address can be copied and opens on the same thing (the work list reads it:

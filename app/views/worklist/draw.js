@@ -366,7 +366,8 @@ export async function mount(panel) {
       panel.clock.pace === 1 &&
       panel.timelines.viewEnd == null &&
       panel.clock.live() - panel.clock.now() < 5000
-    if (it.open || (wasLive && it.b >= panel.clock.live() - HOUR)) {
+    const stays = it.open || (wasLive && it.b >= panel.clock.live() - HOUR)
+    if (stays) {
       panel.timelines.look(null)
       panel.clock.seek(panel.clock.live())
     } else {
@@ -382,7 +383,7 @@ export async function mount(panel) {
     // run in has nothing for them to show) and what was picked, by kind: a panel that shows a run draws a fleet run or
     // a session as that kind is drawn (views/run/draw.js)
     const run = asRun(it),
-      picks = { run, more: more.map(asRun) }
+      picks = { run, more: more.map(asRun), took: !stays }
     if (FLEETS.has(it.p) && IDS[it.p])
       panel.selection.set({
         project: IDS[it.p],

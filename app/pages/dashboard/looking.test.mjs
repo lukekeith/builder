@@ -47,6 +47,13 @@ test('a fleet that starts is looked at, and picked only until Running now is app
   assert.deepEqual([d.now().project, d.now().fleetRun, d.now().seen, d.now().run], ['p2', 'r2', 'r2', null])
   assert.deepEqual([old.now().run, old.now().picked], [{ kind: 'fleet', id: 'r2' }, false])
 })
+// D20
+test('with only a run to pick, a fleet that starts does not move the project a picked run is shown in', async () => {
+  const focus = { project: 'p1', fleetRun: 'r1', seen: 'r1', picked: true, run: FLEET }
+  const d = await open({ focus, provided: ['run'] })
+  await d.start(NEW)
+  assert.deepEqual([d.now().project, d.now().fleetRun, d.now().seen, d.now().run], ['p1', 'r1', 'r2', FLEET])
+})
 test('only a run the dashboard picked by itself is dropped on opening', async () => {
   const run = async (focus) =>
     (await open({ focus: { project: 'p1', fleetRun: 'r1', seen: 'r1', run: FLEET, ...focus } })).now()

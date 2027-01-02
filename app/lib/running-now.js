@@ -53,7 +53,12 @@ function featureNow(f, wait, work, T, now) {
   return T - f.b < LINGER ? ['over', 'merged', f.b] : null
 }
 
-const endOf = (f) => (f.open ? f.runs.at(-1).b : f.b)
+// a run still open has no end: its `b` is only when the feed was read
+const endOf = (f) => {
+  if (!f.open) return f.b
+  const last = f.runs.at(-1)
+  return last.open ? Infinity : last.b
+}
 
 function featureThen(f, T) {
   const end = endOf(f)

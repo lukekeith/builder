@@ -526,7 +526,7 @@ export async function mount(panel) {
       panel.selection.set({
         project: IDS[u.p],
         fleetRun: u.id ?? null,
-        ...(u.id ? { run: { kind: 'fleet', id: u.id } } : null),
+        ...(u.id ? { run: { kind: 'fleet', id: u.id }, took: panel.clock.live() - panel.clock.now() > 1500 } : null),
       }) // and the views of one project's fleet load that project
   }
   // Before and after are told by the middle of a run, which is where a run is gone to — so from inside one, "before"

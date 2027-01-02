@@ -210,3 +210,8 @@ test('with nothing running, what ended last is known', () => {
   const r = records({ features: [merged('m', 300, 200)], units: [unit('s', 200, 100)] })
   assert.deepEqual([lastEnded(r, NOW), lastEnded(records(), NOW)], [{ name: 's', at: ago(100) }, null])
 })
+// D1
+test('a feature at work stays on a clock left behind, however long ago the feed was read', () => {
+  const quiet = feature('long', { b: ago(5), runs: [run(90, 5, { open: true })] })
+  assert.deepEqual(said(records({ features: [quiet] }), ago(2)), [['long', 'going', null]])
+})

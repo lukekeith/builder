@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // The work list's mark says what is picked: one picked elsewhere on the dashboard is marked there and not gone to, one
-// cleared elsewhere leaves no mark, and a link the page was opened on is still taken.
+// cleared elsewhere leaves no mark, and a link the page was opened on is still taken. And a pick that takes the clock
+// back says so (`took`), there and in the agent timeline, so that "All running" can bring it to now again.
 //   node dev/parity/marks.mjs
 import { chromium } from 'playwright'
 import { T0, seed, start } from './serve.mjs'
@@ -43,14 +44,14 @@ const followed = async (at) => {
     if (what === 'work') listening.push(fn)
     return on(what, fn)
   }
-  const mountLinked = async (linked) => {
+  const mountLinked = async (linked, shown = view) => {
     const box = document.createElement('div')
     box.className = 'box'
     document.body.append(box)
     const session = new Session()
     session.clock.setTime(at, 1)
     session.selection.provide(['project', 'run'])
-    await makePanel(view, cellHost(box, { domain, session, linked })).mount()
+    await makePanel(shown, cellHost(box, { domain, session, linked })).mount()
     return { box, session }
   }
   const { box, session } = await mountLinked([])
@@ -72,9 +73,28 @@ const followed = async (at) => {
   await Promise.all(listening.map((fn) => fn()))
   await settle()
   check('records that arrive after bring none back', listening.length && marks().length === 0)
+  stamp = null
   const linked = await mountLinked([second.key])
   await settle()
   check('a link wins over an empty pick', linked.session.selection.context.run?.at === second.a)
+  const items = itemsOf(await domain.feeds.read('work')),
+    old = items.find((i) => i.k === 'session' && !i.open && i.b < at - 2 * 3600000),
+    fresh = items.find((i) => i.k !== 'fleet' && (i.open || i.b >= at - 3600000))
+  for (const [what, item, took] of [
+    ['a pick of an old run says the clock was taken to it', old, true],
+    ['a pick that stays live does not', fresh, false],
+  ]) {
+    const picked = await mountLinked([item.key]) // a link is gone to as a click on its row is
+    await settle()
+    check(what, picked.session.selection.now.run && picked.session.selection.now.took === took)
+  }
+  const strip = await mountLinked([], await loaded(VIEWS['agent-timeline']))
+  await settle()
+  strip.box.querySelector('[title="the fleet run before"]').click()
+  check(
+    'in the agent timeline, going back to a fleet run says so too',
+    strip.session.selection.now.run?.kind === 'fleet' && strip.session.selection.now.took === true,
+  )
   return checks
 }
 
@@ -95,5 +115,5 @@ await side.stop()
 for (const [what, ok] of checks) console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`)
 if (errors.length) console.log(errors.join('\n'))
 const failed = checks.filter(([, ok]) => !ok).length + errors.length
-console.log(`the work list's mark: ${checks.length} checks, ${failed} failed`)
+console.log(`what is picked: ${checks.length} checks, ${failed} failed`)
 process.exit(failed ? 1 : 0)
