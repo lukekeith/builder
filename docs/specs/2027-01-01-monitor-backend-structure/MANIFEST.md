@@ -1,7 +1,7 @@
 size: lg
 state: built
-next: /builder:agent-walk --path docs/specs/2027-01-01-monitor-backend-structure
-head: c36b940
+next: /builder:resume --path docs/specs/2027-01-01-monitor-backend-structure
+head: eadb618
 ticket: none
 branch: builder/2027-01-01-monitor-backend-structure
 pr: none
