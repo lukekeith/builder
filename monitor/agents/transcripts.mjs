@@ -285,8 +285,9 @@ export class Transcripts {
 
   /**
    * Read a transcript as it is written to (that one alone, at most twice a second), and go on with what is left to read
-   * in full: a fifth of a second's worth every second, until there is none. told: called with a project's id when a
-   * transcript of its fleet grew
+   * in full: a fifth of a second's worth every second, until there is none.
+   * With no projects/ folder yet, watching it is tried again every second.
+   * told: called with a project's id when a transcript of its fleet grew
    */
   start(told) {
     if (this.#rest) return
@@ -316,13 +317,19 @@ export class Transcripts {
         for (const p of grown) if (p) told(p)
       }, 500)
     }
-    try {
-      this.#watcher = fsWatch(root, { recursive: true }, lines)
-      this.#watcher.on('error', () => {})
-    } catch {
-      /* cannot be watched: the timed pass covers it */
+    const watching = () => {
+      try {
+        this.#watcher = fsWatch(root, { recursive: true }, lines)
+        this.#watcher.on('error', () => {})
+      } catch {
+        /* no such folder yet, or it cannot be watched: tried again, and the timed pass covers it until then */
+      }
+      return !!this.#watcher
     }
+    watching()
     this.#rest = setInterval(() => {
+      // what was written before the folder could be watched was not heard
+      if (!this.#watcher && watching()) for (const name of this.#lately(root)) lines(null, name)
       try {
         if (db.get('select 1 x from agent where steps is null and lost is null and b is not null limit 1'))
           db.meta('untallied', this.keep({ ms: 200 }))
@@ -339,6 +346,17 @@ export class Transcripts {
     clearInterval(this.#rest)
     this.#watcher = this.#due = this.#rest = null
     this.#wrote.clear()
+  }
+
+  /** the transcripts under root written to within the last day, named as watching names them */
+  #lately(root) {
+    try {
+      return readdirSync(root, { recursive: true })
+        .map(String)
+        .filter((name) => name.endsWith('.jsonl') && stat(join(root, name))?.mtimeMs > Date.now() - RECENT)
+    } catch {
+      return [] // gone again
+    }
   }
 
   /**
