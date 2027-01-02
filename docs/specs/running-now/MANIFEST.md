@@ -1,7 +1,7 @@
 size: md
-state: building
-next: /builder:resume --path docs/specs/running-now
-head: 0be74aa
+state: built
+next: /builder:agent-walk --path docs/specs/running-now
+head: 7e9d69f
 ticket: none
 branch: builder/running-now
 pr: none
@@ -13,7 +13,7 @@ tests: walk=none review=end
 target: main
 walk: none
 verify: none
-ready: pending "2027-01-01-monitor-backend-structure's branch merged in for the walk batch"
+ready: yes 2027-01-01 7e9d69f
 auto: on 2027-01-01
 blocked: none
 agent-walk: on 2027-01-01
