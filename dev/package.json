@@ -8,6 +8,7 @@
     "pictures": "node parity/index.mjs",
     "behavior": "node parity/behavior/index.mjs",
     "mounts": "node parity/mounts.mjs",
+    "marks": "node parity/marks.mjs",
     "together": "node parity/together.mjs",
     "answers": "node parity/answers.mjs",
     "reading": "node parity/reading.mjs",

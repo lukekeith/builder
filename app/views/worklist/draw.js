@@ -18,6 +18,8 @@
 //     there is a draft: Show applies it; closing any other way leaves the list as it was.
 //   · a click on a row takes the grid's clock into that run — its middle — and brings the timelines' window round it,
 //     so every view on the grid shows it. On a page of its own there is no such clock, and a click only marks the row.
+//   · on a grid the marks are what is picked there: one picked in another panel is marked and not gone to, and one
+//     cleared leaves no mark.
 //
 // The list is virtualized (only the rows on screen exist) and scrolls in a scroll view of our own
 // (ui/layout/scrollview).
@@ -324,6 +326,17 @@ export async function mount(panel) {
   function also() {
     const more = panel.clock.shared ? marked(ITEMS, panel.context.runs).more : []
     MORE = new Set(more.filter((k) => k !== SELKEY))
+  }
+  /** what is picked has changed, here or elsewhere: the marks say it, and the list and the clock stay where they are */
+  function follow() {
+    if (LINK.length) return // what the page was opened on is not picked yet
+    const { key, more } = marked(ITEMS, panel.context.runs),
+      same = key === (SEL?.key ?? null) && more.length === MORE.size && more.every((k) => MORE.has(k))
+    SELKEY = key // forgotten once cleared, or the next records would bring the mark back
+    if (same) return // picked here, and marked already: the rows stay where they were clicked
+    SEL = ITEMS.find((x) => x.key === key) ?? null
+    MORE = new Set(more)
+    apply()
   }
   /** with ⌘ (or Ctrl): one more, or, when it is picked already, one less — the last one stays */
   function toggle(it) {
@@ -690,6 +703,7 @@ export async function mount(panel) {
     apply()
   })
 
+  if (panel.clock.shared) panel.react(() => JSON.stringify(panel.context.runs), follow)
   take(WORK)
   panel.changes((to) => {
     LIMIT = to.limit

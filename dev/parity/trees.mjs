@@ -34,6 +34,7 @@ const ROOM =
     [join(import.meta.dirname, 'planted.mjs')]: 'planted',
     [join(import.meta.dirname, 'reading.mjs')]: 'reading',
     [join(import.meta.dirname, 'times.mjs')]: 'times',
+    [join(import.meta.dirname, 'marks.mjs')]: 'marks',
   }[process.argv[1]] ?? 'tests'
 /**
  * where a repository's rooms are. Invented records that are read (reading, times) are found by their paths, and one
