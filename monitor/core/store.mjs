@@ -4,7 +4,7 @@
 //   const db = new Store()       the database, made or brought up to date (migrations/NNN-*.sql, in order)
 //   db.put(table, row)           write a row if it is new or differs; one line goes in the change log with it
 //   db.changesSince(seq, topics) the change log after a number — what the socket sends a page that was away
-//   db.all / db.get / db.run     plain SQL, for the readers and the API
+//   db.all / db.get / db.run     plain SQL: the owners write with it, anyone reads
 //   db.seen / db.saw             what has been read so far of each file; forget, pathOf
 //   db.signal                    aborted as the database closes, for what is still under way then
 import { mkdirSync, readdirSync, readFileSync } from 'node:fs'

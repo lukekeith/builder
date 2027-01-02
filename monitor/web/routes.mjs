@@ -5,11 +5,11 @@
 //     run     what it answers: a value (or JSON already written), or no(status, why), or made(value). A HEAD is a GET
 //     own     only for a page of this monitor, not for any other site open in the browser: what is said to another
 //     aside   it is not named when another method is turned away
-//   ask: { db, projects, fleets, dashboards, presets, at, q, body, states, … } db: the store · projects, fleets,
-//     dashboards, presets: its owners · q: what follows the ? · body: what was sent, for one that changes something ·
-//     transcripts: what reads a session in detail, null where there are none · ready: the ready-made dashboards ·
-//     the rest is what api() was given · num(key) a number of q's: undefined where there is none, NaN where it is
-//     not one
+//   ask: { db, projects, agents, fleets, dashboards, presets, at, q, body, states, … } db: the store · projects,
+//     agents, fleets, dashboards, presets: its owners · q: what follows the ? · body: what was sent, for one that
+//     changes something · transcripts: what reads a session in detail, null where there are none · ready: the
+//     ready-made dashboards · the rest is what api() was given · num(key) a number of q's: undefined where there is
+//     none, NaN where it is not one
 import { detailIds, detailView } from '../reports/detail.mjs'
 import { STATES } from './states.mjs'
 import * as V from '../reports/views.mjs'
@@ -62,8 +62,8 @@ const range = ({ num }) => {
 }
 const ids = (text) => (text ?? '').split(',').filter(Boolean).slice(0, 200)
 /**
- * what a run did is read into the database by the collector; one it has not read is read now, once: a transcript that
- * is gone stays as it is
+ * what a run did is read into the database by the transcript reader; one it has not read is read now, once: a
+ * transcript that is gone stays as it is
  */
 const readNow = ({ transcripts }, seen, list) => {
   if (!transcripts) return // the sample records: there is nothing to read them from

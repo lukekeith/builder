@@ -6,16 +6,17 @@
 //     machine had, { layout, from } · temp, alive: the fleet records' · say(line): what is printed · onUp(url): it
 //     listens
 //     start() → over when it listens; it then reads and keeps reading · stop() → ends all of it, and closes the
-//     database · pass(now) one reading of every source · url · store
+//     database · pass(now) one reading of every source · url: where it is, once started · store
 import { tmpdir } from 'node:os'
 import { Store, configDir as defaultConfigDir } from './core/store.mjs'
 import { Transcripts } from './agents/transcripts.mjs'
 import { OpenSessions } from './agents/sessions.mjs'
 import { FleetRecords } from './fleets/records.mjs'
 import { ownersOf } from './web/owners.mjs'
-import { feedsOf } from './web/states.mjs'
-import { SocketHub } from './web/live.mjs'
-import { Server, GRIDS } from './web/server.mjs'
+
+// what a started monitor serves with is read in as it starts: one pass alone (cli.mjs scan) has no use for it, and
+// reading it in took a sixth of that command's time
+const web = () => Promise.all([import('./web/states.mjs'), import('./web/live.mjs'), import('./web/server.mjs')])
 
 // tests make fleets there and leave them
 const TEMP = [tmpdir(), '/tmp', '/private/tmp', '/private/var/folders', '/var/folders']
@@ -81,8 +82,11 @@ export class Monitor {
   #store
   #owners
   #readers
-  #hub
-  #server
+  /** @type {import('./web/live.mjs').SocketHub | null} */
+  #hub = null
+  /** @type {import('./web/server.mjs').Server | null} */
+  #server = null
+  #serving
   #kept
   #say
   #onUp
@@ -105,11 +109,9 @@ export class Monitor {
     onUp = /** @type {(url: string) => any} */ (() => {}),
   } = {}) {
     this.#store = new Store(path)
-    const owners = (this.#owners = ownersOf(this.#store)),
-      readers = (this.#readers = readersOf(owners, { configDir, temp, alive }))
-    const feeds = feedsOf(this.#store, { agents: owners.agents, sessions: () => readers.sessions.now() })
-    this.#hub = new SocketHub(this.#store, feeds)
-    this.#server = new Server({ port, dev, owners, feeds, hub: this.#hub, transcripts: readers.transcripts })
+    this.#owners = ownersOf(this.#store)
+    this.#readers = readersOf(this.#owners, { configDir, temp, alive })
+    this.#serving = { port, dev }
     this.#kept = kept
     this.#say = say
     this.#onUp = onUp
@@ -120,7 +122,7 @@ export class Monitor {
   }
 
   get url() {
-    return this.#server.url
+    return this.#server?.url ?? ''
   }
 
   /** read everything that has changed (pass, above) */
@@ -134,13 +136,20 @@ export class Monitor {
   }
 
   async #begin() {
-    const { projects, dashboards } = this.#owners,
+    const [{ feedsOf }, { SocketHub }, { Server, GRIDS }] = await web()
+    if (this.#stopping) return
+    const owners = this.#owners,
+      { projects, agents, dashboards } = owners,
+      { transcripts, sessions } = this.#readers,
       kept = this.#kept
     projects.machine // named before any dashboard is made: ids come in that order
     if (dashboards.ensureFirst({ kept, start: GRIDS[0].layout }))
       this.#say(
         kept ? `the dashboard this machine had (${kept.from}) is now in the database` : 'made the first dashboard',
       )
+    const feeds = feedsOf(this.#store, { agents, sessions: () => sessions.now() })
+    this.#hub = new SocketHub(this.#store, feeds)
+    this.#server = new Server({ ...this.#serving, owners, feeds, hub: this.#hub, transcripts })
     this.#hub.start()
     const listening = await this.#server.start()
     if (this.#stopping || !listening) return
@@ -214,8 +223,8 @@ export class Monitor {
     records.stop()
     sessions.stop()
     transcripts.stop()
-    await this.#server.stop()
-    this.#hub.stop()
+    await this.#server?.stop()
+    this.#hub?.stop()
     this.#store.close()
   }
 }

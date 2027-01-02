@@ -9,8 +9,9 @@
 //                     saved, with no reload by hand (app/lib/hot.js) — and dev:all runs this under node --watch, so
 //                     a change under monitor/ starts it again and the open pages load again
 //   npm run dev:stop  (or: node monitor/serve.mjs --stop)   stop the one that is running
-// It listens on this machine only, and writes nowhere but its database (monitor/cli.mjs status says where that is). The
-// one thing it starts is a terminal window, for a choice pressed on something that is waiting (fleets/waits.mjs).
+// It listens on this machine only, and writes nowhere but its database (monitor/cli.mjs status says where that is) and,
+// with --dev, app/views/approved.js, as a view is approved from the catalog. The one thing it starts is a terminal
+// window, for a choice pressed on something that is waiting (fleets/waits.mjs).
 import { banner } from './banner.mjs'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'

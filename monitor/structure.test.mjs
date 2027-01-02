@@ -2,7 +2,7 @@
 //
 //   breaches({ path from monitor/: text })   what breaks the order, as 'file imports x' and 'file writes x', sorted
 //
-// KNOWN is what breaks it today. It only gets shorter: a breach that is mended has its line taken out.
+// Nothing breaks it. app/README.md says the same order in words, under "The monitor's backend".
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
@@ -95,9 +95,21 @@ test('each check catches a planted break', () => {
   ])
 })
 
-const KNOWN = []
+test('the monitor keeps to its order', () => assert.deepEqual(breaches(FILES), []))
 
-test('the monitor keeps to its order, but for what is listed', () => assert.deepEqual(breaches(FILES), KNOWN))
+test('no file of the monitor is over 800 lines', () => {
+  for (const [f, text] of Object.entries(FILES)) assert.ok(text.split('\n').length <= 801, f)
+})
+
+test('the folders described are those there are', () => {
+  const said = readFileSync(join(ROOT, 'app', 'README.md'), 'utf8')
+    .split("## The monitor's backend")[1]
+    .split('\n## ')[0]
+  assert.deepEqual(
+    [...said.matchAll(/^\| `(\w+)\/` \|/gm)].map((m) => m[1]),
+    FOLDERS,
+  )
+})
 
 test('every file is in a folder of its subject, or above them all', () => {
   const above = Object.keys(FILES).filter((f) => !FOLDERS.includes(f.split('/')[0]))

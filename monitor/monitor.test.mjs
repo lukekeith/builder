@@ -10,6 +10,7 @@ import {
   realpathSync,
   utimesSync,
 } from 'node:fs'
+import { execFileSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Store } from './core/store.mjs'
@@ -553,6 +554,13 @@ const until = async (said) => {
   for (let n = 0; n < 500 && !said(); n++) await new Promise((r) => setTimeout(r, 10))
   assert.ok(said())
 }
+
+// one pass is a command of its own (cli.mjs scan): what only a started monitor serves with is not loaded for it
+test('the monitor is read in without the web server', () => {
+  const ask = `await import(${JSON.stringify(new URL('./monitor.mjs', import.meta.url).href)})
+    process.stdout.write(String(process.moduleLoadList.includes('NativeModule http')))`
+  assert.equal(execFileSync(process.execPath, ['--input-type=module', '-e', ask], { encoding: 'utf8' }), 'false')
+})
 
 test('a monitor started and stopped, and another after it, leave nothing running', async () => {
   const m = machine(),

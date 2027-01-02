@@ -56,6 +56,51 @@ A component is told everything: it imports no store, view or page.
 
 It is then offered in both KPI panels. A test fails while a KPI has no figure.
 
+## The monitor's backend
+
+`monitor/` is in eight folders, one for each subject. Each may import those above it in this table, and none below.
+
+| Folder | What it is | Writes |
+|---|---|---|
+| `core/` | The database, the change log, what has been read so far, problems | `meta` `change` `source_pos` |
+| `projects/` | Projects and where they are on this machine | `project` `project_path` |
+| `agents/` | Transcripts and open sessions: reading and keeping them, what an agent did, used and cost | `agent` `stretch` `call` `call_minute` `step` `asked` `tally` `touched` `spend` `tokens` `live_*` |
+| `fleets/` | Fleet records, and what waits on a person | `feature` `fleet_run` `run` `dispatch` `progress` `stop` `ignored` |
+| `testruns/` | Test runs, read from their files and never written | nothing |
+| `dashboards/` | Dashboards, panels, presets, which settings fit, approval | `dashboard` `panel` `preset` |
+| `reports/` | What is worked out from several subjects: the KPIs, hours, shares, the views' data | nothing |
+| `web/` | Routes, the socket hub, what is sent as it changes, files, reload in development | nothing |
+
+Above them all are `monitor.mjs` (the `Monitor`), `serve.mjs` and `cli.mjs` (the commands) and `banner.mjs`. Any file
+may also import `schema/` and `lib/` from here, and builder's own `scripts/`; `dashboards/approval.mjs` reads `views/`
+too. `sample.mjs`, `sample-tests.mjs` and `testing.mjs` make up records, so they may write any table: only tests, `dev/`
+and, for the catalog's sample records, `web/` use them.
+
+The rules:
+
+1. Only the owner's folder writes its tables. Others ask the owner.
+2. The owner keeps the cache of what it wrote, and clears it in the same step as the write.
+3. Anyone may read any table. Reports write nothing.
+4. Imports go down the list of folders only.
+5. Only `web/` touches a connection; only the socket hub holds the sockets. The rest says what moved.
+6. What runs has `start()` and `stop()`, called by `Monitor`. Starting is quick. Stopping ends its timers, watchers and
+   child processes, and is safe twice or before a start.
+7. A class is for state, a life, or several kinds.
+8. `monitor/structure.test.mjs` holds rules 1, 3, 4 and 5 with no dependency, and is run with the monitor's tests. It
+   reads the text of the files, so a table's name is written out in its SQL, not put together (but in `core/store.mjs`).
+
+Where something new goes:
+
+- **A KPI**: a definition in `monitor/reports/kpis/`, and its words in `schema/kpi.js`: see [Adding a KPI](#adding-a-kpi).
+- **A route**: an entry in one of the lists in `monitor/web/routes.mjs`, `{ method, path, about, run(ask) }`. What it
+  changes, it asks an owner to change.
+- **A feed** (sent as it changes): an entry in `STATES` in `monitor/web/states.mjs`, `{ path, about, make }`. That gives
+  it its route and its socket topic. Name it in `stores/domain/feeds.js` for the pages, and describe its fields in
+  `lib/feeds.js`.
+- **A reader** (of a source on disk): a class with `start()`, `stop()` and `read()` in the folder of its subject, given
+  the owner it writes through. `monitor/monitor.mjs` makes it (`readersOf`), reads with it in `pass`, starts it and
+  stops it.
+
 ## Before a commit
 
 ```
