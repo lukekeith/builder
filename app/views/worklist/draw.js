@@ -25,7 +25,8 @@
 // Records: every project's work, from the monitor (lib/api.js) — read again when it says they have changed. On a grid
 // the list ends at the grid's now. Options: ?limit=30d (no further back than that, as the fleet timeline beside it).
 import { INK, fade } from '../../lib/palette.js'
-import { projectColors, isWork } from '../../lib/projects.js'
+import { projectColors } from '../../lib/projects.js'
+import { KINDS, kindName, words, itemsOf, asRun, itemOf, marked, middleOf } from '../../lib/items.js'
 import { Nothing } from '../../lib/panel.js'
 import { button } from '../../ui/primitive/button/button.js'
 import { dialog, FADE } from '../../ui/layout/dialog/dialog.js'
@@ -41,21 +42,7 @@ export async function mount(panel) {
 
   const ROW = 46
   let LIMIT = panel.options.limit
-  /** a feature's name as words: cart-totals-page → Cart totals page */
-  const words = (slug) => {
-    const s = slug.replace(/[-_]+/g, ' ').trim()
-    return s.charAt(0).toUpperCase() + s.slice(1)
-  }
-  // headless runs of one feature closer together than this are one agent run (as a fleet run is told:
-  // monitor/fleets/fleets.mjs)
-  const GAP = 20 * 60000
   const now = () => (panel.clock.shared ? panel.clock.live() : Date.now())
-  const KINDS = [
-    ['fleet', 'fleet run'],
-    ['run', 'agent run'],
-    ['session', 'session'],
-  ]
-  const kindName = Object.fromEntries(KINDS)
   const hours = (ms) => {
     const h = ms / HOUR
     return h >= 10 ? `${Math.round(h).toLocaleString('en-US')} h` : `${h.toFixed(1)} h`
@@ -98,63 +85,14 @@ export async function mount(panel) {
     ITEMS = [],
     SUM = [],
     exported = ''
-  /** take an export: one item per fleet run and per agent run, newest first, each with the text a search looks in */
+  /** take an export: its items (lib/items.js), and what is picked among them */
   function take(w) {
     exported = w.exported
     PROJECTS = w.projects ?? []
     IDS = w.ids ?? []
     FLEETS = new Set((w.fleets ?? []).map((f) => f.p))
     COLOR = projectColors(w).color
-    const fleets = (w.fleets ?? []).map((f) => ({
-      k: 'fleet',
-      id: f.id,
-      key: `fleet:${f.id}`,
-      p: f.p,
-      a: f.a,
-      b: f.b,
-      open: !!f.open,
-      title: null,
-      sub: [count(f.feats.length, 'feature'), ...(f.between ? ['between runs'] : [])],
-      feats: f.feats,
-      text: `${PROJECTS[f.p]} fleet run ${f.feats.join(' ')} ${f.feats.map(words).join(' ')}`.toLowerCase(),
-    }))
-    // a headless run inside a fleet run of its project, for a feature of that run, is a slice of it: not a row
-    const slice = (u) =>
-      fleets.some(
-        (f) => f.p === u.p && u.a < f.b + GAP && u.b > f.a - GAP && (!u.feature || f.feats.includes(u.feature)),
-      )
-    const top = (w.units ?? [])
-      .filter((u) => isWork(u) && u.k !== 'agent' && !(u.k === 'run' && slice(u)))
-      .sort((x, y) => x.a - y.a) // an agent sent out by a run is a task of it: not a row
-    // what is left of the headless runs: joined, per feature, into the agent run they were
-    const units = [],
-      open = new Map()
-    for (const u of top) {
-      const key = u.k === 'run' ? `${u.p}:${u.feature ?? ''}` : u.id ? `s:${u.id}` : null,
-        last = key && open.get(key) // a session's stretches of work close together are one row too
-      if (last && u.a <= last.b + GAP) {
-        last.b = Math.max(last.b, u.b)
-        last.n++
-        if (u.id && !last.ids.includes(u.id)) last.ids.push(u.id)
-        continue
-      }
-      const it = {
-        k: u.k,
-        ids: u.id ? [u.id] : [],
-        key: `${u.k}:${u.id ?? ''}:${u.a}`,
-        p: u.p,
-        a: u.a,
-        b: Math.max(u.b, u.a + 30000),
-        n: 1,
-        title: u.feature ? words(u.feature) : u.title || (u.k === 'run' ? 'Agent run' : 'Session'),
-        sub: [kindName[u.k]],
-        feats: null,
-        text: `${PROJECTS[u.p]} ${kindName[u.k]} ${u.feature ?? ''} ${u.feature ? words(u.feature) : ''} ${u.title ?? ''}`.toLowerCase(),
-      }
-      units.push(it)
-      if (key) open.set(key, it)
-    }
-    ITEMS = units.concat(fleets).sort((x, y) => y.a - x.a)
+    ITEMS = itemsOf(w)
     // the same one, in the records as they now are
     SEL = (SELKEY && ITEMS.find((it) => it.key === SELKEY)) ?? chosenRun()
     if (!LINK.length) also()
@@ -377,27 +315,15 @@ export async function mount(panel) {
   function chosenRun() {
     const r = panel.clock.shared ? panel.context.run : null
     if (!r) return null
-    const it = itemOf(r)
+    const it = itemOf(ITEMS, r)
     if (it) SELKEY = it.key
     return it ?? null
   }
   const CMD = /Mac/.test(navigator.platform) ? '⌘-' : 'Ctrl-'
-  const asRun = (it) => (it.k === 'fleet' ? { kind: 'fleet', id: it.id } : { kind: it.k, ids: it.ids, at: it.a })
-  const itemOf = (r) =>
-    r.kind === 'fleet'
-      ? ITEMS.find((x) => x.k === 'fleet' && x.id === r.id)
-      : (ITEMS.find((x) => x.k !== 'fleet' && x.a === r.at && x.ids.some((id) => r.ids?.includes(id))) ??
-        ITEMS.find((x) => x.k !== 'fleet' && x.ids.some((id) => r.ids?.includes(id))))
   /** the others the dashboard says are picked */
   function also() {
-    MORE = new Set(
-      panel.clock.shared
-        ? panel.context.runs
-            .slice(1)
-            .map((r) => itemOf(r)?.key)
-            .filter((k) => k && k !== SELKEY)
-        : [],
-    )
+    const more = panel.clock.shared ? marked(ITEMS, panel.context.runs).more : []
+    MORE = new Set(more.filter((k) => k !== SELKEY))
   }
   /** with ⌘ (or Ctrl): one more, or, when it is picked already, one less — the last one stays */
   function toggle(it) {
@@ -431,10 +357,13 @@ export async function mount(panel) {
       panel.timelines.look(null)
       panel.clock.seek(panel.clock.live())
     } else {
-      const m = it.a + (Math.min(it.b, now()) - it.a) / 2,
-        end = Math.min(it.b + HOUR / 2, m + (panel.timelines.viewSpan ?? 12 * HOUR) / 2)
-      panel.timelines.look(end >= panel.clock.live() - 60000 ? null : end)
-      panel.clock.seek(m)
+      const { at, end } = middleOf(it, {
+        now: now(),
+        live: panel.clock.live(),
+        span: panel.timelines.viewSpan,
+      })
+      panel.timelines.look(end)
+      panel.clock.seek(at)
     }
     // and the dashboard looks at that run's project: the views of one project's fleet load it (a project no fleet has
     // run in has nothing for them to show) and what was picked, by kind: a panel that shows a run draws a fleet run or
