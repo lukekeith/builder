@@ -1,5 +1,5 @@
 # running-now — spec
-> 🤖 AGENT SIGNED OFF — no walk (tests: walk=none) — not human-tested · 2027-01-01 — dc53267
+> ✅ SHIPPED 2027-01-01 — merged into main · no ticket · 🤖 agent signed off (no walk), not human-tested · quick-checked
 > md · ticket: none
 
 ## Idea
@@ -191,3 +191,4 @@ other setting). Its records are made up, and its forecast is a stand-in for `lib
 | F8 | Fleet run chooses its fleet by the clock, never by `context.run` | D22 |
 | F9 | The backend change has moved the monitor's feeds' callers too (`states.mjs` is under `monitor/web/` on its branch) | the field touches neither: it is only in `openSessions`, its test and `lib/feeds.js` |
 | F10 | `writeSessions` stores `busy` and `since` by name | `asks` goes no further than the feed; no schema change holds |
+| L1 | lesson for §Standing traps: timed tests in `scripts/test/bench-case.test.mjs` and `scripts/test/fleet-groups.test.mjs` can also fail when the machine is busy — run the file alone before treating a red phase verdict as a regression | proposed |
