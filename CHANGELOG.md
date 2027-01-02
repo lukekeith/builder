@@ -4,6 +4,24 @@
 `claude plugin tag --push`, which refuses to tag unless `plugin.json` and the marketplace entry
 agree — see [RELEASING.md](RELEASING.md).
 
+## 6.7.0
+
+One look at everything that is running, in the monitor. Nothing to change in an existing `.claude/builder.md`.
+
+**Added:**
+- The monitor has a new view, Running now: every feature, session and agent at work in all projects, on one even timeline, and which of them needs you. The wheel zooms it, pointing at a row says what it is doing, and on a dashboard a click picks it for every panel.
+- On a dashboard where only a run can be picked (Running now and no work list), every panel shows all projects until something is picked, and a link to a picked run opens on it.
+- A Run panel shows Running now while nothing is picked; a click opens one run in full, and All running goes back, with the clock put back where picking the run had moved it. A fleet that starts no longer takes the panel over.
+- The Work list's mark says what is picked on the dashboard: a run picked in another panel is marked there, and All running takes the mark off.
+- The Work list has an All running row over its runs, marked while nothing is picked: the search, the filters and scrolling leave it there. A click on it, or on All running in a Run panel, shows all projects in every panel, and a fleet that starts leaves that as it is.
+
+**Changed:**
+- The monitor starts with blocks dropping into a small stack, beside its name in large letters, its version and its links in a violet box, and a glint crosses it as the last one lands. A terminal too narrow for the box gets them without it.
+
+**Fixed:**
+- On a dashboard, a panel that had nothing to show for the project or run picked is drawn again when another is picked. It kept saying so until the page was reloaded.
+- The monitor shows a session as it grows when Claude Code's `projects/` folder is made after the monitor starts. It used to wait for the next timed read, up to 15 seconds.
+
 ## 6.6.6
 
 Nothing to change in an existing `.claude/builder.md`.
