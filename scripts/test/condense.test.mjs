@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { leanRepo, run, git, readText } from './fixtures/lean-repo.mjs'
 import { stripPlan, setHeader } from '../condense.mjs'
+import './fixtures/quick-path.mjs'
 
 const WS = (r) => join(r.root, '.builder', r.feature)
 

@@ -4,7 +4,7 @@
 // waits for another, a conflict, one folded into another, one sent back to the queue, one cancelled, and one from a
 // service that does not say its step.
 //
-//   sampleTests(ids, now)   ids: { shop, billing, … } → what tests.mjs viewOf takes
+//   sampleTests(ids, now)   ids: { shop, billing, … } → what testruns/tests.mjs viewOf takes
 const ROUND = 360
 
 /** seconds into the round, and what it began then; more: about the command · end: how it ended */

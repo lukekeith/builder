@@ -3,11 +3,11 @@
 //
 //   const real = realOf(panel)
 //   await real.on(fn) hear the figures: the monitor sends them over its socket when they change
-//   (monitor/feeds/states.mjs), and
+//   (monitor/web/states.mjs), and
 //                   fn() is called each time. Wait for it before the first drawing, so a sample figure is never shown
 //                   for a real one
-//   real.follow(on) the real-time KPIs (monitor/feeds/pace.mjs): sent every two seconds for as long as on() says one is
-//   shown and
+//   real.follow(on) the real-time KPIs (monitor/agents/pace.mjs): sent every two seconds for as long as on() says one
+//   is shown and
 //                   the page is in view
 //   real.figure(id, days) · real.has(id) · real.made(id) a KPI's figure · is there a real one · is what is shown made
 //   up?

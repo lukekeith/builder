@@ -4,6 +4,7 @@ import { writeFileSync, mkdirSync, mkdtempSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { leanRepo, run, git, readText } from './fixtures/lean-repo.mjs'
+import './fixtures/quick-path.mjs'
 
 const WS = (r) => join(r.root, '.builder', r.feature)
 

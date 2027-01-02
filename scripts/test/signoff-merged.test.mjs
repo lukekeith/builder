@@ -8,6 +8,7 @@ import { loadConfig } from '../config.mjs'
 import { plan, apply } from '../signoff-merged.mjs'
 import { openFeature } from '../feature-core.mjs'
 import { signoffHuman } from '../condense.mjs'
+import './fixtures/quick-path.mjs'
 
 process.env.BUILDER_TODAY = '2026-12-15'
 

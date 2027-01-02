@@ -5,6 +5,16 @@ import crypto from 'node:crypto'
 import os from 'node:os'
 import child from 'node:child_process'
 import net from 'node:net'
+import { writeFileSync } from 'node:fs'
+import { held } from './hold.mjs'
+
+// Asked for the processor time it used, user and system together, it writes it in ms as it ends
+const usedTo = process.env.PARITY_USED
+if (usedTo)
+  process.on('exit', () => {
+    const { user, system } = process.cpuUsage()
+    writeFileSync(usedTo, String((user + system) / 1000))
+  })
 
 const Real = Date
 let at = +process.env.PARITY_AT
@@ -47,14 +57,8 @@ const due = () => {
 registerHooks({
   load(url, context, next) {
     const r = next(url, context)
-    if (!url.endsWith('/monitor/store.mjs')) return r
-    const text = String(r.source),
-      last = text.lastIndexOf('  return db\n}', text.indexOf('does a listener on these topics'))
-    if (last < 0) throw new Error('monitor/store.mjs: open() does not end as it did, so no record can be added')
-    return {
-      ...r,
-      source: `${text.slice(0, last)}  if (path !== ':memory:') globalThis.parityDb = db\n${text.slice(last)}`,
-    }
+    if (!/\/monitor\/(core\/)?store\.mjs$/.test(url)) return r
+    return { ...r, source: held(url, String(r.source)) }
   },
 })
 process.on('message', (m) => {
@@ -74,11 +78,25 @@ process.channel?.unref() // listening for the time does not keep it alive
 // The monitor lets a port that is in use go by. Here that would leave the tool talking to somebody else's server: it
 // ends.
 const listen = net.Server.prototype.listen
+// Whoever started it is told when its first pass is done: its database then says when the last pass was, which a pass
+// writes after everything else, and which no seed holds
+const telling = () => {
+  const look = Interval(() => {
+    if (globalThis.parityDb?.meta('last_pass') == null) return
+    clear(look)
+    process.send({ passed: true })
+  }, 10)
+  look.unref()
+}
 net.Server.prototype.listen = function (...a) {
   this.prependListener('error', (e) => {
     if (e.code === 'EADDRINUSE') process.exit(98)
   })
-  this.once('listening', () => process.send?.({ listening: true }))
+  this.once('listening', () => {
+    if (!process.send) return
+    process.send({ listening: true })
+    telling()
+  })
   return listen.apply(this, a)
 }
 

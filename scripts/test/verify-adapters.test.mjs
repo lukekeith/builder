@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import { execSync } from 'node:child_process'
 import { parseJUnit, parseJestJson, parseXcresult, parseJsonLines } from '../verify/reports.mjs'
 import { ADAPTERS, leafOf, q } from '../verify/adapters.mjs'
+import './fixtures/quick-path.mjs'
 
 const suite = (o) => ({ name: 's', runner: 'node-test', files: 'test/*.test.mjs', cwd: '.', args: '', needs: [], tiers: [], ...o })
 

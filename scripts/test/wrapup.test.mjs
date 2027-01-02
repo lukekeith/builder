@@ -6,6 +6,7 @@ import { join, dirname } from 'node:path'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { wrapSteps } from '../wrapup.mjs'
+import './fixtures/quick-path.mjs'
 
 const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), '..', 'wrapup.mjs')
 const R = { apply: 'migrate apply', regenerate: 'prisma generate', restart: 'docker restart srv', fixtures: 'fixtures reset', smoke: 'curl health' }

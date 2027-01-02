@@ -1,19 +1,30 @@
 // Run once, with the pinned code, to make the records both sides open: node --import preload.mjs seed.mjs <tree> <file>
+// A base from before the restructure of 2026-12-30 has its dashboards and grids elsewhere, and knows its views by
+// their folders.
+import { existsSync, readFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 import { join } from 'node:path'
 
 const [at, file] = process.argv.slice(2),
   from = (p) => import(pathToFileURL(join(at, p)).href)
+const either = (now, old) => (existsSync(join(at, now)) ? now : old)
 const { sampleDb } = await from('monitor/sample.mjs'),
   { exportTo } = await from('monitor/cli.mjs')
-const { create } = await from('monitor/dashboards.mjs'),
-  { GRIDS } = await from('mockups/lib/grids.js')
+const { create } = await from(either('monitor/repo/dashboards.mjs', 'monitor/dashboards.mjs')),
+  { GRIDS } = await from(either('app/lib/grids.js', 'mockups/lib/grids.js'))
+// a base that has ids of their own for the views says which in its migration to them
+const moved = join(at, 'monitor/migrations/012-view-ids.sql'),
+  ids = Object.fromEntries(
+    existsSync(moved)
+      ? [...readFileSync(moved, 'utf8').matchAll(/\('(\d\d-[\w-]+)', '([\w-]+)'\)/g)].map((m) => [m[1], m[2]])
+      : [],
+  )
 
 const db = sampleDb(Date.now())
 for (const d of db.all('select id from dashboard')) db.del('dashboard', { id: d.id })
 create(db, { title: 'Fleet watch', tree: GRIDS[0].layout })
 // ten panels, one of each view that costs the most to draw: what speed is measured on
-const cell = (m, params = {}) => ({ m, params }),
+const cell = (m, params = {}) => ({ m: ids[m] ?? m, params }),
   col = (...parts) => ({ split: 'col', parts }),
   row = (...parts) => ({ split: 'row', parts })
 create(db, {

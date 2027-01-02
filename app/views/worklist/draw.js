@@ -47,7 +47,7 @@ export async function mount(panel) {
     return s.charAt(0).toUpperCase() + s.slice(1)
   }
   // headless runs of one feature closer together than this are one agent run (as a fleet run is told:
-  // monitor/collect/fleets.mjs)
+  // monitor/fleets/fleets.mjs)
   const GAP = 20 * 60000
   const now = () => (panel.clock.shared ? panel.clock.live() : Date.now())
   const KINDS = [

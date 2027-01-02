@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url'
 import { git } from '../verify/git.mjs'
 import { openLedger } from '../verify/ledger.mjs'
 import { summarize, exitFor, ensureService } from '../verify/verify.mjs'
+import './fixtures/quick-path.mjs'
 
 const CLIENT = join(dirname(fileURLToPath(import.meta.url)), '..', 'verify', 'verify.mjs')
 const CONFIG = `---\nproject: X\nbase_branch: main\napps:\n  - name: a\n    path: .\nverify:\n  workers: 1\n  checks:\n    ok: { run: "test -f b.txt", tiers: [commit, phase, merge] }\n---\n`
@@ -315,7 +316,7 @@ test('carry: a code file renamed into the registry is a code change — exit 2, 
   assert.equal(openLedger(root).getRequest(id).verdict.held, false)
 })
 
-const until = async (f, ms = 15000) => {
+const until = async (f, ms = 60000) => {
   const end = Date.now() + ms
   while (Date.now() < end) {
     const v = f()

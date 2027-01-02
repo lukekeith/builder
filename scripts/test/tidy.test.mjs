@@ -5,6 +5,7 @@ import { join, dirname } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { git, repo, fixture } from './fixtures/tidy-repo.mjs'
+import './fixtures/quick-path.mjs'
 
 const TIDY = join(dirname(fileURLToPath(import.meta.url)), '..', 'tidy.mjs')
 const configure = (root) => {

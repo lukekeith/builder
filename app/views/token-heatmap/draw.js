@@ -9,8 +9,8 @@
 //   · the clock on a dashboard looking back, what came after that moment is faint and in no total, and its cell is
 //     ringed
 //
-// Tokens are output tokens (monitor/feeds/tokens.mjs), the rest go by the names of their KPIs
-// (monitor/feeds/hours.mjs); drawn again as they land. The cells: lib/heat.js.
+// Tokens are output tokens (monitor/reports/tokens.mjs), the rest go by the names of their KPIs
+// (monitor/reports/hours.mjs); drawn again as they land. The cells: lib/heat.js.
 // ?measure=tokens|active-time|spend|… ;
 // ?period=1|7|30|90 ; ?totals=on|off ; ?gap=on|off ; ?hours= and ?days= how each is written (lib/when.js) ;
 // ?color=<colour> ; ?base=none|average|target ; ?target=3M ; ?above=<colour> ; ?below=<colour>

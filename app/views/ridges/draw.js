@@ -7,7 +7,7 @@
 //
 // What is recorded and what is worked out: each session's cost per model is recorded, subagents included.
 // Which agent the money went to is not, so a model's cost is split by the tokens each agent used
-// (monitor/collect/spend.mjs). Totals are the recorded ones — but for a session that has not ended: it records its
+// (monitor/agents/spend.mjs). Totals are the recorded ones — but for a session that has not ended: it records its
 // cost when it does, so until then it is an estimate from its tokens, drawn lighter, and its dollars carry a ≈.
 //
 // Whose spend: the dashboard's context (lib/context.js) — one project's, or all of them together.

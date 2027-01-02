@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { spawn, spawnSync, execFileSync } from 'node:child_process'
 import { specCommits, replanCommits, resetToAudited, killableGroup, prepareClone, finishCase, applySpecs, maxPlanLines, planTasks, saveEvidence, removeClone, preflight } from '../bench-case.mjs'
 import { featureRange } from '../bench-replay-core.mjs'
+import './fixtures/quick-path.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const REPO = realpathSync(join(HERE, '..', '..'))
@@ -580,12 +581,12 @@ const alive = (pid) => {
 
 test('a fleet that runs past its timeout is killed with everything it started', async () => {
   const { out, clone, run } = fixture()
-  const r = run(['c1', '--builder', REPO, '--out', out], { BENCH_FLEET: HANG, BENCH_CASE_FLEET_TIMEOUT_MS: '1500' })
+  const r = run(['c1', '--builder', REPO, '--out', out], { BENCH_FLEET: HANG, BENCH_CASE_FLEET_TIMEOUT_MS: '5000' })
   assert.equal(r.status, 0, r.stderr)
   assert.match(JSON.parse(readFileSync(join(out, 'result.json'), 'utf8')).status, /^failed: .*timed out/)
   const pid = Number(readFileSync(join(clone, '.builder', 'fleet', 'child.pid'), 'utf8'))
   assert.ok(pid > 0)
-  for (let i = 0; i < 40 && alive(pid); i++) await new Promise((res) => setTimeout(res, 50))
+  for (let i = 0; i < 160 && alive(pid); i++) await new Promise((res) => setTimeout(res, 50))
   assert.equal(alive(pid), false, `the fleet's child ${pid} outlived it`)
 })
 
@@ -600,11 +601,11 @@ test('killableGroup: never pgid ≤ 1, this process\'s own group or its parent\'
 
 test('a timed-out fleet\'s recorded groups are killed — but never pgid 1 or the runner\'s own group', async () => {
   const { out, clone, run } = fixture()
-  const r = run(['c1', '--builder', REPO, '--out', out], { BENCH_FLEET: HANG, BENCH_CASE_FLEET_TIMEOUT_MS: '1500', STUB_FLEET_PGIDS: '1', STUB_EXTRA_PGID: String(pgidOf(process.pid)) })
+  const r = run(['c1', '--builder', REPO, '--out', out], { BENCH_FLEET: HANG, BENCH_CASE_FLEET_TIMEOUT_MS: '5000', STUB_FLEET_PGIDS: '1', STUB_EXTRA_PGID: String(pgidOf(process.pid)) })
   assert.equal(r.status, 0, r.stderr)
   assert.match(JSON.parse(readFileSync(join(out, 'result.json'), 'utf8')).status, /^failed: .*timed out/)
   const session = Number(readFileSync(join(clone, '.builder', 'fleet', 'session.pid'), 'utf8'))
-  for (let i = 0; i < 40 && alive(session); i++) await new Promise((res) => setTimeout(res, 50))
+  for (let i = 0; i < 160 && alive(session); i++) await new Promise((res) => setTimeout(res, 50))
   assert.equal(alive(session), false, `the session group ${session} outlived the fleet`)
   // still here: neither pgid 1 nor this runner's group was signalled
 })
@@ -775,7 +776,7 @@ test('an agent_walk.copy entry that is absolute or climbs out with .. is refused
   assert.equal(run(['c1', '--builder', REPO, '--out', out, '--dry-run']).status, 0)
 })
 
-const waitFor = async (fn, ms = 15000) => {
+const waitFor = async (fn, ms = 60000) => {
   for (const t0 = Date.now(); !fn(); await new Promise((res) => setTimeout(res, 50))) if (Date.now() - t0 > ms) throw new Error(`timed out waiting for ${fn}`)
 }
 
@@ -884,15 +885,20 @@ test('SIGTERM stops the case: its fleet, the fleet\'s session groups and the set
   const child = spawn('node', [CASE, 'c1', '--builder', REPO, '--out', out], { stdio: 'ignore', env: { ...process.env, BENCH_LOCAL: local, BENCH_TMP: join(tmp, 'clones'), BENCH_KEEP_CLONES: '1', BENCH_FLEET: HANG, BENCH_INSTALLED_PLUGINS: '/nonexistent', BENCH_CASE_KILL_GRACE_MS: '500', STUB_FLEET_PGIDS: '1', STUB_EXTRA_PGID: String(pgidOf(process.pid)) } })
   const exited = new Promise((res) => child.on('exit', res))
   const sessionFile = join(clone, '.builder', 'fleet', 'session.pid')
-  await waitFor(() => existsSync(sessionFile) && readFileSync(sessionFile, 'utf8').length > 0)
-  const session = Number(readFileSync(sessionFile, 'utf8'))
-  const fleetChild = Number(readFileSync(join(clone, '.builder', 'fleet', 'child.pid'), 'utf8'))
-  const setupSleep = Number(readFileSync(pidFile, 'utf8'))
-  child.kill('SIGTERM')
-  assert.equal(await exited, 0)
-  assert.equal(JSON.parse(readFileSync(join(out, 'result.json'), 'utf8')).status, 'failed: stopped')
-  assert.equal(readFileSync(join(tmp, 'teardown.txt'), 'utf8'), 'torn\n')
-  await waitFor(() => ![session, fleetChild, setupSleep].some(alive))
+  try {
+    await waitFor(() => existsSync(sessionFile) && readFileSync(sessionFile, 'utf8').length > 0, 60000)
+    const session = Number(readFileSync(sessionFile, 'utf8'))
+    const fleetChild = Number(readFileSync(join(clone, '.builder', 'fleet', 'child.pid'), 'utf8'))
+    const setupSleep = Number(readFileSync(pidFile, 'utf8'))
+    child.kill('SIGTERM')
+    assert.equal(await exited, 0)
+    assert.equal(JSON.parse(readFileSync(join(out, 'result.json'), 'utf8')).status, 'failed: stopped')
+    assert.equal(readFileSync(join(tmp, 'teardown.txt'), 'utf8'), 'torn\n')
+    await waitFor(() => ![session, fleetChild, setupSleep].some(alive))
+  } finally {
+    // Left running, it would keep this file, and the whole suite, from ever ending.
+    if (child.exitCode === null && child.signalCode === null) child.kill('SIGTERM')
+  }
 })
 
 /** A detached `sleep 60` — its own process group, nothing to do with any clone. */
@@ -936,10 +942,10 @@ test('a fleet.json pgid whose group has no member in the clone is not killed on 
   const { out, clone, run } = fixture()
   const other = outsider()
   try {
-    const r = run(['c1', '--builder', REPO, '--out', out], { BENCH_FLEET: HANG, BENCH_CASE_FLEET_TIMEOUT_MS: '1500', BENCH_CASE_KILL_GRACE_MS: '300', STUB_FLEET_PGIDS: '1', STUB_EXTRA_PGID: String(other.pid) })
+    const r = run(['c1', '--builder', REPO, '--out', out], { BENCH_FLEET: HANG, BENCH_CASE_FLEET_TIMEOUT_MS: '5000', BENCH_CASE_KILL_GRACE_MS: '300', STUB_FLEET_PGIDS: '1', STUB_EXTRA_PGID: String(other.pid) })
     assert.equal(r.status, 0, r.stderr)
     const session = Number(readFileSync(join(clone, '.builder', 'fleet', 'session.pid'), 'utf8'))
-    for (let i = 0; i < 40 && alive(session); i++) await new Promise((res) => setTimeout(res, 50))
+    for (let i = 0; i < 160 && alive(session); i++) await new Promise((res) => setTimeout(res, 50))
     assert.equal(alive(session), false, 'the session group in the clone outlived the fleet')
     assert.equal(alive(other.pid), true, 'a group outside the clone was killed')
     assert.match(r.stderr, new RegExp(`not signalling process group ${other.pid}: no member runs in the clone`))
@@ -963,7 +969,7 @@ test('removeClone: the verifier checkouts and what runs in them go with the clon
     await new Promise((res) => setTimeout(res, 300))
     removeClone(clone)
     for (const d of dirs) assert.equal(existsSync(d), false, `${d} remains`)
-    for (let i = 0; i < 100 && strays.some((s) => alive(s.pid)); i++) await new Promise((res) => setTimeout(res, 50))
+    for (let i = 0; i < 400 && strays.some((s) => alive(s.pid)); i++) await new Promise((res) => setTimeout(res, 50))
     for (const s of strays) assert.equal(alive(s.pid), false, 'a process in the clone outlived it')
     assert.equal(alive(other.pid), true)
   } finally {

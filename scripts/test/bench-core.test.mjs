@@ -7,6 +7,7 @@ import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseStream, deriveSteps, sessionTotals, parseTap, runTotals, median, summarize, renderReport, renderStatusTable, callIntervals, splitOf, attachSplits } from '../bench-core.mjs'
 import { builderLabel } from '../bench.mjs'
+import './fixtures/quick-path.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const STREAM = readFileSync(join(HERE, 'fixtures/bench/session.jsonl'), 'utf8')

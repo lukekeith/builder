@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+import './fixtures/quick-path.mjs'
 
 const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), '..', 'archive.mjs')
 const REG = 'docs/features'
