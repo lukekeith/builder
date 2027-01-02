@@ -1,7 +1,7 @@
 size: lg
 state: signed-off
 next: /builder:resume --path docs/specs/2027-01-01-monitor-backend-structure
-head: 2f748c5
+head: 1137da9
 ticket: none
 branch: builder/2027-01-01-monitor-backend-structure
 pr: none
@@ -12,7 +12,7 @@ go-ahead: auto (recommended) 2027-01-01
 tests: walk=risk review=end human=yes
 target: main
 walk: owner 2027-01-01
-verify: none
+verify: QUICK 2027-01-01 1137da9
 ready: yes 2027-01-01 a4921a8
 auto: on 2027-01-01
 blocked: none
