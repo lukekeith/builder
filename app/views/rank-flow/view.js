@@ -55,14 +55,14 @@ export default defineView({
     },
     {
       key: 'drawn',
-      bar: { as: 'drawn as' },
+      bar: { as: 'what it shows' },
       section: 'Look',
-      title: 'Drawn as',
+      title: 'Shows',
       type: 'choice',
       values: ['ribbons', 'shares', 'lines'],
-      names: ['ribbons', 'shares', 'lines'],
+      names: ['amounts', 'share of each day', 'places'],
       default: 'ribbons',
-      hint: 'Ribbons: as high as what each came to. Shares: every day fills the height, so a quiet one reads as well as a busy one. Lines: places alone.',
+      hint: 'Amounts: a bar is as high as what the day came to. Share of each day: every bar is full, and a quiet day reads as well as a busy one. Places: who was ahead of whom.',
     },
     {
       key: 'width',

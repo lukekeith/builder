@@ -134,10 +134,10 @@
    "30 days",
    "90 days"
   ],
-  "drawn as": [
-   "Ribbons",
-   "Shares",
-   "Lines"
+  "what it shows": [
+   "Amounts",
+   "Share of each day",
+   "Places"
   ]
  },
  "ridges": {

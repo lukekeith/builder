@@ -192,6 +192,14 @@
     gap: 8px;
     line-height: 18px;
   }
+  .rf-tip.shares div {
+    grid-template-columns: 8px 1fr 20px auto auto;
+  }
+  .rf-tip b,
+  .rf-tip s {
+    text-align: right;
+    text-decoration: none;
+  }
   .rf-tip i {
     width: 8px;
     height: 8px;

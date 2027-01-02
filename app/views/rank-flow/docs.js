@@ -44,7 +44,8 @@ export default {
     { feed: 'focus', fields: ['7.rows[].project', '7.rows[].tokens'] },
   ],
   notes: [
-    'The one with the most is on top. In ribbons the height is how much it came to, and in shares how much of that day it was. Lines show the places alone, with a larger dot for more and a hollow one for nothing, and are wider in a larger panel unless you set their width.',
+    'The one with the most is on top. Amounts are best for which days were large, and who made them so: a bar is as high as what the day came to. Share of each day is best for how the balance shifts, whatever the day came to: every bar is full, and the card gives percentages. A small day can look as weighty as a large one there, so the amount is beside them.',
+    'Places are best for who overtook whom. A dot is larger for more and hollow for nothing, and the lines are wider in a larger panel unless you set their width.',
     'Those with the most over the whole period are ranked, up to six. The others are one, in grey at the foot, and have no place.',
     'Point anywhere for all there was that day, in order; an arrow is how many places one moved since the bar before. Click one to keep it in view, and press Escape or click beside it to let go.',
     'The last bar is still being counted, and the names beside it are in the order it has now. With the names on the left, they are in the order the first bar had. Equal amounts share a place. A lead shared by two, or a day with nothing, is not a lead change.',

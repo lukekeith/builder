@@ -53,6 +53,9 @@ export async function mount(panel) {
     off = () => {} // stops what is under way
   const unit = () => ({ spend: 'money', 'active-time': 'hours' })[got?.measure] ?? 'count',
     n = (v) => fmt(unit(), unit() === 'count' ? Math.round(v) : v),
+    share = (v, all) => (v / all < 0.005 ? '<1%' : `${Math.round((v / all) * 100)}%`),
+    /** in the card: of a share the percentage first, and the amount after it */
+    told = (v, d) => (set.drawn === 'shares' ? `<b>${share(v, flow.sums[d])}</b><s>${n(v)}</s>` : `<b>${n(v)}</b>`),
     groups = () => groupsOf(set.measure, true),
     by = () => (groups().includes(set.by) ? set.by : 'project')
 
@@ -148,7 +151,13 @@ export async function mount(panel) {
     return order
       .map((p, i) => {
         const v = p.v[end],
-          much = v ? n(v) : left ? 'nothing' : 'nothing yet',
+          much = v
+            ? set.drawn === 'shares'
+              ? `${share(v, flow.sums[end])}${fr.names > 100 && tall ? ` · ${n(v)}` : ''}`
+              : n(v)
+            : left
+              ? 'nothing'
+              : 'nothing yet',
           name = esc(short(p.name)),
           lead = `M${from} ${is[i].toFixed(1)}C${from + 8 * out} ${is[i].toFixed(1)} ${x - 10 * out} ${y[i].toFixed(1)} ${x - 4 * out} ${y[i].toFixed(1)}`
         return (
@@ -225,7 +234,7 @@ export async function mount(panel) {
       controls: [
         ...(groups().length > 1 ? [choice('by', 'who is ranked', opt('by').values, by())] : []),
         choice('period', 'the period', opt('period').values),
-        choice('drawn', 'drawn as', opt('drawn').values),
+        choice('drawn', 'what it shows', opt('drawn').values),
       ],
       stats,
     })
@@ -284,17 +293,18 @@ export async function mount(panel) {
         const by = d && p.ranks[d - 1] ? p.ranks[d - 1] - p.ranks[d] : 0
         return by ? `<em>${by > 0 ? '↑' : '↓'}${Math.abs(by)}</em>` : '<em></em>'
       }
+    tip.classList.toggle('shares', set.drawn === 'shares')
     tip.innerHTML =
       `<p>${esc(rangeOf(days, d, days.now))}</p>` +
       (had.length
         ? had
             .map(
               (p) =>
-                `<div${p.name === on ? ' class=on' : ''}><i style="background:${hue(p.name)}"></i><span>${esc(p.name)}</span>${moved(p)}<b>${n(p.v[d])}</b></div>`,
+                `<div${p.name === on ? ' class=on' : ''}><i style="background:${hue(p.name)}"></i><span>${esc(p.name)}</span>${moved(p)}${told(p.v[d], d)}</div>`,
             )
             .join('') +
           (flow.rest?.[d]
-            ? `<div${on === REST ? ' class=on' : ''}><i style="background:${hue(REST)}"></i><span>${flow.count - flow.list.length} more</span><em></em><b>${n(flow.rest[d])}</b></div>`
+            ? `<div${on === REST ? ' class=on' : ''}><i style="background:${hue(REST)}"></i><span>${flow.count - flow.list.length} more</span><em></em>${told(flow.rest[d], d)}</div>`
             : '')
         : '<p>nothing</p>')
     const w = tip.offsetWidth
