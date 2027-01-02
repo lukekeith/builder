@@ -1544,5 +1544,17 @@
     "title": "Slow runs"
    }
   }
+ },
+ "running-now": {
+  "title": "Running now",
+  "options": {
+   "names": {
+    "title": "Names",
+    "values": [
+     "above",
+     "below"
+    ]
+   }
+  }
  }
 }

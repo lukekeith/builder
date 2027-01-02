@@ -22,7 +22,7 @@ if (top === window) {
     const view = /^views\/([\w-]+)\/(?!view\.js|docs\.js).+\.(?:js|css)$/.exec(path)?.[1]
     if (!view) return location.reload()
     // a view another view loads: the panels showing that one load again too
-    const inside = { 'fleet-run': 'run', session: 'run' }
+    const inside = { 'fleet-run': 'run', 'running-now': 'run', session: 'run' }
     const m = new URLSearchParams(location.search).get('m')
     // the view on its own page
     if ((m === view || m === inside[view]) && /view\.html$/.test(location.pathname)) return location.reload()

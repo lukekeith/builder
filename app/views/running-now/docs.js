@@ -1,0 +1,71 @@
+// running-now: its docs, as the catalog shows them. A field of data is named as lib/feeds.js names it.
+export default {
+  answers:
+    'What is at work at this moment in all projects together: how far each feature is and when it may merge, what each session is doing, and which of them has stopped for you.',
+  use: [
+    'A glance at everything that runs, without picking a project first',
+    'Seeing which feature or session needs you',
+    'Seeing what may merge next',
+  ],
+  avoid: [
+    'One fleet run in full, its tasks and its agents: Fleet run',
+    'One session in full: Session run',
+    'What ran last week: Agent timeline or Master timeline',
+  ],
+  examples: [
+    { name: 'Names above', about: 'each name over what it names, as it opens', params: { names: 'above' } },
+    { name: 'Names below', about: 'each name under what it names', params: { names: 'below' } },
+  ],
+  data: [
+    {
+      feed: 'work',
+      fields: [
+        'projects[]',
+        'ids[]',
+        'units[].id',
+        'units[].p',
+        'units[].k',
+        'units[].feature',
+        'units[].title',
+        'units[].a',
+        'units[].b',
+        'units[].n',
+        'fleets[].id',
+        'fleets[].p',
+        'fleets[].a',
+        'fleets[].b',
+        'fleets[].feats[]',
+        'fleets[].open',
+      ],
+    },
+    {
+      feed: 'fleet',
+      fields: [
+        'sessions[].features[].id',
+        'sessions[].features[].a',
+        'sessions[].features[].b',
+        'sessions[].features[].open',
+        'sessions[].features[].status',
+        'sessions[].features[].size',
+        'sessions[].features[].progress',
+        'sessions[].features[].runs[].lane',
+        'sessions[].features[].runs[].a',
+        'sessions[].features[].runs[].b',
+        'sessions[].features[].runs[].disp[].k',
+        'sessions[].features[].runs[].disp[].t',
+        'sessions[].features[].runs[].disp[].ms',
+        'off[]',
+      ],
+    },
+    { feed: 'waits', fields: ['open[].id', 'open[].at'] },
+    { feed: 'sessions', fields: ['sessions{}.busy', 'sessions{}.since', 'sessions{}.asks'] },
+    { feed: 'session', fields: ['a', 'did[]', 'agents[].role', 'agents[].a', 'agents[].b'] },
+  ],
+  notes: [
+    'A feature climbs to its merge. Right of now is a forecast: a step for each task still to build, made from how long the features of its own project took.',
+    'A session or run is a band of what it did, a tick for each step and a line for each agent it sent out. What is left of one cannot be known, so nothing is drawn ahead.',
+    'Red is for what has stopped for you. What is over stays, dimmed, for ten minutes.',
+    'A session that is open and idle, a feature still in the queue and a wait you ignored have no row.',
+    'A panel held to a project shows that project alone. Otherwise it shows all of them, whatever the dashboard looks at.',
+  ],
+}

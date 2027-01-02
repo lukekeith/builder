@@ -1,0 +1,31 @@
+:where(.v-running-now) {
+  .rn {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    background: var(--bg);
+  }
+  .rn canvas {
+    cursor: default;
+  }
+  .rn-none {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-content: center;
+    gap: 4px;
+    padding: 0 20px;
+    color: var(--dim);
+    font-size: 12px;
+    text-align: center;
+    pointer-events: none;
+  }
+  .rn-none b {
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .rn-none[hidden] {
+    display: none;
+  }
+}
