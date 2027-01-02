@@ -55,7 +55,7 @@ test('to a pipe it is two plain lines with the address; to a terminal the mark w
   })
   assert.ok(
     got.includes('http://localhost:4517/catalog') &&
-      /Monitor v\d+\.\d+\.\d+/.test(got) &&
+      /Monitor v\d+\.\d+\.\d+ · by \S/.test(got) &&
       got.includes('█') &&
       !got.includes('\x1b['),
   )

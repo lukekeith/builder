@@ -1,7 +1,7 @@
 // What the monitor prints when it starts (monitor/serve.mjs): in a box, a small stack of blocks, each of them the
 // Builder mark — a cube from a corner, drawn as its edges — dropped into place one after another, and beside it the
-// name, the version and where to open the dashboard. As the last one lands a glint crosses the box from left to right.
-// A terminal too narrow for the box gets the same without it.
+// name, the version, its author and where to open the dashboard. As the last one lands a glint crosses the box from
+// left to right. A terminal too narrow for the box gets the same without it.
 //
 //   await banner({ url, db, out? })   prints it; resolves when the stack is built and the glint has gone
 //   stack(ms) → [line…]               the blocks as braille, ms after the first set out; by default, in place
@@ -129,10 +129,13 @@ const TITLE = [
   '██▄▄█▀║ ▀█▄▄█▀║ ██║ ██▄▄▄╗ ██▄▄█▀║ ██▄▄▄╗ ██║ ██╗',
   '╚═════╝  ╚════╝ ╚═╝ ╚════╝ ╚═════╝ ╚════╝ ╚═╝ ╚═╝',
 ]
-/** the builder this monitor is part of; nothing, where its manifest cannot be read */
+/** the builder this monitor is part of, and whose it is; nothing, where its manifest cannot be read */
 const release = () => {
   try {
-    return ` v${JSON.parse(readFileSync(join(import.meta.dirname, '../.claude-plugin/plugin.json'), 'utf8')).version}`
+    const { version, author } = JSON.parse(
+      readFileSync(join(import.meta.dirname, '../.claude-plugin/plugin.json'), 'utf8'),
+    )
+    return ` v${version}${author?.name ? ` · by ${author.name}` : ''}`
   } catch {
     return ''
   }
