@@ -60,7 +60,7 @@ export const FEED = {
   measure: { path: by('/api/view/measure', 'of'), on: () => 'work' },
   days: { path: by('/api/view/days', 'of', 'days'), on: () => 'work' },
   session: { path: by('/api/view/session', 'ids', 'at'), on: () => 'work' },
-  detail: { path: by('/api/view/detail', 'ids', 'fleet'), on: () => 'work' },
+  detail: { path: by('/api/view/detail', 'ids', 'fleet', 'feature', 'brief'), on: () => 'work' },
   projects: { path: () => '/api/projects', on: () => 'work' },
   sessions: { path: () => '/api/sessions', sent: 'sessions:now' },
   kpis: { path: () => '/api/kpis', sent: 'kpis' },

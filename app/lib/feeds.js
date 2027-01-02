@@ -209,7 +209,7 @@ export const FEEDS = {
     about:
       'What a run did, step by step, read from its transcript: files, commands, agents, commits. What was done, never the text of a file.',
     fields: [
-      f('kind', 'text', 'session, run or fleet'),
+      f('kind', 'text', 'session, run, fleet or feature'),
       f('project', 'text', 'its project'),
       f('title', 'text', 'its title', nul),
       f('a', 'time', 'when it began'),

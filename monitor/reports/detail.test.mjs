@@ -90,6 +90,17 @@ test('steps are kept in the database and the view is drawn from it alone', async
     detailView(db, { ids: ['s1'] }, now + 3600000).parts[0].items.some((i) => i.running),
     false,
   ) // long quiet: nothing is running
+  // in brief: the latest steps, an agent by what it came to, and the totals of all of it
+  const b = detailView(db, { ids: ['s1'], brief: true }, now).parts[0]
+  assert.deepEqual([b.items.length, b.cut, b.items[2].items, b.items[2].totals.steps], [4, 0, undefined, 1])
+  assert.deepEqual(b.totals, p.totals)
+  // a feature: the runs that built it, and no other
+  db.put('feature', { id: 'p1/cart', project_id: 'p1', name: 'cart', open: 1 })
+  db.put('run', { id: 'r1', project_id: 'p1', feature_id: 'p1/cart', lane: 'build', n: 1, a: T0, b: T0 })
+  db.put('agent', { id: 's1', run_id: 'r1', kind: 'run', project_id: 'p1' })
+  const f = detailView(db, { feature: 'p1/cart' }, now)
+  assert.deepEqual([f.kind, f.title, f.parts.map((x) => x.id)], ['feature', null, ['s1']])
+  assert.equal(detailView(db, { feature: 'p1/nothing' }, now), null)
   db.close()
 })
 

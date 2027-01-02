@@ -263,13 +263,17 @@ const VIEWS = [
     method: 'GET',
     path: '/api/view/detail',
     about:
-      'what a session, an agent run or a fleet run did, step by step: ?ids=<agent id>[,…] or ?fleet=<fleet run id>',
+      'what a session, an agent run, a fleet run or a feature did, step by step: ?ids=<agent id>[,…], ?fleet=<fleet run id> or ?feature=<feature id>; &brief=1 for its latest steps alone',
     run(ask) {
       const { db, q, stepped } = ask,
         fleet = q.get('fleet'),
-        of = fleet ? { fleetRun: fleet } : { ids: ids(q.get('ids')) }
+        feature = q.get('feature'),
+        of = fleet ? { fleetRun: fleet } : feature ? { feature } : { ids: ids(q.get('ids')) }
       readNow(ask, stepped, detailIds(db, of))
-      return (fleet || of.ids.length ? detailView(db, of) : null) ?? no(404, 'no such run')
+      return (
+        (fleet || feature || of.ids.length ? detailView(db, { ...of, brief: q.get('brief') === '1' }) : null) ??
+        no(404, 'no such run')
+      )
     },
   },
   {

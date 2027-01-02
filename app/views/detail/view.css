@@ -237,4 +237,136 @@
     color: var(--dim);
     font-size: 11px;
   }
+
+  /* everything that is running: a block each */
+  .dt-all p {
+    margin: 0;
+  }
+  .dt-block {
+    padding: 10px 12px 8px;
+    border-bottom: 1px solid var(--edge);
+  }
+  .dt-block.over {
+    opacity: 0.6;
+  }
+  .dt-block > header {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    color: var(--dim);
+    font-size: 11px;
+  }
+  .dt-block > header > span {
+    white-space: nowrap;
+  }
+  .dt-all button {
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    background: none;
+    border: 0;
+    cursor: pointer;
+  }
+  .dt-block .dt-name {
+    min-width: 0;
+    padding: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--text);
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .dt-all button.dt-name:hover {
+    text-decoration: underline;
+  }
+  .dt-sq {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-right: 7px;
+    background: var(--c);
+  }
+  .dt-pct,
+  .dt-asks {
+    margin-left: auto;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+  }
+  .dt-asks {
+    flex: none;
+    padding: 0 6px;
+    color: var(--bright);
+    font-weight: 600;
+    background: var(--red);
+  }
+  .dt-task,
+  .dt-now {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .dt-task {
+    color: var(--grey-73);
+  }
+  .dt-now .k {
+    margin-right: 8px;
+    color: var(--dim);
+  }
+  .dt-sum {
+    margin-bottom: 4px;
+    color: var(--dim);
+    font-size: 11px;
+  }
+  .dt-all .dt-line {
+    display: flex;
+    gap: 10px;
+    width: calc(100% + 24px);
+    margin: 0 -12px;
+    padding: 3px 12px;
+  }
+  .dt-all .dt-line:hover {
+    background: var(--bright-a06);
+  }
+  .dt-line time {
+    flex: none;
+    color: var(--faint);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+    line-height: 17px;
+  }
+  .dt-line span {
+    flex: 1;
+    min-width: 0;
+  }
+  .dt-line i {
+    margin: 0 6px;
+    font-style: normal;
+    opacity: 0.5;
+  }
+  .dt-line b.bad {
+    white-space: nowrap;
+  }
+  .dt-line em {
+    flex: none;
+  }
+  .dt-all .dt-more {
+    color: var(--dim);
+    font-size: 11px;
+  }
+  .dt-steps {
+    margin: 2px 0 6px;
+    border-left: 1px solid var(--edge);
+  }
+  .dt-all .dt-cut {
+    padding-left: 0;
+  }
+  /* in short an agent is a line, not something that opens */
+  .dt-all .ag,
+  .dt-all .dt-it.agent {
+    cursor: default;
+  }
+  .dt-all .ag::before {
+    content: none;
+  }
 }

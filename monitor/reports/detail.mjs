@@ -1,7 +1,7 @@
 // What a session, an agent run or a fleet run did, step by step, as the database has it — for the detail view
 // (app/views/detail/draw.js). The view is drawn from the database alone; agents/detail.mjs reads the steps into it.
 //
-//   detailView(db, { ids }) or ({ fleetRun })  →  { kind, title, project, a, b, totals, parts: [Part] }
+//   detailView(db, { ids }), ({ fleetRun }) or ({ feature })  →  { kind, title, project, a, b, totals, parts: [Part] }
 //   Part   { id, title, sub, a, b, totals, items: [Item] }      a session, one headless run, one run of a fleet
 //   Item   { at, ms, kind, text, … }   kind: ask · say · edit · read · search · shell · tests · commit · agent · plan ·
 //          skill · web · tool · question
@@ -10,7 +10,10 @@
 //     agent   sub (its type), items, totals      (what the agent it sent out did, the same way)
 //     failed: true when the step came back as an error · running: true while it waits on its result in a run still
 //     going
+//   brief: of each part only the latest steps, and of an agent sent out what it came to, not its steps. The totals are
+//   still of all of it, and cut says how many are left out.
 const MOST = 60000 // steps kept per part (the latest)
+const BRIEF = 300 // steps of each part, in brief
 const QUIET = 300000 // ms without a line written: the run is no longer going
 
 /** an agent's steps out of the database, the latest MOST of them; running only while the agent is still going */
@@ -93,8 +96,27 @@ const sum = (parts) =>
     return t
   }, {})
 
-/** the agents a run is made of: a fleet run's runs, or the ones asked for by id */
-function agentsOf(db, { ids = null, fleetRun = null } = {}, now) {
+/** a part in brief: its latest steps, none of them opened out */
+const inBrief = (p) => ({
+  ...p,
+  cut: p.cut + Math.max(0, p.items.length - BRIEF),
+  items: p.items.slice(-BRIEF).map(({ items, ...it }) => it),
+})
+
+/** the agents a run is made of: a fleet run's runs, those that built a feature, or the ones asked for by id */
+function agentsOf(db, { ids = null, fleetRun = null, feature = null } = {}, now) {
+  if (feature) {
+    const f = db.get('select project_id from feature where id = ?', feature)
+    if (!f) return null
+    return {
+      kind: 'feature',
+      project: f.project_id,
+      agents: db.all(
+        "select a.*, r.lane, r.n from agent a join run r on r.id = a.run_id where r.feature_id = ? and a.kind = 'run' and a.a is not null order by a.a",
+        feature,
+      ),
+    }
+  }
   if (fleetRun) {
     const run = db.get('select * from fleet_run where id = ?', fleetRun)
     if (!run) return null
@@ -137,7 +159,8 @@ export function detailView(db, which = {}, now = Date.now()) {
       ),
     )
     .filter(Boolean)
-  const title = kind === 'fleet' ? null : (parts.find((p) => p.title)?.title ?? null)
+    .map((p) => (which.brief ? inBrief(p) : p))
+  const title = kind === 'fleet' || kind === 'feature' ? null : (parts.find((p) => p.title)?.title ?? null)
   return {
     exported: new Date(now).toISOString(),
     kind,
