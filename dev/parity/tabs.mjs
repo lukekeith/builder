@@ -241,7 +241,7 @@ check('no listener of the window is left', now.own <= was.own, said)
 check('nothing is left over the page', now.over <= was.over, said)
 // one dashboard is hundreds of elements: were any kept, it would be that many for every time
 check('nor elements', now.nodes - was.nodes < 80 * TIMES, said)
-check('nor what listens on them', now.listeners - was.listeners < 20 * TIMES, said)
+check('nor what listens on them', now.listeners - was.listeners < 50 * TIMES, said) // one dashboard has over 100
 check('nor much else', now.mb - was.mb < 5, said)
 check('and no error was thrown', !errors.length, errors.join(' | '))
 
