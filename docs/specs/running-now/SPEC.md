@@ -1,4 +1,5 @@
 # running-now — spec
+> 🤖 AGENT SIGNED OFF — no walk (tests: walk=none) — not human-tested · 2027-01-01 — 0be74aa
 > md · ticket: none
 
 ## Idea
@@ -190,17 +191,3 @@ other setting). Its records are made up, and its forecast is a stand-in for `lib
 | F8 | Fleet run chooses its fleet by the clock, never by `context.run` | D22 |
 | F9 | The backend change has moved the monitor's feeds' callers too (`states.mjs` is under `monitor/web/` on its branch) | the field touches neither: it is only in `openSessions`, its test and `lib/feeds.js` |
 | F10 | `writeSessions` stores `busy` and `since` by name | `asks` goes no further than the feed; no schema change holds |
-
-## Plan
-
-The plan, task by task: `docs/specs/running-now/PLAN.md` (§PLAN.md).
-
-- Phase 1 · Task 1 · The feed says which session has stopped to ask
-- Phase 1 · Task 2 · One grouping of work, and one way to pick it
-- Phase 1 · Task 3 · A feature's climb and its past, shared with Fleet run
-- Phase 2 · Task 4 · What has a row, and where it goes
-- Phase 2 · Task 5 · Running now, drawn
-- Phase 2 · Task 6 · Reading, zooming and picking in it, and how light it is
-- Phase 3 · Task 7 · What a dashboard looks at, and what it picks by itself
-- Phase 3 · Task 8 · Run shows everything while nothing is picked
-- Phase 3 · Task 9 · The work list's mark follows what is picked
