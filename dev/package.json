@@ -17,6 +17,7 @@
     "hour": "node parity/hour.mjs",
     "bars": "node parity/bars.mjs",
     "speed": "node parity/speed.mjs",
+    "light": "node parity/light.mjs",
     "planted": "node parity/planted.mjs",
     "test": "node --test \"parity/*.test.mjs\"",
     "rules": "node --test \"*.test.mjs\"",

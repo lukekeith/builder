@@ -1,11 +1,14 @@
 // What Running now draws, from rows already worked out (draw.js). Flat: solids, and the same let through.
 //
-//   paint(g, { w, h, T, x, per, above, scroll, rows, each, drawn })   T: the moment · x(t): its px, per px a ms
+//   paint(g, { w, h, T, x, per, above, scroll, rows, each, drawn, back, lit })
+//     T       the moment · x(t) its px, per px a ms
 //     above   is a name over what it names, or under it · rows, each: all of them and their heights
 //     drawn   those in sight: a row of lib/running-now.js with { y, h, color } and
 //               a feature   { level, segs, ahead }   times in minutes from its start · ahead: { path, end, sd } | null
 //               the rest    { laid }   { A, steps, bars, agents, lanes }, times in minutes from A; null: not read yet
+//     back    T is a while ago: its time is said, in place of now · lit: the key of the row that is pointed at, or null
 //   roomOf(h)        px there are for rows
+//   under(drawn, y, h)   the one of those drawn at that height, or null
 //   agentRoom(h)     how many lines of agents a row that high has room for
 //   short(ms)        a length in few letters: 7m, 2h, 3d
 import { INK, fade } from '../../lib/palette.js'
@@ -22,6 +25,7 @@ const TOP = 8, // over the first row
   GREY = INK.grey76
 
 export const roomOf = (h) => Math.max(0, h - FOOT - TOP - 2)
+export const under = (drawn, y, h) => (y < h - FOOT && drawn.find((r) => y >= TOP + r.y && y < TOP + r.y + r.h)) || null
 export const agentRoom = (h) => Math.max(1, Math.floor((h - NAME - EDGE) / 2 / (LINE + 1)))
 export const short = (ms) => {
   const m = Math.max(1, Math.round(ms / MINUTE))
@@ -220,7 +224,7 @@ function session(g, row) {
   if (state === 'over') ended(g, row, middle)
 }
 
-export function paint(g, { w, h, T, x, per, above, scroll, rows, each, drawn }) {
+export function paint(g, { w, h, T, x, per, above, scroll, rows, each, drawn, back, lit }) {
   const bottom = h - FOOT,
     now = x(T)
   times(g, { w, T, x, per }, bottom)
@@ -233,6 +237,7 @@ export function paint(g, { w, h, T, x, per, above, scroll, rows, each, drawn }) 
       top = y + (above ? NAME : EDGE),
       base = y + r.h - (above ? EDGE : NAME),
       name = above ? y + 15 : base + 17
+    if (r.key === lit) box(g, 0, y, w, r.h, fade(INK.bright, 0.05))
     g.globalAlpha = r.state === 'over' ? 0.4 : 1
     box(g, 10, name - 8, 8, 8, r.color)
     text(g, r.name, 24, name, { size: 12, weight: r.kind === 'feature' ? 600 : 400, most: now - 40 })
@@ -250,7 +255,7 @@ export function paint(g, { w, h, T, x, per, above, scroll, rows, each, drawn }) 
     INK.bright,
     1.5,
   )
-  text(g, 'now', now, bottom + 16, { color: INK.bright, weight: 600, align: 'center' })
+  text(g, back ? clock(T) : 'now', now, bottom + 16, { color: INK.bright, weight: 600, align: 'center' })
   const out = outside(rows, each, scroll, roomOf(h)),
     more = (side, y) => {
       if (out[side].n)

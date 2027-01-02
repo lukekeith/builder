@@ -1,5 +1,5 @@
 // What is one row of work, and how one is picked: the `work` feed's stretches grouped into items, the run an item is
-// picked as, and where the grid's clock goes for one. Used by the work list (views/worklist/draw.js).
+// picked as, and where the grid's clock goes for one. Used by the work list (views/worklist/draw.js) and Running now.
 import { isWork } from './projects.js'
 import { count } from './text.js'
 import { HOUR } from '../schema/units.js'
@@ -108,4 +108,16 @@ export function turnTo(it, { items, now, live, span }) {
   if (it.k !== 'fleet') return null
   const drawn = it.a <= now && !items.some((x) => x.k === 'fleet' && x.p === it.p && x.a > it.a && x.a <= now)
   return drawn ? null : middleOf(it, { now, live, span })
+}
+
+/**
+ * what a click on a row picks (views/running-now): { what, turn } — what: for panel.selection.set, always with the
+ * row's own project · turn: where the clock has to go for it, or null — or null where there is nothing to pick.
+ * row: { fleet, item, project } · fleetRun: the one picked before, kept with what has none of its own
+ */
+export function pickOf(row, items, { now, live, span, fleetRun }) {
+  const it = row.fleet ? items.find((x) => x.k === 'fleet' && x.id === row.fleet) : row.item
+  if (!it) return null
+  const turn = turnTo(it, { items, now, live, span })
+  return { what: { project: row.project, fleetRun: row.fleet ?? fleetRun, run: asRun(it), took: !!turn }, turn }
 }

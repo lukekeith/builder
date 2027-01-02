@@ -141,6 +141,34 @@ test('rows keep their places until one joins or leaves', () => {
     ],
   )
 })
+test('features are in the order of how far they are drawn', () => {
+  const features = [feature('going'), still('full', null, 'parked'), merged('old', 300, 200), merged('landed', 90, 5)]
+  const asked = []
+  const levelOf = (f, t) => {
+    asked.push([f.name, t])
+    return { going: 0.6, full: 0.98 }[f.name]
+  }
+  const r = { ...records({ features, waits: [wait('full', 5), wait('lost', 3)] }), levelOf }
+  assert.deepEqual(
+    rowsAt(r, NOW, NOW).map((x) => [x.name, x.near]),
+    [
+      ['landed', 1],
+      ['full', 0.98],
+      ['going', 0.6],
+      ['lost', 0],
+    ],
+  )
+  // where each is drawn to, and no more than those with a row
+  assert.deepEqual(asked, [
+    ['going', NOW],
+    ['full', ago(5)],
+  ])
+  const then = { ...records({ features: [feature('a'), feature('b', { a: ago(80) })] }) }
+  assert.deepEqual(
+    rowsAt({ ...then, levelOf: (f) => ({ a: 0.2, b: 0.7 })[f.name] }, ago(30), NOW).map((x) => x.name),
+    ['b', 'a'],
+  )
+})
 // D13
 test('rows share the height down to their least', () => {
   const rows = (f, s) => [

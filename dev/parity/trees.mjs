@@ -30,6 +30,7 @@ const ROOM =
     [join(import.meta.dirname, 'behavior', 'index.mjs')]: 'behavior',
     [join(import.meta.dirname, 'together.mjs')]: 'together',
     [join(import.meta.dirname, 'speed.mjs')]: 'speed',
+    [join(import.meta.dirname, 'light.mjs')]: 'light',
     [join(import.meta.dirname, 'planted.mjs')]: 'planted',
     [join(import.meta.dirname, 'reading.mjs')]: 'reading',
     [join(import.meta.dirname, 'times.mjs')]: 'times',

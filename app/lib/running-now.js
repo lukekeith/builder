@@ -1,8 +1,9 @@
 // What is running at a moment, told as rows on one clock: which features, sessions and headless runs have a row, in
 // what order, how high each is and where a moment of it falls. No page — views/running-now draws them.
 //
-// records: { work, items, features, waits, sessions, only } — the `work` feed, its itemsOf, the features of the `fleet`
-// feed, waits.open, the `sessions` feed or null, and a project's id or null.
+// records: { work, items, features, waits, sessions, only, levelOf? } — the `work` feed, its itemsOf, the features of
+// the `fleet` feed, waits.open, the `sessions` feed or null, a project's id or null, and levelOf(feature, t): how full
+// a feature is drawn at a moment, 0 to 1, for them to be in that order. Without it the fleet's own readings say.
 import { mark, isRunning, QUIET } from './running.js'
 import { HOUR } from '../schema/units.js'
 
@@ -61,16 +62,17 @@ function featureThen(f, T) {
   return !f.open && T - end < LINGER ? ['over', 'merged', end] : null
 }
 
-/** how near to merging a feature is at T, 0 to 1 */
-function nearOf(f, state, T, present) {
+/** how near to merging a feature is at T, 0 to 1: as full as it is drawn, where that is known */
+function nearOf(f, { state, till, T, present, levelOf }) {
   if (state === 'over') return 1
+  if (levelOf) return levelOf(f, till)
   if (present) return (f.progress?.pct ?? 0) / 100
   const read = f.readings?.findLast(([at]) => at <= T)
   if (read) return read[1] / 100
   return f.open ? 0 : (T - f.a) / (f.b - f.a)
 }
 
-function featureRows({ work, features, waits }, T, now, present) {
+function featureRows({ work, features, waits, levelOf }, T, now, present) {
   const row = (id, project, o) => ({
     key: `feature:${id}`,
     kind: 'feature',
@@ -87,9 +89,8 @@ function featureRows({ work, features, waits }, T, now, present) {
     asked.delete(f.id)
     if (!is) continue
     const [state, marked, till] = is
-    rows.push(
-      row(f.id, f.project, { a: f.a, till, state, mark: marked, near: nearOf(f, state, T, present), feature: f }),
-    )
+    const near = nearOf(f, { state, till, T, present, levelOf })
+    rows.push(row(f.id, f.project, { a: f.a, till, state, mark: marked, near, feature: f }))
   }
   // stopped before any run of it was on record: the wait is all there is of it
   for (const w of asked.values()) {

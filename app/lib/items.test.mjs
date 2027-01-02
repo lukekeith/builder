@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { itemsOf, asRun, itemOf, marked, middleOf, turnTo } from './items.js'
+import { itemsOf, asRun, itemOf, marked, middleOf, pickOf, turnTo } from './items.js'
 
 const M = 60000,
   B = 1e12,
@@ -60,4 +60,27 @@ test('the clock moves only to a fleet run not drawn', () => {
   assert.deepEqual(turnTo(old, when), { at: at(2 * H), end: at(4.5 * H) })
   assert.equal(turnTo(old, { ...when, now: at(3 * H) }), null) // the clock is there already
   assert.equal(middleOf(fleet('x', 98 * H, 100 * H), when).end, null)
+})
+// D8, D20, D22, D24
+test('a click picks the thing, with its own project', () => {
+  const items = itemsOf(work),
+    when = { now: at(230), live: at(230), span: null, fleetRun: 'was' }
+  assert.deepEqual(pickOf({ kind: 'feature', project: 'p1', fleet: 'f1', item: null }, items, when), {
+    what: { project: 'p1', fleetRun: 'f1', run: { kind: 'fleet', id: 'f1' }, took: false },
+    turn: null,
+  })
+  assert.deepEqual(pickOf({ kind: 'session', project: 'p9', fleet: null, item: items[3] }, items, when).what, {
+    project: 'p9',
+    fleetRun: 'was',
+    run: asRun(items[3]),
+    took: false,
+  })
+  assert.equal(pickOf({ kind: 'feature', project: 'p1', fleet: null, item: null }, items, when), null)
+  const later = [{ k: 'fleet', id: 'f2', p: 0, a: at(900), b: at(950) }, ...items]
+  const old = pickOf({ kind: 'feature', project: 'p1', fleet: 'f1', item: null }, later, {
+    ...when,
+    now: at(5000),
+    live: at(5000),
+  })
+  assert.deepEqual([old.what.took, old.turn.at], [true, at(220)])
 })
