@@ -4,6 +4,13 @@
 `claude plugin tag --push`, which refuses to tag unless `plugin.json` and the marketplace entry
 agree — see [RELEASING.md](RELEASING.md).
 
+## 6.8.1
+
+Click what is running to open it, in the monitor. Nothing to change in an existing `.claude/builder.md`.
+
+**Added:**
+- On a dashboard, a click on a slice, flower, honeycomb or agent in Agent constellation picks its run: Run and Run detail open it, while the constellation goes on showing everything that is running. Click it again, click beside it or press Escape to go back to All running.
+
 ## 6.8.0
 
 Who leads and who overtakes whom, and everything running at a glance, in the monitor. Nothing to change in an existing `.claude/builder.md`.
