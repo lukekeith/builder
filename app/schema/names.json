@@ -310,6 +310,13 @@
      "fixed",
      "fills the panel"
     ]
+   },
+   "names": {
+    "title": "Names",
+    "values": [
+     "above",
+     "below"
+    ]
    }
   }
  },

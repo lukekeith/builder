@@ -1,11 +1,12 @@
 // run: its docs, as the catalog shows them. A field of data is named as lib/feeds.js names it.
 export default {
   answers:
-    'What happened in the run that is picked, drawn as its kind is: a fleet run as Fleet run, the rest as Session run.',
-  use: ['The large panel beside a Work list'],
-  avoid: ['A dashboard with nothing to pick a run in: choose Fleet run or Session run'],
+    'What is running now, in every project; and once a run is picked, what happened in it: a fleet run as Fleet run draws it, the rest as Session run.',
+  use: ['The large panel of a dashboard, by itself or beside a Work list'],
+  avoid: ['A panel that is to stay on the fleet or on everything at work: Fleet run or Running now'],
   examples: [
-    { name: 'A fleet run', about: 'as if one had been picked', params: {} },
+    { name: 'Everything running', about: 'as it is while nothing is picked', params: {} },
+    { name: 'A fleet run', about: 'as if one had been picked', params: { kind: 'fleet' } },
     { name: 'A session', about: 'one of your own', params: { kind: 'session' } },
     { name: 'An agent run', about: 'a feature built by a headless run', params: { kind: 'run' } },
   ],
@@ -25,5 +26,10 @@ export default {
     },
     { feed: 'session', fields: ['kind', 'a', 'b', 'parts[].a', 'bands.own', 'asks[].a'] },
   ],
-  notes: ['It loads Fleet run or Session run inside itself, so it needs what they need.'],
+  notes: [
+    'While nothing is picked it is Running now: on a dashboard a click on a row there opens that run here in full, and every other panel follows.',
+    '“All running”, in the title bar or in the top right corner of a panel without one, goes back to everything that is running. The clock goes back to now only where picking the run had moved it.',
+    'Until Running now is approved in the catalog it shows the newest fleet run while nothing is picked, and has no such button.',
+    'It loads Running now, Fleet run or Session run inside itself, so it needs what they need.',
+  ],
 }

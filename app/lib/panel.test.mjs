@@ -369,6 +369,29 @@ test('a view drawn in another’s place has its own settings and name, and that 
   p.dispose()
   assert.deepEqual(counts(), before)
 })
+test('a view drawn in another’s place is given the title bar that one says, or the panel’s own', async () => {
+  const told = [],
+    mine = { set: (v) => told.push(['mine', v]) },
+    says = (v) => ({ name: 'in', options: [], addressing: [], mount: (panel) => panel.bar.set(v) })
+  const p = makePanel(
+    {
+      name: 'out',
+      options: [],
+      addressing: [],
+      async mount(panel) {
+        await panel.draw(says(1), { bar: mine })
+        await panel.draw(says(2))
+      },
+    },
+    host({ bar: { set: (v) => told.push(['own', v]), scope() {} } }),
+  )
+  await settle(p.mount())
+  assert.deepEqual(told, [
+    ['mine', 1],
+    ['own', 2],
+  ])
+  p.dispose()
+})
 // ── in the page itself (lib/cell.js) ──
 const { cellHost, inTurn } = await import('./cell.js')
 const press = (el, key) => {

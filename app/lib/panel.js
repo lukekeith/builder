@@ -236,9 +236,9 @@ function one(view, host, values, { restart, choose }) {
     cleanup: keep,
     /**
      * another view, drawn in this panel in this one's place: its own settings, styles and name, and the rest is this
-     * panel's
+     * panel's. bar: the title bar it is given (panel.bar), where that is not this panel's own
      */
-    async draw(other) {
+    async draw(other, { bar = panel.bar } = {}) {
       const name = classOf(other.name)
       el.classList.add(name)
       host.named?.(other)
@@ -246,6 +246,7 @@ function one(view, host, values, { restart, choose }) {
         const { mount } = await loaded(other)
         const inner = Object.create(panel, {
           view: { value: other },
+          bar: { value: bar },
           options: { value: Object.freeze(read(other, given)), writable: true },
           // it is told in its own options, not in those of the view that draws it
           changes: {
