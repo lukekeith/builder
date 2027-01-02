@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { check, unknown } from './options.js'
 import { VIEWS } from '../views/index.js'
 import { GRIDS } from '../lib/grids.js'
+import { approved } from '../views/approved.js'
 
 // what is given to people ready-made: the starting dashboards, and the docs' examples, which are presets too
 const of = (id) => Object.values(VIEWS).find((v) => v.id === id),
@@ -18,4 +19,9 @@ test('everything shipped fits', () => {
     assert.deepEqual(check(of(view), config), [], from)
     assert.deepEqual(unknown(of(view), config), [], from)
   }
+})
+
+test('a ready-made dashboard has only views a dashboard may use, and an id of its own', () => {
+  for (const g of GRIDS) for (const c of leaves(g.layout)) assert.ok(approved.includes(of(c.m).name), `${g.id}: ${c.m}`)
+  assert.equal(new Set(GRIDS.map((g) => g.id)).size, GRIDS.length)
 })

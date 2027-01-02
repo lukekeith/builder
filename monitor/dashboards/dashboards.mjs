@@ -40,6 +40,14 @@ const FIELDS = {
   bar: 'bar',
   live: 'live',
 }
+/** lines of a split held to other lines of the layout, each named '<path of its split>:<part>' (app/lib/gridview.js) */
+function ties(n) {
+  const t =
+    Array.isArray(n?.ties) && n.ties.length === (n.parts ?? []).length - 1
+      ? n.ties.map((x) => (typeof x === 'string' && /^[\d.]{0,40}:\d{1,3}$/.test(x) ? x : null))
+      : null
+  return t?.some(Boolean) ? { ties: t } : null
+}
 /**
  * a tree as lib/grids.js writes one (leaves are { m, params, title, … }) → the dashboard's own, its leaves made panels
  */
@@ -50,6 +58,7 @@ function plant(db, did, node, by) {
       sizes: node.sizes ?? node.parts.map(() => 1),
       parts: node.parts.map((p) => plant(db, did, p, by)),
       ...(node.fixed > 0 ? { fixed: Math.round(node.fixed) } : null),
+      ...ties(node),
     }
   const pid = id()
   db.put('panel', {
@@ -143,15 +152,6 @@ export class Dashboards {
         if ('fixed' in n && this.store.get('select 1 x from panel where id = ? and dashboard_id = ?', n.panel, did))
           this.store.put('panel', { id: n.panel, dashboard_id: did, fixed: px(n)?.fixed ?? null })
         return { panel: n.panel }
-      }
-      // lines of a split held to other lines of the layout, each named '<path of its split>:<part>'
-      // (app/lib/gridview.js)
-      const ties = (n) => {
-        const t =
-          Array.isArray(n?.ties) && n.ties.length === (n.parts ?? []).length - 1
-            ? n.ties.map((x) => (typeof x === 'string' && /^[\d.]{0,40}:\d{1,3}$/.test(x) ? x : null))
-            : null
-        return t?.some(Boolean) ? { ties: t } : null
       }
       const settle = (n) =>
         n?.split

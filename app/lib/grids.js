@@ -9,7 +9,8 @@
 // and runs them all from there at the clock's own pace — so the grid looks as a live one would, part-way through.
 // `fixed` gives a cell that many pixels and no more (dragging a line beside it resizes the cells either side of it),
 // and `bar` says where its title bar is: 'top' unless it says 'bottom' or 'none' — a fixed cell with none is a thin
-// strip such as the master timeline.
+// strip such as the master timeline. `ties` holds the line after each part to another line of the layout, named
+// '<path of its split>:<part>', so the two move as one (lib/ties.js); null for a line of its own.
 import { VIEWS } from '../views/index.js'
 
 /** a view's id, by its name */
@@ -69,6 +70,134 @@ export const GRIDS = [
             { m: id('river'), params: { rows: 4 }, tags: ['up to 4 features', 'real time'] },
           ],
         },
+      ],
+    },
+  },
+  {
+    id: 'overview',
+    title: 'Overview',
+    about:
+      'The figures of the last 7 days, each against what is usual or its target; everything running now underneath.',
+    layout: {
+      split: 'col',
+      sizes: [41, 59],
+      parts: [
+        {
+          m: id('kpis'),
+          params: { period: '7' },
+          // the tiles, as the view remembers them (schema/tiles.js)
+          memory: {
+            kpis: [
+              'tasks-done:b-t25:x-time:t-neutral',
+              'leverage:hero:c-dots:det:b-avg:x-time',
+              'active-time:hero:c-dots:det:b-avg:x-time',
+              'features-landed:hero:c-bars:x-time:t-green',
+              'spend:ns',
+              'tokens-rate:hero:c-dots:b-avg:x-time',
+              'first-pass:hero:c-dots:det:b-t88:x-time:t-split',
+              'commits:c-dots:b-avg:x-time',
+              'open-waits:c-bars',
+              'lead-time',
+              'lasting-code:c-dots:b-t90:x-time',
+            ].join(),
+          },
+        },
+        { m: id('running-now'), params: {} },
+      ],
+    },
+  },
+  {
+    id: 'agent-monitor',
+    title: 'Agent Monitor',
+    about:
+      'The work list over the steps of the run picked in it; that run large over the timelines and the pipeline; time, activity and tokens down the side.',
+    layout: {
+      split: 'row',
+      sizes: [0, 65, 35],
+      parts: [
+        {
+          split: 'col',
+          sizes: [64, 36],
+          fixed: 567,
+          ties: ['2:4'], // level with the line over the tokens on the right, as the run's is
+          parts: [
+            {
+              m: id('worklist'),
+              params: { limit: '30d' },
+              title: 'Work',
+              tags: ['every project', 'last 30 days'],
+              memory: { kinds: [], projects: [], when: [-1] }, // what is running
+            },
+            { m: id('detail'), params: {} },
+          ],
+        },
+        {
+          split: 'col',
+          sizes: [64, 8.6, 7.4, 20],
+          ties: ['2:4', null, null],
+          parts: [
+            { m: id('run'), params: { rows: 'auto' }, tags: ['what is picked', 'real time'] },
+            { m: id('timeline'), params: {} },
+            { m: id('timeline'), params: { span: '30d', controls: 'none', head: 'show' }, bar: 'none' },
+            { m: id('river'), params: { rows: 4 }, tags: ['up to 4 features', 'real time'] },
+          ],
+        },
+        {
+          split: 'col',
+          sizes: [20, 0, 18.6, 23.6, 37.8],
+          parts: [
+            {
+              m: id('tunnel'),
+              params: { p: '3h', mode: 'line', c: 'kind' },
+              tags: ['last 3 h', 'line', 'real time'],
+            },
+            {
+              m: id('equalizer'),
+              params: { v: 'fleet', look: 'equalizer', size: 'sm' },
+              title: 'Fleet equalizer',
+              fixed: 72,
+            },
+            { m: id('equalizer'), params: { v: 'grid', look: 'heatmap' } },
+            { m: id('tokens'), params: {} },
+            {
+              m: id('spread'),
+              params: {
+                measure: 'tokens',
+                by: 'project',
+                drawn: 'flow',
+                sheet: 'slate-900',
+                pace: '1',
+                tails: 'off',
+                period: '7',
+                size: 'tokens',
+                speed: '1',
+                scale: 'off',
+                zoom: '15',
+              },
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    id: 'tokens',
+    title: 'Tokens',
+    about:
+      'How many tokens runs take and how fast they are being written, side by side; everything running now underneath.',
+    layout: {
+      split: 'col',
+      sizes: [50, 50],
+      parts: [
+        {
+          split: 'row',
+          sizes: [50, 50],
+          parts: [
+            { m: id('run-density'), params: { measure: 'tokens' } },
+            { m: id('tokens'), params: {} },
+          ],
+        },
+        { m: id('running-now'), params: {} },
       ],
     },
   },
