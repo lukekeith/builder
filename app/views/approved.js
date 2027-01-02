@@ -15,6 +15,7 @@ export const approved = [
   'river',
   'run',
   'run-density',
+  'running-now',
   'session',
   'spread',
   'test-runs',
