@@ -13,38 +13,53 @@ export function closing(pen, scene) {
     small = Math.min(w / 1.5, h) < 290,
     named = w > 240 && h > 150,
     size = small ? 11 : 13,
-    longest = Math.max(0, ...teams.map((f) => pen.wide(f.name, size, 600))),
+    longest = Math.max(0, ...teams.map((f) => Math.max(pen.wide(f.label, size, 600), small ? 0 : pen.wide(f.line)))),
     aside = named ? clamp(longest + 22, 60, w * 0.27) : 12,
     over = named ? (small ? 20 : 34) : 10,
     R = Math.max(30, Math.min(h / 2 - over, w / 2 - aside)),
     cx = w / 2,
     cy = h / 2,
     hub = small ? 0.15 : HUB,
-    slice = ease('slice', (Math.PI * 2) / teams.length),
-    first = teams.length > 1 ? 0.5 : 0, // where the first line is, in slices from the top: one alone points up
+    // one that comes opens a slice of its own between the others, and one that goes closes it
+    parts = teams.map((f) => ease(`${f.name} part`, f.gone ? 0 : 1, 0)),
+    all = Math.max(
+      0.001,
+      parts.reduce((n, x) => n + x, 0),
+    ),
+    lead = ease('lead', teams.length > 1 ? 0 : Math.PI), // one alone points up
     spread = clamp(Math.sqrt(6 / teams.length), 1, 1.7), // fewer have more room
     far = (p) => R * (hub + (1 - hub) * (1 - p)),
     at = (r, angle) => [cx + Math.cos(angle) * r, cy + Math.sin(angle) * r],
     later = [] // over everything else
 
   for (const p of [0, 0.25, 0.5, 0.75]) arc(cx, cy, far(p), 0, 7, faded(INK.bright, p ? 0.07 : 0.14))
+  let turned = -Math.PI / 2 - lead
   teams.forEach((f, i) => {
-    const mid = ease(`${f.name} turn`, -Math.PI / 2 + ((Math.PI * 2) / teams.length) * (i + first)),
+    const slice = Math.max(0.0001, (Math.PI * 2 * parts[i]) / all),
+      mid = turned + slice / 2,
       p = ease(`${f.name} level`, f.level),
-      on = ease(`${f.name} on`, f.begun ? 1 : 0, 0),
-      out = ease(`${f.name} out`, f.merged ? 1 : 0),
+      on = ease(`${f.name} on`, f.begun && !f.gone ? 1 : 0, 0),
+      out = ease(`${f.name} out`, f.merged || f.over ? 1 : 0),
       seen = on * dimmed(f),
       dim = (1 - out * 0.65) * seen,
       r = far(p),
       head = at(r, mid),
       color = f.stop ? INK.redHot : f.color,
       side = Math.cos(mid),
-      edge = (way, r) => mid + (way * slice) / 2 - (teams.length > 1 ? (way * 1.5) / r : 0)
-    if (named) nameOf(f, mid, side)
+      edge = (way, r) => mid + way * Math.max(0, slice / 2 - (teams.length > 1 ? 1.5 / r : 0))
+    turned += slice
+    if (named && !f.gone) nameOf(f, mid, side)
     if (f.begun) block(head[0] - 7, head[1] - 7, head[0] + 7, head[1] + 7)
 
-    // the way it has come is filled
-    if (r < R) {
+    // the way it has come is filled. A session has none: its slice is only tinted
+    if (f.alone) {
+      g.beginPath()
+      g.arc(cx, cy, R, edge(-1, R), edge(1, R))
+      g.arc(cx, cy, far(1), edge(1, far(1)), edge(-1, far(1)), true)
+      g.closePath()
+      g.fillStyle = faded(color, (f.stop ? 0.1 : 0.05) * on)
+      g.fill()
+    } else if (r < R) {
       g.beginPath()
       g.arc(cx, cy, R, edge(-1, R), edge(1, R))
       g.arc(cx, cy, r, edge(1, r), edge(-1, r), true)
@@ -54,7 +69,7 @@ export function closing(pen, scene) {
       arc(cx, cy, r, edge(-1, r), edge(1, r), faded(color, 0.75 * on * (1 - out)), 2)
     }
     line(at(R, mid), head, faded(INK.text, 0.55 * dim), 2)
-    if (!f.merged) line(head, at(far(1), mid), faded(INK.text, 0.16 * dim), 1, [2, 5])
+    if (!f.merged && !f.alone) line(head, at(far(1), mid), faded(INK.text, 0.16 * dim), 1, [2, 5])
     f.ahead.forEach((x, n) => {
       const q = ease(`${f.name} ahead ${f.ahead.length - n}`, x.p),
         [x0, y0] = at(far(q), mid)
@@ -121,13 +136,16 @@ export function closing(pen, scene) {
         })
     })
     if (!f.begun) return
-    hit(f, ...head, small ? 4 : 5.5)
+    // a session at work itself is larger, as an agent is
+    const own = ease(`${f.name} own`, (small ? 4 : 5.5) + (f.going ? Math.min(3, f.rate / 2) : 0))
+    hit(f, ...head, own)
     later.push(() => {
-      const r = small ? 4 : 5.5,
+      const r = own,
         lit = ring(f)
-      dot(...head, r, INK.bg, faded(INK.text, seen * (1 - out)), 2)
-      if (out > 0.01) dot(...head, r, null, faded(INK.green, out * seen), 2)
-      if (f.going && !f.merged) dot(...head, small ? 1.5 : 2, faded(INK.text, seen))
+      dot(...head, r, INK.bg, faded(f.alone ? color : INK.text, seen * (f.alone ? 1 - out / 2 : 1 - out)), 2)
+      if (out > 0.01 && !f.alone) dot(...head, r, null, faded(INK.green, out * seen), 2)
+      if (f.going && !f.merged)
+        dot(...head, f.alone ? r * 0.5 : small ? 1.5 : 2, faded(f.alone ? color : INK.text, seen))
       if (lit > 0.01) dot(...head, r + 4 * lit, null, faded(INK.bright, lit))
     })
   })
@@ -138,10 +156,10 @@ export function closing(pen, scene) {
       y = cy + Math.sin(mid) * (R + 14),
       align = Math.abs(side) < 0.25 ? 'center' : side > 0 ? 'left' : 'right',
       room = align === 'center' ? w / 2 : (align === 'left' ? w - x : x) - 6,
-      quiet = !f.begun || f.merged,
+      quiet = !f.begun || f.merged || f.over,
       color = f.stop && (small || align === 'center') ? INK.redHot : quiet ? INK.dim : INK.text,
       two = !small && align !== 'center',
-      name = align === 'center' && !small ? `${f.name}  ${f.word}` : f.name
+      name = align === 'center' && !small ? `${f.label}  ${f.line}` : f.label
     say(pen.fit(name, room, size, 600), x, two ? y - 8 : y, color, {
       align,
       weight: 600,
@@ -149,10 +167,10 @@ export function closing(pen, scene) {
     })
     if (!two) return
     if (f.stop) pen.needs(x, y + 11, align)
-    else say(f.word, x, y + 9, f.merged ? INK.green : INK.dim, { align })
+    else say(pen.fit(f.line, room), x, y + 9, f.merged ? INK.green : INK.dim, { align })
   }
 
-  const merged = teams.filter((f) => f.merged).length
+  const { merged } = scene
   dot(cx, cy, R * hub, INK.bg, faded(INK.green, 0.9), 2)
   const room = R * hub > 30
   text(room ? 'main' : String(merged), cx, cy - (room ? 7 : 0), INK.text, {
@@ -161,7 +179,7 @@ export function closing(pen, scene) {
     align: 'center',
   })
   if (room)
-    text(`${merged} merged`, cx, cy + 9, merged ? INK.green : INK.dim, {
+    text(scene.mergedIs(merged), cx, cy + 9, merged ? INK.green : INK.dim, {
       size: 11,
       align: 'center',
     })

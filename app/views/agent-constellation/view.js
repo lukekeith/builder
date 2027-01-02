@@ -4,8 +4,9 @@ export default defineView({
   id: '499ec1e8-d5c2-45ad-987e-b827d71eab92',
   name: 'agent-constellation',
   title: 'Agent constellation',
-  question: 'Which agents has each feature sent out, which are at work together, and how close is it to merging?',
-  scope: 'fleet',
+  question:
+    'Which agents are at work now, in every project, what sent them out, and how close is each feature to merging?',
+  scope: 'machine',
   fit: [0.7, 2.4],
   options: [
     {
@@ -16,9 +17,9 @@ export default defineView({
       values: ['closing', 'bloom', 'hive'],
       names: ['Closing in', 'Bloom', 'Hive'],
       default: 'closing',
-      hint: 'Closing in: every feature on one circle, working its way in to main. Bloom: a flower for each feature, a petal for each agent, as long as it has worked. Hive: a honeycomb for each feature, a cell for each agent.',
+      hint: 'Closing in: everything on one circle, each feature working its way in to main. Bloom: a flower for each feature or session, a petal for each agent, as long as it has worked. Hive: a honeycomb for each, a cell for each agent.',
     },
   ],
-  addressing: [{ key: 's', type: 'number', default: null, zero: true }], // which fleet run, by its place in the records
+  addressing: [{ key: 's', type: 'number', default: null, zero: true }], // one fleet run, by its place in the records; none: all that is running
   load: () => import('./draw.js'),
 })

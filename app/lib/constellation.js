@@ -2,13 +2,16 @@
 // and an agent stays where the feature was when it was sent out. What can be worked out without drawing is here.
 //
 //   agentsOf(rows, { runs, name }, read)   the agents one feature's runs sent out, in order
+//   callTimes(row)           the moments of its calls
+//   besideAt(a, t)           where an agent of a session is, which has no way to go: further out the longer ago it
+//                            was sent
 //   callsBy(agent, t)        how many calls it had made by then
 //   aliveAt(agent, t)        it is at work then
 //   stopAt(feature, stops, t)   what it has stopped for and not gone on from, or null
 //   aheadOf(climbed, agents, level, m)   what is known to come: [{ role, p }…], nearest first
 //   seats(ps, room)          where each dot goes beside the line, so that none covers another
 //   usually(agents, t)       how long each kind of agent has taken, of those that had ended by then
-import { MINUTE } from '../schema/units.js'
+import { HOUR, MINUTE } from '../schema/units.js'
 import { median } from './num.js'
 
 const QUIET = 2.5 * MINUTE // an open run's agent with a record this recent, when they were read, is still at work
@@ -18,14 +21,24 @@ const THINK = 5 // of the kinds of work in a call: no call
 export const sideOf = (role) => (role === 'implement' || role === 'fix' || role === 'other' ? -1 : 1)
 const taskOf = (what) => /\bT(\d+)\b/.exec(what ?? '')?.[1] ?? null
 
+export function callTimes({ a, ev }) {
+  const calls = []
+  for (let i = 0; i < ev.length; i += 3) if (ev[i + 1] !== THINK) calls.push(a + Math.max(0, ev[i]) * 1000)
+  return calls.sort((p, q) => p - q)
+}
+
+/** where a session is drawn, 0 the rim to 1 main: it is not on its way anywhere, so it stays */
+export const ALONE = 0.5
+/** how long an agent of a session stays on show */
+export const KEPT = 2 * HOUR
+export const besideAt = (a, t) => ALONE * Math.max(0, 1 - (t - a) / KEPT)
+
 /** rows: of the activity feed's sessions. An agent's id is its own only under the one that sent it out */
 export function agentsOf(rows, { name, runs }, read) {
   const going = runs.some((r) => r.open)
   return rows
     .filter((x) => x.feature === name && x.parent)
     .map((x) => {
-      const calls = []
-      for (let i = 0; i < x.ev.length; i += 3) if (x.ev[i + 1] !== THINK) calls.push(x.a + Math.max(0, x.ev[i]) * 1000)
       const role = x.role || 'other',
         task = taskOf(x.what)
       return {
@@ -38,7 +51,7 @@ export function agentsOf(rows, { name, runs }, read) {
         model: x.model,
         a: x.a,
         b: going && read - x.b < QUIET ? Infinity : (x.b ?? x.a),
-        calls: calls.sort((p, q) => p - q),
+        calls: callTimes(x),
       }
     })
     .sort((p, q) => p.a - q.a)

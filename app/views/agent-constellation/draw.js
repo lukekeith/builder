@@ -1,23 +1,25 @@
-// Agent constellation: the agents each feature of a fleet run sent out, and how far each feature is. Three ways to draw
-// the same records: closing.js, and bloom and hive in teams.js. Here are the records, how things stand at a moment, the
-// pointer, and when it is drawn. What goes where, and what is still to come, is lib/constellation.js's.
+// Agent constellation: the agents that were sent out, by feature, session or agent run, and how far each feature is.
+// Three ways to draw the same: closing.js, and bloom and hive in teams.js. The records are everything.js's (all that is
+// running, where nothing is picked) or chosen.js's (what is picked, or one fleet run), and how each stands at a moment
+// model.js's. Here are the pointer, and when it is drawn. What goes where is lib/constellation.js's.
 //
 // How far a feature is, is what Fleet run and Running now say of it (lib/climb.js).
 import { canvas } from '../../ui/chart/canvas/canvas.js'
-import { climb, levelAt } from '../../lib/climb.js'
-import { agentsOf, aheadOf, aliveAt, callsBy, stopAt, usually } from '../../lib/constellation.js'
+import { usually } from '../../lib/constellation.js'
+import { ALL } from '../../lib/context.js'
 import { page } from '../../lib/flat.js'
 import { KIND } from '../../lib/fleet.js'
-import { label } from '../../lib/forecast.js'
 import { clamp } from '../../lib/num.js'
 import { INK } from '../../lib/palette.js'
-import { Nothing } from '../../lib/panel.js'
 import { projectColors } from '../../lib/projects.js'
 import { clock, duration, esc, monthDay } from '../../lib/text.js'
-import { DAY, MINUTE, SECOND } from '../../schema/units.js'
+import { MINUTE, SECOND } from '../../schema/units.js'
 import { agentCard, featureCard } from './card.js'
+import { chosen } from './chosen.js'
 import { closing } from './closing.js'
+import { everything } from './everything.js'
 import { glide, ink } from './ink.js'
+import { standing } from './model.js'
 import { bloom, hive } from './teams.js'
 
 const LAYOUTS = { closing, bloom, hive }
@@ -32,128 +34,85 @@ const colorOf = (role) => COLOR[role] ?? INK.grey76
 const LENGTH = { audit: 5, implement: 10, review: 5, fix: 5, walk: 18 } // minutes, until the records say what is usual
 const TRIP = 900 // ms a call takes along its line, however fast the clock goes
 const APART = 180 // ms between two of them
+const CLOSES = 900 // ms the slice of what has gone takes to close, and a little
 const JUMP = 10 * MINUTE // the clock moved this far at once: it was set, and nothing in between is shown
 
 export async function mount(panel) {
   const { data, clock: time } = panel,
     follows = time.shared && !data.pinned,
-    picks = follows ? panel.context.runs.filter((r) => r.kind === 'fleet') : [],
-    both = async () => {
-      const [fleet, activity] = await Promise.all([data.fleet(), data.activity()])
-      return { fleet, activity }
-    },
-    read = async () => (picks.length && (await data.selection(picks))) || null
-  const picked = await read(),
-    { fleet, activity } = picked ?? (await both())
-  if (!fleet?.sessions.length || !activity) throw new Nothing('No fleet has run in this project yet.')
-  const runAt = (sessions) =>
-    Math.max(
-      0,
-      sessions.findLastIndex((s) => s.a <= time.now()),
-    )
-  const id = picked
-      ? 0
-      : time.shared
-        ? runAt(fleet.sessions)
-        : fleet.sessions[panel.options.s]
-          ? panel.options.s
-          : fleet.default,
-    start = fleet.sessions[id].a,
-    work = await data.work(),
+    contextOf = () => JSON.stringify([panel.context.runs, panel.context.project]),
+    context = contextOf(),
+    picks = follows ? panel.context.runs : [],
+    project = data.project(),
+    all = !project || project === ALL,
+    // nothing is picked: all that is running, in every project
+    every = all && !picks.length && panel.options.s == null
+  if (follows) panel.react(contextOf, (to) => to !== context && panel.restart('another selection'))
+  const work = await data.work(),
     colors = projectColors(work),
-    nameOf = (project) => work?.projects?.[work.ids?.indexOf(project)] ?? project
-
-  // ── the records, and what is worked out from them once ──
-  let features = [],
-    others = [], // every agent there is, for what is usual
-    stops = []
-  function take({ fleet, activity }) {
-    const read = Date.parse(activity.exported),
-      rows = activity.sessions[id] ?? []
-    stops = activity.stops ?? []
-    others = Object.values(activity.sessions).flatMap((l) => l.filter((x) => x.parent))
-    features = fleet.sessions[id].features.map((f) => {
-      const climbed = structuredClone(f)
-      label(climbed)
-      climb(climbed, {
-        A: f.a,
-        end: (Math.max(read, time.live()) - f.a + 30 * DAY) / MINUTE,
-        off: fleet.off ?? [],
-      })
-      const level = (t) => (t <= f.a ? 0 : clamp(levelAt(climbed, (t - f.a) / MINUTE), 0, 1)),
-        project = nameOf(f.project ?? fleet.project)
-      return {
-        f,
-        climbed,
-        level,
-        project,
-        color: colors.of(project),
-        agents: agentsOf(rows, f, read).map((x) => ({ ...x, p: level(x.a) })),
-      }
-    })
-  }
-  take({ fleet, activity })
+    paint = (id) => {
+      const name = work?.projects?.[work.ids?.indexOf(id)] ?? id
+      return { project: name, color: colors.of(name) }
+    }
+  let dirty = true
+  const about = { paint, changed: () => (dirty = true) },
+    records = every ? await everything(panel, about) : await chosen(panel, { ...about, picks, all }),
+    { start, until } = records
 
   // ── how things stand at a moment ──
   const usual = { at: NaN, of: {} }
   const usualOf = (role) => usual.of[role] ?? (LENGTH[role] ?? 10) * MINUTE
+  const gone = new Map() // name → { team, at }: what has just left the list, while its slice closes
+  let were = []
   function teamsAt(t) {
-    if (!(Math.abs(t - usual.at) < MINUTE)) Object.assign(usual, { at: t, of: usually(others, t) })
-    return features.map(({ f, climbed, level, project, color, agents }) => {
-      const merged = !f.open && f.b <= t,
-        begun = f.a <= t,
-        now = merged ? 1 : Math.min(level(t), 0.99),
-        sent = agents
-          .filter((x) => x.a <= t)
-          .map((x) => {
-            const n = callsBy(x, t),
-              live = aliveAt(x, t) && !merged
-            return {
-              ...x,
-              n,
-              live,
-              rate: n - callsBy(x, t - MINUTE),
-              took: Math.min(x.b, t) - x.a,
-            }
-          }),
-        m = (t - f.a) / MINUTE
-      return {
-        id: `feature ${f.name}`,
-        team: true,
-        name: f.name,
-        project,
-        color,
-        merged,
-        begun,
-        level: now,
-        known: m >= climbed.planned,
-        going: f.runs.some((r) => r.a <= t && (r.open || t < r.b)),
-        stop: begun ? stopAt(f, stops, t) : null,
-        agents: sent,
-        ahead: merged || !begun ? [] : aheadOf(climbed, sent, now, m),
-        word: merged ? 'merged' : begun ? `${Math.round(now * 100)}%` : 'queued',
-      }
-    })
+    if (!(Math.abs(t - usual.at) < MINUTE)) Object.assign(usual, { at: t, of: usually(records.agents(), t) })
+    const there = records.at(t),
+      several = every || new Set(there.map(({ model }) => model.project)).size > 1
+    return there.map(({ model, row }) => standing(model, t, { stops: records.stops, row, several }))
+  }
+  /** and what has just gone, where it was */
+  function withGone(teams, now) {
+    const here = new Set(teams.map((f) => f.name))
+    for (const f of were) if (!here.has(f.name) && !gone.has(f.name)) gone.set(f.name, { team: f, at: now })
+    for (const [name, x] of gone) if (here.has(name) || now - x.at > CLOSES || calm.matches) gone.delete(name)
+    const out = [...teams]
+    for (const { team } of gone.values()) {
+      const after = were.findIndex((f) => f.name === team.name) - 1,
+        i = out.findIndex((f) => f.name === were[after]?.name)
+      out.splice(i + 1, 0, { ...team, gone: true })
+    }
+    were = out.map((f) => (f.gone ? gone.get(f.name).team : f))
+    return out
   }
 
   // ── the page ──
   /** where a page of its own opens, in seconds: the most agents at work, with the features about half way */
   function opening() {
+    if (every) return busiest()
     const good = (t) => {
       const on = teamsAt(t).filter((f) => f.begun)
       if (!on.length) return -1
       const live = on.reduce((n, f) => n + f.agents.filter((x) => x.live).length, 0),
-        far = on.reduce((n, f) => n + f.level, 0) / features.length
+        far = on.reduce((n, f) => n + f.level, 0) / on.length
       return live - 4 * Math.abs(far - 0.5)
     }
     const at = Array.from({ length: 120 }, (_, i) => (end * i) / 120),
       score = at.map((s) => good(start + s * SECOND))
     return at[score.indexOf(Math.max(...score))]
   }
-  const end = Math.max(1, (Math.max(fleet.sessions[id].b, start + 1) - start) / SECOND)
+  /** of the last day, the latest moment with the most at work, in the most projects */
+  function busiest() {
+    const at = Array.from({ length: 288 }, (_, i) => (end * i) / 288),
+      n = records.busy(at.map((s) => start + s * SECOND)),
+      most = Math.max(...n)
+    return most ? at[n.lastIndexOf(most)] : Math.max(0, end - 600)
+  }
+  const end = Math.max(1, (Math.max(until, start + 1) - start) / SECOND)
   const pg = page(panel, {
-    source: 'the fleet’s records and its agents’ tool calls',
-    real: esc(nameOf(fleet.project)),
+    source: every
+      ? 'all that is running, and its agents’ tool calls'
+      : 'the fleet’s records and its agents’ tool calls',
+    real: every ? 'every project' : esc(records.project),
     encoding:
       'bright: at work · faded: ended · hollow: still to come · point at one for its card, click to keep it and dim the rest',
     legend: [
@@ -173,12 +132,11 @@ export async function mount(panel) {
       speed: 2,
       ms: (ms) => (ms - start) / SECOND,
       label: (s) =>
-        `${monthDay(start + s * SECOND)} · ${clock(start + s * SECOND)} · ${duration((s * SECOND) / MINUTE)} in`,
+        `${monthDay(start + s * SECOND)} · ${clock(start + s * SECOND)}${every ? '' : ` · ${duration((s * SECOND) / MINUTE)} in`}`,
     },
   })
   pg.span.hidden = true
-  let layout = panel.options.layout,
-    dirty = true
+  let layout = panel.options.layout
   const choice = pg.choice({
     title: 'agent layout',
     options: [
@@ -202,22 +160,27 @@ export async function mount(panel) {
   else {
     const runs = document.createElement('select')
     runs.setAttribute('aria-label', 'fleet run')
-    fleet.sessions.forEach((s, i) =>
+    const sessions = every ? ((await data.read('fleet', { project: ALL }))?.sessions ?? []) : records.sessions
+    sessions.forEach((s, i) =>
       runs.prepend(
         new Option(`${monthDay(s.a)} · ${s.features.map((f) => f.name).join(', ')}`.slice(0, 70), String(i)),
       ),
     )
-    runs.value = String(id)
+    if (all) runs.prepend(new Option('All running', ''))
+    runs.value = every ? '' : String(records.id)
     runs.addEventListener('change', () => {
       panel.choose('s', runs.value)
       panel.restart('another fleet run')
     })
     pg.put(runs, choice)
   }
+  const none = document.createElement('div')
+  none.className = 'ac-none'
+  none.hidden = true
   const card = document.createElement('div'),
     chart = canvas(pg.chart)
   card.className = 'ac-card'
-  pg.chart.append(card)
+  pg.chart.append(none, card)
 
   // ── the pointer ──
   let mouse = null,
@@ -270,6 +233,7 @@ export async function mount(panel) {
       : agentCard(lit, {
           usual: usual.of[lit.role],
           along: along.size,
+          of: teams.find((f) => f.name === lit.feature),
           own: teams.find((f) => f.name === lit.feature).agents.filter((x) => along.has(x.id)).length,
         })
     if (card.innerHTML !== html) card.innerHTML = html
@@ -277,6 +241,15 @@ export async function mount(panel) {
       { offsetWidth: cw, offsetHeight: ch } = card,
       x = at.x + 18 + cw > w - 4 ? at.x - cw - 18 : at.x + 18
     card.style.transform = `translate(${Math.round(clamp(x, 4, Math.max(4, w - cw - 4)))}px, ${Math.round(clamp(at.y - ch / 2, 4, Math.max(4, h - ch - 4)))}px)`
+  }
+
+  function sayNone(is, t) {
+    if (none.hidden === !is && !is) return
+    none.hidden = !is
+    if (!is) return
+    const last = records.last(t),
+      html = `<b>Nothing is running</b><span>${last ? `${esc(last.name)} ended ${duration((t - last.at) / MINUTE)} ago` : ''}</span>`
+    if (none.innerHTML !== html) none.innerHTML = html
   }
 
   // ── a drawing ──
@@ -308,9 +281,10 @@ export async function mount(panel) {
   let busy = false // something is on its way
   function draw(t, now) {
     const teams = teamsAt(t),
-      ease = glides.ease
+      ease = glides.ease,
+      shownNow = withGone(teams, now)
     dirty = false
-    busy = sendOff(teams, t, now)
+    busy = sendOff(teams, t, now) || gone.size > 0
     look(teams, t)
     const focus = kept ? lit : null // only what was clicked dims the rest
     glides.start(now - drawn, calm.matches)
@@ -318,27 +292,34 @@ export async function mount(panel) {
     hits = []
     const tints = (x) =>
       !focus || focus.id === x.id || (focus.team && focus.name === x.feature) ? 1 : along.has(x.id) ? 0.9 : 0.16
-    LAYOUTS[layout](pen, {
-      teams,
-      ease,
-      colorOf,
-      usual: usualOf,
-      calls: callsOf(now),
-      tint: (x) => ease(`${x.id} tint`, tints(x), 1),
-      ring: (x) => ease(`${x.id} ring`, lit?.id === x.id ? 1 : 0, 0),
-      dimmed: (f) =>
-        glides.ease(`${f.id} dim`, focus && f.name !== (focus.team ? focus.name : focus.feature) ? 0.35 : 1, 1),
-      hit: ({ id }, x, y, r) => hits.push({ id, x, y, r }),
-    })
+    const merged = every ? records.mergedToday(t) : teams.filter((f) => f.merged).length,
+      drawing = layout === 'closing' ? shownNow : teams
+    sayNone(!drawing.length, t)
+    if (drawing.length)
+      LAYOUTS[layout](pen, {
+        teams: drawing,
+        merged,
+        mergedIs: (n) => (every ? `${n} today` : `${n} merged`),
+        ease,
+        colorOf,
+        usual: usualOf,
+        calls: callsOf(now),
+        tint: (x) => ease(`${x.id} tint`, tints(x), 1),
+        ring: (x) => ease(`${x.id} ring`, lit?.id === x.id ? 1 : 0, 0),
+        dimmed: (f) =>
+          glides.ease(`${f.id} dim`, focus && f.name !== (focus.team ? focus.name : focus.feature) ? 0.35 : 1, 1),
+        hit: ({ id }, x, y, r) => hits.push({ id, x, y, r }),
+      })
     glides.end()
     say(teams)
     const agents = teams.flatMap((f) => f.agents),
       stuck = teams.filter((f) => f.stop).length,
       rows = [
+        ...(every ? [['running', teams.filter((f) => !f.over && !f.merged).length]] : []),
         ['agents at work', agents.filter((x) => x.live).length],
         ...(stuck ? [['needs you', stuck, INK.redHot]] : []),
-        ['calls / min', agents.reduce((n, x) => n + (x.live ? x.rate : 0), 0)],
-        ['merged', `${teams.filter((f) => f.merged).length} of ${teams.length}`],
+        ['calls / min', agents.reduce((n, x) => n + (x.live ? x.rate : 0), 0) + teams.reduce((n, f) => n + f.rate, 0)],
+        every ? ['merged today', merged] : ['merged', `${merged} of ${teams.filter((f) => !f.alone).length}`],
       ],
       said = JSON.stringify(rows)
     if (said !== figures) pg.stats(rows)
@@ -348,26 +329,11 @@ export async function mount(panel) {
   }
 
   // ── when ──
-  let asked = 0
-  data.on(picked ? 'work' : 'project', async () => {
-    const mine = ++asked,
-      next = picked ? await read() : await both()
-    if (mine !== asked || !next?.fleet || !next.activity) return
-    if (next.fleet.sessions[id]?.a !== start) return panel.restart('the fleet runs have changed')
-    fleet.sessions = next.fleet.sessions
-    take(next)
-    dirty = true
-  })
-  if (follows)
-    panel.react(
-      () => JSON.stringify(panel.context.runs.filter((r) => r.kind === 'fleet')),
-      () => panel.restart('another selection'),
-    )
   panel.observe(pg.chart, () => (dirty = true))
   let strayed = 0
   pg.onFrame((s) => {
     const now = performance.now()
-    if (time.shared && !picked && runAt(fleet.sessions) !== id) {
+    if (records.strayed?.()) {
       strayed ||= now
       if (now - strayed > 300) return panel.restart('another fleet run')
     } else strayed = 0

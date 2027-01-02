@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { agentsOf, aheadOf, aliveAt, callsBy, seats, stopAt, usually } from './constellation.js'
+import { ALONE, besideAt, KEPT, agentsOf, aheadOf, aliveAt, callsBy, seats, stopAt, usually } from './constellation.js'
 
 const row = (id, parent, a, b, more) => ({
   id,
@@ -132,4 +132,9 @@ test('what is usual is said from three that had ended by then', () => {
   const xs = [10, 20, 90].map((b) => ({ role: 'review', a: 0, b }))
   assert.deepEqual(usually(xs, 50), {})
   assert.deepEqual(usually(xs, 90), { review: 20 })
+})
+
+test('an agent of a session starts beside it and moves out to the rim', () => {
+  const at = [0, KEPT / 2, KEPT, 2 * KEPT].map((past) => besideAt(1000, 1000 + past))
+  assert.deepEqual(at, [ALONE, ALONE / 2, 0, 0])
 })

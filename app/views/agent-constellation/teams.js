@@ -22,24 +22,29 @@ function places(n, w, h, foot) {
       x: w / 2 + wide * ((i % cols) - (across - 1) / 2),
       y: high * row + (high - foot) / 2,
       size: best,
+      room: wide - 10,
     }
   })
 }
 const footOf = (w, h, n) => (h < 130 ? 0 : h / Math.ceil(n / Math.max(1, Math.round(w / 200))) > 190 ? 40 : 20)
 
-function caption(pen, f, x, y, size, foot) {
+/** in the middle of a figure: how far a feature is, or of a session how many agents it has at work */
+const amount = (f) =>
+  !f.begun ? '–' : f.alone ? String(f.agents.filter((a) => a.live).length || '') : `${Math.round(f.level * 100)}%`
+
+function caption(pen, f, x, y, { size, room }, foot) {
   if (size < 60 || !foot) return
   const small = size < 150,
     under = foot >= 40 && !small,
     top = Math.min(y, pen.h - (under ? 32 : 10)),
     o = { align: 'center', weight: 600, size: small ? 11 : 13 },
-    color = f.stop && !under ? INK.redHot : !f.begun || f.merged ? INK.dim : INK.text
-  pen.say(pen.fit(f.name, size * (small ? 1.05 : 1.3), o.size, 600), x, top, color, o)
+    color = f.stop && !under ? INK.redHot : !f.begun || f.merged || f.over ? INK.dim : INK.text
+  pen.say(pen.fit(f.label, room, o.size, 600), x, top, color, o)
   if (!under) return
   if (f.stop) return pen.needs(x, top + 20, 'center')
   const n = f.agents.filter((a) => a.live).length,
     word =
-      f.merged || !f.begun
+      f.merged || !f.begun || f.alone
         ? f.word
         : n
           ? `${n} at work`
@@ -48,7 +53,7 @@ function caption(pen, f, x, y, size, foot) {
             : f.known
               ? 'between agents'
               : 'planning'
-  pen.say(word, x, top + 19, f.merged ? INK.green : INK.dim, {
+  pen.say(pen.fit(f.several ? `${f.project} · ${word}` : word, room), x, top + 19, f.merged ? INK.green : INK.dim, {
     align: 'center',
   })
 }
@@ -63,7 +68,7 @@ export function bloom(pen, scene) {
     const f = teams[i],
       x = ease(`${f.name} bx`, to.x),
       y = ease(`${f.name} by`, to.y),
-      R = Math.max(8, ease(`${f.name} br`, to.size / 2 - (to.size > 150 ? 16 : 5))),
+      R = Math.max(8, ease(`${f.name} br`, to.size / 2 - (to.size > 150 ? 16 : 5), 0)),
       core = R * 0.25,
       rim = R * 0.62, // as long as is usual
       long = rim - core - 3,
@@ -130,13 +135,13 @@ export function bloom(pen, scene) {
     if (lit > 0.01) dot(x, y, core + 3 * lit, null, faded(INK.bright, lit))
     if (f.begun) hit(f, x, y, core - 2)
     if (R > 26)
-      text(f.begun ? `${Math.round(f.level * 100)}%` : '–', x, y, faded(f.begun ? INK.text : INK.dim, dimmed(f)), {
+      text(amount(f), x, y, faded(f.begun ? INK.text : INK.dim, dimmed(f)), {
         align: 'center',
         weight: 600,
         size: clamp(core * 0.62, 8, 20),
       })
     block(x - core, y - core, x + core, y + core)
-    later.push(() => caption(pen, f, x, to.y + to.size / 2 + (to.size > 150 ? 2 : 8), to.size, foot))
+    later.push(() => caption(pen, f, x, to.y + to.size / 2 + (to.size > 150 ? 2 : 8), to, foot))
   })
   for (const draw of later) draw()
 }
@@ -189,7 +194,7 @@ export function hive(pen, scene) {
       all = Math.min(f.agents.length + f.ahead.length, CELLS.length - 1)
     let rings = 2
     while (3 * rings * (rings + 1) < all) rings++
-    const R = Math.max(2, ease(`${f.name} hr`, (to.size / 2 - 6) / ((rings + 0.5) * WIDE))),
+    const R = Math.max(2, ease(`${f.name} hr`, (to.size / 2 - 6) / ((rings + 0.5) * WIDE), 0)),
       x = ease(`${f.name} hx`, to.x),
       y = ease(`${f.name} hy`, to.y),
       r = Math.max(1, R - Math.min(1.5, R * 0.12)),
@@ -241,16 +246,16 @@ export function hive(pen, scene) {
     hex(x, y, r)
     g.fillStyle = INK.bg
     g.fill()
-    const color = f.stop ? INK.redHot : f.merged ? INK.green : f.begun ? INK.text : INK.edge
+    const color = f.stop ? INK.redHot : f.merged ? INK.green : f.begun ? f.color : INK.edge
     outline(x, y, r, faded(color, dimmed(f)), Math.min(2, R * 0.2) + lit)
     if (f.begun) hit(f, x, y, R * 0.7)
     if (R > 15)
-      text(f.begun ? `${Math.round(f.level * 100)}%` : '–', x, y, faded(INK.text, dimmed(f)), {
+      text(amount(f), x, y, faded(INK.text, dimmed(f)), {
         align: 'center',
         weight: 600,
         size: clamp(R * 0.48, 8, 14),
       })
-    later.push(() => caption(pen, f, x, to.y + to.size / 2 + 4, to.size, foot))
+    later.push(() => caption(pen, f, x, to.y + to.size / 2 + 4, to, foot))
   })
   for (const draw of later) draw()
 }

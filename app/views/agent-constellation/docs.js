@@ -1,30 +1,31 @@
 // agent-constellation: its docs, as the catalog shows them. A field of data is named as lib/feeds.js names it.
 export default {
   answers:
-    'For one fleet run: the agents each feature has sent out, which of them are at work at the same time, how far each feature is from merging, and which has stopped for you.',
+    'For all that is running, in every project: the agents each feature, session and agent run has sent out, which of them are at work at the same time, how far each feature is from merging, and what has stopped for you. Or the same for one fleet run.',
   use: [
+    'Everything that is running at one look, beside All running in the work list',
     'Watching a fleet as its features close in on main',
     'Seeing which agents worked at the same time',
     'Spotting an agent that is taking longer than its kind usually does: Bloom',
   ],
   avoid: [
-    'Everything that runs, in every project: Running now',
+    'What each thing that is running did in the last hours: Running now',
     'When each step happened, and when the rest may: Fleet run',
     'What one agent did, step by step: Run detail',
   ],
   examples: [
     {
-      name: 'Closing in',
-      about: 'every feature on one circle, working its way in to main',
+      name: 'All running',
+      about: 'everything that is running, in every project, on one circle',
       params: {},
     },
     {
-      name: 'Bloom',
+      name: 'All running, in bloom',
       about: 'a petal for each agent, as long as it has worked',
       params: { layout: 'bloom' },
     },
     {
-      name: 'Hive',
+      name: 'All running, as hives',
       about: 'a cell for each agent, filling as it works',
       params: { layout: 'hive' },
     },
@@ -70,15 +71,20 @@ export default {
       ],
     },
     { feed: 'work', fields: ['projects[]', 'ids[]', 'units[].p', 'units[].n'] },
+    { feed: 'waits', fields: ['open[].id', 'open[].at'] },
+    { feed: 'sessions', fields: ['sessions{}.busy', 'sessions{}.since', 'sessions{}.asks'] },
   ],
   notes: [
+    'With nothing picked, or All running, it has what Running now has: features, sessions and agent runs, in every project. What has ended stays ten minutes more, then its slice closes. Each slice is in the color of its project.',
+    'A session or an agent run has no way to main, so it stays half way in. Its agents start beside it and move out to the rim as time passes. Two hours after they ended they leave.',
     'Point at an agent or a feature for its card. A click keeps it and dims what had nothing to do with it: for an agent, all that did not work at the same time. Escape or a click beside it lets go.',
     'Closing in: a feature starts at the rim and has merged when it is on the green ring of main. An agent at work is bright and joined to its feature. One that has ended stays where it was sent out, larger the more calls it made. What builds is on one side of the line, what checks on the other.',
     'The bright stretch that runs along a line is a tool call. With reduced motion there is none, and nothing glides.',
     'Small hollow dots ahead are the tasks the plan still has, the final review and the walk. Where they are is a guess. Fix rounds cannot be known ahead, so none are drawn.',
-    'Bloom: the dashed ring is how long that kind of agent usually takes, from the ones of this project that had ended by then. A petal past it is running long. A notch is a tool call.',
+    'Bloom: the dashed ring is how long that kind of agent usually takes, from the ones that had ended by then. A petal past it is running long. A notch is a tool call.',
     'Hive: a cell at work fills up to the time its kind usually takes. Cells go round the middle in the order the agents were sent out.',
     'How far a feature is comes from the fleet, as in Fleet run. Red is a feature that has stopped for you: its card says why.',
-    'On a dashboard it shows the fleet runs that are picked, or the one of the moment on the clock.',
+    'On a dashboard it shows what is picked: fleet runs, sessions and agent runs. With only a project picked, its fleet run of the moment on the clock.',
+    'In the catalog, the list above it has All running and every fleet run.',
   ],
 }

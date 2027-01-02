@@ -66,15 +66,15 @@ export function dataFor(panel, { domain, session, pin = null }) {
     spend: scoped('spend'),
     /**
      * only what is picked (context.runs), in the shapes of fleet() and activity(): { fleet, activity } — null when none
-     * of it is on record
+     * of it is on record. besides: it is not what the panel is about, so its title bar does not say whose it is
      */
-    async selection(runs) {
+    async selection(runs, { besides = false } = {}) {
       const d = await still(
         from.json(
           `/api/view/selection?${runs.map((r) => `of=${r.kind === 'fleet' ? `fleet:${encodeURIComponent(r.id)}` : `agents:${r.ids.map(encodeURIComponent).join(',')}`}`).join('&')}`,
         ),
       )
-      if (d) tell(d.fleet.project)
+      if (d && !besides) tell(d.fleet.project)
       return d
     },
     pinned: pin != null, // held to a project: what is picked elsewhere is not for it
