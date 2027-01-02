@@ -1,5 +1,5 @@
 size: md
-state: signed-off
+state: built
 next: /builder:resume --path docs/specs/running-now
 head: 0be74aa
 ticket: none
@@ -11,7 +11,7 @@ hold: none
 go-ahead: auto (recommended) 2027-01-01
 tests: walk=none review=end
 target: main
-walk: agent-pass 2027-01-01 0be74aa
+walk: none
 verify: none
 ready: yes 2027-01-01 8e284c2
 auto: on 2027-01-01
