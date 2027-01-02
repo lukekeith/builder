@@ -18,16 +18,8 @@ import { page } from '../../lib/flat.js'
 import { Nothing } from '../../lib/panel.js'
 import { projectColors } from '../../lib/projects.js'
 import { KIND, LANE } from '../../lib/fleet.js'
-import {
-  label,
-  estimates,
-  place,
-  goOn,
-  doing,
-  standing,
-  stamp as drawnOf,
-  predict as forecast,
-} from '../../lib/forecast.js'
+import { WT, climb, levelAt, pastOf } from '../../lib/climb.js'
+import { label, estimates, doing, standing, stamp as drawnOf, predict as forecast } from '../../lib/forecast.js'
 import { clock as hhmm, duration, monthDay } from '../../lib/text.js'
 import { picture } from './picture.js'
 import { tips } from './tip.js'
@@ -58,15 +50,15 @@ export async function mount(panel) {
   DATA.sessions.forEach((s) => s.features.forEach(label)) // what each run was for (lib/forecast.js)
 
   // estimates: medians over the features that had already landed when this session began
-  const all = DATA.sessions.flatMap((s) => s.features).filter((f) => !f.open),
-    before = all.filter((f) => f.b <= SES.a),
-    HIST = before.length >= 5 ? before : all.filter((f) => !FEATS.includes(f))
+  const HIST = pastOf(
+    DATA.sessions.flatMap((s) => s.features),
+    FEATS[0],
+  )
   const EST = estimates(HIST, 60000)
   // A feature still in flight (open) has not merged: where its record ends is only when it was read. The run going now
   // is given a little past that, so it is still the run going until the next read; and the axis is given the room the
   // rest of the feature usually takes, since that is what will be drawn there.
   const FLYING = FEATS.some((f) => f.open)
-  for (const f of FEATS) for (const r of f.runs) if (r.open) r.b += 3 * 60000
   if (FLYING)
     SES.b =
       Math.max(SES.b, Date.parse(DATA.exported)) +
@@ -77,154 +69,7 @@ export async function mount(panel) {
     A = SES.a - PAD,
     END = (SES.b + PAD * 6 - A) / 60000,
     MIN = (ms) => (ms - A) / 60000
-  for (const f of FEATS) place(f, A, 60000)
-  for (const f of FEATS) if (f.open) f.b = END * 20 // not merged: no moment on this chart is after its merge
-  // How full a feature is, 0 to 1, over time. It only ever climbs or holds: an implement step climbs, a review
-  // or a fix round holds level, waiting holds level. The share each stage gets is a drawing choice, not a record.
-  const WT = { audit: 0.06, plan: 0.1, build: 0.62, walk: 0.14, fixes: 0.03, ship: 0.05 }
-  const implMin = (r) => r.disp.filter((d) => d.k === 'implement').reduce((n, d) => n + (d.b - d.a), 0)
-  for (const f of FEATS) {
-    const size = (r) => (r.label === 'build' ? implMin(r) : r.b - r.a) || 1e-6,
-      sum = {}
-    f.runs.forEach((r) => (sum[r.label] = (sum[r.label] ?? 0) + size(r)))
-    const total = f.open
-      ? WT.audit + WT.plan + WT.build + WT.walk + WT.ship
-      : Object.keys(sum).reduce((n, l) => n + WT[l], 0) // in flight: the stages still to come keep their share
-    let lv = 0,
-      t = f.a
-    f.segs = []
-    const seg = (a, b, rise, o) => {
-      if (b > a) f.segs.push({ a, b, p0: lv, p1: (lv += rise), ...o })
-    }
-    f.runs.forEach((r, j) => {
-      const share = (WT[r.label] / total) * (size(r) / sum[r.label]),
-        side = r.disp.some((d) => d.row > 0)
-      seg(t, r.a, 0, { c: null })
-      const cuts = [
-        ...new Set(
-          [r.a, ...(side ? [] : r.disp.flatMap((d) => [d.a, d.b])), r.b].map((v) => Math.min(Math.max(v, r.a), r.b)),
-        ),
-      ].sort((p, n) => p - n)
-      for (let k = 0; k < cuts.length - 1; k++) {
-        const u = cuts[k],
-          v = cuts[k + 1],
-          n = side ? -1 : r.disp.findIndex((d) => (u + v) / 2 >= d.a && (u + v) / 2 < d.b),
-          d = r.disp[n]
-        const rise =
-          r.label === 'build'
-            ? d?.k === 'implement'
-              ? (share * (v - u)) / implMin(r)
-              : 0
-            : (share * (v - u)) / (r.b - r.a)
-        seg(u, v, rise, {
-          c: d ? (KIND[d.k] ?? INK.dim) : side ? KIND.audit : (LANE[r.lane] ?? LANE.build),
-          soft: !d && !side,
-          j,
-          n,
-          d,
-        })
-      }
-      t = Math.max(t, r.b)
-    })
-    seg(t, f.b, 0, { c: null })
-    // in flight: how full it is now is what the fleet itself says (its own percentage, read with the records), and the
-    // climb to there keeps the shape the runs gave it; with no such reading, the stages' shares stand
-    const full = f.open ? (f.progress && lv > 0 ? lv / (f.progress.pct / 100 || 0.01) : 1) : lv || 1
-    f.segs.forEach((g) => {
-      g.p0 /= full
-      g.p1 /= full
-    })
-    goOn(f)
-    const going = f.runs.findIndex((r) => r.open),
-      rest = f.segs.at(-1)
-    if (going >= 0 && rest?.b === f.b)
-      Object.assign(rest, { c: LANE[f.runs[going].lane] ?? LANE.build, soft: true, j: going, n: -1 })
-    // And where the monitor has kept the fleet's own readings of it (each time the percentage moved while the monitor
-    // was running), the climb from the first reading on is the recorded one: level until a reading, then up to it.
-    // Before the first reading the shape the runs gave stands, brought to meet it. A stretch the monitor was not
-    // running for is not known, and is drawn without a colour.
-    const R = f.open
-      ? (f.readings ?? [])
-          .map(([ms, pct]) => [(ms - A) / 60000, Math.min(1, pct / 100)])
-          .filter(([t]) => t > f.a && t < f.b)
-      : []
-    if (R.length) {
-      const [t1, p1] = R[0],
-        cut = f.segs.findIndex((g) => g.b > t1),
-        was = (() => {
-          const g = f.segs[cut]
-          return g ? g.p0 + ((g.p1 - g.p0) * (t1 - g.a)) / (g.b - g.a) : (f.segs.at(-1)?.p1 ?? 0)
-        })()
-      const kept = (cut < 0 ? f.segs : f.segs.slice(0, cut + 1)).map((g) => ({ ...g }))
-      if (cut >= 0) {
-        kept[cut].b = t1
-        kept[cut].p1 = was
-        if (kept[cut].b <= kept[cut].a) kept.pop()
-      }
-      const k = was > 0 ? p1 / was : 0
-      kept.forEach((g) => {
-        g.p0 *= k
-        g.p1 *= k
-      })
-      // From the first reading on, the level is the recorded one; who was working — and so the colour, and each task's
-      // title — still comes from the runs, so the line is cut wherever an agent started or stopped.
-      const RISE = 0.25,
-        // a reading is a step: drawn as a rise over its last quarter minute
-        off = (a, b) => (DATA.off ?? []).some(([x, y]) => (x - A) / 60000 < b && (y - A) / 60000 > a)
-      const ups = R.map(([t], i) => (R[i + 1] ? Math.max(t, R[i + 1][0] - RISE) : Infinity))
-      const levR = (t) => {
-        let i = R.findLastIndex(([a]) => a <= t)
-        if (i < 0) i = 0
-        const nx = R[i + 1]
-        return !nx || t <= ups[i] ? R[i][1] : R[i][1] + ((nx[1] - R[i][1]) * (t - ups[i])) / (nx[0] - ups[i] || 1)
-      }
-      const inside = (v) => v > t1 && v < f.b
-      const cuts = [
-        ...new Set(
-          [
-            t1,
-            ...R.map(([t]) => t),
-            ...ups,
-            ...(DATA.off ?? []).flat().map((ms) => (ms - A) / 60000),
-            ...f.runs.flatMap((r) => [
-              r.a,
-              r.b,
-              ...(r.disp.some((d) => d.row > 0) ? [] : r.disp.flatMap((d) => [d.a, d.b])),
-            ]),
-            f.b,
-          ].filter((v) => v === t1 || v === f.b || inside(v)),
-        ),
-      ].sort((p, n) => p - n)
-      for (let i = 0; i < cuts.length - 1; i++) {
-        const u = cuts[i],
-          v = cuts[i + 1],
-          mid = Math.min((u + v) / 2, u + 1e6),
-          j = f.runs.findIndex((r) => mid >= r.a && mid < r.b),
-          r = f.runs[j],
-          side = r?.disp.some((d) => d.row > 0)
-        const n = !r || side ? -1 : r.disp.findIndex((d) => mid >= d.a && mid < d.b),
-          d = r?.disp[n]
-        kept.push({
-          a: u,
-          b: v,
-          p0: levR(u),
-          p1: levR(v),
-          c: off(u, v) || !r ? null : d ? (KIND[d.k] ?? INK.dim) : side ? KIND.audit : (LANE[r.lane] ?? LANE.build),
-          soft: !d && !side,
-          j,
-          n,
-          d,
-          recorded: true,
-        })
-      }
-      f.segs = kept
-    }
-  }
-  const lev = (f, T) => {
-    if (T >= f.b) return 1
-    const g = f.segs.find((g) => T >= g.a && T < g.b)
-    return g ? g.p0 + ((g.p1 - g.p0) * (T - g.a)) / (g.b - g.a) : 0
-  }
+  for (const f of FEATS) climb(f, { A, end: END * 20, off: DATA.off })
   const at = (m) => new Date(A + m * 60000)
   const clock = (m) => hhmm(at(m))
   const date = (m) => monthDay(at(m))
@@ -507,7 +352,7 @@ export async function mount(panel) {
       l.setAttribute('transform', `translate(${S.hoverX ?? 0} 0)`)
     }
   }
-  tips(S, { panel, SES, FEATS, GREY, MIN, lev, clock, date, predict, pg, PADL, placeHover })
+  tips(S, { panel, SES, FEATS, GREY, MIN, lev: levelAt, clock, date, predict, pg, PADL, placeHover })
   S.drawn = -1
 
   let drawnE = -1
@@ -663,7 +508,7 @@ export async function mount(panel) {
           `<path d="M${S.x(sa)} ${y.yb}V${y.yt}H${xr}V${y.yb}" stroke="${GREY}" stroke-opacity=".3" stroke-width="2" stroke-linecap="butt" stroke-linejoin="miter"/>`
         // the head: where the playhead meets this feature's line, and what was going on there
         const { run, word } = doing(f, T, MIN(panel.clock.live())),
-          LT = lev(f, T),
+          LT = levelAt(f, T),
           hy = y.at(LT)
         u.head.setAttribute('cx', px)
         u.head.setAttribute('cy', hy)
@@ -677,7 +522,7 @@ export async function mount(panel) {
           return
         } // all of it is on record: nothing to estimate
         // the estimate starts where the record ends — or, for a feature still in the queue, at its expected pickup
-        const L0 = queued ? 0 : lev(f, E),
+        const L0 = queued ? 0 : levelAt(f, E),
           fy = y.at(L0),
           fx = queued ? S.x(sa) : ex
         // The rest, at the resolution it could be known: the frame out to the estimated merge, and a square-cornered

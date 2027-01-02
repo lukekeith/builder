@@ -153,6 +153,7 @@ export const CHARTS = {
   trends: { shows: ['active-time'] },
   tunnel: { shows: ['active-time'] },
   equalizer: { shows: ['agents-now'] },
+  'running-now': { shows: ['agents-now'] },
   'agent-timeline': { shows: ['fleet-runs', 'agent-runs'] },
   'fleet-run': { shows: ['fleet-runs'] },
   ridges: { shows: ['spend'] },

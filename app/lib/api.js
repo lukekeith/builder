@@ -99,7 +99,18 @@ export function dataFor(panel, { domain, session, pin = null }) {
         panel.on(document, 'visibilitychange', look)
       }
       panel.cleanup(() => o.dispose())
-      return Object.create(o, { first: { value: still(o.first) } })
+      return {
+        get value() {
+          return o.value
+        },
+        get loading() {
+          return o.loading
+        },
+        get error() {
+          return o.error
+        },
+        first: still(o.first),
+      }
     },
     projects: () => still(from.read('projects')),
     /** what one of the feeds holds now */

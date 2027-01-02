@@ -111,3 +111,11 @@ test('lines moved are taken back one by one, and what they were is written', () 
   assert.deepEqual(layout, SAVED.layout)
   assert.deepEqual(sent.find((s) => s[1] === '/api/panels/a')[2], { fixed: null, by: 'me' })
 })
+test('what is looked at is kept with who picked it, and not with the clock it moved', () => {
+  const { board, sent } = open(),
+    run = { kind: 'fleet', id: 'r' }
+  board.keepFocus({ project: 'p', run, picked: true, took: true })
+  board.leave()
+  const [, , body] = sent.find((s) => s[2].focus)
+  assert.deepEqual(body.focus, { project: 'p', fleetRun: null, run, more: [], seen: null, picked: true })
+})

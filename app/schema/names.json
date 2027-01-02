@@ -310,6 +310,13 @@
      "fixed",
      "fills the panel"
     ]
+   },
+   "names": {
+    "title": "Names",
+    "values": [
+     "above",
+     "below"
+    ]
    }
   }
  },
@@ -1542,6 +1549,18 @@
    },
    "late": {
     "title": "Slow runs"
+   }
+  }
+ },
+ "running-now": {
+  "title": "Running now",
+  "options": {
+   "names": {
+    "title": "Names",
+    "values": [
+     "above",
+     "below"
+    ]
    }
   }
  }

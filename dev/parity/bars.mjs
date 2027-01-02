@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // What a view offers in its title bar is kept by a panel in words: the name of the choice, and the text of the one that
 // was made (picks). Reworded, what a person chose is lost. Here every view is drawn as each of its settings has it, and
-// what it offers is held to the list of what it always offered, bars.json.
+// as each choice an address makes for it (Run's ?kind=), and what it offers is held to the list of what it always
+// offered, bars.json.
 //   node dev/parity/bars.mjs [--write]     --write: the list is made again. Only for a choice that is new
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -52,7 +53,7 @@ const offered = async ({ id, ways }) => {
 const now = {},
   jobs = LISTED.map((v) => ({
     id: v.name,
-    ways: [{}, ...v.options.flatMap((o) => (o.values ?? []).map((x) => ({ [o.key]: x })))],
+    ways: [{}, ...[...v.options, ...v.addressing].flatMap((o) => (o.values ?? []).map((x) => ({ [o.key]: x })))],
   }))
 await Promise.all(
   Array.from({ length: 4 }, async () => {

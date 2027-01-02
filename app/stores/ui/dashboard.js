@@ -151,6 +151,7 @@ export class Dashboard {
           run: f.run ?? null,
           more: f.more ?? [],
           seen: f.seen ?? null,
+          picked: f.picked ?? false,
         },
       }),
     )

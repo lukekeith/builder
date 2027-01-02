@@ -753,9 +753,13 @@
       [1000, ["1e3"]],
       [6, [" 6 "]]
     ],
+    "names": [
+      ["above", [null, "", "x", "above"]],
+      ["below", ["below"]]
+    ],
     "kind": [
       [
-        "fleet",
+        "all",
         [
           null,
           "",
@@ -792,7 +796,6 @@
           "0d",
           "day",
           "week",
-          "fleet",
           "3M",
           "800k",
           "blue-500",
@@ -807,6 +810,7 @@
           "null"
         ]
       ],
+      ["fleet", ["fleet"]],
       ["run", ["run"]],
       ["session", ["session"]]
     ],
@@ -5784,6 +5788,12 @@
       ["red", [null, "", "x", "blue-555"]],
       ["blue-500", ["blue-500"]],
       ["green", ["green"]]
+    ]
+  },
+  "running-now": {
+    "names": [
+      ["above", [null, "", "x", "above"]],
+      ["below", ["below"]]
     ]
   }
 }

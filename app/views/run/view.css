@@ -1,1 +1,11 @@
-/* Nothing of its own: it draws a fleet run or a session in its place (fleet-run, session). */
+/* It draws a fleet run, a session or everything at work in its place (fleet-run, session, running-now). Its own is the
+   way back to everything, in a panel with no title bar to have it in. */
+:where(.v-run) {
+  .run-all {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    z-index: 10; /* over why a run can't be drawn (.err, lib/kit.css) */
+    background: var(--panel);
+  }
+}

@@ -4,7 +4,7 @@
 // (as monitor/agents/work.mjs tells a stretch of work)
 export const QUIET = 10 * 60000
 // ms: an agent left working by a session that is itself idle is still at it while it wrote this lately
-const LAG = 2 * 60000
+export const LAG = 2 * 60000
 
 /**
  * put on each run what Claude Code says its session is doing now (/api/sessions; null: it does not say): live is {

@@ -41,6 +41,7 @@ export const chartOf = {
   'fleet-run': 'timeline',
   ridges: 'timeline',
   run: 'timeline',
+  'running-now': 'timeline',
   session: 'timeline',
   timeline: 'timeline',
   equalizer: 'heatmap',
