@@ -144,6 +144,7 @@ export function gridView(
       change: view.change,
       drop() {
         view.dispose()
+        made.cover.done()
         given.bar?.dispose()
       },
     }

@@ -5,18 +5,26 @@
 // and where only a run can be picked and one is, the project stays that run's.
 // Without, it opens on the project whose fleet is running now, and a fleet that starts is looked at and picked.
 // A link (?run=) is read by the work list, and here where a dashboard can pick a run and has no work list.
-//   looking({ domain, session, focus, everything }) → { projects } focus: what was kept · projects: those there are,
-//   more as they are heard of
+//   await knownOf(domain) → { projects, at }   the projects there are, more as they are heard of, and what runs now:
+//   the
+//   page has them once, for every dashboard it shows
+//   looking({ domain, session, known, focus, everything }) → { ready, dispose() } focus: what was kept · ready: what a
+//   link names is picked. It asks the monitor for nothing but that
 import * as mobx from '../../vendor/mobx.esm.js'
 import { asRun, itemsOf, turnTo } from '../../lib/items.js'
 
-export async function looking({ domain, session, focus = null, everything = false }) {
+export async function knownOf({ dashboards }) {
+  const [projects, at] = await Promise.all([dashboards.projects(), dashboards.focus()])
+  return { projects: projects.body ?? [], at: at.body ?? {} }
+}
+
+export function looking({ domain, session, known, focus = null, everything = false }) {
   const { dashboards } = domain,
-    { selection, clock, timelines } = session
+    { selection, clock, timelines } = session,
+    { projects, at } = known
+  let gone = false
   session.clock.setTime(Date.now(), 1)
-  const projects = (await dashboards.projects()).body ?? []
   const kept = focus?.project && projects.some((p) => p.id === focus.project) ? focus : null
-  const at = (await dashboards.focus()).body ?? {}
   // a fleet run the dashboard moved to is no pick of the owner's
   const byItself = everything && focus?.run?.kind === 'fleet' && focus.run.id === focus.seen && focus.picked !== true
   const run = byItself ? null : (focus?.run ?? null)
@@ -51,7 +59,7 @@ export async function looking({ domain, session, focus = null, everything = fals
   /** what the address names, of what is on record: picked, and the clock taken where it has to be to show it */
   const pickLinked = async () => {
     const work = await domain.feeds.read('work')
-    if (!work) return
+    if (!work || gone) return
     const items = itemsOf(work),
       [first, ...rest] = linked.map((k) => items.find((x) => x.key === k)).filter(Boolean)
     if (!first) return
@@ -73,10 +81,11 @@ export async function looking({ domain, session, focus = null, everything = fals
         () => timelines.look(turn.end),
       )
   }
+  let ready = Promise.resolve()
   if (linked.length) {
     // a link is to what it names: a fleet running now does not take its place
     selection.pick({ seen: at.running?.id ?? selection.now.seen })
-    if (selection.provided.includes('run') && !selection.provided.includes('project')) await pickLinked()
+    if (selection.provided.includes('run') && !selection.provided.includes('project')) ready = pickLinked()
   } else follow(at.running)
   const linkOf = (r) =>
     !r ? null : r.kind === 'fleet' ? `fleet:${r.id}` : `${r.kind}:${r.ids?.[0] ?? ''}:${r.at ?? ''}`
@@ -87,16 +96,25 @@ export async function looking({ domain, session, focus = null, everything = fals
     if (u.href !== location.href) history.replaceState(null, '', u)
   }
   if (!linked.length || !selection.provided.length) address(selection.context.runs)
-  mobx.reaction(
+  const unwatch = mobx.reaction(
     () => selection.context.runs.map(linkOf).join(),
     () => address(selection.context.runs),
   )
-  domain.feeds.on('work', async () => {
+  const unhear = domain.feeds.on('work', async () => {
     const r = await dashboards.focus()
     if (r.ok && r.body?.running && !projects.some((p) => p.id === r.body.running.project))
       // a project first heard of with this run
       projects.push(...((await dashboards.projects()).body ?? []).filter((p) => !projects.some((x) => x.id === p.id)))
-    if (r.ok) follow(r.body?.running)
+    if (!r.ok) return
+    known.at = r.body ?? {}
+    if (!gone) follow(known.at.running)
   })
-  return { projects }
+  return {
+    ready,
+    dispose() {
+      gone = true
+      unwatch()
+      unhear()
+    },
+  }
 }

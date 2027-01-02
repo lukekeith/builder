@@ -7,6 +7,7 @@
 //     c the panel, a cell of board.tree · vizzes: every view there is · projects: what a panel can be pinned to
 //     refreshed() the panel shows something else now, and was drawn again · again() the whole page is to be: a size was
 //     changed
+//   closeSettings()   the one that is open goes, and what was not applied with it
 import { chooser } from './choosing.js'
 import { dataTab } from './data.js'
 import { choose, optionSections, panelSection, section } from '../settings/form.js'
@@ -24,6 +25,7 @@ import { button } from '../../ui/primitive/button/button.js'
 import { field, textBox } from '../../ui/primitive/field/field.js'
 
 let shown = null // closes the one that is open
+export const closeSettings = () => shown?.(true)
 
 export function panelSettings(
   c,

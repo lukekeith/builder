@@ -9,6 +9,7 @@
 //                        the same key takes its place
 //     write(what)        now, after what is already on its way; its answer
 //     leave()            the page is going: what is not yet written is sent on the way out
+//     written()          what is not yet written is, now: settles once all of it is
 //     rev the number of the dashboard's last change. One made elsewhere since is a 409: moved() is called
 export class Dashboards {
   #server
@@ -88,6 +89,14 @@ class Edited {
       this.#server.leave(w.path, this.#numbered(w))
     }
     this.#waiting.clear()
+  }
+  written() {
+    for (const { make, timer } of this.#waiting.values()) {
+      clearTimeout(timer)
+      this.write(make())
+    }
+    this.#waiting.clear()
+    return this.#chain
   }
   #numbered(w) {
     return w.whole ? { ...w.body, rev: this.rev } : w.body

@@ -1,6 +1,7 @@
 // The catalog's page: the list, the edge between it and the rest, the bar on top, the stage, and the docs beside it.
 // What is shown is in the address (state.js); every part is told of it, and says what was chosen by changing it.
 //   mount(root)
+import { loaded } from '../../lib/panel.js'
 import { LISTED } from '../../lib/views.js'
 import { read, write, kept } from './state.js'
 import { catalogList } from './list.js'
@@ -101,28 +102,49 @@ export function mount(root) {
   )
   root.append(shell)
   const NONE = { answers: '', use: [], avoid: [], examples: [], data: [], notes: [] }
+  const docsOf = new Map(), // view's name → its docs, once they are here
+    ownOf = new Map() // and the person's own presets of it
+  const told = async (view) => {
+    const [d, { mine }] = await Promise.all([
+      docsOf.get(view.name) ??
+        import(`../../views/${view.name}/docs.js`).then(
+          (m) => m.default,
+          (e) => {
+            console.error(e)
+            return NONE
+          },
+        ),
+      presetsOf(view),
+    ])
+    docsOf.set(view.name, d)
+    ownOf.set(view.name, mine)
+  }
   let state = null
-  async function show() {
+  /** what is chosen is on show at once; its examples, presets and docs are put beside it when they are here */
+  function show() {
     const s = (state = read(location.hash)),
       view = s.tab === 'viz' ? LISTED.find((x) => x.name === s.id) : null,
-      d =
-        s.tab === 'viz'
-          ? (
-              await import(`../../views/${s.id}/docs.js`).catch((e) => {
-                console.error(e)
-                return { default: NONE }
-              })
-            ).default
-          : NONE
-    const own = view ? (await presetsOf(view)).mine : []
-    if (s !== state) return // another was chosen while its docs were read
+      here = !view || ownOf.has(view.name)
     document.title = `${{ viz: view?.title, grids: 'Dashboards', components: 'Components' }[s.tab]} — Builder viz catalog`
     list.show(s)
-    many.show(d, from(), s.amount)
-    bar.show(s, d, { ...from(), own })
-    scene.show(s, from())
-    docs.el.hidden = !(s.docs && s.tab === 'viz')
-    if (!docs.el.hidden) docs.show(s, d, from())
+    const beside = () => {
+      const d = (view && docsOf.get(view.name)) || NONE
+      many.show(d, from(), s.amount)
+      bar.show(s, d, { ...from(), own: ownOf.get(view?.name) ?? [] })
+      docs.el.hidden = !(s.docs && view)
+      if (!docs.el.hidden && docsOf.has(view.name)) docs.show(s, d, from())
+    }
+    beside()
+    // what a preset of one's own keeps for its view is known with the presets, and Configure is laid out round them
+    const early = here || (!s.preset && s.mode !== 'configure')
+    if (early) scene.show(s, from())
+    else scene.wait()
+    if (!view) return Promise.resolve()
+    return told(view).then(() => {
+      if (s !== state) return // another was chosen meanwhile
+      if (!here) beside()
+      if (!early) scene.show(s, from())
+    })
   }
   addEventListener('hashchange', show)
   addEventListener('keydown', (e) => {
@@ -132,5 +154,8 @@ export function mount(root) {
     const id = list.step(by)
     if (id) location.hash = '#' + id
   })
-  show()
+  // the rest of what the list leads to is here by the time it is asked for
+  show().then(async () => {
+    for (const view of LISTED) await Promise.all([told(view), loaded(view)]).catch(() => {})
+  })
 }

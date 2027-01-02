@@ -4,11 +4,12 @@
   "type": "module",
   "description": "Tools for working on this repo: the comparison of old with new (parity/), lint, formatting and type checks. Nothing shipped imports them, and running the monitor needs none of them.",
   "scripts": {
-    "parity": "node parity/index.mjs && node parity/behavior/index.mjs && node parity/mounts.mjs && node parity/together.mjs && node parity/bars.mjs && node parity/answers.mjs && node parity/speed.mjs",
+    "parity": "node parity/index.mjs && node parity/behavior/index.mjs && node parity/mounts.mjs && node parity/tabs.mjs && node parity/together.mjs && node parity/bars.mjs && node parity/answers.mjs && node parity/speed.mjs",
     "pictures": "node parity/index.mjs",
     "behavior": "node parity/behavior/index.mjs",
     "mounts": "node parity/mounts.mjs",
     "marks": "node parity/marks.mjs",
+    "tabs": "node parity/tabs.mjs",
     "together": "node parity/together.mjs",
     "answers": "node parity/answers.mjs",
     "reading": "node parity/reading.mjs",

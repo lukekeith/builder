@@ -8,8 +8,9 @@ import { h } from '../../el.js'
 import { seat } from '../titlebar/titlebar.js'
 
 const GIVE_UP = 20000 // ms: a view that never says it is done is not covered for longer
-function covering() {
-  const over = h('div', { class: 'wait' }, h('i', { role: 'status', 'aria-label': 'loading' }))
+/** the cover by itself, for a view that is in no frame: { over: what goes on top of it, start(), done() } */
+export function covering() {
+  const over = h('div', { class: 'wait panelframe-wait' }, h('i', { role: 'status', 'aria-label': 'loading' }))
   let timer = 0
   const done = () => {
     clearTimeout(timer)

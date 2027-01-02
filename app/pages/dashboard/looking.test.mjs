@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Session } from '../../stores/session/index.js'
 import { timelineOf } from '../../lib/timelines.js'
-import { looking } from './looking.js'
+import { knownOf, looking } from './looking.js'
 
 const H = 3600000,
   FLEET = { kind: 'fleet', id: 'r1' },
@@ -22,11 +22,21 @@ const open = async ({
   session.selection.provide(provided)
   const dashboards = {
     projects: async () => ({ ok: true, body: [{ id: 'p1' }, { id: 'p2' }] }),
-    focus: async () => ({ ok: true, body: { project: 'p1', running: now.running } }),
+    focus: async () => (await now.wait, { ok: true, body: { project: 'p1', running: now.running } }),
   }
-  const feeds = { on: (topic, fn) => ((heard[topic] = fn), () => {}), read: async () => work }
-  await looking({ domain: { dashboards, feeds }, session, focus, everything })
-  return { session, now: () => session.selection.now, start: async (r) => ((now.running = r), heard.work()) }
+  const feeds = { on: (topic, fn) => ((heard[topic] = fn), () => delete heard[topic]), read: async () => work }
+  const known = await knownOf({ dashboards })
+  const look = looking({ domain: { dashboards, feeds }, session, known, focus, everything })
+  await look.ready
+  return {
+    session,
+    known,
+    look,
+    now: () => session.selection.now,
+    heard,
+    asking: now,
+    start: async (r) => ((now.running = r), heard.work()),
+  }
 }
 /** two projects' records: a session, and two fleet runs of the first, the later one begun twenty hours on */
 const records = (t) => ({
@@ -86,4 +96,20 @@ test('timelines laid out after a link moved the clock show that moment', async (
   const d = await open({ search: '?run=fleet:r1', work: records(t), provided: ['run'] })
   d.session.timelines.set([timelineOf('a', { params: { span: '12h' } })])
   assert.equal(d.session.timelines.viewEnd, t + 2.5 * H)
+})
+test('let go of, it hears and moves nothing more; the page still knows what runs', async () => {
+  const d = await open({ everything: false })
+  let answer
+  d.asking.wait = new Promise((yes) => (answer = yes))
+  const asked = d.start(NEW),
+    was = d.now(),
+    { href } = globalThis.location
+  d.look.dispose()
+  assert.equal(d.heard.work, undefined)
+  answer()
+  await asked
+  assert.equal(d.now(), was)
+  assert.equal(d.known.at.running, NEW)
+  d.session.selection.pick({ run: { kind: 'session', ids: ['s1'], at: 5 } })
+  assert.equal(globalThis.location.href, href)
 })

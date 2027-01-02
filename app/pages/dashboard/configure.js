@@ -4,8 +4,9 @@
 // Nothing changed in it is written until it is left (stores/ui/held.js): Save, Escape or a press on the dark outside
 // the line round the dashboard keeps it, Cancel has the dashboard as it was.
 //
-//   configure(root, { board, grid, settings, remove, gone, again })     settings(cell) · remove(cell)
+//   configure(root, { board, grid, settings, remove, gone, again }) → { dispose() }     settings(cell) · remove(cell)
 //     gone() it was left · again() the page is to be loaded again
+//     dispose()   another dashboard is shown: it is not left, and is on again when this one comes back
 //   wasOn(id)     it was on for this dashboard when the page was loaded again · keptOf(id)   the changes there were
 import { LISTED } from '../../lib/views.js'
 import { h } from '../../ui/el.js'
@@ -119,6 +120,12 @@ export function configure(root, { board, grid, settings, remove, gone, again }) 
     left()
     if (unsaved) again() // the panels are drawn as they were changed
   }
+  const dispose = () => {
+    seen.disconnect()
+    removeEventListener('keydown', key)
+    line.dispose()
+    for (const o of root.querySelectorAll('.cfgo')) o.remove()
+  }
   const left = () => {
     try {
       sessionStorage.removeItem(KEY)
@@ -126,13 +133,11 @@ export function configure(root, { board, grid, settings, remove, gone, again }) 
     } catch {
       /* nothing kept */
     }
-    seen.disconnect()
-    removeEventListener('keydown', key)
-    line.dispose()
-    for (const o of root.querySelectorAll('.cfgo')) o.remove()
+    dispose()
     gone()
   }
   addEventListener('keydown', key)
   seen.observe(root, { childList: true, subtree: true })
   cover()
+  return { dispose }
 }

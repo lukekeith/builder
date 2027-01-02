@@ -1,8 +1,9 @@
 // The stage: the view that is chosen, filling it — or the same view at the sizes a dashboard could hold it at
 // (sizes.js), each a panel of true pixel size, shrunk only where the stage is narrower than the panel — or a panel to
 // set up (configure.js) — or a component, in each of its states (components.js).
-//   stage({ onActions, onSize, onSet }) → { el, show(state, { sample }), shown() → the first of what is on show, once
-//   drawn }
+//   stage({ onActions, onSize, onSet }) → { el, show(state, { sample }), wait(), shown() }
+//     shown()  the first of what is on show, once drawn
+//     wait()   what is to be shown is not known yet: nothing of the last one stays
 //
 // A view may ask the page around it for buttons of its own in the top bar (panel.actions): [{ name, title, on, run }].
 import { scrollView } from '../../ui/layout/scrollview/scrollview.js'
@@ -17,11 +18,13 @@ import { known } from '../settings/presets.js'
 import { h } from '../../ui/el.js'
 import { button } from '../../ui/primitive/button/button.js'
 import { states } from './components.js'
+import { covering } from '../../ui/layout/panelframe/panelframe.js'
 
 export function stage({ onActions, onSize, onSet }) {
   const el = h('div', { class: 'stage' })
   const parts = states()
-  const all = [] // the views on show
+  const all = [], // the views on show
+    covers = [] // and what is over each until it is drawn
   let shown = '',
     same = '', // what is on show, but for its settings
     kept = null,
@@ -29,15 +32,24 @@ export function stage({ onActions, onSize, onSet }) {
   new ResizeObserver(() => fit()).observe(el)
   const clear = () => {
     for (const x of all.splice(0)) x.dispose()
+    for (const c of covers.splice(0)) c.done()
+  }
+  const covered = () => {
+    const cover = covering(),
+      box = h('div', { class: 'stage-view' }, cover.over)
+    covers.push(cover)
+    cover.start()
+    return box
   }
   /** a view in an element of its own */
   function seat(scene, set, { sample, ...given }) {
-    const box = h('div', { class: 'stage-view' })
+    const box = covered()
     const view = seatView(box, {
       view: scene.name,
       set,
       domain: domainOf(window, sample),
       memory: { data: kept, save() {} },
+      waiting: covers.at(-1),
       actions: (list) => {
         if (all[0] === view) onActions(list)
       },
@@ -60,6 +72,15 @@ export function stage({ onActions, onSize, onSet }) {
   return {
     el,
     shown: () => (all[0]?.shown ? all[0] : null),
+    wait() {
+      if (shown === 'configure') setUp.leave()
+      parts.leave()
+      shown = same = ''
+      clear()
+      fit = () => {}
+      onActions([])
+      el.replaceChildren(covered())
+    },
     show(s, { sample }) {
       if (s.mode === 'configure') {
         if (shown !== 'configure') {

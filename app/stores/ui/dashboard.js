@@ -7,7 +7,7 @@
 //     held    changes not saved yet, from before the page was loaded again (held.js)
 //   board.title · board.all (observable) its name · every dashboard, { id, title }: a draft is the last of them while
 //   it is open
-//   board.focus                  what it looked at when it was saved
+//   board.focus                  what it looks at, as it is kept with it
 //   board.tree its layout as the grid draws it, each leaf a panel (lib/layout.js) · blank: it has none yet
 //   board.changed(what, node) 'sizes' of the layout, or 'picks', 'memory' or 'fixed' of a panel: written a moment
 //   later, so a drag or a run
@@ -20,6 +20,7 @@
 //   or false where there is none
 //   board.take(message)          another page changed it: what can be taken as it stands is; otherwise again()
 //   board.refresh() · board.order(ids)   the others · board.leave()   the page is going
+//   board.written()   what is not yet written is, now · board.like(saved)   is that what it shows?
 import * as mobx from '../../vendor/mobx.esm.js'
 import { drawnOf, leaves, putSizes, savedOf, heldSizes } from '../../lib/layout.js'
 import { Held } from './held.js'
@@ -33,6 +34,11 @@ const parse = (t) => {
     return null
   }
 }
+/** what there is to see of a layout: where its panels are, and what each is */
+const shown = (tree) => [
+  savedOf(tree),
+  leaves(tree).map((c) => [c.id, c.m, c.params, c.title, c.pin, c.fixed, c.bar ?? 'top', c.live !== false]),
+]
 const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
 
 export class Dashboard {
@@ -143,18 +149,16 @@ export class Dashboard {
       this.#later(`${what}:${node.id}`, () => this.#edited.panel(node.id, { [what]: node[what] ?? null }))
   }
   keepFocus(f) {
-    this.#later('focus', () =>
-      this.#edited.whole({
-        focus: {
-          project: f.project,
-          fleetRun: f.fleetRun ?? null,
-          run: f.run ?? null,
-          more: f.more ?? [],
-          seen: f.seen ?? null,
-          picked: f.picked ?? false,
-        },
-      }),
-    )
+    const focus = {
+      project: f.project,
+      fleetRun: f.fleetRun ?? null,
+      run: f.run ?? null,
+      more: f.more ?? [],
+      seen: f.seen ?? null,
+      picked: f.picked ?? false,
+    }
+    this.focus = focus
+    this.#later('focus', () => this.#edited.whole({ focus }))
   }
   rename(title) {
     this.title = title
@@ -178,6 +182,15 @@ export class Dashboard {
   }
   leave() {
     this.#edited.leave()
+  }
+  written() {
+    return this.#edited.written()
+  }
+  like({ title, layout, panels }) {
+    const blank = !layout.split && !layout.panel
+    return (
+      title === this.title && blank === this.blank && (blank || same(shown(drawnOf(layout, panels)), shown(this.tree)))
+    )
   }
   /**
    * a draft becomes a dashboard: with a layout, a ready-made one ({ preset }), or a name. Its id, or null if it could

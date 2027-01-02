@@ -17,6 +17,7 @@
 //   watch(topic, path, fn) what the monitor sends as it changes: fn(state) now and each time ·
 //                            first, on what it returns: once there is one
 //
+// What was had stays when nobody follows it any more: who asks next has that at once, and then what it is by now.
 // The answers are the same objects for everyone inside this folder; a copy goes out.
 import { ALL } from '../../lib/context.js'
 import { Resource } from './resource.js'
@@ -114,6 +115,7 @@ class Opened {
     const on = !this.#gone && (!this.#wanted || !!this.#wanted())
     if (on && !this.#off) {
       this.#off = this.#hear(this.#res)
+      if (this.#res.value != null) this.#there() // as it was last: what it is by now is on its way
       Promise.resolve(this.#off.first).then(this.#there)
     } else if (!on && this.#off) {
       this.#off()
@@ -131,6 +133,7 @@ export class Feeds {
   #kept = new Map() // path → Resource
   #read = new Map() // path → when what nobody follows was last read from the monitor
   #asked = new Map() // path → when fresh() last asked for it
+  #last = new Map() // topic → what it was when it was last followed
   #sent = new Map() // topic → { path, res, fns, first, there, timer }
   #subs = new Map() // topic → Set of listeners
   #due = new Map() // topic → the timer that will tell its listeners
@@ -248,7 +251,13 @@ export class Feeds {
         there,
         timer: 0,
         on: false,
+        came: false, // has it been heard of since it is followed?
       })
+      const was = this.#last.get(topic)
+      if (was != null) {
+        this.#sent.get(topic).res.put(was)
+        there()
+      }
     }
     return this.#sent.get(topic).res
   }
@@ -266,7 +275,7 @@ export class Feeds {
         this.server.hear(topic)
         setTimeout(
           () => {
-            if (s.res.value == null && this.#sent.get(topic) === s) this.#ask(topic)
+            if (!s.came && this.#sent.get(topic) === s) this.#ask(topic)
           },
           this.server.state === 'polling' ? 0 : 1500,
         ) // no socket yet: asked for once meanwhile
@@ -278,8 +287,9 @@ export class Feeds {
       () => {
         if (!s.fns.delete(fn) || s.fns.size || this.#sent.get(topic) !== s) return
         this.#sent.delete(topic)
+        if (!this.sample) this.#last.set(topic, s.res.value)
         clearInterval(s.timer)
-        this.server.unhear(topic) // followed again, it starts from what the monitor says then
+        this.server.unhear(topic) // followed again, the monitor says what it is then
       },
       { first: s.first },
     )
@@ -295,6 +305,7 @@ export class Feeds {
   #put(topic, value, part) {
     const s = this.#sent.get(topic)
     if (!s?.res.put(value, part)) return
+    s.came = true
     s.there()
     for (const fn of [...s.fns]) {
       try {

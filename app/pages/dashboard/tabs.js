@@ -2,10 +2,11 @@
 // mark that opens what can be done with it; double-clicking its name renames it too, in place. A tab is dragged to
 // another place among them.
 //
-//   const t = tabStrip(tabs, { board, can, go, add, named, on }) tabs: the element they go in · board:
-//   stores/ui/dashboard.js
-//     can     { design, configure }   what the menu offers beside renaming, copying and deleting
-//     go(id) to another dashboard · add() to a new one · named() a draft was given a name · on(what) 'design' |
+//   const t = tabStrip(tabs, { at, can, go, made, add, named, on }) tabs: the element they go in · at(): the
+//   dashboard on show (stores/ui/dashboard.js), another one later: observed. One that is coming has a tab and no menu
+//     can()   { design, configure }   what the menu offers beside renaming, copying and deleting
+//     go(id, { apart }) to another dashboard; apart: in a tab of the browser's own · made(saved) a copy was: it is
+//     opened · add() to a new one · named() a draft was given a name · on(what) 'design' |
 //             'configure' | 'drop' | 'gone'
 //   t.busy    its menu is open, or a name is being written: what else is listening for Escape leaves it alone
 import * as mobx from '../../vendor/mobx.esm.js'
@@ -13,23 +14,32 @@ import { esc } from '../../lib/text.js'
 import { menu } from '../../ui/primitive/menu/menu.js'
 import { DRAFT } from '../../stores/ui/dashboard.js'
 
-export function tabStrip(tabs, { board, can, go, add, named, on }) {
+export function tabStrip(tabs, { at, can, go, made, add, named, on }) {
   let opened = null,
-    editing = false
+    editing = false,
+    came = 0 // when the one on show was gone to
   const draw = () => {
     tabs.innerHTML =
-      board.all
-        .map(
+      at()
+        .all.map(
           (x) =>
-            `<button role=tab class="tab${x.id === board.id ? ' on' : ''}" aria-selected="${x.id === board.id}" data-go="${esc(x.id)}" title="${esc(x.title)}"><span>${esc(x.title)}</span>${x.id === board.id ? '<i class=more title="rename, duplicate or delete"></i>' : ''}</button>`,
+            `<button role=tab class="tab${x.id === at().id ? ' on' : ''}" aria-selected="${x.id === at().id}" data-go="${esc(x.id)}" title="${esc(x.title)}"><span>${esc(x.title)}</span>${x.id === at().id && !at().coming ? '<i class=more title="rename, duplicate or delete"></i>' : ''}</button>`,
         )
         .join('') + `<button class="tab add" data-do=new title="new dashboard" aria-label="new dashboard">+</button>`
     tabs.querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }
   draw()
-  mobx.reaction(() => board.all, draw)
+  mobx.reaction(
+    () => at().id,
+    () => {
+      came = performance.now()
+      shut()
+      if (editing) tabs.querySelector('input')?.blur() // the name being written is kept, as on any other way out
+    },
+  )
+  mobx.reaction(() => [at(), at().all], draw)
   // dashboards made, renamed or removed in another window show up when this one is looked at again
-  const fresh = () => board.refresh(() => !editing && !opened && !pull)
+  const fresh = () => at().refresh(() => !editing && !opened && !pull)
   addEventListener('focus', fresh)
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) fresh()
@@ -54,25 +64,25 @@ export function tabStrip(tabs, { board, can, go, add, named, on }) {
   }
   const RENAME = { id: 'rename', name: 'Rename' }
   const all = () =>
-    board.draft
+    at().draft
       ? [RENAME, 'line', { id: 'drop', name: 'Discard' }]
       : [
           RENAME,
           { id: 'copy', name: 'Duplicate' },
-          { id: 'design', name: 'Edit layout', disabled: !can.design },
-          { id: 'configure', name: 'Configure', disabled: !can.configure },
+          { id: 'design', name: 'Edit layout', disabled: !can().design },
+          { id: 'configure', name: 'Configure', disabled: !can().configure },
           'line',
           {
             id: 'ask',
             name: 'Delete…',
             danger: true,
-            disabled: board.all.length < 2,
-            title: board.all.length < 2 ? 'the last dashboard is kept' : null,
+            disabled: at().all.length < 2,
+            title: at().all.length < 2 ? 'the last dashboard is kept' : null,
           },
         ]
   const sure = () => [
     {
-      ask: `Delete “${board.title}”? Its panels and their settings go with it.`,
+      ask: `Delete “${at().title}”? Its panels and their settings go with it.`,
       items: [
         { id: 'keep', name: 'Keep' },
         { id: 'del', name: 'Delete', danger: true },
@@ -89,10 +99,10 @@ export function tabStrip(tabs, { board, can, go, add, named, on }) {
     } else if (what === 'ask') opened.set({ items: sure() })
     else if (what === 'keep') opened.set({ items: all() })
     else if (what === 'copy') {
-      const r = await board.copy()
-      if (r.ok) go(r.body.id)
+      const r = await at().copy()
+      if (r.ok) made(r.body)
     } else if (what === 'del') {
-      const r = await board.remove()
+      const r = await at().remove()
       if (r.ok) on('gone')
       else opened?.set({ items: all() })
     } else on(what)
@@ -116,7 +126,15 @@ export function tabStrip(tabs, { board, can, go, add, named, on }) {
   const tabOf = (did) => [...tabs.querySelectorAll('.tab[data-go]')].find((t) => t.dataset.go === did)
   tabs.addEventListener('pointerdown', (e) => {
     const b = e.target.closest('.tab[data-go]')
-    if (!b || b.dataset.go === DRAFT || editing || e.button !== 0 || e.target.closest('.more') || board.all.length < 2)
+    if (
+      !b ||
+      b.dataset.go === DRAFT ||
+      at().coming ||
+      editing ||
+      e.button !== 0 ||
+      e.target.closest('.more') ||
+      at().all.length < 2
+    )
       return
     pull = { id: b.dataset.go, x: e.clientX, moved: false }
   })
@@ -154,7 +172,7 @@ export function tabStrip(tabs, { board, can, go, add, named, on }) {
     }
     pull.ghost.style.left = `${e.clientX - pull.dx}px`
     const { k, els } = slot(e.clientX),
-      i = board.all.findIndex((d) => d.id === pull.id)
+      i = at().all.findIndex((d) => d.id === pull.id)
     pull.to = k > i ? k - 1 : k // where it lands once it is taken out of where it was
     const edge =
       k < els.length ? els[k].getBoundingClientRect().left : els[els.length - 1].getBoundingClientRect().right
@@ -178,11 +196,11 @@ export function tabStrip(tabs, { board, can, go, add, named, on }) {
     setTimeout(() => {
       pulled = false
     }) // the click that ends a drag opens nothing
-    const i = board.all.findIndex((d) => d.id === p.id)
+    const i = at().all.findIndex((d) => d.id === p.id)
     if (e.type === 'pointercancel' || p.to == null || p.to === i) return
-    const ids = board.all.map((d) => d.id)
+    const ids = at().all.map((d) => d.id)
     ids.splice(p.to, 0, ...ids.splice(i, 1))
-    await board.order(ids)
+    await at().order(ids)
   }
   addEventListener('pointerup', letGo)
   addEventListener('pointercancel', letGo)
@@ -190,19 +208,22 @@ export function tabStrip(tabs, { board, can, go, add, named, on }) {
     const b = e.target.closest('button')
     if (!b || editing || pulled) return
     if (b.dataset.do === 'new') {
-      if (!board.draft) add()
+      if (!at().draft) add()
       return
     }
-    if (b.dataset.go !== board.id) return go(b.dataset.go)
+    if (b.dataset.go !== at().id) return go(b.dataset.go, { apart: e.metaKey || e.ctrlKey })
     if (e.target.closest('.more')) opened ? shut() : open(b)
   })
   tabs.addEventListener('dblclick', (e) => {
+    // a double-click on another tab opened it, and names nothing
+    if (at().coming || performance.now() - came < 600) return
     if (e.target.closest('.tab.on') && !e.target.closest('.more') && !editing) {
       shut()
       rename()
     }
   })
   function rename() {
+    const board = at() // another may be on show by the time it ends
     const label = tabs.querySelector('.tab.on span')
     if (!label) return
     const box = document.createElement('input')

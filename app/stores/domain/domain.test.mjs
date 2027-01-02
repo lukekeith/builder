@@ -81,6 +81,31 @@ test('what changes is told to whoever is looking, with no asking', async () => {
   a.dispose()
   assert.deepEqual(sockets[0].sent.at(-1), { unsub: ['tokens'] })
 })
+test('what was had is there at once for who asks next, and then what it is by now', async () => {
+  const answers = { '/api/view/work': { n: 1 } },
+    { asked, sockets } = monitor(answers),
+    { feeds } = mine(),
+    follow = (seen) => feeds.follow('tokens', (d) => seen.push(d.n)),
+    work = feeds.open('work')
+  const off = follow([])
+  sockets[0].open()
+  sockets[0].say({ topic: 'tokens', state: { n: 1 } })
+  await work.first
+  off()
+  work.dispose()
+  sockets[0].say({ topic: 'project:docs', seq: 4 })
+  answers['/api/view/work'] = { n: 2 }
+  globalThis.fetch = ((now) => async (path) => (await settled(), now(path)))(globalThis.fetch)
+  const seen = [],
+    again = follow(seen),
+    after = feeds.open('work')
+  await Promise.all([again.first, after.first])
+  assert.deepEqual([seen, after.value], [[1], { n: 1 }])
+  sockets[0].say({ topic: 'tokens', state: { n: 2 } })
+  await after.load()
+  assert.deepEqual([seen, after.value], [[1, 2], { n: 2 }])
+  assert.equal(asked.length, 2)
+})
 test('followed only while it is wanted', async () => {
   const { sockets } = monitor()
   let on = false

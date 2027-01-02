@@ -65,6 +65,9 @@ jobs:
       - name: every view goes and leaves nothing behind
         run: npm run mounts
         working-directory: dev
+      - name: another tab, or view of the catalog, is open at once
+        run: npm run tabs
+        working-directory: dev
       - name: all the views on one page look as each does alone
         run: npm run together
         working-directory: dev

@@ -12,30 +12,36 @@
 //   · ⌘Z takes back the last line dragged, and the ones before it
 //   · sizes dragged to, choices made in a title bar, what a view asked to have kept: saved a moment after they change
 // Another page showing the same dashboard is told of each change over the monitor's socket and takes it.
-import { INK } from '../../lib/palette.js'
+// The page has every dashboard (stores/ui/boards.js), so another tab is opened where it is: nothing is loaded, and
+// the monitor is not waited for. Its panels are drawn at once, each under its cover until its records are here. Back
+// and
+// Forward do the same. The layout editor and a draft are still pages of their own, and so is what comes after them.
 import * as mobx from '../../vendor/mobx.esm.js'
-import { providedBy } from '../../lib/context.js'
+import { INK } from '../../lib/palette.js'
 import { GRIDS } from '../../lib/grids.js'
-import { gridView } from '../../lib/gridview.js'
-import { address, domain, session } from '../../lib/here.js'
-import { without } from '../../lib/layout.js'
+import { domain } from '../../lib/here.js'
+import { loaded } from '../../lib/panel.js'
 import { LISTED } from '../../lib/views.js'
+import { Boards } from '../../stores/ui/boards.js'
 import { Dashboard, DRAFT } from '../../stores/ui/dashboard.js'
+import { VIEWS } from '../../views/index.js'
 import { bar } from './bar.js'
-import { configure, keptOf, wasOn } from './configure.js'
+import { keptOf, wasOn } from './configure.js'
 import { designer } from './designer/designer.js'
 import { newDashboard } from './designer/newdash.js'
-import { looking } from './looking.js'
+import { knownOf } from './looking.js'
 import { matrix } from './matrix.js'
 import { arrive, leave } from './passage.js'
-import { panelSettings } from './settings.js'
+import { showing } from './showing.js'
 import { tabStrip } from './tabs.js'
 
 const ME = Math.random().toString(36).slice(2, 10) // this page, so it can tell its own changes from another's
 const CAME = 'builder.draft.from' // the dashboard a draft was asked for from
 const { dashboards } = domain
 const again = () => location.reload(),
-  to = (id) => `/d/${id}`
+  to = (id) => `/d/${id}`,
+  asked = () => /^\/d\/([\w-]+)/.exec(location.pathname)?.[1]
+const RETRY = 2000 // ms: the monitor did not answer, and is asked again
 /** something said in this tab, or in this browser: gone where there is no storage */
 const say = (store, key, value) => {
   try {
@@ -53,138 +59,130 @@ const said = (store, key) => {
 }
 const tab = () => sessionStorage
 
+const SILENT = `<p style="padding:24px;line-height:1.6;color:${INK.dim}">The monitor is not answering. Start it with <b style="color:${INK.text}">npm run dev:all</b>`
+
 export async function dashboard(root, top) {
-  const list = (await dashboards.list()).body
+  const want = asked(),
+    designs = new URLSearchParams(location.search).has('design')
+  // what it cannot do without is asked for at once, not one after another
+  const [{ body: list }, wanted, known] = await Promise.all([
+    dashboards.list(),
+    want && want !== DRAFT ? dashboards.get(want) : null,
+    knownOf(domain),
+  ])
   if (!list?.length) {
-    root.innerHTML = `<p style="padding:24px;line-height:1.6;color:${INK.dim}">The monitor is not answering. Start it with <b style="color:${INK.text}">npm run dev:all</b>, then load this page again.</p>`
+    root.innerHTML = `${SILENT}, then load this page again.</p>`
     return
   }
-  const want = /^\/d\/([\w-]+)/.exec(location.pathname)?.[1],
-    id = want === DRAFT || list.some((d) => d.id === want) ? want : list[0].id
+  const id = want === DRAFT || list.some((d) => d.id === want) ? want : list[0].id
   if (want && want !== id) history.replaceState(null, '', '/')
-  const board = new Dashboard(dashboards, {
-      by: ME,
-      id,
-      saved: id === DRAFT ? null : (await dashboards.get(id)).body,
-      list,
-      again,
-      held: new URLSearchParams(location.search).has('design') ? null : keptOf(id),
-    }),
-    { draft, blank } = board
+  const boards = new Boards(dashboards, domain.feeds, {
+    by: ME,
+    list,
+    held: (of) => (designs ? null : keptOf(of)),
+    again,
+    gone: () => location.replace('/'),
+  })
+  const draft = id === DRAFT ? new Dashboard(dashboards, { by: ME, id, list, again }) : null
+  if (!draft) {
+    if (wanted?.ok && id === want) boards.keep(wanted.body)
+    const { board } = await boards.load(id)
+    if (!board) {
+      root.innerHTML = `${SILENT}, then load this page again.</p>`
+      return
+    }
+    boards.show(id)
+  }
+  const at = () => draft ?? boards.now
   mobx.autorun(() => {
-    document.title = `${board.title} · Builder`
+    document.title = `${at().title} · Builder`
   })
   matrix(root) // the points behind everything: seen through empty panels, and the drawing board's own
-  // ?design: this dashboard's layout back on the drawing board
-  const designing = !blank && new URLSearchParams(location.search).has('design')
+  addEventListener('pagehide', () => boards.leave()) // leaving with a change not yet written: it is sent on the way out
 
-  const provide = () =>
-    session.selection.provide(
-      providedBy(
-        board.cells.map((c) => c.m),
-        LISTED,
-      ),
-    )
-  provide()
-  const { projects } = await looking({
-    domain,
-    session,
-    focus: board.focus,
-    everything: LISTED.some((v) => v.name === 'running-now' && v.approved),
-  })
-  mobx.reaction(
-    () => session.selection.now,
-    (f) => board.keepFocus(f),
-  )
-  addEventListener('pagehide', () => board.leave()) // leaving with a change not yet written: it is sent on the way out
-
-  // ── the panels ──
-  let vizzes = null,
-    configuring = false
-  const settings = async (c) => {
-    vizzes ??= (await dashboards.views()).body ?? []
-    panelSettings(c, {
-      session,
-      domain,
-      linked: address.all('run'),
-      root,
-      board,
-      grid,
-      vizzes,
-      projects,
-      refreshed: provide,
-      again,
-    })
+  // ── the panels, unless this page is a drawing board ──
+  const { blank } = at(),
+    drawn = !blank && !designs
+  let on = null,
+    turn = 0
+  const show = () => {
+    on = showing(root, { board: boards.now, domain, known, again })
+    window.BUILDER.session = on.session
+    return on
   }
-  const grid =
-    blank || designing
-      ? null
-      : gridView(root, board.tree, {
-          session,
-          domain,
-          linked: address.all('run'),
-          changed: (what, node) => board.changed(what, node),
-          moving: () => board.moving(),
-          settings,
-        })
-  const remove = async (c) => {
-    const layout = without(board.tree, c)
-    if (layout) {
-      await board.relayout(layout)
-      again()
+  /** the dashboard the address names now, in place of the one on show */
+  async function open(id) {
+    const mine = ++turn
+    if (on?.dispose()) boards.forget(boards.now.id) // what is held of it is put on it again when it comes back
+    if (boards.get(id)?.unsaved && !wasOn(id)) boards.forget(id) // another has been configured since: that is let go
+    on = null
+    boards.show(id)
+    if (boards.now.coming) {
+      const { board, status } = await boards.load(id)
+      if (mine !== turn) return
+      if (status === 404) return location.replace('/')
+      if (!board) {
+        root.innerHTML = `${SILENT}: this dashboard opens as soon as it does.</p>`
+        setTimeout(() => mine === turn && open(id), RETRY)
+        return
+      }
+      boards.show(id)
     }
+    if (boards.now.blank) return again() // it has no layout: it opens on the drawing board
+    show().draw()
   }
-  const cover = () => {
-    if (!grid || configuring) return
-    configuring = true
-    configure(root, {
-      board,
-      grid,
-      settings,
-      remove,
-      again,
-      gone: () => {
-        configuring = false
+  const go = (other, { apart = false } = {}) => {
+    if (apart) return window.open(to(other))
+    if (draft) return abandon(to(other))
+    if (!drawn) return (location.href = to(other))
+    history.pushState(null, '', to(other))
+    open(other)
+  }
+  if (drawn) {
+    const first = show()
+    addEventListener('popstate', () => open(asked() ?? at().all[0].id))
+    first.ready.then(() => {
+      first.draw()
+      if (on === first) arrive(root) // out of the layout editor: the views come in
+    })
+    // the others, and what draws their views, are here by the time they are asked for
+    mobx.reaction(
+      () => at().all.map((d) => d.id),
+      async (ids) => {
+        await boards.warm(ids)
+        for (const name of new Set(ids.flatMap((of) => boards.get(of)?.cells.map((c) => c.m) ?? []))) {
+          const view = VIEWS[LISTED.find((x) => x.id === name)?.name]
+          if (view) await loaded(view).catch(() => {}) // it says so itself, where it is drawn
+        }
       },
-    })
+      { fireImmediately: true, equals: mobx.comparer.structural },
+    )
   }
-  if (grid && wasOn(id)) queueMicrotask(cover)
-  if (grid)
-    addEventListener('keydown', (e) => {
-      if (e.key.toLowerCase() !== 'z' || !(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey) return
-      // a field has an undo of its own; what is open over the panels has the keys; a line in hand is let go of first
-      if (configuring || e.defaultPrevented || e.target.closest?.('input, textarea, select, [contenteditable]')) return
-      if (document.querySelector('.dialog, .menu, .troubles, .select-menu, .outline, .split-dragging')) return
-      if (!board.undo()) return
-      e.preventDefault()
-      grid.set()
-    })
 
   // ── its layout ──
   const edit = () =>
     leave(root, () => {
-      location.href = `${to(id)}?design`
+      location.href = `${to(at().id)}?design`
     })
-  if (grid) arrive(root) // out of the layout editor: the views come in
   /**
    * the layout editor's answer is written, and the page drawn from it; one changed elsewhere meanwhile is taken instead
    */
   const write = async (body, then = again) => {
-    const r = await board.change(body)
+    const r = await at().change(body)
     if (r.ok || r.status === 409) then()
   }
   const makeAndOpen = async (body) => {
-    const made = await board.make(body)
+    const made = await at().make(body)
     if (made) location.replace(to(made))
   }
   // the ready-made ones that ship with Builder (lib/grids.js): the monitor plants one, panels, views and settings
   const ready = GRIDS.map((g) => ({ id: g.id, name: g.title, note: g.about, tree: pictured(g.layout) }))
   let drawing = null,
     strip = null
-  if (designing) {
+  if (!blank && designs) {
     const back = () => leave(root, () => location.replace(to(id)))
     designer(root, {
-      start: onBoard(board.layout, board.panels),
+      start: onBoard(at().layout, at().panels),
       cancel: back,
       done: (layout) => write({ layout }, back),
     })
@@ -194,7 +192,7 @@ export async function dashboard(root, top) {
     const escape = () => {
       if (strip.busy || document.querySelector('.troubles')) return
       const from = said(tab, CAME)
-      location.replace(board.others.some((x) => x.id === from) ? to(from) : '/')
+      location.replace(at().others.some((x) => x.id === from) ? to(from) : '/')
     }
     drawing = designer(root, {
       presets: ready,
@@ -205,15 +203,10 @@ export async function dashboard(root, top) {
     })
   }
 
-  // ── another page changed this dashboard: take it ──
-  domain.feeds.on(`dashboard:${id}`, (m) => {
-    if (m && board.take(m) === 'gone') location.replace('/')
-  })
-
   // ── the bar ──
   /** away from a draft: what has been drawn is kept */
-  const abandon = async (href) => {
-    await board.settle(drawing?.drawn())
+  async function abandon(href) {
+    await draft.settle(drawing?.drawn())
     location.replace(href)
   }
   const over = bar(top, { domain })
@@ -225,27 +218,34 @@ export async function dashboard(root, top) {
       }
     })
   strip = tabStrip(over.tabs, {
-    board,
-    can: { design: !blank && !designing, configure: !!grid },
-    go: (other) => (draft ? abandon(to(other)) : (location.href = to(other))),
+    at,
+    can: () => ({ design: drawn && !at().coming, configure: drawn && !at().coming }),
+    go,
+    made(saved) {
+      if (drawn) {
+        boards.keep(saved)
+        at().put([...at().others, { id: saved.id, title: saved.title }])
+      }
+      go(saved.id)
+    },
     add: () =>
       newDashboard({
         presets: ready,
         async make(body) {
-          const made = await board.make({ title: 'New dashboard', ...body })
+          const made = await at().make({ title: 'New dashboard', ...body })
           if (made) location.href = to(made)
           return !!made
         },
         custom() {
-          say(tab, CAME, id)
+          say(tab, CAME, at().id)
           location.href = `${to(DRAFT)}?draw`
         },
       }),
     named: () => {
       const layout = drawing.drawn()
-      makeAndOpen({ title: board.title, ...(layout ? { layout } : null) })
+      makeAndOpen({ title: draft.title, ...(layout ? { layout } : null) })
     },
-    on: (what) => (what === 'design' ? edit() : what === 'configure' ? cover() : location.replace('/')),
+    on: (what) => (what === 'design' ? edit() : what === 'configure' ? on?.configure() : location.replace('/')),
   })
 }
 /** a saved layout as the layout editor starts from it: each panel by its name */

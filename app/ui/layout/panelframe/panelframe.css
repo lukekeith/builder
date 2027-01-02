@@ -40,7 +40,7 @@
 }
 /* a panel whose view is being loaded with other data (panel.loading, lib/panel.js): a dark overlay over it at once,
    and a white ring in its middle when it takes a moment */
-.panelframe > .wait {
+.panelframe-wait {
   position: absolute;
   inset: 0;
   z-index: 1;
@@ -53,12 +53,12 @@
     opacity 0.16s,
     visibility 0s 0.16s;
 }
-.panelframe > .wait.on {
+.panelframe-wait.on {
   opacity: 1;
   visibility: visible;
   transition: opacity 0.06s;
 }
-.panelframe > .wait i {
+.panelframe-wait i {
   width: 22px;
   height: 22px;
   box-sizing: border-box;
@@ -67,7 +67,7 @@
   border-radius: 50%;
   opacity: 0;
 }
-.panelframe > .wait.on i {
+.panelframe-wait.on i {
   animation:
     panelframe-turn 0.8s linear infinite,
     panelframe-show 0.15s 0.15s forwards;
@@ -83,7 +83,7 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .panelframe > .wait.on i {
+  .panelframe-wait.on i {
     animation: panelframe-show 0.15s 0.15s forwards;
   }
 }
