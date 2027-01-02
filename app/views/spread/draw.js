@@ -9,7 +9,8 @@
 //              it. Drag turns it too, and a double click turns it back. It is only ever turned: how it is framed is
 //              worked out for the whole way round, and stays
 //   · live     the heights may follow what is going on now instead: tokens a second, or runs at work (pulse.js)
-//   · on a dashboard looking back it shows that moment: what was over by then, and what was at work
+//   · on a dashboard looking back it shows that moment: what was over by then, and what was at work. However fast it is
+//     played, only the peaks go faster: what flows over them keeps to its own speed
 //
 // Records: the work feed, the measure feed for anything but working time and tool calls, the tokensNow feed (and the
 // measure feed's tokens, for looking back) where something follows what is written, which agents are at work now (the
@@ -584,7 +585,7 @@ export async function mount(panel) {
     }
     if (!dirty && !(gliding && dt)) return
     dirty = gliding = false
-    if (three.move(still() || at != null ? Infinity : dt)) gliding = true
+    if (three.move(still() ? Infinity : dt)) gliding = true
     for (const [id, d] of globs) {
       if (d.over) {
         d.gone += still() || at != null ? 1 : dt / OFF

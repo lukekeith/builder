@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Everything running — three ways</title>
+<style>
+  :root { color-scheme: dark }
+  body { margin: 0; background: #06080c; color: #e8ecf2; font: 13px/1.4 -apple-system, 'Inter', system-ui, sans-serif; height: 100vh; display: flex; flex-direction: column }
+  header { display: flex; gap: 10px; align-items: center; padding: 12px 16px; flex-wrap: wrap }
+  header p { margin: 0 0 0 6px; color: #8d97a8; flex: 1; min-width: 260px }
+  .set { display: flex; border: 1px solid #333945; border-radius: 7px; overflow: hidden }
+  button { background: none; border: 0; border-right: 1px solid #333945; color: #8d97a8; font: inherit; padding: 6px 12px; cursor: pointer }
+  button:last-child { border: 0 }
+  button.on { background: #181e2b; color: #fff; font-weight: 600 }
+  button:focus-visible { outline: 2px solid #338ced; outline-offset: -2px }
+  #box { flex: 1; margin: 0 16px 16px; border: 1px solid #333945; border-radius: 9px; position: relative; min-height: 0; overflow: hidden }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100% }
+  #tip { position: absolute; pointer-events: none; background: #11151c; border: 1px solid #454d5c; border-radius: 7px; padding: 8px 11px; max-width: 260px; display: none }
+  #tip b { display: block } #tip span { color: #8d97a8 }
+</style>
+<header>
+  <div class="set" id="which"><button data-v="0">1 · One timeline</button><button data-v="1">2 · Branches</button><button data-v="2">3 · Tiles</button></div>
+  <div class="set" id="many"><button data-n="4">quiet</button><button data-n="9">busy</button><button data-n="18">very busy</button></div>
+  <div class="set" id="names"><button data-names="above">names above</button><button data-names="below">names below</button></div>
+  <p id="about"></p>
+</header>
+<div id="box"><canvas></canvas><div id="tip"></div></div>
+<script>
+const INK = { bg: '#06080c', text: '#e8ecf2', dim: '#8d97a8', faint: '#6d778a', blue: '#338ced', teal: '#00a888', amber: '#d28e05', purple: '#9887ef', pink: '#e24d8b', orange: '#e76624', green: '#3fb950', sky: '#81c9fa', hot: '#ff4d5a', grey: '#aebcd6', rule: '#3a4760' }
+const fade = (h, a) => `rgba(${[1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16))},${a})`
+const WORK = { audit: INK.orange, plan: INK.grey, implement: INK.teal, review: INK.pink, fix: INK.purple, walk: INK.amber, ship: INK.green, explored: INK.blue, edited: INK.teal, ran: INK.purple, tested: INK.amber }
+const PROJECT = { shop: INK.blue, blog: INK.pink, docs: INK.amber, mobile: INK.teal, billing: INK.purple }
+const ABOUT = [
+  'Every running thing is a row on one clock. Features climb toward their merge, sessions are bands of what they did, and everything meets at now. Time is even: scroll to zoom it, double click to put it back, drag up and down when there is more. What began earlier runs in from the left.',
+  'Everything leaves one trunk: fleets above, sessions below. A line is as thick as the work going on, colored by kind, and its agents fork off it. A forecast curves back to the trunk.',
+  'No clock. Each running thing is a tile, larger the more agents it has. It fills as it gets done, with a block for each agent at work.',
+]
+
+// ---- made-up records: minutes, 0 is when the page opened. They go on past it, and only what is before now is drawn
+function rng(s) { return () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646 }
+function feature(name, project, seed, tasks, ago, waits) {
+  const r = rng(seed), steps = []
+  let t = -ago, p = 0
+  const add = (k, len, to, task) => { len *= 0.7 + 0.6 * r(); steps.push({ k, a: t, b: t + len, p0: p, p1: to, task }); t += len; p = to }
+  add('audit', 9, 0.05); add('plan', 14, 0.1)
+  for (let i = 1; i <= tasks; i++) { const top = 0.1 + (0.74 * i) / tasks, d = 0.74 / tasks
+    add('implement', 15, top - d * 0.3, i); add('review', 5, top - (r() < 0.35 ? d * 0.15 : 0), i); if (p < top - 1e-6) add('fix', 5, top, i) }
+  add('walk', 22, 0.96); add('ship', 6, 1)
+  return { kind: 'fleet', name, project, steps, start: -ago, tasks, end: t, stuck: waits ? -waits : null, agents: [] }
+}
+function session(name, project, seed, ago, agents, waits) {
+  const r = rng(seed), steps = [], out = []
+  let t = -ago
+  while (t < 200) { const k = ['explored', 'explored', 'edited', 'edited', 'edited', 'ran', 'tested'][Math.floor(r() * 7)], len = 1 + r() * 7
+    steps.push({ k, a: t, b: t + len, ticks: Array.from({ length: 2 + Math.floor(r() * 7) }, () => t + r() * len).sort((a, b) => a - b) }); t += len + (r() < 0.2 ? 4 * r() : 0.3) }
+  for (let i = 0; i < agents * 3; i++) { const a = -ago * 0.8 + ((i + r()) * (ago * 0.8 + 120)) / (agents * 3); out.push({ k: ['implement', 'review', 'explored'][Math.floor(r() * 3)], a, b: a + 12 + r() * 25, lane: i % agents }) }
+  return { kind: 'session', name, project, steps, start: -ago, stuck: waits ? -waits : null, agents: out }
+}
+const ALL = [
+  feature('checkout-address-book', 'shop', 11, 5, 84), session('Cart totals', 'shop', 21, 95, 2), feature('returns-portal', 'shop', 32, 8, 135), session('Comment threads', 'blog', 45, 34, 0),
+  session('Search index', 'docs', 57, 260, 3), feature('push-alerts', 'mobile', 63, 12, 215), session('Invoice PDF', 'billing', 78, 150, 1, 7), feature('author-pages', 'blog', 84, 4, 26), session('Release notes', 'docs', 91, 12, 0),
+  feature('tax-rules', 'billing', 101, 9, 240, 18), session('Login screen', 'mobile', 113, 70, 1), session('Price rounding', 'shop', 127, 48, 0), feature('offline-sync', 'mobile', 131, 14, 290), session('Image sizes', 'blog', 142, 180, 2),
+  session('Refund flow', 'billing', 155, 22, 1), feature('glossary', 'docs', 163, 6, 62), session('Flaky test', 'shop', 177, 8, 0), session('Theme colors', 'mobile', 189, 120, 1),
+]
+// ---- at a moment
+const until = (it, now) => (it.stuck != null ? Math.min(now, it.stuck) : now)
+const progress = (f, t) => { const s = f.steps.findLast((s) => s.a <= t); return !s ? 0 : s.p0 + (s.p1 - s.p0) * Math.min(1, (t - s.a) / (s.b - s.a)) }
+const doing = (it, t) => it.steps.findLast((s) => s.a <= t)
+const agentsAt = (it, t) => it.kind === 'fleet' ? [{ k: doing(it, t)?.k ?? 'audit' }] : it.agents.filter((a) => a.a <= t && a.b > t)
+/** when it may merge: from how fast it has gone, so it slides as it goes, and firms up as it gets there */
+const eta = (f, now) => { const p = Math.max(0.06, progress(f, until(f, now))), rest = ((f.end - f.start) * (1 - p)) * (1 + 0.12 * Math.sin(p * 9)); return { at: now + rest, give: 4 + rest * 0.3 } }
+
+const cv = document.querySelector('canvas'), g = cv.getContext('2d'), box = document.getElementById('box'), tip = document.getElementById('tip')
+let W, H, view = +(new URLSearchParams(location.search).get('v') ?? 1) - 1, many = +(new URLSearchParams(location.search).get('n') ?? 9), now = 0, hits = [], mouse = null
+const size = () => { const d = devicePixelRatio || 1; W = box.clientWidth; H = box.clientHeight; cv.width = W * d; cv.height = H * d; g.setTransform(d, 0, 0, d, 0, 0) }
+const text = (s, x, y, c = INK.text, { w = 400, size = 12, al = 'left', max = 0 } = {}) => { g.font = `${w} ${size}px -apple-system, Inter, system-ui, sans-serif`; g.textAlign = al; g.fillStyle = c
+  if (max && g.measureText(s).width > max) { while (s.length > 1 && g.measureText(s + '…').width > max) s = s.slice(0, -1); s += '…' } g.fillText(s, x, y) }
+const rect = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h) }
+const line = (pts, c, w = 1) => { g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.strokeStyle = c; g.lineWidth = w; g.stroke() }
+const dot = (x, y, r, c, hollow) => { g.beginPath(); g.arc(x, y, r, 0, 7); if (hollow) { g.fillStyle = INK.bg; g.fill(); g.strokeStyle = c; g.lineWidth = 2; g.stroke() } else { g.fillStyle = c; g.fill() } }
+const short = (m) => (m < 60 ? `${Math.max(1, Math.round(m))}m` : `${Math.round(m / 60)}h`)
+
+/** one clock for what began minutes ago and what began hours ago: the nearer to now, the wider */
+function clock(left, nowX, right, far) {
+  const K = 18, f = (m) => Math.log1p(m / K), back = nowX - left, on = right - nowX, most = f(far)
+  return (t) => { const m = t - now; return m <= 0 ? Math.max(left, nowX - (back * f(-m)) / most) : Math.min(right, nowX + (on * f(m)) / f(420)) }
+}
+function axis(x, left, nowX, far, bottom) {
+  for (const m of [5, 15, 30, 60, 120, 240, 420]) {
+    if (m < far) { const X = x(now - m); line([[X, 8], [X, bottom]], fade(INK.rule, 0.35)); text(short(m), X, bottom + 16, INK.faint, { size: 11, al: 'center' }) }
+    if (m === 30 || m === 120 || m === 420) { const X = x(now + m); if (X < W - 12) { line([[X, 8], [X, bottom]], fade(INK.rule, 0.2)); text(`+${short(m)}`, X, bottom + 16, fade(INK.faint, 0.8), { size: 11, al: 'center' }) } }
+  }
+}
+let scroll = 0, over = 0, above = new URLSearchParams(location.search).get('names') !== 'below'
+let span = 180 // minutes to the left of now
+/** the same number of minutes to every inch, both sides of now */
+const even = (left, nowX) => (t) => nowX + ((t - now) * (nowX - left)) / span
+function times(x, left, bottom) {
+  const perMin = x(now + 1) - x(now), step = [1, 2, 5, 10, 15, 30, 60, 120, 240, 480].find((m) => m * perMin >= 70) ?? 480, zero = new Date(opened), mins = zero.getHours() * 60 + zero.getMinutes()
+  for (let m = Math.ceil((mins + now - span) / step) * step; ; m += step) {
+    const X = x(m - mins); if (X > W - 10) break
+    line([[X, 8], [X, bottom]], fade(INK.rule, 0.35))
+    if (X > left + 20 && Math.abs(X - x(now)) > 34) text(`${String(Math.floor((((m / 60) % 24) + 24) % 24)).padStart(2, '0')}:${String(((m % 60) + 60) % 60).padStart(2, '0')}`, X, bottom + 16, INK.faint, { size: 11, al: 'center' })
+  }
+}
+const opened = Date.now()
+const nowLine = (X, bottom) => { line([[X, 6], [X, bottom]], '#fff', 1.5); text('now', X, bottom + 16, '#fff', { size: 11, w: 600, al: 'center' }) }
+const waitTag = (X, y) => { g.font = '600 11px -apple-system, Inter, system-ui'; const w = g.measureText('needs you').width + 12; rect(X + 6, y - 9, w, 18, INK.hot); text('needs you', X + 12, y + 4, '#fff', { size: 11, w: 600 }) }
+
+// ---- 1: one timeline
+function timeline(list) {
+  // features together on top, the one nearest its merge first; then sessions, the longest going first
+  const order = [...list].sort((a, b) => (a.kind === b.kind ? (a.kind === 'fleet' ? progress(b, 0) - progress(a, 0) : a.start - b.start) : a.kind === 'fleet' ? -1 : 1))
+  const GUT = 0, LAB = 22, nowX = GUT + (W - GUT) * 0.7, bottom = H - 26, x = even(GUT, nowX)
+  times(x, GUT, bottom)
+  const parts = order.map((o) => (o.kind === 'fleet' ? 1.7 : 1)), room = bottom - 10, unit = Math.min(74, room / parts.reduce((a, b) => a + b, 0))
+  // each has its least height, its name under it included; past that the list is dragged up and down
+  const high = order.map((o, i) => Math.max(unit * parts[i], o.kind === 'fleet' ? 64 : 44)), sum = high.reduce((a, b) => a + b, 0)
+  over = Math.max(0, sum - room); scroll = Math.min(scroll, over)
+  let y = 8 - scroll
+  g.save(); g.beginPath(); g.rect(0, 6, W, bottom - 6); g.clip()
+  order.forEach((it, i) => {
+    const h = high[i], top = y + (above ? LAB : 4), base = y + h - (above ? 4 : LAB), name = above ? y + 15 : base + 17, t = until(it, now), col = PROJECT[it.project]
+    hits.push({ it, x: 0, y, w: W, h })
+    rect(10, name - 8, 8, 8, col)
+    text(it.name, 24, name, INK.text, { w: it.kind === 'fleet' ? 600 : 400, size: 12, max: nowX - 40 })
+    g.save(); g.beginPath(); g.rect(GUT, 0, W - GUT - 1, H); g.clip()
+    if (it.kind === 'fleet') {
+      const Y = (p) => base - 3 - p * (base - top - 6), pts = [[x(it.start), Y(0)]]
+      for (const s of it.steps) { if (s.a > t) break; const b = Math.min(s.b, t), p = progress(it, b), n = 5; for (let k = 1; k <= n; k++) { const m = s.a + ((b - s.a) * k) / n; pts.push([x(m), Y(progress(it, m))]) } }
+      if (t < now) pts.push([x(now), Y(progress(it, t))])
+      g.beginPath(); g.moveTo(x(it.start), base); pts.forEach((p) => g.lineTo(...p)); g.lineTo(x(now), base); g.fillStyle = fade(col, 0.2); g.fill()
+      for (const s of it.steps) { if (s.a > t) break; const b = Math.min(s.b, t), q = []; for (let k = 0; k <= 5; k++) { const m = s.a + ((b - s.a) * k) / 5; q.push([x(m), Y(progress(it, m))]) } line(q, WORK[s.k], 2.5); rect(x(s.a), base, Math.max(1, x(b) - x(s.a)), 3, WORK[s.k]) }
+      const p = progress(it, t)
+      if (t < now) { line([[x(t), Y(p)], [x(now), Y(p)]], fade(INK.hot, 0.8), 2); waitTag(x(now), Y(p)) }
+      else {
+        // what is to come: a step for each task still to build, then the stretch to the merge, looser the further off it is
+        const e = eta(it, now), E = x(e.at), q = [[x(now), Y(p)]], left = it.steps.filter((s) => s.k === 'implement' && s.a > now).length + 1
+        for (let k = 1; k <= left; k++) { const X = x(now + ((e.at - now) * k) / left); q.push([X, q.at(-1)[1]], [X, Y(p + ((1 - p) * k) / left)]) }
+        rect(x(e.at - e.give), Y(1) - 1, x(e.at + e.give) - x(e.at - e.give), 3, fade(INK.green, 0.45))
+        line(q, fade(INK.grey, 0.45), 1.5); line([[E, Y(1)], [E, base]], fade(INK.grey, 0.3), 1.5); dot(E, base, 4, INK.green, true)
+        if (E > W - 8) text(`${short(e.at - now)} to go`, W - 12, base - 6, INK.dim, { size: 11, al: 'right' })
+        text(`${Math.round(p * 100)}%`, x(now) + 8, Math.min(base - 5, Math.max(top + 11, Y(p) + 15)), INK.text, { w: 600, size: 11 })
+      }
+      dot(x(now), Y(p), 3.5, '#fff')
+    } else {
+      const bh = base - top, by = top, lanes = Math.max(0, ...it.agents.map((a) => a.lane + 1)), ah = lanes ? Math.min(3, bh / 4) : 0, room = lanes ? lanes * (ah + 1) + 1 : 0
+      for (const s of it.steps) { if (s.a > t) break; const X = x(s.a), w = Math.max(1, x(Math.min(s.b, t)) - X - 1); rect(X, by + room, w, bh - room, fade(WORK[s.k], 0.3)); for (const k of s.ticks) if (k <= t) rect(x(k), by + bh - Math.min(5, bh / 3), 2, Math.min(5, bh / 3), WORK[s.k]) }
+      for (const a of it.agents) if (a.a <= t) rect(x(a.a), by + a.lane * (ah + 1), Math.max(2, x(Math.min(a.b, t)) - x(a.a)), ah, WORK[a.k])
+      if (t < now) { rect(x(t), by + bh / 2 - 1, x(now) - x(t), 2, INK.hot); waitTag(x(now), by + bh / 2) }
+      else { const on = agentsAt(it, now); on.forEach((a, k) => rect(x(now) + 8 + k * 9, by + bh / 2 - 3, 6, 6, WORK[a.k])) }
+    }
+    g.restore()
+    y += h
+  })
+  g.restore()
+  // what is out of sight below is counted, and whether any of it waits on a person
+  const under = hits.filter((h) => h.y + h.h / 2 > bottom), stuck = under.filter((h) => until(h.it, now) < now).length
+  if (under.length) { const say = `${under.length} more below${stuck ? ` · ${stuck} need${stuck === 1 ? 's' : ''} you` : ''}`; g.font = '600 11px -apple-system, Inter, system-ui'; const w = g.measureText(say).width + 16; rect(W - w - 8, bottom - 24, w, 20, stuck ? INK.hot : '#181e2b'); text(say, W - 16, bottom - 10, '#fff', { size: 11, w: 600, al: 'right' }) }
+  nowLine(nowX, bottom)
+}
+
+// ---- 2: branches
+function branches(list) {
+  const nowX = W * 0.66, left = 14, far = Math.max(...list.map((l) => now - l.start)) * 1.08, x = clock(left, nowX, W - 14, far), bottom = H - 26
+  const up = list.filter((l) => l.kind === 'fleet').sort((a, b) => b.start - a.start), down = list.filter((l) => l.kind === 'session').sort((a, b) => b.start - a.start)
+  const trunk = 12 + ((bottom - 24) * (up.length + 0.6)) / (up.length + down.length + 1.2), gapU = (trunk - 24) / Math.max(1, up.length), gapD = (bottom - 18 - trunk) / Math.max(1, down.length)
+  axis(x, left, nowX, far, bottom)
+  line([[left, trunk], [nowX, trunk]], INK.grey, 4); line([[nowX, trunk], [W - 14, trunk]], fade(INK.grey, 0.22), 4)
+  const draw = (it, lane, gap, way) => {
+    const t = until(it, now), y = trunk + way * (lane + 1) * gap * 0.94, X0 = x(it.start), bend = Math.min(40, (nowX - X0) * 0.45), col = PROJECT[it.project]
+    hits.push({ it, x: X0, y: y - gap / 2, w: W - X0, h: gap })
+    const curve = (xa, ya, xb, yb, c, w) => { g.beginPath(); g.moveTo(xa, ya); g.bezierCurveTo(xa + (xb - xa) * 0.55, ya, xa + (xb - xa) * 0.45, yb, xb, yb); g.strokeStyle = c; g.lineWidth = w; g.stroke() }
+    curve(X0, trunk, X0 + bend, y, fade(INK.grey, 0.45), 2); dot(X0, trunk, 3.5, col)
+    const thick = (k) => (it.kind === 'fleet' ? 5 : 3 + 2 * it.agents.filter((a) => a.a < k && a.b > k).length)
+    for (const s of it.steps) { if (s.a > t) break; const a = Math.max(x(s.a), X0 + bend), b = x(Math.min(s.b, t)); if (b > a) line([[a, y], [b, y]], WORK[s.k], Math.min(thick((s.a + s.b) / 2), gap * 0.4)) }
+    // its agents: out from it, along, and back; those out now are open at the line
+    const forks = it.kind === 'fleet' ? it.steps.filter((s) => s.k === 'review' || s.k === 'implement') : it.agents
+    for (const a of forks) { if (a.a > t) continue; const A = x(a.a), B = x(Math.min(a.b, t)), off = Math.min(gap * 0.3, 14) * (it.kind === 'fleet' ? (a.k === 'review' ? 1 : 0.6) : 0.55 + 0.45 * (a.lane ?? 0)) * way; if (B - A < 5 || A < X0 + bend) continue
+      const e = Math.min(9, (B - A) / 3); g.beginPath(); g.moveTo(A, y); g.quadraticCurveTo(A + e * 0.4, y + off, A + e, y + off); g.lineTo(B - (a.b <= t ? e : 0), y + off); if (a.b <= t) g.quadraticCurveTo(B - e * 0.4, y + off, B, y); g.strokeStyle = fade(WORK[a.k], a.b > t ? 1 : 0.55); g.lineWidth = 1.5; g.stroke(); if (a.b > t) dot(B, y + off, 2.5, WORK[a.k]) }
+    if (t < now) line([[x(t), y], [nowX, y]], INK.hot, 2)
+    let tx = nowX + 12
+    if (it.kind === 'fleet' && t === now) { const e = eta(it, now), E = Math.max(x(e.at), nowX + 40); line([[nowX, y], [E - 30, y]], fade(INK.grey, 0.35), 2); curve(E - 30, y, E, trunk, fade(INK.grey, 0.35), 2); dot(E, trunk, 4.5, INK.green, true) }
+    dot(nowX, y, 4.5, t < now ? INK.hot : '#fff')
+    if (gap > 11) { text(it.name, tx, y - 7, INK.text, { w: it.kind === 'fleet' ? 600 : 400, size: gap < 20 ? 10 : 12, max: W - tx - 60 }); if (it.kind === 'fleet' && t === now) { g.font = '600 12px -apple-system, Inter, system-ui'; text(`${Math.round(progress(it, t) * 100)}%`, tx + Math.min(g.measureText(it.name).width, W - tx - 60) + 9, y - 7, INK.dim, { size: 11 }) } }
+    if (t < now) { g.font = '600 12px -apple-system, Inter, system-ui'; waitTag(tx + g.measureText(it.name).width, y - 11) }
+  }
+  up.forEach((it, i) => draw(it, i, gapU, -1)); down.forEach((it, i) => draw(it, i, gapD, 1))
+  nowLine(nowX, bottom)
+}
+
+// ---- 3: tiles
+function tiles(list) {
+  const weight = (it) => (it.kind === 'fleet' ? 2.6 : 1.15 + 0.5 * Math.max(0, ...it.agents.map((a) => a.lane + 1))), items = [...list].sort((a, b) => weight(b) - weight(a)), all = items.reduce((n, i) => n + weight(i), 0)
+  // rows of them, each as near to square as it goes
+  const lay = (items, x, y, w, h, sum) => {
+    if (!items.length) return
+    const wide = w >= h * 1.3; let best = null
+    for (let n = 1, s = 0; n <= items.length; n++) { s += weight(items[n - 1]); const th = ((wide ? w : h) * s) / sum, worst = Math.max(...items.slice(0, n).map((i) => { const l = ((wide ? h : w) * weight(i)) / s, r = (wide ? th / l : l / th) / 1.7; return Math.max(r, 1 / r) })); if (!best || worst < best.worst) best = { n, s, th, worst } }
+    let o = 0
+    for (const it of items.slice(0, best.n)) { const l = ((wide ? h : w) * weight(it)) / best.s; wide ? tile(it, x, y + o, best.th, l) : tile(it, x + o, y, l, best.th); o += l }
+    wide ? lay(items.slice(best.n), x + best.th, y, w - best.th, h, sum - best.s) : lay(items.slice(best.n), x, y + best.th, w, h - best.th, sum - best.s)
+  }
+  const tile = (it, x, y, w, h) => {
+    x += 3; y += 3; w -= 6; h -= 6; hits.push({ it, x, y, w, h })
+    const t = until(it, now), col = PROJECT[it.project]
+    g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip()
+    rect(x, y, w, h, '#0b0e14')
+    if (it.kind === 'fleet') {
+      const p = progress(it, t), fy = y + h * (1 - p); rect(x, fy, w, h * p, fade(col, 0.26)); rect(x, fy - 1, w, 2, col)
+      text(`${Math.round(p * 100)}%`, x + w - 11, y + 23, INK.text, { w: 600, size: Math.min(20, h / 5), al: 'right' })
+      const n = it.tasks, s = Math.min(13, (w - 22) / n - 3), cur = doing(it, t)
+      for (let i = 1; i <= n; i++) { const st = it.steps.filter((q) => q.task === i), done = st.at(-1).b <= t, on = st[0].a <= t && !done, X = x + 11 + (i - 1) * (s + 3), Y = y + h - s - 11; if (done) rect(X, Y, s, s, INK.teal); else if (on) rect(X, Y, s, s, WORK[cur.k]); else { g.strokeStyle = fade(INK.grey, 0.4); g.lineWidth = 1; g.strokeRect(X + 0.5, Y + 0.5, s - 1, s - 1) } if (on) { g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.strokeRect(X - 1, Y - 1, s + 2, s + 2) } }
+    } else {
+      // the last half hour of what it did
+      const X = (m) => x + w - ((now - m) / 30) * w, hh = Math.min(h * 0.42, 60)
+      for (const s of it.steps) { if (s.a > t || s.b < now - 30) continue; rect(X(s.a), y + h - hh, X(Math.min(s.b, t)) - X(s.a) - 1, hh, fade(WORK[s.k], 0.3)); for (const k of s.ticks) if (k <= t) rect(X(k), y + h - 7, 2, 7, WORK[s.k]) }
+      agentsAt(it, t).forEach((a, i) => rect(x + 11 + i * 15, y + 32, 11, 11, WORK[a.k]))
+    }
+    rect(x, y, 3, h, col)
+    text(it.name, x + 11, y + 21, INK.text, { w: it.kind === 'fleet' ? 600 : 400, size: 13, max: w - (it.kind === 'fleet' ? 70 : 18) })
+    g.restore()
+    if (t < now) { g.strokeStyle = INK.hot; g.lineWidth = 2; g.strokeRect(x + 1, y + 1, w - 2, h - 2); waitTag(x + 5, y + 40) }
+  }
+  lay(items, 5, 5, W - 10, H - 10, all)
+}
+
+function say() {
+  const h = mouse && hits.findLast((h) => mouse.x >= h.x && mouse.x <= h.x + h.w && mouse.y >= h.y && mouse.y <= h.y + h.h)
+  tip.style.display = h ? 'block' : 'none'
+  if (!h) return
+  const { it } = h, t = until(it, now), s = doing(it, t), n = agentsAt(it, t).length
+  tip.innerHTML = `<b>${it.name}</b><span>${it.project} · ${it.kind === 'fleet' ? 'fleet feature' : 'session'} · ${short(now - it.start)} so far<br>${t < now ? `waiting on you for ${short(now - t)}` : it.kind === 'fleet' ? `${s.k}${s.task ? ` · task ${s.task} of ${it.tasks}` : ''} · about ${short(eta(it, now).at - now)} to go` : `${s.k} · ${n} agent${n === 1 ? '' : 's'} out`}<br>Click: opens it in this panel</span>`
+  tip.style.left = Math.min(mouse.x + 14, W - 275) + 'px'; tip.style.top = Math.min(mouse.y + 14, H - 100) + 'px'
+  if (view !== 2) rect(0, h.y, W, h.h, 'rgba(255,255,255,.035)')
+}
+const mark = () => { for (const b of document.querySelectorAll('button')) b.classList.toggle('on', b.dataset.names ? (b.dataset.names === 'above') === above : b.dataset.v ? +b.dataset.v === view : +b.dataset.n === many); document.getElementById('about').textContent = ABOUT[view] }
+document.querySelector('header').addEventListener('click', (e) => { const d = e.target.dataset; if (d.v) view = +d.v; if (d.n) many = +d.n; if (d.names) above = d.names === 'above'; mark() })
+addEventListener('keydown', (e) => { if ('123'.includes(e.key)) { view = +e.key - 1; mark() } })
+box.addEventListener('pointermove', (e) => { const r = box.getBoundingClientRect(); mouse = { x: e.clientX - r.left, y: e.clientY - r.top } }); box.addEventListener('pointerleave', () => (mouse = null))
+let held = null; box.addEventListener('pointerdown', (e) => (held = e.clientY)); addEventListener('pointerup', () => (held = null)); addEventListener('pointermove', (e) => { if (held != null) { scroll = Math.max(0, Math.min(over, scroll + held - e.clientY)); held = e.clientY } }); box.addEventListener('wheel', (e) => { if (view) return; e.preventDefault(); span = Math.min(1440, Math.max(20, span * Math.exp(e.deltaY * 0.002))) }, { passive: false }); box.addEventListener('dblclick', () => (span = 180))
+span = +(new URLSearchParams(location.search).get('span') ?? 180)
+new ResizeObserver(size).observe(box); size(); mark()
+const began = performance.now()
+// a minute passes each second and a half, so there is something to see; it begins again after forty
+requestAnimationFrame(function tick(t) { now = (Math.max(0, t - began) / 1500) % 40; g.clearRect(0, 0, W, H); hits = []; const list = ALL.slice(0, many); [timeline, branches, tiles][view](list); say(); requestAnimationFrame(tick) })
+</script>
+</html>

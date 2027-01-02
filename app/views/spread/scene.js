@@ -413,7 +413,7 @@ export function scene(el) {
         on = true
       }
       if (stale && stream) {
-        stream.bend(moving ? peaks : null)
+        stream.bend(moving ? peaks : null, ms === Infinity)
         stale--
         if (moving) moving--
         on = true
