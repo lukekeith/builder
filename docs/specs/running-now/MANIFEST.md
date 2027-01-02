@@ -1,12 +1,12 @@
 size: md
 state: planned
 next: /builder:resume --path docs/specs/running-now
-head: 42e36be
+head: b870ef4
 ticket: none
 branch: builder/running-now
 pr: none
 apps: builder
-contract: open
+contract: frozen 2027-01-01
 hold: none
 go-ahead: auto (recommended) 2027-01-01
 tests: walk=none review=end
