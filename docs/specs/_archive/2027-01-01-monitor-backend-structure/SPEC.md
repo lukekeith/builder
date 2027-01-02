@@ -1,4 +1,5 @@
 # 2027-01-01-monitor-backend-structure — spec
+> ✅ SHIPPED 2027-01-01 — merged into main · no ticket · signed off by owner: "looks great, your tests worked" · quick-checked
 > lg · no ticket
 
 ## Idea
@@ -315,31 +316,7 @@ owner directly, and the exact list of folders, are this design's own.
 | F12 | CI runs `mounts`, `together` and `bars` through `preload.mjs`, which fails once the store moves | Task 2 is before task 5, and each is run at the end of phases 2 and 3 |
 | F13 | SQL without an `order by` gives rows in an order that a change of its text can change | Moved queries keep their text; one that has to change is held by tasks 2 and 3 · build-time risk: tasks 14 and 15 |
 | F14 | What is asked of git or worked out may still be under way when the store closes | D22; the test of stopping waits for it · build-time risk: task 19 |
-
-## Plan
-
-The plan, task by task: `docs/specs/2027-01-01-monitor-backend-structure/PLAN.md` (§PLAN.md).
-
-- Phase 1 · Task 1 · The structure test
-- Phase 1 · Task 2 · The same answers, compared with a later commit
-- Phase 1 · Task 3 · The same tables, from the same records
-- Phase 1 · Task 4 · Times to hold it to
-- Phase 2 · Task 5 · The folders of what is kept
-- Phase 2 · Task 6 · `reports/` and `web/`
-- Phase 2 · Task 7 · No old path is left
-- Phase 3 · Task 8 · `Store`
-- Phase 3 · Task 9 · `Dashboards` and `Presets`
-- Phase 3 · Task 10 · `Projects`
-- Phase 3 · Task 11 · `Fleets`
-- Phase 3 · Task 12 · `Agents`
-- Phase 3 · Task 13 · The tool calls' times, kept by who writes them
-- Phase 4 · Task 14 · Rows read once in a build
-- Phase 4 · Task 15 · Each KPI a definition
-- Phase 4 · Task 16 · Git ends with the store, and the times again
-- Phase 5 · Task 17 · The three readers
-- Phase 5 · Task 18 · `Feed` and `SocketHub`
-- Phase 6 · Task 19 · One `Monitor`
-- Phase 6 · Task 20 · No breach is left, and how it is laid out
+| L1 | lesson for §Standing traps: timed tests across `scripts/test` (bench and fleet files, not `fleet.test.mjs` alone) fail, or the suite is cut at 15 minutes, when the machine is loaded; look at the load (`uptime`) before asking for a phase tier, and run one at a time | proposed |
 
 ## Fixes
 
