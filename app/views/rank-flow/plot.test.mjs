@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { bandsOf, rankFlow } from '../../lib/rank-flow.js'
-import { frame, lines, ribbons } from './plot.js'
+import { frame, lines, ribbons, widthOf } from './plot.js'
 
 const flow = rankFlow([
     { name: 'shop', v: [4, 0, 0, 2] },
@@ -33,10 +33,20 @@ test('a line is faint to and from a bar with nothing, and a dot is for a bar wit
     flow,
     flow.list.map((p) => p.slots),
     frame(900, 300, 4),
+    8,
   )
   assert.equal(count(shop.dots, 'M'), 2)
   assert.equal(shop.line, '')
   assert.equal(count(shop.faint, 'M'), 3)
   assert.equal(count(docs.line, 'M'), 1)
   assert.equal(count(docs.hit, 'M'), 3)
+})
+test('lines are as wide as suits the room, or as set where there is room for it', () => {
+  const small = frame(400, 150, 7),
+    large = frame(1400, 700, 7)
+  assert.equal(widthOf('auto', small, 6), 2.5)
+  assert.ok(widthOf('auto', large, 6) > 16)
+  assert.equal(widthOf('thin', large, 6), 2.5)
+  assert.equal(widthOf('thick', large, 6), 18)
+  assert.ok(widthOf('thick', small, 6) < 12)
 })

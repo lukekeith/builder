@@ -64,6 +64,17 @@ export default defineView({
       default: 'ribbons',
       hint: 'Ribbons: as high as what each came to. Shares: every day fills the height, so a quiet one reads as well as a busy one. Lines: places alone.',
     },
+    {
+      key: 'width',
+      section: 'Look',
+      title: 'Line width',
+      type: 'choice',
+      values: ['auto', 'thin', 'medium', 'thick'],
+      names: ['fits the panel', 'thin', 'medium', 'thick'],
+      default: 'auto',
+      when: { drawn: ['lines'] },
+      hint: 'Fits the panel: thin in a small one, thick in a large one. The others stay as they are, but for where there is no room.',
+    },
   ],
   load: () => import('./draw.js'),
 })

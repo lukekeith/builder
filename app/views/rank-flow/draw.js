@@ -3,13 +3,15 @@
 //   · ribbons  a bar for each day, in parts: the one with the most on top, each as high as what it came to. Between two
 //              bars each part runs to its place in the next, so one that overtakes another is seen to cross it
 //   · shares   the same with every bar as high as there is room
-//   · lines    the places alone, evenly apart. A dot is larger the more it stands for, and a line is faint to and from
+//   · lines    the places alone, evenly apart. A dot is larger the more it stands for. They are as
+//              wide as suits the room, unless a width is set. A line is faint to and from
 //              a day with nothing
 //
 // The names are beside the last bar, which is not over, in the order of their places in it. Pointing says all there was
 // that day, in order; a click keeps one and fades the others, until Escape or a click beside them.
 // Colors as in every panel (lib/bars.js huesOf). Records: the days feed.
-// ?measure=spend|tokens|… ; ?by=project|work|model ; ?period=1|7|30|90 ; ?most=2…6 ; ?drawn=ribbons|shares|lines
+// ?measure=spend|tokens|… ; ?by=project|work|model ; ?period=1|7|30|90 ; ?most=2…6 ; ?drawn=ribbons|shares|lines ;
+// ?width=auto|thin|medium|thick
 import { groupsOf, huesOf, ranked } from '../../lib/bars.js'
 import { nameOf, NOW, rangeOf } from '../../lib/buckets.js'
 import { fmt } from '../../lib/kpi.js'
@@ -17,7 +19,7 @@ import { sum } from '../../lib/num.js'
 import { INK } from '../../lib/palette.js'
 import { bandsOf, rankFlow, spaced } from '../../lib/rank-flow.js'
 import { esc } from '../../lib/text.js'
-import { frame, lines, ribbons } from './plot.js'
+import { frame, lines, ribbons, widthOf } from './plot.js'
 
 const MOVE = 320, // ms to go from one drawing to the next
   REST = '+'
@@ -75,7 +77,8 @@ export async function mount(panel) {
       H = fr.H,
       last = fr.bars - 1,
       hover = lit()
-    const parts = flat ? lines(flow, at, fr) : ribbons(at, fr),
+    const w = flat ? widthOf(set.width, fr, flow.list.length) : 0
+    const parts = flat ? lines(flow, at, fr, w) : ribbons(at, fr),
       group = (name, html) =>
         `<g data-k="${esc(name)}" class="${kept && kept !== name ? 'off' : ''}${hover === name ? ' lit' : ''}" style="--c:${hue(name)}">${html}</g>`
     const all = names()
@@ -83,7 +86,7 @@ export async function mount(panel) {
       ? all.map((name, i) =>
           group(
             name,
-            `<path class=hit d="${parts[i].hit}"/><path class=faint d="${parts[i].faint}"/><path class=line d="${parts[i].line}"/><path class=dots d="${parts[i].dots}"/>`,
+            `<path class=hit d="${parts[i].hit}"/><path class=under d="${parts[i].hit}"/><path class=faint d="${parts[i].faint}"/><path class=line d="${parts[i].line}"/><path class=dots d="${parts[i].dots}"/>`,
           ),
         )
       : // the smaller of two that cross is over the larger, and the bars are over all that runs between them
@@ -101,7 +104,7 @@ export async function mount(panel) {
                 : `<text x=${Math.max(0, fr.mid(d)).toFixed(1)} y=${H - 9} text-anchor=${!d && fr.wide < 40 ? 'start' : d === last && !fr.names ? 'end' : 'middle'}${d === last ? ' class=main' : ''}>${esc(d === last ? NOW[days.by] : nameOf(days.by, t))}</text>`,
             )
           : []
-    map.innerHTML = `<svg width=${W} height=${H} role=img aria-label="${esc(said())}"><line class=guide y1=${fr.top} y2=${fr.low} visibility=hidden />${body.join('')}${solid.join('')}${under.join('')}${beside(at, parts)}</svg>`
+    map.innerHTML = `<svg width=${W} height=${H} style="--w:${w.toFixed(1)}px" role=img aria-label="${esc(said())}"><line class=guide y1=${fr.top} y2=${fr.low} visibility=hidden />${body.join('')}${solid.join('')}${under.join('')}${beside(at, parts)}</svg>`
   }
   /** the names beside the last bar, each with a line to its part */
   function beside(at, parts) {

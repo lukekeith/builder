@@ -3,7 +3,9 @@
 //
 //   frame(W, H, bars)   where the bars go, and the names beside the last one
 //   ribbons(bands, fr)  for each: { bars, flow }, the paths of its bars and of what runs between them
-//   lines(flow, fr)     for each: { line, faint, dots, hit }. faint: to or from a bar where it had nothing
+//   widthOf(set, fr, n) how wide the lines of n are: as set, or by the room there is between two of them
+//   lines(flow, places, fr, w)  for each: { line, faint, dots, hit }. w: how wide the lines are, and a dot is never
+//                       less. faint: to or from a bar where it had nothing
 const f = (v) => v.toFixed(1)
 
 export function frame(W, H, bars) {
@@ -51,12 +53,21 @@ export function ribbons(bands, { x, wide, top, low }) {
   })
 }
 
+const WIDTH = { thin: 2.5, medium: 8, thick: 18 },
+  THIN = 2.5
+export function widthOf(set, { top, low, wide }, n) {
+  const pitch = (low - top) / n,
+    w = WIDTH[set] ?? Math.min(26, (pitch - 20) * 0.28)
+  return Math.max(THIN, Math.min(w, pitch * 0.45, wide * 0.8))
+}
+
 /** places: for each, [its place per bar], which may be between two while they move */
-export function lines({ list, sums }, places, { mid, wide, top, low }) {
+export function lines({ list, sums }, places, { mid, wide, top, low }, w) {
   const pitch = (low - top) / list.length,
     y = (p) => top + pitch * (p + 0.5),
     most = Math.max(...list.flatMap((p) => p.v), 1e-9),
-    large = Math.max(2.5, Math.min(13, pitch * 0.36, wide * 0.5))
+    least = Math.max(2, w / 2 + 0.5),
+    large = Math.max(least + 0.5, Math.min(13 + w / 2, pitch * 0.36, wide * 0.5))
   return list.map((p, i) => {
     let line = '',
       faint = '',
@@ -65,7 +76,7 @@ export function lines({ list, sums }, places, { mid, wide, top, low }) {
     sums.forEach((_, d) => {
       const at = y(places[i][d])
       if (p.v[d]) {
-        const r = Math.max(2, large * Math.sqrt(p.v[d] / most))
+        const r = least + (large - least) * Math.sqrt(p.v[d] / most)
         dots += `M${f(mid(d) - r)} ${f(at)}a${f(r)} ${f(r)} 0 1 0 ${f(2 * r)} 0a${f(r)} ${f(r)} 0 1 0 ${f(-2 * r)} 0`
       }
       if (!d) return

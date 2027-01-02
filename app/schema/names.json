@@ -1268,6 +1268,21 @@
      "shares",
      "lines"
     ]
+   },
+   "width": {
+    "title": "Line width",
+    "values": [
+     "auto",
+     "thin",
+     "medium",
+     "thick"
+    ],
+    "names": [
+     "fits the panel",
+     "thin",
+     "medium",
+     "thick"
+    ]
    }
   }
  },

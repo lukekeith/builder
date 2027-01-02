@@ -64,13 +64,19 @@
   }
   .rf .line,
   .rf .faint,
+  .rf .under,
   .rf .lead {
     fill: none;
     stroke: var(--c);
-    stroke-width: 2.5;
+    stroke-width: var(--w);
   }
   .rf .faint {
-    stroke-opacity: 0.28;
+    stroke: color-mix(in srgb, var(--c) 30%, var(--bg));
+  }
+  /* a gap in the one below, where two cross */
+  .rf .under {
+    stroke: var(--bg);
+    stroke-width: calc(var(--w) + 3px);
   }
   .rf .lead {
     stroke-width: 1;
@@ -82,7 +88,7 @@
   }
   .rf path.hit {
     stroke: transparent;
-    stroke-width: 18;
+    stroke-width: max(18px, calc(var(--w) + 4px));
     pointer-events: stroke;
   }
   .rf .lit .flow,
@@ -92,7 +98,7 @@
     stroke-width: 1;
   }
   .rf .lit .line {
-    stroke-width: 4;
+    stroke-width: calc(var(--w) + 2px);
   }
   .rf .guide {
     stroke: var(--edge);
