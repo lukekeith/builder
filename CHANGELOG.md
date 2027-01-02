@@ -4,6 +4,15 @@
 `claude plugin tag --push`, which refuses to tag unless `plugin.json` and the marketplace entry
 agree — see [RELEASING.md](RELEASING.md).
 
+## 6.7.1
+
+Dashboards and catalog views open at once. Nothing to change in an existing `.claude/builder.md`.
+
+**Changed:**
+- Another dashboard opens the moment its tab is clicked, without loading the page again or waiting on the monitor: each panel shows that it is loading until its records are there, and what was already loaded is shown at once. Back and Forward do the same, and a Cmd- or Ctrl-click opens it in a browser tab of its own.
+- In the catalog, a view is on the stage the moment it is chosen, under the same loading cover; its examples, presets and docs follow when they are ready.
+- The box the monitor starts with names Builder's author, after the version.
+
 ## 6.7.0
 
 One look at everything that is running, in the monitor. Nothing to change in an existing `.claude/builder.md`.
