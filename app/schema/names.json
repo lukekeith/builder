@@ -1256,19 +1256,6 @@
    "most": {
     "title": "How many"
    },
-   "drawn": {
-    "title": "Shows",
-    "values": [
-     "ribbons",
-     "shares",
-     "lines"
-    ],
-    "names": [
-     "amounts",
-     "share of each day",
-     "places"
-    ]
-   },
    "width": {
     "title": "Line width",
     "values": [

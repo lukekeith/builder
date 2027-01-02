@@ -1,11 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { bandsOf, rankFlow, spaced } from './rank-flow.js'
-const row = (name, ...v) => ({ name, v }),
-  near = (got, want) => {
-    const round = (v) => (Array.isArray(v) ? v.map(round) : +v.toFixed(3))
-    assert.deepEqual(round(got), want)
-  }
+import { rankFlow } from './rank-flow.js'
+const row = (name, ...v) => ({ name, v })
 
 test('one can climb from last to first and take the lead', () => {
   const input = [row('shop', 8, 3, 1), row('docs', 2, 5, 9), row('blog', 3, 1, 2)],
@@ -45,32 +41,4 @@ test('the largest in all are ranked, and the others are one', () => {
   assert.equal(rankFlow([row('shop', 3)]).rest, null)
   assert.equal(rankFlow([row('shop', 0)]).list.length, 0)
   assert.equal(rankFlow([]).leader, null)
-})
-test('bands are stacked from the bottom, the first on top, as high as they come to', () => {
-  const flow = rankFlow([row('shop', 6, 1, 0), row('docs', 2, 3, 0), row('blog', 2, 0, 0)], 2)
-  near(bandsOf(flow), [
-    [
-      [0, 0.6],
-      [0.9, 1],
-      [1, 1],
-    ],
-    [
-      [0.6, 0.8],
-      [0.6, 0.9],
-      [1, 1],
-    ],
-    [
-      [0.8, 1],
-      [1, 1],
-      [1, 1],
-    ],
-  ])
-  near(bandsOf(flow, true)[1][1], [0, 0.75])
-  assert.deepEqual(bandsOf(rankFlow([])), [])
-})
-test('names are moved as little as it takes to stand apart', () => {
-  assert.deepEqual(spaced([10, 50, 90], 20, 0, 100), [10, 50, 90])
-  assert.deepEqual(spaced([95, 96, 97], 20, 0, 100), [60, 80, 100])
-  assert.deepEqual(spaced([0, 1, 50], 20, 5, 100), [5, 25, 50])
-  assert.deepEqual(spaced([], 20, 0, 100), [])
 })

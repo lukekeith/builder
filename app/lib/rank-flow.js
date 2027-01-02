@@ -9,10 +9,6 @@
 //       leader   who leads in the last bar, alone · changes: how often the lead went to another. A bar that nobody
 //                leads alone is passed over
 //       mover    who climbed the most places from its first bar with any to its last, and how many: climb
-//   bandsOf(flow, full)   → for each of the list, and then the rest: [[from, to] per bar], from 0 (the top) to 1. They
-//                         are stacked up from the bottom, the first on top and the rest lowest. full: a bar is as high
-//                         as there is room, whatever it comes to
-//   spaced(at, gap, from, to)  places in order, moved as little as it takes to be `gap` apart, between from and to
 import { sum } from './num.js'
 
 export function rankFlow(rows, most = 6) {
@@ -52,27 +48,4 @@ export function rankFlow(rows, most = 6) {
   const rest = others.length ? list[0].v.map((_, d) => sum(others.map((p) => p.v[d]))) : null,
     sums = Array.from({ length: bars }, (_, d) => sum(list.map((p) => p.v[d])) + (rest?.[d] ?? 0))
   return { list, count: all.length, rest, sums, leader, changes, climb, mover }
-}
-
-export function bandsOf({ list, rest, sums }, full = false) {
-  const high = Math.max(...sums, 0),
-    bands = [...list, ...(rest ? [null] : [])].map(() => [])
-  sums.forEach((all, d) => {
-    const most = (full ? all : high) || 1
-    let y = 1 - all / most
-    for (const p of [...list].sort((a, b) => a.slots[d] - b.slots[d])) {
-      const to = y + p.v[d] / most
-      bands[list.indexOf(p)].push([y, to])
-      y = to
-    }
-    if (rest) bands[list.length].push([y, 1])
-  })
-  return bands
-}
-
-export function spaced(at, gap, from, to) {
-  const out = []
-  for (const y of at) out.push(Math.max(y, out.length ? out.at(-1) + gap : from))
-  for (let i = out.length - 1, most = to; i >= 0; i--, most -= gap) out[i] = Math.min(out[i], most)
-  return out
 }

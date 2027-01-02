@@ -1,26 +1,22 @@
 // Rank flow: who came first in each hour, day or week, and how places were traded between them.
 //
-//   · ribbons  a bar for each day, in parts: the one with the most on top, each as high as what it came to. Between two
-//              bars each part runs to its place in the next, so one that overtakes another is seen to cross it
-//   · shares   the same with every bar as high as there is room
-//   · lines    the places alone, evenly apart. A dot is larger the more it stands for. They are as
-//              wide as suits the room, unless a width is set. A line is faint to and from
-//              a day with nothing
+// A line for each, in the place it had that day, the one with the most on top. Its dots are larger the more they stand
+// for, and it is faint to and from a day with nothing. Lines are as wide as suits the room, unless a width is set.
 //
 // The names are beside the last bar, which is not over, in the order of their places in it; or, on the left, beside the
-// first. Pointing says all there was
-// that day, in order; a click keeps one and fades the others, until Escape or a click beside them.
+// first. Pointing says all there was that day, in order; a click keeps one and fades the others, until Escape or a
+// click beside them.
 // Colors as in every panel (lib/bars.js huesOf). Records: the days feed.
-// ?measure=spend|tokens|… ; ?by=project|work|model ; ?period=1|7|30|90 ; ?most=2…6 ; ?drawn=ribbons|shares|lines ;
+// ?measure=spend|tokens|… ; ?by=project|work|model ; ?period=1|7|30|90 ; ?most=2…6
 // ?width=auto|thin|medium|thick ; ?names=right|left
 import { groupsOf, huesOf, ranked } from '../../lib/bars.js'
 import { nameOf, NOW, rangeOf } from '../../lib/buckets.js'
 import { fmt } from '../../lib/kpi.js'
 import { sum } from '../../lib/num.js'
 import { INK } from '../../lib/palette.js'
-import { bandsOf, rankFlow, spaced } from '../../lib/rank-flow.js'
+import { rankFlow } from '../../lib/rank-flow.js'
 import { esc } from '../../lib/text.js'
-import { frame, INSIDE, lines, ribbons, widthOf } from './plot.js'
+import { frame, INSIDE, lines, widthOf } from './plot.js'
 
 const MOVE = 320, // ms to go from one drawing to the next
   REST = '+'
@@ -49,13 +45,10 @@ export async function mount(panel) {
     hue = (_) => INK.queued,
     kept = null, // the one that was clicked, by name
     pointer = null,
-    shown = null, // where everything is now: { names, drawn, bars, at: [[…]…] }
+    shown = null, // where everything is now: { names, bars, at: [[its place per bar]…] }
     off = () => {} // stops what is under way
   const unit = () => ({ spend: 'money', 'active-time': 'hours' })[got?.measure] ?? 'count',
     n = (v) => fmt(unit(), unit() === 'count' ? Math.round(v) : v),
-    share = (v, all) => (v / all < 0.005 ? '<1%' : `${Math.round((v / all) * 100)}%`),
-    /** in the card: of a share the percentage first, and the amount after it */
-    told = (v, d) => (set.drawn === 'shares' ? `<b>${share(v, flow.sums[d])}</b><s>${n(v)}</s>` : `<b>${n(v)}</b>`),
     groups = () => groupsOf(set.measure, true),
     by = () => (groups().includes(set.by) ? set.by : 'project')
 
@@ -73,50 +66,40 @@ export async function mount(panel) {
     hue = (name) => (name === REST ? INK.grey34 : of(name))
     if (!flow.list.some((p) => p.name === kept)) kept = null
   }
-  const names = () => [...flow.list.map((p) => p.name), ...(flow.rest && set.drawn !== 'lines' ? [REST] : [])]
 
   function render(at) {
-    const flat = set.drawn === 'lines',
-      W = fr.W,
+    const W = fr.W,
       H = fr.H,
       last = fr.bars - 1,
       hover = lit()
-    const w = flat ? widthOf(set.width, fr, flow.list.length) : 0
-    const parts = flat ? lines(flow, at, fr, w) : ribbons(at, fr),
+    const w = widthOf(set.width, fr, flow.list.length),
+      parts = lines(flow, at, fr, w),
       group = (name, html) =>
         `<g data-k="${esc(name)}" class="${kept && kept !== name ? 'off' : ''}${hover === name ? ' lit' : ''}" style="--c:${hue(name)}">${html}</g>`
-    const all = names()
     const every = Math.max(1, Math.ceil((days.by === 'hour' ? 50 : 58) / fr.step)),
       marks = days.at.map((_, d) =>
         (last - d) % every ? '' : `<path class=day d="M${fr.mid(d).toFixed(1)} ${fr.top}V${fr.low}"/>`,
       )
-    const body = flat
-      ? all.map((name, i) =>
-          group(
-            name,
-            ['hit', 'under', 'faint', 'line', 'thread', 'dots', 'empty']
-              .map((part) => `<path class=${part} d="${parts[i][part] ?? parts[i].hit}"/>`)
-              .join(''),
-          ),
-        )
-      : // the smaller of two that cross is over the larger, and the bars are over all that runs between them
-        [...all.map((name, i) => [name, i]).sort((a, b) => (b[0] === REST ? 1 : a[0] === REST ? -1 : a[1] - b[1]))].map(
-          ([name, i]) => group(name, `<path class=flow d="${parts[i].flow}"/>`),
-        )
+    const body = flow.list.map(({ name }, i) =>
+      group(
+        name,
+        ['hit', 'under', 'faint', 'line', 'thread', 'dots', 'empty']
+          .map((part) => `<path class=${part} d="${parts[i][part] ?? parts[i].hit}"/>`)
+          .join(''),
+      ),
+    )
     // what the one that is kept came to, over its dots
-    const much = (name, i) =>
+    const over = flow.list.map(({ name, v }, i) =>
       fr.step < 48 || (fr.low - fr.top) / flow.list.length < w + 26
         ? ''
-        : flow.list[i].v
+        : `<g data-v="${esc(name)}" class="much${kept === name ? ' on' : ''}">${v
             .map((v, d) =>
               v
                 ? `<text class=main x=${Math.min(W - 24, Math.max(24, fr.mid(d))).toFixed(1)} y=${(parts[i].at[d] - w / 2 - 7).toFixed(1)} text-anchor=middle>${n(v)}</text>`
                 : '',
             )
-            .join('')
-    const solid = flat
-      ? all.map((name, i) => `<g data-v="${esc(name)}" class="much${kept === name ? ' on' : ''}">${much(name, i)}</g>`)
-      : all.map((name, i) => group(name, `<path class=bar d="${parts[i].bars}"/>`))
+            .join('')}</g>`,
+    )
     // the names under the bars, counted back from the last
     const under =
       fr.foot > 10
@@ -126,48 +109,36 @@ export async function mount(panel) {
               : `<text x=${Math.min(W - 2, fr.mid(d) + (d === last && fr.right === W && fr.wide < 40 ? fr.wide / 2 : 0)).toFixed(1)} y=${H - 9} text-anchor=${!d && !fr.left && fr.wide < 40 ? 'start' : d === last && fr.right === W && fr.wide < 40 ? 'end' : 'middle'}${d === last ? ' class=main' : ''}>${esc(d === last ? NOW[days.by] : nameOf(days.by, t))}</text>`,
           )
         : []
-    map.innerHTML = `<svg class="${flat && w >= INSIDE ? 'inside' : ''}" width=${W} height=${H} style="--w:${w.toFixed(1)}px" role=img aria-label="${esc(said())}"><line class=guide y1=${fr.top} y2=${fr.low} visibility=hidden />${flat ? marks.join('') : ''}${body.join('')}${solid.join('')}${under.join('')}${beside(at, parts)}</svg>`
+    map.innerHTML = `<svg class="${w >= INSIDE ? 'inside' : ''}" width=${W} height=${H} style="--w:${w.toFixed(1)}px" role=img aria-label="${esc(said())}"><line class=guide y1=${fr.top} y2=${fr.low} visibility=hidden />${marks.join('')}${body.join('')}${over.join('')}${under.join('')}${beside(parts)}</svg>`
   }
-  /** the names beside the last bar, or the first, each with a line to its part */
-  function beside(at, parts) {
+  /** the names beside the last bar, or the first */
+  function beside(parts) {
     if (!fr.names) return ''
     const left = set.names === 'left',
       end = left ? 0 : fr.bars - 1,
-      flat = set.drawn === 'lines',
       order = [...flow.list].sort((a, b) => a.slots[end] - b.slots[end]),
       room = (fr.low - fr.top) / order.length,
       tall = room >= 34,
-      centre = (i) => (flat ? parts[i].at[end] : fr.top + ((at[i][end][0] + at[i][end][1]) / 2) * (fr.low - fr.top)),
-      is = order.map((p) => centre(flow.list.indexOf(p))),
       half = tall ? 16 : 8,
-      y = flat ? is : spaced(is, Math.min(room, tall ? 38 : 18), fr.top + half, fr.low - half),
       out = left ? -1 : 1, // away from the bars
-      from = left ? fr.left : fr.right,
-      x = from + 18 * out,
+      x = (left ? fr.left : fr.right) + 18 * out,
       long = fr.names < 100 ? 11 : tall ? 18 : 11,
       short = (t) => (t.length > long ? `${t.slice(0, long - 1)}…` : t),
       text = (x, y, t, { main = false, far = false } = {}) =>
         `<text${main ? ' class=main' : ''} x=${x} y=${y.toFixed(1)} text-anchor=${left === far ? 'start' : 'end'}>${t}</text>`
     return order
-      .map((p, i) => {
+      .map((p) => {
         const v = p.v[end],
-          much = v
-            ? set.drawn === 'shares'
-              ? `${share(v, flow.sums[end])}${fr.names > 100 && tall ? ` · ${n(v)}` : ''}`
-              : n(v)
-            : left
-              ? 'nothing'
-              : 'nothing yet',
-          name = esc(short(p.name)),
-          lead = `M${from} ${is[i].toFixed(1)}C${from + 8 * out} ${is[i].toFixed(1)} ${x - 10 * out} ${y[i].toFixed(1)} ${x - 4 * out} ${y[i].toFixed(1)}`
+          y = parts[flow.list.indexOf(p)].at[end],
+          much = v ? n(v) : left ? 'nothing' : 'nothing yet',
+          name = esc(short(p.name))
         return (
           `<g data-k="${esc(p.name)}" class="name${kept && kept !== p.name ? ' off' : ''}" style="--c:${hue(p.name)}">` +
-          (v && !flat ? `<path class=lead d="${lead}"/>` : '') +
-          `<rect class=hit x=${left ? 0 : x - 4} y=${(y[i] - Math.min(room / 2, half + 2)).toFixed(1)} width=${fr.names + 4} height=${Math.min(room, 2 * half + 4).toFixed(1)} />` +
+          `<rect class=hit x=${left ? 0 : x - 4} y=${(y - Math.min(room / 2, half + 2)).toFixed(1)} width=${fr.names + 4} height=${Math.min(room, 2 * half + 4).toFixed(1)} />` +
           (tall
-            ? text(x, y[i] - 3, name, { main: true }) + text(x, y[i] + 12, much)
-            : text(x, y[i] + 4, name, { main: true }) +
-              (v && fr.names > 100 ? text(left ? 10 : fr.W - 10, y[i] + 4, much, { far: true }) : '')) +
+            ? text(x, y - 3, name, { main: true }) + text(x, y + 12, much)
+            : text(x, y + 4, name, { main: true }) +
+              (v && fr.names > 100 ? text(left ? 10 : fr.W - 10, y + 4, much, { far: true }) : '')) +
           '</g>'
         )
       })
@@ -179,24 +150,20 @@ export async function mount(panel) {
   /** to where all of it belongs: each from where it is, where there is something to come from */
   function go(moves) {
     off()
-    const at = set.drawn === 'lines' ? flow.list.map((p) => p.slots) : bandsOf(flow, set.drawn === 'shares'),
-      kind = set.drawn === 'lines',
-      next = { names: names(), kind, bars: fr.bars, at },
+    const at = flow.list.map((p) => p.slots),
+      next = { names: flow.list.map((p) => p.name), bars: fr.bars, at },
       was = shown,
-      can = moves && was && was.kind === kind && was.bars === fr.bars && !still.matches
+      can = moves && was && was.bars === fr.bars && !still.matches
     if (!can) {
       shown = next
       render(at)
       return
     }
-    const old = next.names.map(
-        (name, i) => was.at[was.names.indexOf(name)] ?? at[i].map((p) => (kind ? p : [p[1], p[1]])),
-      ),
-      mix = (a, b, q) => (kind ? a + (b - a) * q : [a[0] + (b[0] - a[0]) * q, a[1] + (b[1] - a[1]) * q]),
+    const old = next.names.map((name, i) => was.at[was.names.indexOf(name)] ?? at[i]),
       start = performance.now()
     const step = (now) => {
       const q = ease(Math.min(1, Math.max(0, now - start) / MOVE)),
-        here = at.map((list, i) => list.map((b, d) => mix(old[i][d], b, q)))
+        here = at.map((list, i) => list.map((b, d) => old[i][d] + (b - old[i][d]) * q))
       shown = { ...next, at: here }
       render(here)
       point()
@@ -234,7 +201,6 @@ export async function mount(panel) {
       controls: [
         ...(groups().length > 1 ? [choice('by', 'who is ranked', opt('by').values, by())] : []),
         choice('period', 'the period', opt('period').values),
-        choice('drawn', 'what it shows', opt('drawn').values),
       ],
       stats,
     })
@@ -293,18 +259,17 @@ export async function mount(panel) {
         const by = d && p.ranks[d - 1] ? p.ranks[d - 1] - p.ranks[d] : 0
         return by ? `<em>${by > 0 ? '↑' : '↓'}${Math.abs(by)}</em>` : '<em></em>'
       }
-    tip.classList.toggle('shares', set.drawn === 'shares')
     tip.innerHTML =
       `<p>${esc(rangeOf(days, d, days.now))}</p>` +
       (had.length
         ? had
             .map(
               (p) =>
-                `<div${p.name === on ? ' class=on' : ''}><i style="background:${hue(p.name)}"></i><span>${esc(p.name)}</span>${moved(p)}${told(p.v[d], d)}</div>`,
+                `<div${p.name === on ? ' class=on' : ''}><i style="background:${hue(p.name)}"></i><span>${esc(p.name)}</span>${moved(p)}<b>${n(p.v[d])}</b></div>`,
             )
             .join('') +
           (flow.rest?.[d]
-            ? `<div${on === REST ? ' class=on' : ''}><i style="background:${hue(REST)}"></i><span>${flow.count - flow.list.length} more</span><em></em>${told(flow.rest[d], d)}</div>`
+            ? `<div${on === REST ? ' class=on' : ''}><i style="background:${hue(REST)}"></i><span>${flow.count - flow.list.length} more</span><em></em><b>${n(flow.rest[d])}</b></div>`
             : '')
         : '<p>nothing</p>')
     const w = tip.offsetWidth

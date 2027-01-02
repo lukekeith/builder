@@ -2,7 +2,6 @@
 // lib/rank-flow.js.
 //
 //   frame(W, H, bars, side)  where the bars go, and the names: on the right of the last, or the left of the first
-//   ribbons(bands, fr)  for each: { bars, flow }, the paths of its bars and of what runs between them
 //   widthOf(set, fr, n) how wide the lines of n are: as set, or by the room there is between two of them
 //   lines(flow, places, fr, w)  lines w wide, for each: { line, faint, dots, empty, hit, at }
 //                       faint: to or from a bar where it had nothing · empty: the dots of those bars · at: where it is
@@ -29,32 +28,10 @@ export function frame(W, H, bars, side = 'right') {
     top: 6,
     low: H - foot,
     foot,
-    /** the left of a bar · its middle */
-    x: (d) => left + d * step,
+    /** the middle of a bar */
     mid: (d) => left + d * step + wide / 2,
     nearest: (x) => Math.max(0, Math.min(bars - 1, Math.round((x - left - wide / 2) / step))),
   }
-}
-
-export function ribbons(bands, { x, wide, top, low }) {
-  const y = (v) => top + v * (low - top)
-  return bands.map((band) => {
-    let bars = '',
-      flow = ''
-    band.forEach(([a, b], d) => {
-      const has = b - a > 1e-6
-      if (has) bars += `M${f(x(d))} ${f(y(a))}h${f(wide)}V${f(Math.max(y(a) + 1, y(b) - 1))}h${f(-wide)}Z`
-      const was = band[d - 1]
-      if (!d || !(has || was[1] - was[0] > 1e-6)) return
-      const l = x(d - 1) + wide,
-        r = x(d),
-        m = f((l + r) / 2)
-      flow +=
-        `M${f(l)} ${f(y(was[0]))}C${m} ${f(y(was[0]))} ${m} ${f(y(a))} ${f(r)} ${f(y(a))}` +
-        `V${f(y(b))}C${m} ${f(y(b))} ${m} ${f(y(was[1]))} ${f(l)} ${f(y(was[1]))}Z`
-    })
-    return { bars, flow }
-  })
 }
 
 const WIDTH = { thin: 2.5, medium: 8, thick: 18 },

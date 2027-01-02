@@ -52,20 +52,12 @@
   .rf [data-k] {
     cursor: pointer;
   }
-  .rf .bar,
   .rf .dots {
     fill: var(--c);
   }
-  /* solid, and not seen through: where two cross one is over the other */
-  .rf .flow {
-    fill: color-mix(in srgb, var(--c) 34%, var(--bg));
-    stroke: var(--bg);
-    stroke-width: 1;
-  }
   .rf .line,
   .rf .faint,
-  .rf .under,
-  .rf .lead {
+  .rf .under {
     fill: none;
     stroke: var(--c);
     stroke-width: var(--w);
@@ -121,10 +113,6 @@
     stroke: var(--bg);
     stroke-width: 3px;
   }
-  .rf .lead {
-    stroke-width: 1;
-    stroke-opacity: 0.6;
-  }
   .rf .hit {
     fill: none;
     pointer-events: all;
@@ -134,8 +122,6 @@
     stroke-width: max(18px, calc(var(--w) + 4px));
     pointer-events: stroke;
   }
-  .rf .lit .flow,
-  .rf .lit .bar,
   .rf .lit .dots {
     stroke: var(--text);
     stroke-width: 1;
@@ -192,13 +178,8 @@
     gap: 8px;
     line-height: 18px;
   }
-  .rf-tip.shares div {
-    grid-template-columns: 8px 1fr 20px auto auto;
-  }
-  .rf-tip b,
-  .rf-tip s {
+  .rf-tip b {
     text-align: right;
-    text-decoration: none;
   }
   .rf-tip i {
     width: 8px;

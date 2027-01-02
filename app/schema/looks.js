@@ -19,8 +19,8 @@ const LINE = { sections: 'none', trends: 'none', as: 'level', axes: 'simple' },
   MAP = { group: '', within: '', labels: 'center' }
 const over =
     (period) =>
-    (drawn, ...of) =>
-      Object.fromEntries(of.map((metric) => [metric, { drawn, period }])),
+    (by, ...of) =>
+      Object.fromEntries(of.map((metric) => [metric, { by, period }])),
   week = over('7'),
   quarter = over('90')
 /** of a view: its looks in turn, or the one each metric has */
@@ -49,12 +49,10 @@ const LOOKS = {
   'agent-constellation': mixed({ layout: 'closing' }, { layout: 'bloom' }, {}, { layout: 'bloom' }, { layout: 'hive' }),
   // by what it ranks: there is some of these most days, and of the rest in most weeks
   'rank-flow': {
-    ...week('ribbons', 'spend', 'tokens', 'tool-calls', 'files-changed'),
-    ...week('shares', 'active-time', 'lines-added'),
-    ...week('lines', 'test-runs', 'failed-steps'),
-    ...quarter('ribbons', 'commits', 'tasks-done', 'agent-runs'),
-    ...quarter('shares', 'features-landed', 'sessions'),
-    ...quarter('lines', 'fleet-runs'),
+    ...week('project', 'spend', 'active-time', 'lines-added'),
+    ...week('work', 'tokens', 'tool-calls', 'failed-steps'),
+    ...week('model', 'test-runs', 'files-changed'),
+    ...quarter('project', 'commits', 'tasks-done', 'agent-runs', 'features-landed', 'sessions', 'fleet-runs'),
   },
   bars: mixed(
     BAR,

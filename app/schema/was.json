@@ -5809,7 +5809,6 @@
     "by": [["project",[null,"","unknown","project"]],["work",["work"]],["model",["model"]]],
     "period": [["1",["1"]],["7",[null,"","unknown","7"]],["30",["30"]],["90",["90"]]],
     "most": [[6,[null,"","unknown","6"]],[2,["2","1"]],[6,["6","99"]]],
-    "drawn": [["ribbons",[null,"","unknown","ribbons"]],["shares",["shares"]],["lines",["lines"]]],
     "width": [["auto",[null,"","unknown","auto"]],["thin",["thin"]],["medium",["medium"]],["thick",["thick"]]],
     "names": [["right",[null,"","unknown","right"]],["left",["left"]]]
   }

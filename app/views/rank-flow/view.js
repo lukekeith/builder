@@ -51,18 +51,7 @@ export default defineView({
       min: 2,
       max: 6,
       default: 6,
-      hint: 'Those with the most over the whole period. The others are one, in grey.',
-    },
-    {
-      key: 'drawn',
-      bar: { as: 'what it shows' },
-      section: 'Look',
-      title: 'Shows',
-      type: 'choice',
-      values: ['ribbons', 'shares', 'lines'],
-      names: ['amounts', 'share of each day', 'places'],
-      default: 'ribbons',
-      hint: 'Amounts: a bar is as high as what the day came to. Share of each day: every bar is full, and a quiet day reads as well as a busy one. Places: who was ahead of whom.',
+      hint: 'Those with the most over the whole period. What the others came to is in the card.',
     },
     {
       key: 'width',
@@ -72,7 +61,6 @@ export default defineView({
       values: ['auto', 'thin', 'medium', 'thick'],
       names: ['fits the panel', 'thin', 'medium', 'thick'],
       default: 'auto',
-      when: { drawn: ['lines'] },
       hint: 'Fits the panel: thin in a small one, thick in a large one. The others stay as they are, but for where there is no room.',
     },
     {
